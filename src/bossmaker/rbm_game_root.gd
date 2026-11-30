@@ -79,6 +79,24 @@ func _ready() -> void:
 	_se_audio = preload("res://src/bossmaker/rbm_audio.gd").for_owner(self)
 	_se_audio.bind_ui(self)
 	get_tree().node_added.connect(_se_node_added)
+	_start_logo_intro()
+
+## 起動時の HAMAL のロゴ（2026-11-30、RBMLogoIntro）。書き出したゲームだけで流す（エディター・テスト・検証の道具では流さない）。
+## 流れている間はタイトルの部屋を止めておき、ロゴが終わって黒が溶け始めたら、部屋の動きを最初から始める。
+var _logo_intro: RBMLogoIntro
+
+func _start_logo_intro() -> void:
+	if not RBMLogoIntro.should_play():
+		return
+	_title_boot_launcher.process_mode = Node.PROCESS_MODE_DISABLED
+	_logo_intro = RBMLogoIntro.new()
+	_logo_intro.name = "LogoIntro"
+	_logo_intro.finished.connect(_on_logo_intro_finished)
+	add_child(_logo_intro)
+
+func _on_logo_intro_finished() -> void:
+	if is_instance_valid(_title_boot_launcher):
+		_title_boot_launcher.process_mode = Node.PROCESS_MODE_INHERIT
 
 func _exit_tree() -> void:
 	if is_inside_tree():
