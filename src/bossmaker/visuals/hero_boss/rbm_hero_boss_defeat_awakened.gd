@@ -90,14 +90,30 @@ func setup() -> void:
 	_show_aura(0.0)
 
 func cleanup() -> void:
-	if is_instance_valid(p.top) and not p.top.is_queued_for_deletion():
+	if _only_moved(p.top):
 		# 戦闘画面の配置の移動でステージごと木から外れただけ（勝利の層は消されていない）。次に外れる時にもう一度確かめる。
-		p.top.tree_exiting.connect.call_deferred(cleanup, CONNECT_ONE_SHOT)
+		# 遅らせて繋ぐ間に top が消えていたら繋がない（戦闘画面ごと消える時に null へ繋ぐエラーを出さない）。
+		# top を直接つかむと、消えた後に「Lambda capture was freed」が出るので弱い参照で持つ。
+		var top_ref: WeakRef = weakref(p.top)
+		(func():
+			var top: Node = top_ref.get_ref() as Node
+			if is_instance_valid(top) and not top.tree_exiting.is_connected(cleanup):
+				top.tree_exiting.connect(cleanup, CONNECT_ONE_SHOT)).call_deferred()
 		return
 	super.cleanup()
 	for n in [_world, _post]:
 		if is_instance_valid(n):
 			n.queue_free()
+
+## n が消されるのではなく、配置の移動で木から外れただけか（n か祖先のどれかが消される予定なら false）。
+static func _only_moved(n: Node) -> bool:
+	if not is_instance_valid(n):
+		return false
+	while n != null:
+		if n.is_queued_for_deletion():
+			return false
+		n = n.get_parent()
+	return true
 
 func final_blow() -> void:
 	super.final_blow()
