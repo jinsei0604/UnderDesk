@@ -30,6 +30,9 @@ const SUBDIR_NAME := "defeat_records"
 const CLOUD_FILE := "defeat_records.json"
 ## Steam のアカウントが分からない時（Steam を使っていない・テスト）の記録の持ち主。
 const LOCAL_ACCOUNT := "local"
+## 倒したボスの表示用の情報（名前・見た目・作者。2026-12-03）
+const INFO_KEYS := ["name", "appearance", "author"]
+const INFO_MAX_LENGTH := 64
 
 var account_id := LOCAL_ACCOUNT
 ## Steam Cloud（使わない時は null）。
@@ -82,15 +85,26 @@ static func merge(a: Dictionary, b: Dictionary) -> Dictionary:
 				continue
 			# 難関は、どちらかで難関なら難関のまま（一度ついた実績は消さない。2026-10-23）
 			var hard: bool = bool(entry.hard) or bool(bosses[boss_id].hard)
-			if int(entry.at) < int(bosses[boss_id].at):
+			var kept: Dictionary = bosses[boss_id]
+			if int(entry.at) < int(kept.at):
 				bosses[boss_id] = entry
+			# 名前などは、残した方に無ければもう一方から補う
+			for key in INFO_KEYS:
+				for other in [entry, kept]:
+					if not bosses[boss_id].has(key) and other.has(key):
+						bosses[boss_id][key] = other[key]
 			bosses[boss_id].hard = hard
 	out["bosses"] = bosses
 	return out
 
 static func _normalized(e: Dictionary) -> Dictionary:
 	var rate := float(e.get("rate", -1.0)) if e.get("rate", null) != null else -1.0
-	return {"mode": mode_of(str(e.get("mode", ""))), "rate": rate, "hard": bool(e.get("hard", false)), "at": int(e.get("at", 0))}
+	var out := {"mode": mode_of(str(e.get("mode", ""))), "rate": rate, "hard": bool(e.get("hard", false)), "at": int(e.get("at", 0))}
+	# アカウントページの「倒したボス」に出す名前・見た目・作者（2026-12-03 から記録。前の記録には無い）
+	for key in INFO_KEYS:
+		if e.get(key) is String and not str(e[key]).is_empty():
+			out[key] = str(e[key]).left(INFO_MAX_LENGTH)
+	return out
 
 ## 3つの数: {simple, hardcore, hard}
 static func counts_of(d: Dictionary) -> Dictionary:
@@ -174,7 +188,7 @@ static func _same_bosses(a: Dictionary, b: Dictionary) -> bool:
 
 ## 挑戦で勝った時に呼ぶ。初めてのボスなら記録して true、もう記録があれば何もしないで false。
 ## rate: その挑戦を始めた時の正式なクリア率（分からない時は -1）。
-func record_clear(boss_id: String, creator_mode: String, rate: float, at_unix: int = -1, hard_awarded: bool = false) -> bool:
+func record_clear(boss_id: String, creator_mode: String, rate: float, at_unix: int = -1, hard_awarded: bool = false, info: Dictionary = {}) -> bool:
 	if boss_id.is_empty():
 		return false
 	load_records()
@@ -185,7 +199,9 @@ func record_clear(boss_id: String, creator_mode: String, rate: float, at_unix: i
 		return false
 	var at := at_unix if at_unix >= 0 else int(Time.get_unix_time_from_system())
 	# 難関はサーバーの認定（hard_awarded）だけで決める（2026-10-23。手元でクリア率から決めない）
-	(data.bosses as Dictionary)[boss_id] = {"mode": mode_of(creator_mode), "rate": rate if rate >= 0.0 else -1.0, "hard": hard_awarded, "at": at}
+	var entry := {"mode": mode_of(creator_mode), "rate": rate if rate >= 0.0 else -1.0, "hard": hard_awarded, "at": at}
+	entry.merge(info, false)
+	(data.bosses as Dictionary)[boss_id] = _normalized(entry)
 	_save_everywhere()
 	return true
 

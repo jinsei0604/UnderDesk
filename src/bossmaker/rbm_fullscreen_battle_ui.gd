@@ -21,6 +21,8 @@ var built := false
 const BossHpBar = preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 var boss_hp_bar: BossHpBar
+## 戦闘の速さ（1倍／2倍、2026-12-03）
+var battle_speed: RBMBattleSpeed
 
 ## 配置（1280×720 の論理座標）。
 const BOSS_PANEL := Rect2(16, 12, 640, 70)
@@ -175,6 +177,18 @@ func build() -> void:
 	# 右上: 行動順（顔と名前の縦の並び）
 	_order_backdrop = HudStyle.panel(hud,Rect2(ORDER_X,12,ORDER_W,36+ORDER_ROW*4),"TurnOrderBackdrop")
 	HudStyle.caption(hud,"TURN ORDER",Vector2(ORDER_X+16,16),"TurnOrderCaption")
+	# 行動順の枠の右上: 戦闘の速さ（1倍／2倍、2026-12-03。rbm_battle_speed.gd）
+	var speed_button := Button.new()
+	speed_button.name = "BattleSpeedButton"
+	speed_button.set_meta("world_skip",true)
+	speed_button.focus_mode = Control.FOCUS_ALL
+	hud.add_child(speed_button)
+	speed_button.position = Vector2(ORDER_X+ORDER_W-82,14)
+	speed_button.size = Vector2(74,24)
+	HudStyle.button(speed_button,12,Vector4(6,1,6,1))
+	battle_speed = RBMBattleSpeed.new()
+	hud.add_child(battle_speed)
+	battle_speed.setup(view,speed_button)
 	place(view._turn_order_panel,hud,Rect2(ORDER_X+10,42,ORDER_W-20,ORDER_ROW*4))
 	view._turn_order_panel.get_node("TurnOrderTitleLabel").visible = false
 	(view._turn_order_panel.get_node("TurnOrderList") as BoxContainer).add_theme_constant_override("separation",4)

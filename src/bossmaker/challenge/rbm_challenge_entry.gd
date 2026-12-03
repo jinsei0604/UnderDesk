@@ -71,6 +71,8 @@ var _last_browse_was_online := false
 
 ## 挑戦トップの「あなたの討伐記録」（RBMDefeatRecord、2026-10-16）。今のアカウントの記録（必要な時に作る）。
 var _defeat_record: RBMDefeatRecord
+var _account_stats: RBMAccountStats
+var _account_stats_for_testing: RBMAccountStats
 ## テスト・検証で差し替える記録（アカウント・Steam Cloud を偽物にする）。
 var _defeat_record_for_testing: RBMDefeatRecord
 ## 「挑戦する」の時に控える、勝った時に記録する内容 {boss_id, mode, rate}（オンラインのボスだけ）。
@@ -181,6 +183,8 @@ func _build_ui() -> void:
 	_result_reporter.defeat_without_ticket.connect(_record_online_clear_and_defeat)
 	add_child(_result_reporter)
 	_battle_view.battle_restarted.connect(_result_reporter.on_battle_restarted)
+	# アカウントページの「挑戦」の回数（2026-12-03）: やり直した戦闘も1回の挑戦として数える
+	_battle_view.battle_restarted.connect(func(): _count_account("challenge"))
 	add_child(_battle_view)
 
 	_show_hub()
@@ -613,7 +617,10 @@ func _start_challenge(definition: Dictionary, encounter: Dictionary) -> void:
 		_defeat_context = {"boss_id": _confirm_view.stage_id, "mode": _confirm_view._draft.creator_mode,
 			"rate": RBMDefeatRecord.official_rate(_online_list_view.summary_for(_confirm_view.stage_id)),
 			# この PC で公開したボスか（補助の判定、2026-10-22）。勝利の演出の最中に保存を読まないよう、ここで1回だけ調べる
-			"published_here": RBMLocalStageRepository.online_boss_ids().has(_confirm_view.stage_id)}
+			"published_here": RBMLocalStageRepository.online_boss_ids().has(_confirm_view.stage_id),
+			# アカウントページの「倒したボス」に出す名前・見た目・作者（2026-12-03）
+			"name": _confirm_view._draft.boss_name, "appearance": _confirm_view._draft.appearance_id, "author": _confirm_view._draft.author_name}
+	_count_account("challenge")
 	# Phase 3.5 Step 4 §5/§18: ボス詳細ウィンドウが非公開情報を漏らさない
 	# ようにするため、確認画面が既に読み込み済みのdraft（_confirm_view自身の
 	# フィールド、Definition自体には含まれない——RBMCreatorDraft.to_definition()
@@ -759,6 +766,7 @@ func _show_demo_notice(title_text: String, lines: Array) -> void:
 ## オンライン版「未挑戦」(2026-09): 挑戦開始時と同じ判定・同じベスト
 ## エフォート方針(§7)——記録API失敗でも勝利処理自体は正常に完了する。
 func _on_challenge_won() -> void:
+	_count_account("win")
 	if not _confirm_view.stage_id.is_empty():
 		if _last_browse_was_online:
 			# 2026-10-23: 戦闘チケットで結果を送り（送信待ちに入れてから）、応答（作者本人か・難関の認定）で討伐記録を決める。
@@ -797,7 +805,11 @@ func _record_defeat(context: Dictionary, clear_by_owner: Variant, hard_awarded: 
 		return
 	var rate: float = float(server_rate) if server_rate != null else float(context.rate)
 	# 送り直した結果は、その戦闘の時刻で記録する（Steam Cloud との統合は早い方を残すため。2026-10-23）
-	_defeat_book().record_clear(str(context.boss_id), str(context.mode), rate, int(context.get("at", -1)), hard_awarded)
+	var info := {}
+	for key in RBMDefeatRecord.INFO_KEYS:
+		if context.get(key) is String:
+			info[key] = context[key]
+	_defeat_book().record_clear(str(context.boss_id), str(context.mode), rate, int(context.get("at", -1)), hard_awarded, info)
 	if is_visible_in_tree() and _hub_view.visible:
 		_refresh_defeat_record()
 
@@ -853,6 +865,41 @@ func _defeat_book() -> RBMDefeatRecord:
 	if _defeat_record == null or _defeat_record.account_id != RBMDefeatRecord.sanitize_account(account):
 		_defeat_record = RBMDefeatRecord.new(account, RBMSteamCloud.new() if real_steam else null)
 	return _defeat_record
+
+## 今のアカウントの「挑戦」「勝利」の回数（アカウントページ、2026-12-03）。討伐記録と同じアカウントの決め方。
+func account_stats() -> RBMAccountStats:
+	if _account_stats_for_testing != null:
+		return _account_stats_for_testing
+	var account := _online_recorder().account_id() if _uses_real_steam_records() else RBMDefeatRecord.LOCAL_ACCOUNT
+	if _account_stats == null or _account_stats.account_id != RBMDefeatRecord.sanitize_account(account):
+		_account_stats = RBMAccountStats.new(account)
+	return _account_stats
+
+## アカウントページ用: Steam の名前とログインできているか（ゲームとして動いている時だけ。テスト・検証では空・false）。
+func steam_profile() -> Dictionary:
+	if not _uses_real_steam_records():
+		return {"name": "", "logged_on": false}
+	var recorder := _online_recorder()
+	return {"name": recorder.steam_persona_name(), "logged_on": recorder.steam_logged_on()}
+
+## アカウントページ用: 今のアカウントの討伐記録（読み直したもの）。
+func defeat_book() -> RBMDefeatRecord:
+	var book := _defeat_book()
+	book.load_records()
+	return book
+
+func set_account_stats_for_testing(stats: RBMAccountStats) -> void:
+	_account_stats_for_testing = stats
+
+func _count_account(kind: String) -> void:
+	# 保存先を分けていないテスト（ヘッドレス）は、開発機の記録に書かない（討伐記録と同じ）
+	if _account_stats_for_testing == null and DisplayServer.get_name() == "headless" and RBMLocalStageRepository._stages_dir_override.is_empty():
+		return
+	var stats := account_stats()
+	if kind == "win":
+		stats.add_win()
+	else:
+		stats.add_challenge()
 
 ## テスト・検証用: 討伐記録を差し替える（偽のアカウント・偽の Steam Cloud）。
 func set_defeat_record_for_testing(record: RBMDefeatRecord) -> void:

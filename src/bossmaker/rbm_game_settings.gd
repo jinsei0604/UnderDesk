@@ -17,14 +17,25 @@ const KINDS := ["master", "bgm", "se"]
 var volumes := {"master": 1.0, "bgm": 1.0, "se": 1.0}
 ## 選んだ表示。null はまだ選んでいない
 var fullscreen_choice: Variant = null
+## 戦闘の速さ（1.0 か 2.0。2026-12-03）。戦闘画面のボタンで変え、次の戦闘でも覚えておく（RBMBattleSpeed）。
+## 設定の持ち主（このノード）が無い時（テスト・検証の道具）も読めるよう、静的な値で持つ。
+static var battle_speed := 1.0
+static var _instance: RBMGameSettings
+
+static func set_battle_speed(speed: float) -> void:
+	battle_speed = 2.0 if speed > 1.5 else 1.0
+	if is_instance_valid(_instance):
+		_instance.save()
 
 static func file_path() -> String:
 	return RBMEdition.data_root() + "/" + FILE_NAME
 
 func _ready() -> void:
 	name = "GameSettings"
+	_instance = self
 	ensure_se_bus()
 	var saved := read_file(file_path())
+	battle_speed = float(saved.get("battle_speed", 1.0))
 	for kind in KINDS:
 		volumes[kind] = float(saved.get(kind, 1.0))
 	fullscreen_choice = saved.get("fullscreen", null)
@@ -61,6 +72,9 @@ static func read_file(path: String) -> Dictionary:
 			out[kind] = clampf(float(value), 0.0, 1.0)
 	if json.data.get("fullscreen") is bool:
 		out["fullscreen"] = json.data["fullscreen"]
+	var speed: Variant = json.data.get("battle_speed")
+	if speed is float or speed is int:
+		out["battle_speed"] = 2.0 if float(speed) > 1.5 else 1.0
 	return out
 
 ## 音量（0〜1）→ dB。100% が 0dB。耳の感じに近づけるため2乗する（50% = -12dB）。
@@ -108,7 +122,7 @@ func _apply_window(on: bool) -> void:
 	DisplayServer.window_set_position(screen.position + (screen.size - WINDOW_SIZE) / 2)
 
 func save() -> void:
-	var data := {"master": volumes["master"], "bgm": volumes["bgm"], "se": volumes["se"]}
+	var data := {"master": volumes["master"], "bgm": volumes["bgm"], "se": volumes["se"], "battle_speed": battle_speed}
 	if fullscreen_choice != null:
 		data["fullscreen"] = fullscreen_choice
 	RBMLocalStageRepository._atomic_write(file_path(), JSON.stringify(data))

@@ -28,6 +28,16 @@ func account_id() -> String:
 	_ensure_setup()
 	return _steam_auth.steam_id()
 
+## アカウントページ（2026-12-03）: 今ログインしている Steam の名前と、ログインできているか（できていない時は空・false。
+## Steam が初期化できていない時に Steam の関数を呼んでエラーを出さない）。
+func steam_persona_name() -> String:
+	_ensure_setup()
+	return _steam_auth.persona_name()
+
+func steam_logged_on() -> bool:
+	_ensure_setup()
+	return _steam_auth.is_logged_on()
+
 func _ensure_setup() -> void:
 	if _steam_auth == null:
 		_steam_auth = RBMSteamAuth.new()

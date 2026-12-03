@@ -410,6 +410,49 @@ func _build_settings_ui() -> void:
 	_title_screen.add_child(_settings_panel)
 	_settings_button.pressed.connect(_settings_panel.open_settings)
 	_settings_panel.closed.connect(_settings_button.grab_focus)
+	_build_account_ui()
+
+## ホーム右上の「設定」の左の「アカウント」と、アカウントページ（2026-12-03、案C。RBMAccountPage）。
+func _build_account_ui() -> void:
+	_account_button = Button.new()
+	_account_button.name = "AccountButton"
+	_account_button.text = tr("アカウント")
+	_account_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	_account_button.focus_mode = Control.FOCUS_ALL
+	_account_button.custom_minimum_size = Vector2(112.0, 40.0)
+	_account_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_account_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_account_button.offset_left = -112.0 - 16.0 - 8.0 - 112.0 - 8.0 - 112.0
+	_account_button.offset_right = -112.0 - 16.0 - 8.0 - 112.0 - 8.0
+	_account_button.offset_top = 16.0
+	_account_button.offset_bottom = 16.0 + 40.0
+	_title_screen.add_child(_account_button)
+	_account_page = RBMAccountPage.new()
+	_account_page.data_source = account_values
+	_title_screen.add_child(_account_page)
+	_account_button.pressed.connect(_account_page.open)
+	_account_page.closed.connect(_account_button.grab_focus)
+
+## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数は挑戦の画面と同じアカウントの物。
+func account_values() -> Dictionary:
+	var out := {"name": "", "since_unix": 0, "counts": {}, "challenges": 0, "wins": 0, "defeated": [], "made": RBMLocalStageRepository.list()}
+	if is_instance_valid(challenge_entry):
+		var profile: Dictionary = challenge_entry.steam_profile()
+		out["name"] = str(profile.get("name", ""))
+		out["steam_ready"] = bool(profile.get("logged_on", false))
+		var book: RBMDefeatRecord = challenge_entry.defeat_book()
+		out["counts"] = book.counts()
+		var bosses: Dictionary = book.data.get("bosses", {})
+		for boss_id in bosses:
+			var e: Dictionary = bosses[boss_id]
+			(out["defeated"] as Array).append({"boss_id": boss_id, "name": str(e.get("name", "")), "appearance": str(e.get("appearance", "")),
+				"author": str(e.get("author", "")), "mode": str(e.get("mode", "")), "hard": bool(e.get("hard", false)), "at": int(e.get("at", 0))})
+		var stats: RBMAccountStats = challenge_entry.account_stats()
+		stats.load_stats()
+		out["since_unix"] = stats.since_unix()
+		out["challenges"] = stats.challenges()
+		out["wins"] = stats.wins()
+	return out
 
 ## 製品版／体験版（RBMEdition、2026-10-28）。製品版の見た目・動きは変えない（体験版の時だけ置く・製品版は体験版のデータがある時だけ尋ねる）。
 ## 体験版: 左上の「ガイド」と、初めて起動した時のガイド（RBMDemoGuide）。
@@ -417,6 +460,8 @@ func _build_settings_ui() -> void:
 var _game_settings: RBMGameSettings
 var _settings_button: Button
 var _settings_panel: RBMSettingsPanel
+var _account_button: Button
+var _account_page: RBMAccountPage
 var _demo_guide: RBMDemoGuide
 var _demo_guide_button: Button
 ## 体験版の初めての起動だけの歓迎画面（2026-10-29）。「はじめる」で閉じると、続けてガイドを開く（同時には出さない）。
@@ -600,6 +645,10 @@ func _on_locale_changed(_locale: String) -> void:
 func _refresh_demo_ui_locale() -> void:
 	_settings_button.text = tr("設定")
 	_settings_panel.refresh_locale()
+	if is_instance_valid(_account_button):
+		_account_button.text = tr("アカウント")
+	if is_instance_valid(_account_page):
+		_account_page.refresh_locale()
 	if is_instance_valid(_demo_guide_button):
 		_demo_guide_button.text = tr("ガイド")
 	if is_instance_valid(_demo_guide):
