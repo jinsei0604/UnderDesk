@@ -978,8 +978,23 @@ static func build_turn_order_panel() -> VBoxContainer:
 ## 「○○の番です」のような別テキストは一切出力しない（§8、無改修）。
 static func refresh_turn_order_panel(panel: Control, battle: RBMBattle) -> void:
 	var list: Control = panel.get_node("TurnOrderList")
+	var entries := turn_order_entries(battle)
+	# 同じ人が同じ順番で並ぶ時は行を作り直さず、状態（今の番・行動済み・戦闘不能）で変わる所だけを入れ直す（見た目は
+	# 作り直した時と同じ）。文字の部品を作り直すと日本語の文字の組み立てが1行あたり約1.5ms走り、行動の演出が終わって
+	# 操作が戻るコマが重かった（行動順の作り直しだけで約13ms。2026-12-02）。
+	# 並びが変わった時（味方の覚醒で速さが変わった次のラウンド）も、同じ人の行を並べ替えて使う。
+	var kept_rows := _matching_turn_order_rows(list, entries)
+	if not kept_rows.is_empty():
+		for i in range(entries.size()):
+			var kept: Control = kept_rows[i]
+			if kept.get_index() != i:
+				list.move_child(kept, i)
+			_update_turn_order_row(kept, entries[i])
+			if panel.has_meta("row_decorator"):
+				(panel.get_meta("row_decorator") as Callable).call(kept, entries[i])
+		return
 	clear_children_safely(list)
-	for entry in turn_order_entries(battle):
+	for entry in entries:
 		var is_current: bool = entry["status"] == TURN_ORDER_STATUS_CURRENT
 
 		var row := PanelContainer.new()
@@ -1019,6 +1034,56 @@ static func refresh_turn_order_panel(panel: Control, battle: RBMBattle) -> void:
 		# 戦闘画面の見た目（顔の写真・色）を付ける所（rbm_fullscreen_battle_ui.gd が入れる）。行の中身の文字と ▶ は変えない。
 		if panel.has_meta("row_decorator"):
 			(panel.get_meta("row_decorator") as Callable).call(row, entry)
+
+## 今ある行を、entries の順に並べた配列（どの人の行も1つずつあり、行の作り（▶ と名前の文字）も今の形の時）。
+## 人数が違う・知らない人がいる時は空（作り直す）。
+static func _matching_turn_order_rows(list: Control, entries: Array[Dictionary]) -> Array[Control]:
+	var rows: Array[Control] = []
+	if list.get_child_count() != entries.size():
+		return rows
+	var free_rows: Array[Control] = []
+	for child in list.get_children():
+		var row := child as Control
+		if row == null or row.is_queued_for_deletion() or not row.has_meta("turn_order_entry") or row.get_child_count() == 0:
+			return rows
+		var content := row.get_child(0)
+		if content.get_child_count() < 2 or not content.get_child(0) is Label or not content.get_child(content.get_child_count() - 1) is Label:
+			return rows
+		free_rows.append(row)
+	for entry in entries:
+		var found: Control = null
+		for row in free_rows:
+			var old: Dictionary = row.get_meta("turn_order_entry")
+			if old.get("display_name") == entry.get("display_name") and old.get("is_boss") == entry.get("is_boss") and old.get("character_id") == entry.get("character_id"):
+				found = row
+				break
+		if found == null:
+			rows.clear()
+			return rows
+		free_rows.erase(found)
+		rows.append(found)
+	return rows
+
+## 作り直さない行へ、状態で変わる所（行の枠・▶・名前（戦闘不能）・薄さ・行の情報）を、上の作る所と同じ値で入れ直す。
+## 文字は変わった時だけ入れる（同じ文字を入れ直しても組み立て直しになるため）。
+static func _update_turn_order_row(row: Control, entry: Dictionary) -> void:
+	var is_current: bool = entry["status"] == TURN_ORDER_STATUS_CURRENT
+	row.add_theme_stylebox_override("panel", _turn_order_current_box() if is_current else _turn_order_row_box())
+	var content := row.get_child(0)
+	var indicator := content.get_child(0) as Label
+	var indicator_text := "▶" if is_current else "　"
+	if indicator.text != indicator_text:
+		indicator.text = indicator_text
+	var name_text: String = entry["display_name"]
+	if entry["is_downed"]:
+		name_text = TranslationServer.translate("%s（戦闘不能）") % name_text
+	var name_label := content.get_child(content.get_child_count() - 1) as Label
+	if name_label.text != name_text:
+		name_label.text = name_text
+		name_label.tooltip_text = name_text
+	var dimmed: bool = entry["status"] == TURN_ORDER_STATUS_ACTED or entry["is_downed"]
+	row.modulate = Color(1.0, 1.0, 1.0, 0.5) if dimmed else Color(1.0, 1.0, 1.0, 1.0)
+	row.set_meta("turn_order_entry", entry)
 
 ## §20: 現在行動中の行だけに使う、ごく細い銅アクセント枠——共有Panel
 ## StyleBoxを複製し、塗り色を透明にして枠線色だけアクセントへ差し替える

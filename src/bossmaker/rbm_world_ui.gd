@@ -11,6 +11,25 @@ const DIM := Color("626760")
 const DANGER := Color("a96658")
 var style_cache: Dictionary = {}
 var theme_cache: Dictionary = {}
+## 部品のクラスごとの「見た目の上書き」の名前（[theme_override_styles/…, theme_override_colors/…]）。walk() が新しい部品の
+## 上書きを付け替える時に使う。get_property_list() は1つの部品で約200項目を作るので、新しい部品のたびに呼ぶと重かった
+## （行動の演出が終わって操作が戻るコマで、新しい部品約10個に約3.5ms。2026-12-02）。上書きの名前は部品のクラス（Godot の
+## 組み込みのクラス）だけで決まるので、クラスごとに1回だけ調べる。付け替える物と値は今までと同じ。
+static var _override_paths: Dictionary = {}
+
+static func _theme_override_paths(c: Control) -> Array:
+	var key := c.get_class()
+	if not _override_paths.has(key):
+		var styles: Array[String] = []
+		var colors: Array[String] = []
+		for prop in c.get_property_list():
+			var path := str(prop.name)
+			if path.begins_with("theme_override_styles/"):
+				styles.append(path)
+			elif path.begins_with("theme_override_colors/"):
+				colors.append(path)
+		_override_paths[key] = [styles, colors]
+	return _override_paths[key]
 
 ## UI再配色パス(ユーザー確定仕様): 「制作ツール」感の濃紺+シアンを、
 ## Creator画面(creator_layout()/creator_selection()、およびCreator専用
@@ -203,11 +222,12 @@ func walk(node: Node, creator_mode: bool = false) -> void:
 			c.theme = convert_theme(c.theme)
 			c.set_meta("world_theme", true)
 		if not c.has_meta("world_styles"):
-			for prop in c.get_property_list():
-				var path := str(prop.name)
-				if path.begins_with("theme_override_styles/") and c.get(path) is StyleBox:
+			var paths := _theme_override_paths(c)
+			for path in paths[0]:
+				if c.get(path) is StyleBox:
 					c.set(path, convert_style(c.get(path)))
-				if path.begins_with("theme_override_colors/") and c.get(path) is Color:
+			for path in paths[1]:
+				if c.get(path) is Color:
 					c.set(path, recolor(c.get(path)))
 			c.set_meta("world_styles", true)
 		if c is ColorRect:

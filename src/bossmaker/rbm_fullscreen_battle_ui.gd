@@ -533,37 +533,51 @@ func _draw_card_glow(card: Control) -> void:
 		ring.set_border_width_all(2)
 		card.draw_style_box(ring,Rect2(Vector2.ZERO,card.size).grow(k*2))
 
-## 行動順の1行に、顔の写真と色を付ける（RBMBattleUiKit.refresh_turn_order_panel が行を作る時に呼ぶ）。
-## 行の中の文字（▶・名前）はそのまま持つ（▶ の印は見せず、今の番は水色の帯と右の ▶ で示す）。
+## 行動順の1行に、顔の写真と色を付ける（RBMBattleUiKit.refresh_turn_order_panel が行を作る時と、行を作り直さずに状態を
+## 入れ直す時に呼ぶ）。行の中の文字（▶・名前）はそのまま持つ（▶ の印は見せず、今の番は水色の帯と右の ▶ で示す）。
+## 顔の額・帯は1回だけ作り、状態で変わる所（行の枠・顔の額の色・今の番の帯・ボスの絵）は毎回入れ直す（2026-12-02。
+## 行を作り直さなくても、作り直した時と同じ見た目になる）。
 func _decorate_turn_row(row: Control, entry: Dictionary) -> void:
-	if row.has_meta("hud_c"): return
-	row.set_meta("hud_c",true)
 	var current: bool = entry["status"] == RBMBattleUiKit.TURN_ORDER_STATUS_CURRENT
 	var is_boss: bool = entry["is_boss"]
-	row.add_theme_stylebox_override("panel",HudStyle.clear(Vector4(12,1,24,1)))
 	var content := row.get_child(0) as BoxContainer
-	content.add_theme_constant_override("separation",10)
-	(content.get_child(0) as Control).visible = false
-	var name_label := content.get_child(1) as Label
-	HudStyle.label(name_label,14,HudStyle.BOSS_NAME if is_boss else HudStyle.TEXT)
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var asset := _boss_asset() if is_boss else str(entry.get("character_id",""))
-	var frame := PanelContainer.new()
-	frame.name = "TurnOrderFace"
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not row.has_meta("hud_c"):
+		row.set_meta("hud_c",true)
+		content.add_theme_constant_override("separation",10)
+		(content.get_child(0) as Control).visible = false
+		var name_label := content.get_child(1) as Label
+		HudStyle.label(name_label,14,HudStyle.BOSS_NAME if is_boss else HudStyle.TEXT)
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var face := PanelContainer.new()
+		face.name = "TurnOrderFace"
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(face)
+		content.move_child(face,1)
+		row.draw.connect(_draw_turn_row_band.bind(row))
+	row.add_theme_stylebox_override("panel",HudStyle.clear(Vector4(12,1,24,1)))
+	var frame := content.get_child(1) as PanelContainer
 	var edge := (HudStyle.BOSS_EDGE if is_boss else HudStyle.CYAN) if current else HudStyle.CYAN_DIM
 	frame.add_theme_stylebox_override("panel",HudStyle.face_frame(edge))
-	frame.add_child(RBMBattleUiKit.build_face_portrait(asset,22,"TurnOrderFacePortrait"))
-	content.add_child(frame)
-	content.move_child(frame,1)
-	if current:
-		row.draw.connect(func():
-			var w := row.size.x
-			var h := row.size.y
-			row.draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h),Vector2(0,h)]),PackedColorArray([Color(HudStyle.CYAN,0.26),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.26)]))
-			row.draw_rect(Rect2(0,0,3,h),HudStyle.CYAN)
-			var c := Vector2(w-12,h*0.5)
-			row.draw_colored_polygon(PackedVector2Array([c+Vector2(-3,-5),c+Vector2(4,0),c+Vector2(-3,5)]),HudStyle.CYAN))
+	var asset := _boss_asset() if is_boss else str(entry.get("character_id",""))
+	if frame.get_child_count() == 0 or str(frame.get_meta("face_asset","")) != asset:
+		for old in frame.get_children():
+			frame.remove_child(old)
+			old.queue_free()
+		frame.add_child(RBMBattleUiKit.build_face_portrait(asset,22,"TurnOrderFacePortrait"))
+		frame.set_meta("face_asset",asset)
+	if bool(row.get_meta("hud_turn_current",false)) != current:
+		row.set_meta("hud_turn_current",current)
+		row.queue_redraw()
+
+## 今の番の行の帯（左から薄くなる水色・左端の線・右の ▶）。今の番でない行は何も描かない。
+func _draw_turn_row_band(row: Control) -> void:
+	if not bool(row.get_meta("hud_turn_current",false)): return
+	var w := row.size.x
+	var h := row.size.y
+	row.draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h),Vector2(0,h)]),PackedColorArray([Color(HudStyle.CYAN,0.26),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.26)]))
+	row.draw_rect(Rect2(0,0,3,h),HudStyle.CYAN)
+	var c := Vector2(w-12,h*0.5)
+	row.draw_colored_polygon(PackedVector2Array([c+Vector2(-3,-5),c+Vector2(4,0),c+Vector2(-3,5)]),HudStyle.CYAN)
 
 ## 今のボスの絵（覚醒した後は覚醒後の絵）。ステージが今出している絵に合わせる。
 func _boss_asset() -> String:
