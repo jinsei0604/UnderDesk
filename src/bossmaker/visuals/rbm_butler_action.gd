@@ -1,4 +1,11 @@
 extends Node2D
+## 味方の大技のエフェクト（2026-12-02 採用。party_fx/party_fx.gd）: 技にエフェクトがあれば重ね、今の技の時刻 t で進める
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+var _party_fx: Node2D
+func _advance_fx(t: float) -> void:
+	_advance(t)
+	if is_instance_valid(_party_fx): _party_fx.advance(t)
+
 ## Butler-only authored sprite playback and deterministic effect primitives.
 ## Consumes resolved entries; never references battle/session/RNG or changes time scale.
 const SHEET="res://assets_bossmaker/battle/butler/actions/butler_intermediates_v2.png"
@@ -51,8 +58,11 @@ var _recovered_amount:=0
 static func warm_paths(_id: String, _kind: String) -> Array[String]:
 	var paths: Array[String]=[SHEET]
 	for pose in [0,6]: paths.append(RBMVisualAssets.frame_path("butler",pose))
-	for key in ["neutral_staff_tap","neutral_impact_light","ice_cast","ice_move","ice_impact_light","ice_impact_heavy","heal_sp"]:
+	# ice_end: 氷嵐・氷獄晶のエフェクトが砕ける時に鳴らす（party_fx）
+	for key in ["neutral_staff_tap","neutral_impact_light","ice_cast","ice_move","ice_impact_light","ice_impact_heavy","heal_sp","ice_end"]:
 		paths.append(str(preload("res://src/bossmaker/rbm_audio_catalog.gd").FILES[key]))
+	# 味方の大技のエフェクトのシェーダー（party_fx）
+	paths.append_array(PartyFx.SHADER_PATHS)
 	return paths
 
 func play(stage: Control) -> Tween:
@@ -76,9 +86,10 @@ func play(stage: Control) -> Tween:
 	stage.visibility_changed.connect(_on_visibility_changed)
 	for child in stage.get_children():
 		if child is Control and child.name!="BattleEffects": _world.append(child)
-	_advance(0.0)
+	_party_fx = PartyFx.attach_action(stage)
+	_advance_fx(0.0)
 	var tween:=create_tween()
-	tween.tween_method(_advance,0.0,duration,duration)
+	tween.tween_method(_advance_fx,0.0,duration,duration)
 	tween.tween_callback(stage._finish)
 	return tween
 
@@ -128,6 +139,7 @@ func _on_visibility_changed() -> void:
 	if active and not _stage.is_visible_in_tree(): _stage.cancel()
 
 func stop() -> void:
+	if is_instance_valid(_party_fx): _party_fx.stop()
 	active=false
 	visible=false
 	if is_instance_valid(_stage):
@@ -155,7 +167,7 @@ func _draw() -> void:
 		draw_set_transform(anchor,0.10 if _frame in [13,14] else 0.0)
 		draw_texture_rect_region(_head,Rect2(Vector2(-56,-108)*head_scale,ORIGINAL_HEAD.size*head_scale),ORIGINAL_HEAD)
 		draw_set_transform(Vector2.ZERO)
-	_draw_effect()
+	if not is_instance_valid(_party_fx): _draw_effect()
 
 func _draw_effect() -> void:
 	pass

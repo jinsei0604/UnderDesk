@@ -4,8 +4,9 @@ const Base=preload("res://src/bossmaker/visuals/rbm_healer_action.gd")
 const ACTIONS=["attack","healer_heal_single","healer_sp_all"]
 var held: Array=[]
 
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in Base.warm_paths("healer",""):held.append(load(path))
+	for path in Base.warm_paths("healer",""):held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 	held.append_array(preload("res://tests/bossmaker/presentation_assets_ready.gd").hold([]))
 
 func _fixture() -> Dictionary:

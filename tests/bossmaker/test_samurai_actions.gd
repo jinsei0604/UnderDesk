@@ -5,8 +5,9 @@ const Review=preload("res://tools/verify_samurai_actions_gpu.gd")
 const ACTIONS=["attack","samurai_slash","samurai_slash_all","samurai_iai","samurai_counter"]
 var held: Array=[]
 
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in Base.warm_paths("samurai",""):held.append(load(path))
+	for path in Base.warm_paths("samurai",""):held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 	held.append_array(preload("res://tests/bossmaker/presentation_assets_ready.gd").hold([]))
 
 func after_each() -> void:
@@ -38,7 +39,13 @@ func test_resolved_actions_commit_once_and_leave_combat_unchanged() -> void:
 		if f.stage._skill_presentation==null:continue
 		var action: Node2D=f.stage._skill_presentation
 		f.stage._tween.custom_step(action.impact_time-0.02)
-		assert_eq(hits.size(),0);assert_eq(presenter.display_state(),before)
+		assert_eq(hits.size(),0)
+		if key=="samurai_slash_all":
+			# 2026-12-02 何回も当たる攻撃: 三日月と風の刃が当たるたびに小さな数字と HP の減り。確定の値は最後の刃まで待つ
+			assert_lt(int(presenter.display_state().boss.hp),int(before.boss.hp),"HP goes down blade by blade")
+			assert_gt(int(presenter.display_state().boss.hp),int(entries[0].visual_state.boss.hp),"The last blade still has damage left")
+		else:
+			assert_eq(presenter.display_state(),before)
 		f.stage._tween.custom_step(0.03)
 		assert_eq(hits.size(),1);assert_eq(presenter.display_state(),entries[0].visual_state)
 		f.stage._tween.custom_step(2.0);await get_tree().process_frame

@@ -48,14 +48,18 @@ func test_finish_blocks_next_entry_and_emits_each_impact_once() -> void:
 	# 2.1s) -- step points are sized for THIS skill's own timing, not copied
 	# from the hero test.
 	stage._tween.custom_step(.85)
-	assert_eq(seen.size(), 1)
+	# 2026-12-02 何回も当たる攻撃: 命中（合計の数字）は氷が砕ける時。閉じ込める（0.72）・ひび（1.5）で小さな数字だけ
+	assert_eq(seen.size(), 0, "The total waits for the ice to shatter")
 	assert_eq(stage._motion_offset, Vector2.ZERO, "Butler casts from home")
 	assert_eq(stage._visuals["0"].position, stage._homes["0"])
 	stage._tween.custom_step(1.0)
-	assert_eq(seen.size(), 1, "Boss cannot attack during the finish")
+	assert_eq(seen.size(), 0, "Freezing only shows a small number")
+	assert_lt(int(presenter.display_state().boss.hp), int(before.boss.hp), "HP goes down at the freezing hit")
+	stage._tween.custom_step(0.8)
+	assert_eq(seen.size(), 1, "The total lands when the ice shatters")
 	assert_true(stage.is_playing())
 	assert_eq(presenter.display_state(), log[0]["visual_state"], "No future boss damage in HUD")
-	stage._tween.custom_step(1.5)
+	stage._tween.custom_step(0.7)
 	await get_tree().process_frame
 	assert_false(stage._butler_ice.visible)
 	assert_false(stage._butler_finish)

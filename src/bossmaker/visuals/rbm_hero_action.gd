@@ -1,4 +1,15 @@
 extends Node2D
+## 味方の大技のエフェクト（2026-12-02 採用。party_fx/party_fx.gd）: 技にエフェクトがあれば重ね、剣の手元・剣先・足元を渡して進める
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+var _party_fx: Node2D
+func _advance_fx(t: float) -> void:
+	_advance(t)
+	if is_instance_valid(_party_fx):
+		_party_fx._fx.set("mouth",_sword_tip()*0.5)
+		_party_fx._fx.set("hand",_sword_hand()*0.5)
+		_party_fx._fx.set("hero",_foot*0.5)
+		_party_fx.advance(t)
+
 ## Presentation-only primitives. Hero action scripts author their timing separately.
 const Flame = preload("res://src/bossmaker/visuals/rbm_hero_flame.gd")
 ## No RNG, battle/session/unit reference, time scale, sprite stretching or shared asset writes.
@@ -52,6 +63,8 @@ static func warm_paths(_asset_id: String, _kind: String) -> Array[String]:
 	for pose in [0,1,3,6,7]: paths.append(RBMVisualAssets.frame_path("hero", pose))
 	for key in ["neutral_sword_swing","neutral_impact_light","fire_swing","fire_cast","fire_impact_light","fire_impact_heavy","buff_atk"]:
 		paths.append(str(preload("res://src/bossmaker/rbm_audio_catalog.gd").FILES[key]))
+	# 味方の大技のエフェクトのシェーダー（party_fx）
+	paths.append_array(PartyFx.SHADER_PATHS)
 	return paths
 
 func play(stage: Control) -> Tween:
@@ -75,9 +88,10 @@ func play(stage: Control) -> Tween:
 		if node is Control and node != self and node.name != "BattleEffects":
 			_shake_nodes.append(node)
 			_shake_homes.append(node.position)
-	_advance(0.0)
+	_party_fx = PartyFx.attach_action(stage)
+	_advance_fx(0.0)
 	var tween := create_tween()
-	tween.tween_method(_advance,0.0,duration,duration)
+	tween.tween_method(_advance_fx,0.0,duration,duration)
 	tween.tween_callback(stage._finish)
 	return tween
 
@@ -185,6 +199,7 @@ func _on_stage_visibility_changed() -> void:
 	if active and not _stage.is_visible_in_tree(): _stage.cancel()
 
 func stop() -> void:
+	if is_instance_valid(_party_fx): _party_fx.stop()
 	active = false
 	if is_instance_valid(_stage) and _stage.visibility_changed.is_connected(_on_stage_visibility_changed):
 		_stage.visibility_changed.disconnect(_on_stage_visibility_changed)
@@ -200,7 +215,7 @@ func stop() -> void:
 
 func _draw() -> void:
 	if not active: return
-	for i in range(1,_trail.size()):
+	for i in range(1,_trail.size() if not is_instance_valid(_party_fx) else 0):
 		var a: Dictionary = _trail[i-1]
 		var b: Dictionary = _trail[i]
 		if kind!="normal" and age-float(b.time)<0.028:continue
@@ -217,7 +232,7 @@ func _draw() -> void:
 		Flame.draw_blade(self,_sword_hand(),_sword_tip(),float(Time.get_ticks_msec())/1000.0,_buff_flame_strength())
 	if kind == "wrap":
 		_draw_wrap()
-	elif _hit:
+	elif _hit and not is_instance_valid(_party_fx):
 		_draw_impact()
 
 func _draw_ribbon(a: Dictionary,b: Dictionary,alpha: float) -> void:

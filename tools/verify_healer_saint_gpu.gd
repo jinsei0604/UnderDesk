@@ -41,7 +41,8 @@ func _run() -> void:
 			for key in initial.party:
 				if int(entry.visual_state.party[key].hp)-int(initial.party[key].hp)!=200: _fail(mode+": wrong heal delta")
 			if int(entry.visual_state.party[str(id)].sp)!=80: _fail(mode+": wrong SP")
-		if events!=1 or peak_ages.is_empty() or peak_ages[0]<3.05: _fail(mode+": recovery peak timing/count")
+		# 2026-12-02 聖女の祈りのエフェクト（party_fx_healer_saint.gd）: 回復の確定は 2.4（長さ 3.8）
+		if events!=1 or peak_ages.is_empty() or peak_ages[0]<2.4: _fail(mode+": recovery peak timing/count")
 		if stage.is_playing() or is_instance_valid(stage._skill_presentation): _fail(mode+": unfinished visuals")
 		if view.session.battle.snapshot()!=resolved: _fail(mode+": simulation mutated")
 		report.cases.append({"mode":mode,"heal_events":events,"peak_ages":peak_ages,"simulation_unchanged":view.session.battle.snapshot()==resolved})

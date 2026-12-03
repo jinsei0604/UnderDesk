@@ -1,7 +1,8 @@
 extends GutTest
 var held: Array=[]
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in preload("res://src/bossmaker/visuals/rbm_hero_burst.gd").warm_paths("hero",""): held.append(load(path))
+	for path in preload("res://src/bossmaker/visuals/rbm_hero_burst.gd").warm_paths("hero",""): held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 
 func _session() -> RBMCreatorTestSession:
 	var draft := RBMCreatorDraft.new()
@@ -41,7 +42,8 @@ func test_finish_blocks_next_entry_and_emits_each_impact_once() -> void:
 	var seen: Array = []
 	presenter.entry_impact.connect(func(entry): seen.append(entry))
 	presenter.play(log,session.battle,before)
-	stage._tween.custom_step(1.65)
+	# 2026-12-02 作り直し: 鳳炎爆の爆発（命中）は 2.05
+	stage._tween.custom_step(2.07)
 	assert_eq(seen.size(),1)
 	assert_eq(stage._motion_offset,Vector2.ZERO,"Hero fires from home")
 	assert_lt(stage._visuals["0"].position.distance_to(stage._homes["0"]),6.0,"Only the authored world shake at impact; hero stays at home")

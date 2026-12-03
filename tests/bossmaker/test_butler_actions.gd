@@ -4,9 +4,10 @@ const ACTIONS=["attack","butler_ice_bolt","butler_ice_storm","butler_sp_gift"]
 const Base=preload("res://src/bossmaker/visuals/rbm_butler_action.gd")
 var held: Array=[]
 
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in Base.warm_paths("butler",""): held.append(load(path))
-	for path in preload("res://src/bossmaker/visuals/rbm_hero_normal.gd").warm_paths("hero",""): held.append(load(path))
+	for path in Base.warm_paths("butler",""): held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
+	for path in preload("res://src/bossmaker/visuals/rbm_hero_normal.gd").warm_paths("hero",""): held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 
 func _fixture(target_sp: int=20) -> Dictionary:
 	var definition:=RBMDataLoader.load_dict("res://data_bossmaker/definitions/test_definition_a.json")
@@ -44,7 +45,12 @@ func test_all_four_resolved_actions_commit_once_at_hit_without_mutation() -> voi
 		var action: Node2D=f.stage._skill_presentation
 		f.stage._tween.custom_step(action.impact_time-0.02)
 		assert_eq(hits.size(),0)
-		assert_eq(presenter.display_state(),before)
+		if key=="butler_ice_storm":
+			# 2026-12-02 何回も当たる攻撃: 氷の槍が当たるたびに小さな数字と HP の減り。確定の値は最後の一撃まで待つ
+			assert_lt(int(presenter.display_state().boss.hp),int(before.boss.hp),"HP goes down spear by spear")
+			assert_gt(int(presenter.display_state().boss.hp),int(entries[0].visual_state.boss.hp),"The final blow still has damage left")
+		else:
+			assert_eq(presenter.display_state(),before)
 		f.stage._tween.custom_step(0.03)
 		assert_eq(hits.size(),1)
 		assert_eq(presenter.display_state(),entries[0].visual_state)

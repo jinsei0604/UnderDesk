@@ -1,4 +1,11 @@
 extends Node2D
+## 味方の大技のエフェクト（2026-12-02 採用。party_fx/party_fx.gd）: 技にエフェクトがあれば重ね、今の技の時刻 t で進める
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+var _party_fx: Node2D
+func _advance_fx(t: float) -> void:
+	_advance(t)
+	if is_instance_valid(_party_fx): _party_fx.advance(t)
+
 ## Reads resolved events only. Motion is an authored body sequence on one fixed pixel scale.
 const Body=preload("res://src/bossmaker/visuals/rbm_samurai_body.gd")
 const FX=preload("res://src/bossmaker/visuals/rbm_samurai_fx.gd")
@@ -32,6 +39,8 @@ static func warm_paths(_id: String,_kind: String) -> Array[String]:
 	for pose in [0,6,7,8,10]:paths.append(RBMVisualAssets.frame_path("samurai",pose))
 	for key in ["neutral_sword_swing","neutral_impact_light","wind_swing","wind_move","wind_impact_light","wind_impact_heavy","wind_cast","buff_atk","guard_set"]:
 		paths.append(str(preload("res://src/bossmaker/rbm_audio_catalog.gd").FILES[key]))
+	# 味方の大技のエフェクトのシェーダー（party_fx）
+	paths.append_array(PartyFx.SHADER_PATHS)
 	return paths
 
 func play(stage: Control) -> Tween:
@@ -51,9 +60,10 @@ func play(stage: Control) -> Tween:
 	stage._playing=true;stage._phase="skill_specific"
 	stage.visibility_changed.connect(_on_visibility_changed)
 	if is_instance_valid(stage._samurai_stance):stage._samurai_stance.refresh()
-	_advance(0.0)
+	_party_fx = PartyFx.attach_action(stage)
+	_advance_fx(0.0)
 	var tween:=create_tween()
-	tween.tween_method(_advance,0.0,duration,duration)
+	tween.tween_method(_advance_fx,0.0,duration,duration)
 	tween.tween_callback(stage._finish)
 	return tween
 
@@ -98,6 +108,7 @@ func _on_visibility_changed() -> void:
 	if active and not _stage.is_visible_in_tree():_stage.cancel()
 
 func stop() -> void:
+	if is_instance_valid(_party_fx): _party_fx.stop()
 	active=false;visible=false
 	if is_instance_valid(_stage):
 		if _stage.visibility_changed.is_connected(_on_visibility_changed):_stage.visibility_changed.disconnect(_on_visibility_changed)
@@ -111,10 +122,12 @@ func _draw() -> void:
 	var wind:=wind_strength()
 	Wind.mantle(self,_foot,hand,tip,_wind_clock+age,wind,true)
 	Body.draw_frame(self,_sheet,_frame,_foot)
-	if kind in ["normal","single","all"]:FX.stroke(self,age,release_time,impact_time,kind,hand,tip,_target)
+	if is_instance_valid(_party_fx): pass
+	elif kind in ["normal","single","all"]:FX.stroke(self,age,release_time,impact_time,kind,hand,tip,_target)
 	else:FX.stance(self,age,impact_time,kind,_foot,hand,tip)
 	Wind.mantle(self,_foot,hand,tip,_wind_clock+age,wind)
-	if _start_stance and kind in ["normal","single","all"]:
+	if is_instance_valid(_party_fx): pass
+	elif _start_stance and kind in ["normal","single","all"]:
 		Wind.attack(self,hand,tip,_target,age,release_time,impact_time,kind=="all")
 	elif wind>0:Wind.support(self,_foot,age,impact_time)
 

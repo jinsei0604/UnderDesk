@@ -1,4 +1,11 @@
 extends Node2D
+## 味方の大技のエフェクト（2026-12-02 採用。party_fx/party_fx.gd）: 技にエフェクトがあれば重ね、今の技の時刻 t で進める
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+var _party_fx: Node2D
+func _advance_fx(t: float) -> void:
+	_advance(t)
+	if is_instance_valid(_party_fx): _party_fx.advance(t)
+
 ## Girl-only animation; resolved entries are read-only. No battle, RNG or resource writes.
 const SHEET="res://assets_bossmaker/battle/healer/actions/healer_intermediates_v1.png"
 const FX=preload("res://src/bossmaker/visuals/rbm_healer_fx.gd")
@@ -38,6 +45,8 @@ static func warm_paths(_id: String,_kind: String) -> Array[String]:
 	var paths: Array[String]=[SHEET,RBMVisualAssets.frame_path("healer",0)]
 	for key in ["neutral_staff_tap","neutral_impact_light","heal_hp","heal_sp"]:
 		paths.append(str(preload("res://src/bossmaker/rbm_audio_catalog.gd").FILES[key]))
+	# 味方の大技のエフェクトのシェーダー（party_fx）
+	paths.append_array(PartyFx.SHADER_PATHS)
 	return paths
 
 func play(stage: Control) -> Tween:
@@ -65,9 +74,10 @@ func play(stage: Control) -> Tween:
 	stage._playing=true
 	stage._phase="skill_specific"
 	stage.visibility_changed.connect(_on_visibility_changed)
-	_advance(0.0)
+	_party_fx = PartyFx.attach_action(stage)
+	_advance_fx(0.0)
 	var tween:=create_tween()
-	tween.tween_method(_advance,0.0,duration,duration)
+	tween.tween_method(_advance_fx,0.0,duration,duration)
 	tween.tween_callback(stage._finish)
 	return tween
 
@@ -110,6 +120,7 @@ func _on_visibility_changed() -> void:
 	if active and not _stage.is_visible_in_tree():_stage.cancel()
 
 func stop() -> void:
+	if is_instance_valid(_party_fx): _party_fx.stop()
 	active=false
 	visible=false
 	if is_instance_valid(_stage):
@@ -123,7 +134,7 @@ func _draw() -> void:
 	if _frame>=0:
 		var cell: Rect2=CELLS[_frame]
 		draw_texture_rect_region(_sheet,Rect2((_foot+(cell.position-FEET[_frame])*_scale).round(),cell.size*_scale),cell)
-	_draw_effect()
+	if not is_instance_valid(_party_fx): _draw_effect()
 
 func _draw_effect() -> void:
 	pass

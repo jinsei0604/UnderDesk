@@ -393,12 +393,12 @@ func test_other_bosses_read_only_their_own_presentations_and_the_party_poses() -
 	for path in ["battle/hero/actions/hero_intermediates_v1.png", "battle/hero/actions/hero_retreat_v2.png",
 			"battle/hero/frames/00.png", "battle/hero/frames/01.png", "battle/hero/frames/03.png", "battle/hero/frames/06.png", "battle/hero/frames/07.png",
 			"audio/neutral_sword_swing.wav", "audio/neutral_impact_light.wav", "audio/fire_swing.wav", "audio/fire_cast.wav",
-			"audio/fire_impact_light.wav", "audio/fire_impact_heavy.wav", "audio/buff_atk.wav", "audio/fire_move.wav", "audio/fire_burst.wav"]:
+			"audio/fire_impact_light.wav", "audio/fire_impact_heavy.wav", "audio/buff_atk.wav", "audio/fire_move.wav", "audio/fire_burst.wav", "audio/fire_end.wav"]:
 		if not expected.has(ASSET_ROOT + path): expected.append(ASSET_ROOT + path)
 	# Approved butler actions add their own body poses, clock and ice/SP cues.
 	for path in ["battle/butler/actions/butler_intermediates_v2.png", "battle/butler/frames/00.png", "battle/butler/frames/06.png",
 			"audio/neutral_staff_tap.wav", "audio/neutral_impact_light.wav", "audio/ice_cast.wav", "audio/ice_move.wav",
-			"audio/ice_impact_light.wav", "audio/ice_impact_heavy.wav", "audio/heal_sp.wav"]:
+			"audio/ice_impact_light.wav", "audio/ice_impact_heavy.wav", "audio/heal_sp.wav", "audio/ice_end.wav"]:
 		if not expected.has(ASSET_ROOT + path): expected.append(ASSET_ROOT + path)
 	# Approved girl gestures and HP/SP cues are held with this party.
 	for path in ["battle/healer/actions/healer_intermediates_v1.png", "battle/healer/frames/00.png",
@@ -414,6 +414,9 @@ func test_other_bosses_read_only_their_own_presentations_and_the_party_poses() -
 			"audio/neutral_sword_swing.wav", "audio/neutral_impact_light.wav", "audio/wind_swing.wav", "audio/wind_move.wav",
 			"audio/wind_impact_light.wav", "audio/wind_impact_heavy.wav", "audio/wind_cast.wav", "audio/buff_atk.wav", "audio/guard_set.wav"]:
 		if not expected.has(ASSET_ROOT + path): expected.append(ASSET_ROOT + path)
+	# 味方の大技のエフェクト（2026-12-02）が使うシェーダー（味方の技が宣言する）
+	for path in preload("res://src/bossmaker/visuals/party_fx/party_fx.gd").SHADER_PATHS:
+		if not expected.has(path): expected.append(path)
 	assert_eq(held, _sorted(expected), "only the party's reaction poses and declared ally presentations")
 
 func test_first_plays_read_nothing_that_was_not_read_ahead() -> void:

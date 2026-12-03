@@ -41,14 +41,15 @@ func test_real_heal_peak_and_cleanup_without_simulation_changes() -> void:
 	stage.finished.connect(func(): done.append(true))
 	stage.play_entry(f.logs[0])
 	assert_not_null(stage._skill_presentation)
-	stage._tween.custom_step(3.0)
+	# 2026-12-02 エフェクト（party_fx_healer_saint.gd）に合わせて 6.1 → 3.8 秒、回復の確定は 2.4
+	stage._tween.custom_step(2.35)
 	assert_eq(seen.size(),0,"HP must remain unchanged before prayer peak")
 	stage._tween.custom_step(.1)
 	assert_eq(seen.size(),1)
 	for id in f.before.party:
 		assert_eq(int(seen[0].visual_state.party[id].hp)-int(f.before.party[id].hp),200)
 	assert_eq(int(seen[0].visual_state.party["2"].sp),80)
-	stage._tween.custom_step(3.1)
+	stage._tween.custom_step(1.5)
 	assert_eq(seen.size(),1,"One recovery peak")
 	assert_eq(done.size(),1)
 	assert_null(stage._skill_presentation)

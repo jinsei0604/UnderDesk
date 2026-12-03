@@ -4,8 +4,9 @@ const Base=preload("res://src/bossmaker/visuals/rbm_tank_action.gd")
 const Review=preload("res://tools/verify_tank_actions_gpu.gd")
 const ACTIONS=["attack","tank_smash","tank_guard_swap","tank_guard_boost","tank_iron_wall"]
 var held: Array=[]
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in Base.warm_paths("tank",""):held.append(load(path))
+	for path in Base.warm_paths("tank",""):held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 	held.append_array(preload("res://tests/bossmaker/presentation_assets_ready.gd").hold([]))
 func after_each() -> void:await get_tree().process_frame
 func _fixture() -> Dictionary:

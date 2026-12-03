@@ -5,10 +5,19 @@ const DURATION := 6.1
 var active := false
 var _stage: Control
 var _emitted := false
+## 味方の大技のエフェクト（2026-12-02 採用。party_fx/party_fx_healer_saint.gd）: 聖女の重ね方と長さをエフェクトに替える
+## （ユーザー承認の試作で 6.1 → 3.8 秒。回復の確定の時刻もエフェクトに合わせる）
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+var _party_fx: Node2D
+var _dur := DURATION
+var _imp := IMPACT_TIME
 
 ## Read in the background once the party is known (rbm_presentation_warmup.gd): the healer's two cast poses.
 static func warm_paths(asset_id: String, _kind: String) -> Array[String]:
-	return [RBMVisualAssets.frame_path(asset_id, 4), RBMVisualAssets.frame_path(asset_id, 5)]
+	var paths: Array[String] = [RBMVisualAssets.frame_path(asset_id, 4), RBMVisualAssets.frame_path(asset_id, 5)]
+	# 味方の大技のエフェクトのシェーダー（party_fx）
+	paths.append_array(PartyFx.SHADER_PATHS)
+	return paths
 
 func play(stage: Control) -> Tween:
 	_stage = stage
@@ -22,22 +31,28 @@ func play(stage: Control) -> Tween:
 	stage._playing = true
 	stage._phase = "skill_specific"
 	stage._pose(stage._actor,4)
+	_party_fx = PartyFx.attach_action(stage)
+	if is_instance_valid(_party_fx):
+		_dur = _party_fx.duration()
+		_imp = _party_fx._fx.impact()
 	update_time(0.0)
 	var tween := create_tween()
-	tween.tween_method(_advance,0.0,DURATION,DURATION)
+	tween.tween_method(_advance,0.0,_dur,_dur)
 	tween.tween_callback(stage._finish)
 	return tween
 
 func _advance(t: float) -> void:
 	if not active: return
 	update_time(t)
+	if is_instance_valid(_party_fx): _party_fx.advance(t)
 	if t >= 22.0/60.0: _stage._pose(_stage._actor,5)
-	if t >= IMPACT_TIME and not _emitted:
+	if t >= _imp and not _emitted:
 		_emitted = true
 		_stage._sound.play_sound("heal_hp",-4.0)
 		_stage.impact.emit(_stage._entry.duplicate(true))
 
 func stop() -> void:
+	if is_instance_valid(_party_fx): _party_fx.stop()
 	active = false
 	visible = false
 	_stage = null
@@ -66,10 +81,11 @@ func update_time(t: float) -> void:
 	age = t
 	var appear := smoothstep(0.5,1.65,t)
 	var vanish := smoothstep(4.4,5.8,t)
-	mat.set_shader_parameter("opacity",0.38*appear*(1.0-vanish))
+	mat.set_shader_parameter("opacity",0.0 if is_instance_valid(_party_fx) else 0.38*appear*(1.0-vanish))
 	mat.set_shader_parameter("dissolve",smoothstep(4.1,5.9,t))
 	queue_redraw()
 func _draw() -> void:
+	if is_instance_valid(_party_fx): return
 	var gather := smoothstep(0.0,0.6,age)*(1.0-smoothstep(1.4,2.2,age))
 	var spread := smoothstep(1.9,2.8,age)*(1.0-smoothstep(3.4,5.3,age))
 	var peak := maxf(0.0,1.0-absf(age-3.05)/0.4)

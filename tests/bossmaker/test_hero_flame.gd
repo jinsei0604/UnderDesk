@@ -3,8 +3,9 @@ const Flame=preload("res://src/bossmaker/visuals/rbm_hero_flame.gd")
 const Aura=preload("res://src/bossmaker/visuals/rbm_hero_sword_aura.gd")
 var held: Array=[]
 
+## 素材は事前読み込みと同じく、シェーダーの中身の準備まで済ませる（味方の大技のエフェクト party_fx のシェーダーも宣言されるため。2026-12-02）
 func before_all() -> void:
-	for path in preload("res://src/bossmaker/visuals/rbm_hero_burst.gd").warm_paths("hero",""): held.append(load(path))
+	for path in preload("res://src/bossmaker/visuals/rbm_hero_burst.gd").warm_paths("hero",""): held.append(load(path));preload("res://src/bossmaker/visuals/rbm_presentation_warmup.gd").prepare_shader(held.back())
 
 func _fixture() -> Dictionary:
 	var draft:=RBMCreatorDraft.new()

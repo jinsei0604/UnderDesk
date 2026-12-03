@@ -26,7 +26,8 @@ func _run() -> void:
 				view._present_batch(entries,initial)
 			var action = stage._skill_presentation
 			if is_instance_valid(action) and action.get_script()==preload("res://src/bossmaker/visuals/rbm_hero_burst.gd"):
-				if action._foot.distance_to(action._home)>9.0:_fail(mode+": hero moved beyond authored step")
+				# 2026-12-02 作り直しの鳳炎爆: 消えて斬撃だけが出る間は元の位置、最後の一閃で元の位置へ戻って現れる時に 16 ドット滑る
+				if action._foot.distance_to(action._home)>17.0:_fail(mode+": hero moved beyond authored step")
 				ages.append(action.age)
 			await process_frame
 			await RenderingServer.frame_post_draw

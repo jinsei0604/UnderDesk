@@ -101,6 +101,25 @@ const SKILL_PRESENTATIONS = {
 	"healer_heal_all": {"actor": "healer", "kind": "heal_all", "script": preload("res://src/bossmaker/visuals/rbm_healer_saint_finish.gd")},
 }
 var _skill_presentation: Node2D
+## 味方の決め技のエフェクト（2026-12-02 採用。party_fx/party_fx.gd）: 老執事・少女・侍の決め技に重ね、決め技の経過時間で進める。
+## 古い決め技の層は隠す（ハンマー使いの大地割り・勇者は決め技の層を使わない）。表示専用。
+const PartyFx = preload("res://src/bossmaker/visuals/party_fx/party_fx.gd")
+const ButlerGrandFx = preload("res://src/bossmaker/visuals/party_fx/party_fx_butler_grand.gd")
+var _party_fin: Node2D
+func _party_finish_step(which: String, elapsed: float, old_node: CanvasItem) -> void:
+	if not is_instance_valid(_party_fin):
+		_party_fin = PartyFx.attach_finish(self, which)
+		if is_instance_valid(_party_fin) and which == "samurai" and not _counters.is_empty():
+			var key := str(_counters[0])
+			_party_fin._fx.actor_key = key
+			_party_fin._fx.actor_home = _foot(key) * 0.5
+			_party_fin._fx.home = _party_fin._fx.actor_home
+	if is_instance_valid(_party_fin):
+		if is_instance_valid(old_node): old_node.visible = false
+		_party_fin.advance(elapsed)
+func _party_finish_clear() -> void:
+	if is_instance_valid(_party_fin): _party_fin.stop()
+	_party_fin = null
 const BOSS_SINGLE_PRESENTATIONS={"clock": preload("res://src/bossmaker/visuals/clock/rbm_clock_single.gd"), "clock_awakened": preload("res://src/bossmaker/visuals/clock/rbm_clock_single.gd"), "lion": preload("res://src/bossmaker/visuals/lion/rbm_lion_single.gd"), "lion_awakened": preload("res://src/bossmaker/visuals/lion/rbm_lion_single.gd"), "flower": preload("res://src/bossmaker/visuals/flower/rbm_flower_single.gd"), "flower_awakened": preload("res://src/bossmaker/visuals/flower/rbm_flower_single.gd"), "lava": preload("res://src/bossmaker/visuals/lava/rbm_lava_single.gd"), "lava_awakened": preload("res://src/bossmaker/visuals/lava/rbm_lava_single.gd"), "hero_boss": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_single.gd"), "hero_boss_awakened": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_single.gd"), "plush": preload("res://src/bossmaker/visuals/plush/rbm_plush_single.gd"), "plush_awakened": preload("res://src/bossmaker/visuals/plush/rbm_plush_single.gd"), "gentleman":preload("res://src/bossmaker/visuals/rbm_gentleman_single.gd"),"gentleman_awakened":preload("res://src/bossmaker/visuals/rbm_gentleman_single.gd"),"astronaut":preload("res://src/bossmaker/visuals/rbm_astronaut_single.gd"),"astronaut_awakened":preload("res://src/bossmaker/visuals/rbm_astronaut_single.gd"),"golem":preload("res://src/bossmaker/visuals/rbm_golem_single_punch.gd"),"wolf":preload("res://src/bossmaker/visuals/rbm_wolf_single_bite.gd"),"knight":preload("res://src/bossmaker/visuals/rbm_knight_single_slash.gd"),"slime":preload("res://src/bossmaker/visuals/rbm_slime_single_punch.gd"),"dragon":preload("res://src/bossmaker/visuals/rbm_dragon_single.gd"),"dragon_awakened":preload("res://src/bossmaker/visuals/rbm_dragon_awakened_single.gd"),"ghost":preload("res://src/bossmaker/visuals/rbm_ghost_single.gd"),"musha":preload("res://src/bossmaker/visuals/rbm_musha_single.gd"),"musha_awakened":preload("res://src/bossmaker/visuals/rbm_musha_awakened_single.gd")}
 const BOSS_ALL_PRESENTATIONS={"clock": preload("res://src/bossmaker/visuals/clock/rbm_clock_all.gd"), "clock_awakened": preload("res://src/bossmaker/visuals/clock/rbm_clock_all.gd"), "lion": preload("res://src/bossmaker/visuals/lion/rbm_lion_all.gd"), "lion_awakened": preload("res://src/bossmaker/visuals/lion/rbm_lion_all.gd"), "flower": preload("res://src/bossmaker/visuals/flower/rbm_flower_all.gd"), "flower_awakened": preload("res://src/bossmaker/visuals/flower/rbm_flower_all.gd"), "lava": preload("res://src/bossmaker/visuals/lava/rbm_lava_all.gd"), "lava_awakened": preload("res://src/bossmaker/visuals/lava/rbm_lava_all.gd"), "hero_boss": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_all.gd"), "hero_boss_awakened": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_all.gd"), "plush": preload("res://src/bossmaker/visuals/plush/rbm_plush_all.gd"), "plush_awakened": preload("res://src/bossmaker/visuals/plush/rbm_plush_all.gd"), "gentleman":preload("res://src/bossmaker/visuals/rbm_gentleman_all.gd"),"gentleman_awakened":preload("res://src/bossmaker/visuals/rbm_gentleman_all.gd"),"astronaut":preload("res://src/bossmaker/visuals/rbm_astronaut_all.gd"),"astronaut_awakened":preload("res://src/bossmaker/visuals/rbm_astronaut_all.gd"),"golem":preload("res://src/bossmaker/visuals/rbm_golem_ground_slam.gd"),"wolf":preload("res://src/bossmaker/visuals/rbm_wolf_pack_rush.gd"),"knight":preload("res://src/bossmaker/visuals/rbm_knight_wide_slash.gd"),"slime":preload("res://src/bossmaker/visuals/rbm_slime_splash.gd"),"dragon":preload("res://src/bossmaker/visuals/rbm_dragon_all.gd"),"dragon_awakened":preload("res://src/bossmaker/visuals/rbm_dragon_all.gd"),"ghost":preload("res://src/bossmaker/visuals/rbm_ghost_all.gd"),"musha":preload("res://src/bossmaker/visuals/rbm_musha_all.gd"),"musha_awakened":preload("res://src/bossmaker/visuals/rbm_musha_awakened_all.gd")}
 const BOSS_SUPPORT_PRESENTATIONS={"hero_boss": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_support.gd"), "hero_boss_awakened": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_support.gd"), "clock": preload("res://src/bossmaker/visuals/clock/rbm_clock_support.gd"), "clock_awakened": preload("res://src/bossmaker/visuals/clock/rbm_clock_support.gd"), "lion": preload("res://src/bossmaker/visuals/lion/rbm_lion_support.gd"), "lion_awakened": preload("res://src/bossmaker/visuals/lion/rbm_lion_support.gd"), "flower": preload("res://src/bossmaker/visuals/flower/rbm_flower_support.gd"), "flower_awakened": preload("res://src/bossmaker/visuals/flower/rbm_flower_support.gd"), "lava": preload("res://src/bossmaker/visuals/lava/rbm_lava_support.gd"), "lava_awakened": preload("res://src/bossmaker/visuals/lava/rbm_lava_support.gd"), "plush": preload("res://src/bossmaker/visuals/plush/rbm_plush_support.gd"), "plush_awakened": preload("res://src/bossmaker/visuals/plush/rbm_plush_support.gd"), "gentleman":preload("res://src/bossmaker/visuals/rbm_gentleman_support.gd"),"gentleman_awakened":preload("res://src/bossmaker/visuals/rbm_gentleman_support.gd"),"astronaut":preload("res://src/bossmaker/visuals/rbm_astronaut_support.gd"),"astronaut_awakened":preload("res://src/bossmaker/visuals/rbm_astronaut_support.gd"),"golem":preload("res://src/bossmaker/visuals/rbm_golem_support.gd"),"wolf":preload("res://src/bossmaker/visuals/rbm_wolf_support.gd"),"knight":preload("res://src/bossmaker/visuals/rbm_knight_support.gd"),"slime":preload("res://src/bossmaker/visuals/rbm_slime_support.gd"),"dragon":preload("res://src/bossmaker/visuals/rbm_dragon_support.gd"),"dragon_awakened":preload("res://src/bossmaker/visuals/rbm_dragon_support.gd"),"ghost":preload("res://src/bossmaker/visuals/rbm_ghost_support.gd"),"musha":preload("res://src/bossmaker/visuals/rbm_musha_support.gd"),"musha_awakened":preload("res://src/bossmaker/visuals/rbm_musha_support.gd")}
@@ -538,15 +557,17 @@ func play_entry(entry: Dictionary, skill: Dictionary = {}) -> void:
 	_tween.tween_method(_windup_progress, 0.0, 1.0, float(_profile["windup"]))
 	_tween.tween_callback(_release)
 	_tween.tween_method(_travel_progress, 0.0, 1.0, float(_profile["travel"]))
+	if _butler_finish:
+		# 何回も当たる攻撃（2026-12-02）: 着弾の音だけをここで鳴らし、命中（合計の数字）は氷が砕ける時（_butler_finish_progress）。
+		# 閉じ込める・ひびの小さな数字はエフェクト（party_fx_butler_grand.gd の hits()）が出す
+		_tween.tween_callback(_play_se.bind("impact"))
+		_tween.tween_method(_butler_finish_progress, 0.0, 2.4, 2.4)
+		_tween.tween_callback(_finish)
+		return
 	_tween.tween_callback(_strike)
 	if _hero_finish:
 		# Keep the presenter on this entry until every finish layer has ended.
 		_tween.tween_method(_hero_finish_progress, 0.0, 2.1, 2.1)
-		_tween.tween_callback(_finish)
-		return
-	if _butler_finish:
-		# Keep the presenter on this entry until every finish layer has ended.
-		_tween.tween_method(_butler_finish_progress, 0.0, 2.4, 2.4)
 		_tween.tween_callback(_finish)
 		return
 	if _healer_finish:
@@ -860,7 +881,8 @@ func _butler_finish_progress(elapsed: float) -> void:
 	elif elapsed >= 0.35:
 		_pose(_actor, Motions.Pose.IDLE)
 	_phase = "butler_finish"
-	if elapsed < 1.6 or bool(_unit_state("boss").get("is_downed", false)):
+	if _butler_elapsed < ButlerGrandFx.SHATTER and elapsed >= ButlerGrandFx.SHATTER: _finish_strike()
+	if elapsed < ButlerGrandFx.SHATTER + 0.25 or bool(_unit_state("boss").get("is_downed", false)):
 		_pose("boss", Motions.Pose.HIT)
 	else:
 		_pose("boss", Motions.Pose.IDLE)
@@ -872,6 +894,19 @@ func _butler_finish_progress(elapsed: float) -> void:
 		for visual in _visuals.values(): visual.position += _butler_shake
 		_butler_ice.position = _butler_shake
 	_butler_ice.queue_redraw()
+	_party_finish_step("butler", elapsed, _butler_ice)
+
+## 決め技の途中で出す命中（_strike() と同じ。音は決め技が自分の時刻で鳴らすので、ここでは鳴らさない）
+func _finish_strike() -> void:
+	_phase = "impact"
+	_progress = 0.0
+	var supportive := _is_supportive()
+	for key in _targets:
+		if not supportive and str(_profile["kind"]) != "failed":
+			_pose(key, Motions.Pose.HIT)
+			_flash(key)
+	impact.emit(_entry)
+	_queue_visual_redraw()
 
 func _clear_butler_shake() -> void:
 	if _butler_shake != Vector2.ZERO:
@@ -881,6 +916,7 @@ func _clear_butler_shake() -> void:
 	if is_instance_valid(_butler_ice): _butler_ice.position = Vector2.ZERO
 
 func _clear_butler_finish() -> void:
+	_party_finish_clear()
 	_clear_butler_shake()
 	_butler_finish = false
 	_butler_elapsed = -1.0
@@ -911,6 +947,7 @@ func _healer_finish_progress(elapsed: float) -> void:
 		for visual in _visuals.values(): visual.position += _healer_shake
 		_healer_lightning.position = _healer_shake
 	_healer_lightning.queue_redraw()
+	_party_finish_step("healer", elapsed, _healer_lightning)
 
 func _clear_healer_shake() -> void:
 	if _healer_shake != Vector2.ZERO:
@@ -920,6 +957,7 @@ func _clear_healer_shake() -> void:
 	if is_instance_valid(_healer_lightning): _healer_lightning.position = Vector2.ZERO
 
 func _clear_healer_finish() -> void:
+	_party_finish_clear()
 	_clear_healer_shake()
 	_healer_finish = false
 	_healer_elapsed = -1.0
@@ -994,9 +1032,109 @@ func _samurai_finish_progress(elapsed: float) -> void:
 			for visual in _visuals.values(): visual.position += _samurai_shake
 			_samurai_wind.position = _samurai_shake
 		_samurai_wind.queue_redraw()
+		_samurai_dash_motion(counter_key, wind_age)
 	elif is_instance_valid(_sound) and _samurai_elapsed < 0.0 and elapsed >= 0.0:
 		_sound.play_sound("wind_impact_light", 0)
 	_samurai_elapsed = elapsed
+	_party_finish_step("samurai", elapsed, _samurai_wind)
+	# 受け止めの古い風は、エフェクトの「当たった攻撃を風で吸収する」演出に置き換える
+	if is_instance_valid(_party_fin) and is_instance_valid(_samurai_wind_block): _samurai_wind_block.visible = false
+
+## 侍のカウンターの動き（2026-12-02 採用。ユーザー「霹靂一閃のように一直線に通り抜けて」）。位置と姿勢だけを変える（戦闘の状態には触れない）。
+## 居合の構えで溜める → 一瞬で出発点からボスの足元を通る直線の先へ通り抜け、背を向けて止まる → 納刀 → 跳んで戻る
+var _sam_dash_key := ""
+var _sam_home_pos := Vector2.ZERO
+var _sam_home_foot := Vector2.ZERO
+var _sam_ghosts: Array = []
+var _sam_hist: Array = []
+
+func _samurai_dash_motion(key: String, w: float) -> void:
+	if key == "" or not _visuals.has(key):
+		return
+	var v: Control = _visuals[key]
+	if _sam_dash_key != key:
+		_sam_dash_key = key
+		_sam_home_pos = Vector2(_homes[key])
+		v.position = _sam_home_pos
+		_sam_home_foot = _foot(key)
+		# 残像: 絵の部品を複製すると落ちるので、同じ姿勢の画像を普通の画像表示に入れる
+		for i in range(3):
+			var g := TextureRect.new()
+			g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			g.stretch_mode = TextureRect.STRETCH_SCALE
+			g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			g.size = v.size
+			g.z_index = 3
+			g.visible = false
+			add_child(g)
+			_sam_ghosts.append(g)
+	v.z_index = 4
+	var boss_foot := _foot("boss") - _samurai_shake
+	# 一直線に通り抜けた先（出発点からボスの足元を通る線を、ボスの向こうへ伸ばした所）
+	var far := boss_foot + (boss_foot - _sam_home_foot).normalized() * 104.0
+	var foot := _sam_home_foot
+	var pose := Motions.Pose.IDLE
+	if w < 0.25:
+		# 居合の構え（攻撃を吸収して力を溜める）
+		pose = Motions.Pose.SUPPORT
+	elif w < 0.29:
+		# 一瞬で一直線に通り抜ける
+		var u := (w - 0.25) / 0.04
+		foot = _sam_home_foot.lerp(far, u)
+		pose = Motions.Pose.ULTIMATE_RELEASE
+	elif w < 0.38:
+		# 勢いで少し滑って止まる（刀は振り抜いたまま）
+		foot = far + (far - _sam_home_foot).normalized() * 12.0 * smoothstep(0.29, 0.38, w)
+		pose = Motions.Pose.ULTIMATE_RELEASE
+	elif w < 0.86:
+		foot = far + (far - _sam_home_foot).normalized() * 12.0
+		pose = Motions.Pose.ULTIMATE_RELEASE
+	elif w < 1.45:
+		# 背を向けたまま納刀（納めた瞬間、背後で解き放たれる）
+		foot = far + (far - _sam_home_foot).normalized() * 12.0
+		pose = Motions.Pose.FOCUS
+	elif w < 1.7:
+		var u := (w - 1.45) / 0.25
+		var stop := far + (far - _sam_home_foot).normalized() * 12.0
+		foot = stop.lerp(_sam_home_foot, smoothstep(0.0, 1.0, u))
+		foot.y -= sin(u * PI) * 30.0
+		pose = Motions.Pose.FOCUS
+	else:
+		foot = _sam_home_foot
+		pose = Motions.Pose.IDLE
+	_pose(key, pose)
+	v.position = (_sam_home_pos + (foot - _sam_home_foot)).round() + _samurai_shake
+	if is_instance_valid(_party_fin):
+		_party_fin._fx.set("hero", foot * 0.5)
+	# 残像（駆け抜ける間と戻る間）
+	var fast := (w >= 0.25 and w < 0.33) or (w >= 1.45 and w < 1.72)
+	if fast:
+		_sam_hist.append([v.position, pose, w])
+	while not _sam_hist.is_empty() and w - float(_sam_hist[0][2]) > 0.12:
+		_sam_hist.pop_front()
+	for i in range(_sam_ghosts.size()):
+		var g: TextureRect = _sam_ghosts[i]
+		var idx := _sam_hist.size() - 1 - (i + 1) * 2
+		if idx < 0 or not fast:
+			g.visible = false
+			continue
+		var h: Array = _sam_hist[idx]
+		g.visible = true
+		g.position = Vector2(h[0])
+		g.texture = Assets.texture(str(v.get("asset_id")), int(h[1]))
+		g.modulate = Color(0.55, 1.0, 0.85, 0.45 - 0.12 * float(i))
+
+func _samurai_dash_clear() -> void:
+	for g in _sam_ghosts:
+		if is_instance_valid(g):
+			g.queue_free()
+	_sam_ghosts.clear()
+	_sam_hist.clear()
+	if _sam_dash_key != "" and _visuals.has(_sam_dash_key):
+		_visuals[_sam_dash_key].position = _sam_home_pos
+		_visuals[_sam_dash_key].z_index = 2
+	_sam_dash_key = ""
 
 func _clear_samurai_shake() -> void:
 	if _samurai_shake != Vector2.ZERO:
@@ -1006,6 +1144,8 @@ func _clear_samurai_shake() -> void:
 	if is_instance_valid(_samurai_wind): _samurai_wind.position = Vector2.ZERO
 
 func _clear_samurai_finish() -> void:
+	_samurai_dash_clear()
+	_party_finish_clear()
 	_clear_samurai_shake()
 	_samurai_finish = false
 	_samurai_elapsed = -1.0
