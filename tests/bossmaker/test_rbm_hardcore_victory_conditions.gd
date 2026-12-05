@@ -292,13 +292,23 @@ func test_a_survival_win_ends_with_a_survived_entry_and_a_normal_win_does_not() 
 	var normal := RBMBattle.new(_party_defs(), _boss_def(1, 1, [_fixed("boss_hit")]), 1)
 	assert_eq(_actions(_round(normal)).count("survived"), 0)
 
+## 2026-12-04: 覚醒前の15体はボスごとの退場（survival/rbm_survival_<id>.gd）を採用。
+## 2026-12-05: 覚醒後の10体も「力尽きる」（survival/rbm_survival_<id>_awakened.gd）を採用。登録の無い素材 ID だけ共通の演出。
 func test_survival_presentations_can_be_swapped_per_boss_and_fall_back_to_the_common_one() -> void:
 	assert_true(VictoryPlayer.SURVIVAL is Dictionary, "per-boss survival motions are registered here")
+	for boss in ["slime", "dragon", "musha", "plush", "hero_boss", "lion", "flower", "lava", "clock"]:
+		assert_eq(VictoryPlayer.survival_script(boss).resource_path, "res://src/bossmaker/visuals/encounter/survival/rbm_survival_%s.gd" % boss, "%s plays its own exit" % boss)
+	for boss in ["dragon", "gentleman", "hero_boss", "lion", "flower", "lava", "clock"]:
+		assert_eq(VictoryPlayer.survival_script(boss + "_awakened").resource_path, "res://src/bossmaker/visuals/encounter/survival/rbm_survival_%s_awakened.gd" % boss, "%s awakened plays its own exit" % boss)
+	assert_eq(VictoryPlayer.survival_script(""), VictoryPlayer.SURVIVAL_GENERIC, "an unknown boss uses the common survival presentation")
 	for boss in ["slime", "dragon", "dragon_awakened", "musha", "gentleman_awakened", "plush", "hero_boss", "hero_boss_awakened", "lion", "lion_awakened", "flower", "flower_awakened", "lava", "lava_awakened", "clock", "clock_awakened", ""]:
-		assert_eq(VictoryPlayer.survival_script(boss), VictoryPlayer.SURVIVAL_GENERIC, "%s uses the common survival presentation for now" % boss)
 		assert_ne(VictoryPlayer.survival_script(boss), VictoryPlayer.defeat_script(boss), "%s never uses its defeat presentation for a survival win" % boss)
-	assert_eq(VictoryPlayer.victory_keys("dragon_awakened", true), VictoryPlayer.COMMON_SOUNDS, "no defeat-only sound (e.g. the detonation) is played")
+	assert_false(VictoryPlayer.victory_keys("dragon_awakened", true).has("enc:dragon_detonation"), "no defeat-only sound (e.g. the detonation) is played")
 	assert_true(VictoryPlayer.victory_keys("dragon_awakened").has("enc:dragon_detonation"), "the normal victory keeps its own sounds")
+	for boss in ["dragon", "dragon_awakened"]:
+		var exit: Script = VictoryPlayer.survival_script(boss)
+		var own: Array = VictoryPlayer.COMMON_SOUNDS + Array(exit.get_script_constant_map().get("SOUNDS", []))
+		assert_eq(VictoryPlayer.victory_keys(boss, true), own, "the %s exit plays only the common sounds and its own declared sounds" % boss)
 
 func _survival_definition(turns: int) -> Dictionary:
 	var draft := RBMCreatorDraft.new()
@@ -315,7 +325,8 @@ func _survival_definition(turns: int) -> Dictionary:
 	draft.set_victory_survive_turns(turns)
 	return draft.to_definition()
 
-func test_the_survival_win_shows_the_common_presentation_and_the_boss_does_not_fall() -> void:
+## 防御だけで「2ターン生き残る」に勝った挑戦の画面（演出はテストが自分で進める）。
+func _won_survival_view() -> RBMChallengeBattleView:
 	var view := RBMChallengeBattleView.new()
 	add_child_autofree(view)
 	view.presentation_enabled = false
@@ -329,6 +340,11 @@ func test_the_survival_win_shows_the_common_presentation_and_the_boss_does_not_f
 	assert_true(view.session.battle.battle_over)
 	assert_eq(view.session.battle.winner, "ally")
 	assert_eq(wins[0], 1, "a survival win is recorded as a normal clear, once")
+	return view
+
+## 2026-12-04 採用: 覚醒前の竜は自分の退場（咆哮して空へ）。とどめは無い（スロー・被弾の姿勢なし）、退場の絵が立ち姿のボスを描く。
+func test_the_survival_win_shows_the_bosss_own_exit_and_the_boss_does_not_fall() -> void:
+	var view := _won_survival_view()
 	var director: RBMEncounterDirector = view._encounter
 	var stage: Control = view._battlefield_ally_row.get_meta("visual_stage")
 	var boss_visual: Control = stage._visuals["boss"]
@@ -336,6 +352,61 @@ func test_the_survival_win_shows_the_common_presentation_and_the_boss_does_not_f
 	director.on_impact({"action": "survived", "visual_state": view.session.battle.presentation_state()})
 	assert_true(director.holds_outcome(), "the result waits for the survival presentation")
 	assert_true(director._victory.survival)
+	assert_eq(director._victory.defeat.get_script(), VictoryPlayer.SURVIVAL["dragon"], "the dragon's own exit")
+	assert_ne(director._victory.defeat.get_script(), VictoryPlayer.defeat_script("dragon"), "never the defeat")
+	assert_eq(int(director._victory.defeat.bs.get("pose", -1)), 0, "no final blow: the exit draws the boss standing")
+	assert_eq(director._victory.motion_speed, 1.0, "no final-blow slow motion")
+	assert_true(director.on_presentation_finished())
+	for i in 5:
+		await get_tree().process_frame
+	assert_ne(int(director._victory.defeat.bs.get("pose", -1)), 11, "the boss never takes the hit pose")
+	assert_eq(Engine.time_scale, 1.0)
+	director.cancel()
+	await get_tree().process_frame
+	assert_true(boss_visual.visible, "the boss is back when the exit is cancelled")
+	view.refresh()
+	assert_true(view._outcome_area.visible)
+
+## 2026-12-05 採用: 覚醒後の竜は自分の退場（力尽きる）。覚醒前と同じく、とどめは無い（スロー・被弾の姿勢なし）、退場の絵がボスを描く。
+func test_the_awakened_survival_win_shows_its_own_exit_and_the_boss_takes_no_final_blow() -> void:
+	var view := _won_survival_view()
+	var director: RBMEncounterDirector = view._encounter
+	var stage: Control = view._battlefield_ally_row.get_meta("visual_stage")
+	var boss_visual: Control = stage._visuals["boss"]
+	# 覚醒して姿が変わった時と同じ（ステージ自身の切り替え）
+	stage._set_boss_appearance("dragon_awakened")
+	assert_eq(director.boss_asset(), "dragon_awakened")
+	director.begin_battle({"boss_name": "竜王", "author": "qa"})
+	director.on_impact({"action": "survived", "visual_state": view.session.battle.presentation_state()})
+	assert_true(director.holds_outcome(), "the result waits for the survival presentation")
+	assert_true(director._victory.survival)
+	assert_eq(director._victory.defeat.get_script(), VictoryPlayer.SURVIVAL["dragon_awakened"], "the awakened dragon's own exit")
+	assert_ne(director._victory.defeat.get_script(), VictoryPlayer.SURVIVAL["dragon"], "not the pre-awakening exit")
+	assert_ne(director._victory.defeat.get_script(), VictoryPlayer.defeat_script("dragon_awakened"), "never the defeat")
+	assert_eq(int(director._victory.defeat.bs.get("pose", -1)), 0, "no final blow: the exit draws the boss standing")
+	assert_eq(director._victory.motion_speed, 1.0, "no final-blow slow motion")
+	assert_true(director.on_presentation_finished())
+	for i in 5:
+		await get_tree().process_frame
+	assert_ne(int(director._victory.defeat.bs.get("pose", -1)), 11, "the boss never takes the hit pose")
+	assert_eq(Engine.time_scale, 1.0)
+	director.cancel()
+	await get_tree().process_frame
+	assert_true(boss_visual.visible, "the boss is back when the exit is cancelled")
+	view.refresh()
+	assert_true(view._outcome_area.visible)
+
+## 専用の退場が登録されていない素材 ID（新しいボスを足した直後など）は共通の演出で、ボスは倒れず本物の絵のまま立っている。
+func test_a_boss_without_its_own_exit_shows_the_common_presentation_and_keeps_standing() -> void:
+	var view := _won_survival_view()
+	var director: RBMEncounterDirector = view._encounter
+	var stage: Control = view._battlefield_ally_row.get_meta("visual_stage")
+	var boss_visual: Control = stage._visuals["boss"]
+	(stage.get("_asset_ids") as Dictionary)["boss"] = "qa_unregistered_boss"
+	assert_eq(VictoryPlayer.survival_script(director.boss_asset()), VictoryPlayer.SURVIVAL_GENERIC)
+	director.begin_battle({"boss_name": "竜王", "author": "qa"})
+	director.on_impact({"action": "survived", "visual_state": view.session.battle.presentation_state()})
+	assert_true(director.holds_outcome(), "the result waits for the survival presentation")
 	assert_eq(director._victory.defeat.get_script(), VictoryPlayer.SURVIVAL_GENERIC)
 	assert_true(boss_visual.visible, "no final blow: the boss is not hidden")
 	assert_true(director.on_presentation_finished())

@@ -6,6 +6,7 @@ extends RefCounted
 ##   "intro_ally"   … 味方の身構えのポーズ（登場の中で使う）
 ##   "final_blow"   … とどめの命中の瞬間（とどめの音・ボスの被弾の姿勢）
 ##   "victory"      … ボスの倒れ方・勝利の共通の音（ファンファーレなど）
+##   "survival"     … 耐久勝利（指定ターンを生き残る）のボスの退場・勝利の共通の音（2026-12-04）
 ##   "victory_ally" … 味方の勝利の動き（Codex の中割りのコマの1枚絵）
 ## 戦闘の状態・乱数・保存データは読まない。
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
@@ -27,6 +28,8 @@ static func warm_paths(asset_id: String, kind: String) -> Array[String]:
 			return VictoryPlayer.final_blow_paths(asset_id)
 		"victory":
 			return VictoryPlayer.warm_paths(asset_id, [])
+		"survival":
+			return VictoryPlayer.survival_warm_paths(asset_id, [])
 		"victory_ally":
 			return AllyFrames.warm_paths([asset_id])
 	var none: Array[String] = []

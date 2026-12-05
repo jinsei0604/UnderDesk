@@ -33,6 +33,54 @@ func clear() -> void:
 func count() -> int:
 	return parts.size() + shocks.size() + cracks.size() + flashes.size() + rays.size() + streaks.size()
 
+# --- 円のまとめ描き（2026-12-05） ------------------------------------------------
+## 円を1つずつエンジンへ渡すと、1個ごとに描画の命令と頂点の入れ物が作られ、煙の粒が一度に数十個出る瞬間に重くなる
+## （ぬいぐるみの覚醒後の耐久勝利の退場で、綿が噴き出す瞬間に煙48粒×円7個 → 1280×720 で 35ms のコマが2つ）。
+## 煙のかたまり（puff）の同じ色で続く円を、1つの三角形の並びにまとめて渡す（rbm_musha_ink_director.gd と同じ）。
+## 円はエンジンの draw_circle と同じ64角形・同じ三角形の並び（中心・周の i 番・i+1 番）なので、描かれる画素は1つずつ描いた場合と同じ。
+## 色が変わる時と、その粒を描き終えた時にまとめた分を出すので、重なり順も変わらない。
+## false で今までどおり1つずつ描く（比較・計測用。tools/verify_encounter_fx_batch_gpu.gd）。
+static var batch_circles := true
+const CIRCLE_SEGMENTS := 64
+static var _unit_circle := PackedVector2Array()
+var _batch_col := Color()
+var _batch := PackedVector2Array()
+
+## 半径1の64角形を中心からの扇形の三角形に分けた頂点の並び（エンジンの draw_circle と同じ頂点）。
+## 角度はエンジン（RendererCanvasCull::canvas_item_add_circle）と同じく 32bit の浮動小数で求める
+## （GDScript の 64bit で求めると、周の点が最後の桁でずれ、縁の画素がまれに1つ変わった。2026-12-05 実測 1コマ最大3画素）。
+static func _circle_tris() -> PackedVector2Array:
+	if _unit_circle.is_empty():
+		var ring := PackedVector2Array()
+		var step := _f32(TAU / CIRCLE_SEGMENTS)
+		for i in range(CIRCLE_SEGMENTS + 1):
+			var a := _f32(i * step)
+			ring.append(Vector2(cos(a), sin(a)))
+		for i in range(CIRCLE_SEGMENTS):
+			_unit_circle.append(Vector2.ZERO)
+			_unit_circle.append(ring[i])
+			_unit_circle.append(ring[i + 1])
+	return _unit_circle
+
+static func _f32(x: float) -> float:
+	return PackedFloat32Array([x])[0]
+
+## 塗りの円（draw_circle(c, r, col, true, -1.0, false) と同じ画素）。
+func _circle(c: Vector2, r: float, col: Color) -> void:
+	if not batch_circles:
+		draw_circle(c, r, col, true, -1.0, false)
+		return
+	if col != _batch_col:
+		_flush()
+		_batch_col = col
+	_batch.append_array(Transform2D(0.0, Vector2(r, r), 0.0, c) * _circle_tris())
+
+## まとめた円を出す。
+func _flush() -> void:
+	if not _batch.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), _batch, PackedColorArray([_batch_col]))
+	_batch = PackedVector2Array()
+
 func advance(dt: float) -> void:
 	for p in parts:
 		p.age += dt
@@ -298,10 +346,11 @@ func _draw() -> void:
 				var c := _snap(p.p)
 				var lobes: Array = p.get("lobes", [Vector2(-0.6, 0.1), Vector2(0.55, 0.2), Vector2(0.0, -0.45)])
 				for l in lobes:
-					draw_circle(c + (Vector2(l) * r * 0.75 + Vector2(0, r * 0.25)).round(), roundf(r * 0.8), Color(p.dark, p.dark.a * a), true, -1.0, false)
+					_circle(c + (Vector2(l) * r * 0.75 + Vector2(0, r * 0.25)).round(), roundf(r * 0.8), Color(p.dark, p.dark.a * a))
 				for l in lobes:
-					draw_circle(c + (Vector2(l) * r * 0.75).round(), roundf(r * 0.75), Color(p.base, p.base.a * a), true, -1.0, false)
-				draw_circle(c + (Vector2(lobes[2]) * r * 0.75 + Vector2(-r * 0.2, -r * 0.2)).round(), roundf(r * 0.4), Color(p.light, p.light.a * a * 0.8), true, -1.0, false)
+					_circle(c + (Vector2(l) * r * 0.75).round(), roundf(r * 0.75), Color(p.base, p.base.a * a))
+				_circle(c + (Vector2(lobes[2]) * r * 0.75 + Vector2(-r * 0.2, -r * 0.2)).round(), roundf(r * 0.4), Color(p.light, p.light.a * a * 0.8))
+				_flush()
 			"rock":
 				pass   # 岩はまとめて描く（下の _draw_rocks）
 			"spark":

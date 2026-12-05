@@ -41,7 +41,8 @@ func draw(ci: CanvasItem) -> void:
 	var word: String = TranslationServer.translate("耐久成功！") if p.survival else "VICTORY!"
 	var size := 64
 	## 英字は Oxanium、日本語（「耐久成功！」）は日本語の文字を持つ既定のフォント。
-	var title_font: Font = LATIN if word == word.to_ascii_buffer().get_string_from_ascii() else ThemeDB.fallback_font
+	## 英字だけかは文字コードで見る（2026-12-04: to_ascii_buffer() は日本語だと毎コマ「Unicode parsing error」を1文字ずつ出していた）。
+	var title_font: Font = LATIN if _is_ascii(word) else ThemeDB.fallback_font
 	var widths: Array[float] = []
 	var total := 0.0
 	for ch in word:
@@ -83,3 +84,9 @@ func _center(ci: CanvasItem, font: Font, text: String, at: Vector2, size: int, c
 	if outline_px > 0 and outline.a > 0.0:
 		ci.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline_px, outline)
 	ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+static func _is_ascii(text: String) -> bool:
+	for i in text.length():
+		if text.unicode_at(i) > 127:
+			return false
+	return true

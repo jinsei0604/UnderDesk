@@ -249,8 +249,8 @@ func on_presentation_finished() -> bool:
 
 func _victory_ready() -> bool:
 	var boss := boss_asset()
-	# 耐久勝利の共通の演出はボスの撃破の素材を使わない（味方の反応の素材だけ待つ）。
-	return _assets_ready(([] if _victory_survival else [[boss, "victory"]]) + _ally_kinds("victory_ally"))
+	# 耐久勝利はボスの撃破の素材を使わず、耐久勝利の退場の素材を待つ（2026-12-04 ボスごとの退場）。
+	return _assets_ready([[boss, "survival" if _victory_survival else "victory"]] + _ally_kinds("victory_ally"))
 
 func _begin_victory() -> void:
 	_victory_state = "playing"

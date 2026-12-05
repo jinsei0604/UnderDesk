@@ -242,3 +242,25 @@ func test_the_stage_motion_speed_changes_only_the_current_motion() -> void:
 	stage.set_motion_speed(1.0)
 	tw.kill()
 	stage._tween = null
+
+## 粒の煙のかたまり（puff）の円は、同じ色で続く物を1つの三角形の並びにまとめて描く（2026-12-05、ぬいぐるみの覚醒後の
+## 耐久勝利の退場で綿が噴き出す瞬間の停止の修正）。画素が1つずつ描いた時と同じかは実GPU（tools/verify_encounter_fx_batch_gpu.gd）で比べる。
+## ここでは、既定でまとめて描くこと・円がエンジンの draw_circle と同じ64角形の扇形の並びであること・描いて残らないことを確かめる。
+func test_the_smoke_puffs_are_drawn_as_batched_circles_like_draw_circle() -> void:
+	const FX = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_fx.gd")
+	assert_true(FX.batch_circles, "batched by default")
+	var tris: PackedVector2Array = FX._circle_tris()
+	assert_eq(tris.size(), 64 * 3, "64 fan triangles like draw_circle")
+	for i in range(64):
+		assert_eq(tris[i * 3], Vector2.ZERO, "every triangle starts at the centre")
+		assert_eq(tris[i * 3 + 2], tris[(i + 1) * 3 + 1] if i < 63 else tris[i * 3 + 2], "neighbouring triangles share the rim point")
+	assert_eq(tris[1], Vector2(1, 0))
+	var fx: Node2D = FX.new()
+	add_child_autofree(fx)
+	fx.puff(Vector2(200, 200), 8, 60, Color(0.96, 0.95, 0.92, 0.95), 0.6, 0.5, 1.2)
+	fx.sparks(Vector2(220, 180), 4, Color.WHITE, Color.ORANGE)
+	fx.puff(Vector2(260, 200), 8, 60, Color(0.5, 0.48, 0.5, 0.7))
+	for i in range(3):
+		fx.advance(1.0 / 60.0)
+		await get_tree().process_frame
+	assert_true(fx._batch.is_empty(), "every batch is handed to the engine within the frame")

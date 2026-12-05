@@ -59,7 +59,37 @@ const BEFORE_AWAKENING_ONLY := ["musha", "gentleman"]
 ## 耐久勝利（HARDCORE の勝利条件「指定ターンを生き残る」で勝った時、2026-10-29）の演出。撃破の演出（DEFEAT）は使わない。
 ## ボスごとの耐久勝利専用の退場モーションは、ここへ「ボスの素材 ID: スクリプト」を足すだけで差し替わる（覚醒後は
 ## "<id>_awakened"、無ければ覚醒前の id のものを使う）。無いボスは共通の SURVIVAL_GENERIC（ボスは倒れない）。
-const SURVIVAL := {}
+## 2026-12-04: 覚醒前の15体の専用の退場を採用（survival/rbm_survival_<id>.gd）。
+## 2026-12-05: 覚醒後の姿がある10体の「力尽きる」（逃げずに力を使い果たして倒れる・最後のせりふの吹き出し）を採用
+## （survival/rbm_survival_<id>_awakened.gd、共通部分は rbm_survival_awakened_base.gd）。
+const SURVIVAL := {
+	"slime": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_slime.gd"),
+	"golem": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_golem.gd"),
+	"wolf": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_wolf.gd"),
+	"knight": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_knight.gd"),
+	"dragon": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_dragon.gd"),
+	"ghost": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_ghost.gd"),
+	"astronaut": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_astronaut.gd"),
+	"gentleman": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_gentleman.gd"),
+	"musha": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_musha.gd"),
+	"hero_boss": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_hero_boss.gd"),
+	"lion": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_lion.gd"),
+	"flower": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_flower.gd"),
+	"lava": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_lava.gd"),
+	"clock": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_clock.gd"),
+	"plush": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_plush.gd"),
+	# 覚醒後: 力尽きる（2026-12-05 採用）
+	"dragon_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_dragon_awakened.gd"),
+	"astronaut_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_astronaut_awakened.gd"),
+	"gentleman_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_gentleman_awakened.gd"),
+	"musha_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_musha_awakened.gd"),
+	"hero_boss_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_hero_boss_awakened.gd"),
+	"lion_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_lion_awakened.gd"),
+	"flower_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_flower_awakened.gd"),
+	"lava_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_lava_awakened.gd"),
+	"clock_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_clock_awakened.gd"),
+	"plush_awakened": preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_plush_awakened.gd"),
+}
 const SURVIVAL_GENERIC := preload("res://src/bossmaker/visuals/encounter/defeat/rbm_survival_generic.gd")
 ## 全ボス共通の音（とどめの一撃・ファンファーレ・味方の小さな音）。
 const COMMON_SOUNDS := ["enc:final_hit", "enc:fanfare_b", "enc:sparkle", "enc:watch_tick", "enc:sheathe", "enc:hammer_thud", "game:wind_swing"]
@@ -136,8 +166,14 @@ static func has_victory(asset_id: String) -> bool:
 
 ## 勝利演出で読む素材（事前読み込みの warm_paths() 用）: ボスの12ポーズ・ボス専用のコマ絵・味方の中割りのコマ・音。
 static func warm_paths(boss_id: String, party: Array) -> Array[String]:
+	return _script_warm_paths(defeat_script(boss_id), boss_id, party)
+
+## 耐久勝利の演出で読む素材（事前読み込みの "survival" 用）: 退場のスクリプトが宣言した絵・コマ・音と、ボスの12ポーズ・共通の音。
+static func survival_warm_paths(boss_id: String, party: Array) -> Array[String]:
+	return _script_warm_paths(survival_script(boss_id), boss_id, party)
+
+static func _script_warm_paths(script: Script, boss_id: String, party: Array) -> Array[String]:
 	var out: Array[String] = []
-	var script := defeat_script(boss_id)
 	if script == null:
 		return out
 	var consts: Dictionary = script.get_script_constant_map()

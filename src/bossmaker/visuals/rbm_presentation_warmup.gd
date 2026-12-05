@@ -211,9 +211,10 @@ func plan_from(source: Dictionary) -> Array[String]:
 		_ask(out, awakening_script, boss_id, "awakening")
 	for entry in later_skills:
 		_ask(out, entry.get("script"), str(entry.get("actor", "")), str(entry.get("kind", "")))
-	# 5. 勝利演出（挑戦・クリアチェックだけ。決着の後に使う）
+	# 5. 勝利演出（挑戦・クリアチェックだけ。決着の後に使う）。「指定ターンを生き残る」の戦闘はボスを倒せないので、
+	# 撃破の演出ではなく耐久勝利の退場の素材を読む（2026-12-04）
 	if encounter:
-		_ask(out, EncounterAssets, boss_id, "victory")
+		_ask(out, EncounterAssets, boss_id, "survival" if int(battle.survive_turns) > 0 else "victory")
 		for character_id in party:
 			_ask(out, EncounterAssets, str(character_id), "victory_ally")
 	return out
