@@ -166,6 +166,7 @@
 | ボス専用BGM（選曲 `rbm_boss_bgm.gd`・再生 `rbm_battle_bgm.gd`・曲 `assets_bossmaker/audio/bgm/<boss_id>/`） | `test_rbm_boss_bgm`（置いた曲の命名規則と取り込みの loop も確かめる）。鳴らし方を変えたら ＋ `test_battle_presentation`・`test_rbm_encounter`・`test_rbm_battle_backgrounds`。presenter の `entry_started` を変えたら上の「演出の進め方の契約」の行 | `verify_boss_bgm_gpu --boss=<boss_id>`（本物の戦闘で、登場の後に鳴る・覚醒で切り替わる・決着で消える・ホーム画面で鳴らない。覚醒後の曲は演出の終わりから2コマ以内）を音入りで録って聞く。曲を足したら3周以上続けて鳴らし、継ぎ目（無音・プチッという音・頭へ戻る時の音楽のつながり）を聞いて確かめる | 曲だけを足すなら 1、鳴らし方は 3 |
 | 翻訳・文字（`localization/ui_strings.csv`） | `test_rbm_locale_switch`・`test_rbm_creator_localization_audit_fixes`・`test_rbm_realplay3_ui_japanese_and_flow`・`test_rbm_ally_display_names` | 日本語・英語の実画面 | 2 |
 | Steam | `test_rbm_steam_auth`・`test_rbm_steam_config` | — | 2 |
+| ライセンスの表示（`licenses/`・作る道具 `tools/license_notices.gd`・`tools/make_license_notices.gd`）、同梱の部品・文字・他者の素材の入れ替え、Godot の版上げ、書き出し・Steam のアップロード準備の道具（`tools/build_release_windows.sh`・`tools/prepare_steam_*.ps1`・`tools/verify_steam_upload.ps1`） | `test_rbm_license_notices`（文書が最新・全部の部品と文字・exe の情報欄・新しい由来の記録の見落とし） | 道具を変えたら実際に書き出して、exe の横に `LICENSES.txt`・`GODOT_COPYRIGHT.txt` があり、アップロード準備の `content/` に入って確認が通ることを見る | 1 |
 | 1つのテストファイルだけの変更 | 変えたテスト ＋ そのテストと関係するテスト（同じ機能の契約テスト・同じ補助を使うテスト）＋ 必要に応じて単独起動（§8）。全GUTは Level 4 に当たる時だけ | — | 1 |
 | 検証ツール（`tools/verify_*`）だけの変更 | 変えたツールを実際に流す。共有のツール（`verify_battle_visuals_gpu.gd` を継承するツール、`tools/gpu_runner.tscn`）なら、それを使うツールも流す | 変えたツールそのもの | 1〜2 |
 | テストの共有の土台（`tests/bossmaker/presentation_assets_ready.gd` など、複数のテストが使う補助） | それを使うテストすべて（`grep` で探す）＋ 単独起動（§8） | — | 2 |

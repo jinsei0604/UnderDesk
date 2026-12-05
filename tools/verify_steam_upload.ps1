@@ -10,6 +10,8 @@ foreach ($config in $manifest.steam_configs) {
     if ($config.file -notin @('app_5482410.vdf','depot_5482411.vdf')) { throw 'Unexpected Steam config.' }
     if ((Get-FileHash -LiteralPath (Join-Path $root $config.file) -Algorithm SHA256).Hash -ne $config.sha256) { throw 'Steam config changed after preparation.' }
 }
+# License notices must ship beside the exe (2026-12-05, tools/license_notices.gd).
+foreach ($notice in @('LICENSES.txt','GODOT_COPYRIGHT.txt')) { if ($notice -notin @($manifest.files | ForEach-Object { $_.file })) { throw "License notice missing from the upload: $notice" } }
 $content=Join-Path $root 'content'
 $actual=@(Get-ChildItem -LiteralPath $content -Force)
 if ($actual.Count -ne @($manifest.files).Count -or @($actual | Where-Object PSIsContainer).Count) { throw 'Unexpected upload content.' }

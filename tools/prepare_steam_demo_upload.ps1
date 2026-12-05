@@ -10,7 +10,8 @@
 #   4. （人が実行する）steamcmd +login <アカウント> +run_app_build "<2のフォルダ>/app_build_5521380.vdf" +quit
 #
 # 確かめること: 書き出しの pck の確認（pack_check.json）が通っている・pck に体験版の機能タグ "demo" が入っている
-# （製品版の pck を体験版として上げない）・上げるのは実行に要る4つのファイルだけ（開発用の設定・ログ・steam_appid.txt は入れない）。
+# （製品版の pck を体験版として上げない）・上げるのは実行に要る4つのファイルと、ライセンスの表示2つ（LICENSES.txt・GODOT_COPYRIGHT.txt。
+# 2026-12-05、tools/license_notices.gd）だけ（開発用の設定・ログ・steam_appid.txt は入れない）。
 [CmdletBinding()]
 param(
     [string]$SourceDirectory,
@@ -26,7 +27,7 @@ $AppId = '5521380'
 $FullAppId = '5482410'
 $ExeName = 'MakersAndChallengers.exe'
 $PackName = 'MakersAndChallengers.pck'
-$Required = @($ExeName, $PackName, 'libgodotsteam.windows.template_release.x86_64.dll', 'steam_api64.dll')
+$Required = @($ExeName, $PackName, 'libgodotsteam.windows.template_release.x86_64.dll', 'steam_api64.dll', 'LICENSES.txt', 'GODOT_COPYRIGHT.txt')
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Get-Sha256([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
@@ -75,7 +76,7 @@ $source = (Resolve-Path -LiteralPath $SourceDirectory).Path
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) { throw 'OutputDirectory must be new; existing folders are never overwritten.' }
 if ($output.StartsWith($source + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or $output -eq $source) { throw 'Output must be outside the build folder.' }
-foreach ($name in $Required) { if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Missing runtime file: $name" } }
+foreach ($name in $Required) { if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Missing file: $name (build with tools/build_release_windows.sh <out> demo)" } }
 $check = Join-Path $source 'pack_check.json'
 if (-not (Test-Path -LiteralPath $check)) { throw 'pack_check.json is missing; build with tools/build_release_windows.sh <out> demo.' }
 $report = Get-Content -LiteralPath $check -Raw | ConvertFrom-Json

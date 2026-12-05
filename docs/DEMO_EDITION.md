@@ -105,7 +105,7 @@
   - 次の3つを確かめる。
     - pck の確認（pack_check.json）が通っている。
     - pck に `demo` の機能タグがある（製品版の pck は体験版として上げられない）。
-    - 上げるのは実行に要る4つのファイルだけ。
+    - 上げるのは実行に要る4つのファイルと、ライセンスの表示2つ（`LICENSES.txt`・`GODOT_COPYRIGHT.txt`）だけ。
   - 作る物: `content/`・`app_build_5521380.vdf`・`depot_build_5521381.vdf`・`demo_upload_manifest.json`。
 - アップロードの直前の確認: `-OutputDirectory <そのフォルダ> -VerifyOnly`
   - 中身・設定が準備の後に変わっていないかを確かめる。

@@ -95,6 +95,9 @@ rm -rf "$STAGE/addons/gut"
 rm -rf "$STAGE/src/bossmaker/creator_preview"
 cp "$REPO/project.godot" "$REPO/default_bus_layout.tres" "$REPO/export_presets.cfg" "$STAGE/"
 cp "$REPO/tools/make_supabase_public_config.gd" "$REPO/tools/verify_export_online.gd" "$REPO/tools/verify_export_online.tscn" "$STAGE/tools/"
+# ライセンスの表示（2026-12-05）。licenses/ は .gdignore で pck には入らない。書き出しの後、exe の横へ写す
+cp "$REPO/tools/license_notices.gd" "$REPO/tools/make_license_notices.gd" "$STAGE/tools/"
+cp -r "$REPO/licenses" "$STAGE/licenses"
 # GUT はエディターのプラグインとして登録されているだけ（ゲームでは使わない）。写しでは登録を外す
 sed -i 's#enabled=PackedStringArray("res://addons/gut/plugin.cfg")#enabled=PackedStringArray()#' "$STAGE/project.godot"
 # 検証版だけ: 書き出した版はコマンドラインで場面を差し替えられないので、検証版の印（mc_export_verify）が
@@ -110,6 +113,12 @@ fi
 SUPABASE_URL="$PUB_URL" SUPABASE_PUBLISHABLE_KEY="$PUB_KEY" "$GODOT" --headless --path "$STAGE" -s res://tools/make_supabase_public_config.gd 2>&1 | grep -E "PUBLIC_CONFIG"
 unset PUB_URL PUB_KEY
 "$GODOT" --headless --path "$STAGE" -s res://tools/make_supabase_public_config.gd -- --check
+# ライセンスの表示が、同梱する部品・文字・素材と合っているか（古ければ止める。作り直しは tools/make_license_notices.gd）
+if ! "$GODOT" --headless --path "$STAGE" -s res://tools/make_license_notices.gd -- --check > "$OUT/license_check.log" 2>&1; then
+  grep -E "LICENSE_NOTICES" "$OUT/license_check.log" || true
+  echo "ライセンスの表示（licenses/）が古い。tools/make_license_notices.gd で作り直して、読んで確かめてから commit する"; exit 1
+fi
+grep -E "LICENSE_NOTICES_OK" "$OUT/license_check.log"
 "$GODOT" --headless --path "$STAGE" "$MODE" "$PRESET" "$OUT/MakersAndChallengers.exe" > "$OUT/export.log" 2>&1
 grep -q "savepack" "$OUT/export.log" || { echo "書き出しに失敗（$OUT/export.log）"; exit 1; }
 # スクリプトの読み込みに失敗した物があれば止める（2026-10-30、写していないフォルダを参照して覚醒の演出が読めなかった件）
@@ -121,6 +130,9 @@ fi
 rm -f "$OUT/pack_check.json"
 "$GODOT" --headless --main-pack "$OUT/MakersAndChallengers.pck" -s "$REPO/tools/check_release_pack.gd" -- --report="$(cygpath -m "$OUT/pack_check.json")" 2>&1 | grep -E "PACK_CHECK|PACK_PROBLEM"
 grep -q '"problems": \[\]' "$OUT/pack_check.json" || { echo "pck の中身に問題（$OUT/pack_check.json）"; exit 1; }
+
+# 6. ライセンスの表示を exe の横へ（Steam のアップロード準備がこの2つも上げる）
+cp "$STAGE/licenses/LICENSES.txt" "$STAGE/licenses/GODOT_COPYRIGHT.txt" "$OUT/"
 
 rm -rf "$STAGE"
 echo "BUILD_DONE kind=$KIND preset=\"$PRESET\" godot=$VERSION out=$OUT"

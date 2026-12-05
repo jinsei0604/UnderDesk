@@ -1,0 +1,2 @@
+# Shipped license notices keep their exact bytes (UTF-8 BOM + CRLF for Windows Notepad). tools/license_notices.gd
+licenses/*.txt -text

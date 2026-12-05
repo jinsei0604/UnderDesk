@@ -24,8 +24,24 @@ $packs = @(Get-ChildItem -LiteralPath $source -Filter '*.pck' -File)
 if ($packs.Count -ne 1) { throw 'Exactly one standalone PCK is required.' }
 $packName = $packs[0].Name
 $exeName = $packs[0].BaseName + '.exe'
-$required = @($exeName, $packName, 'libgodotsteam.windows.template_release.x86_64.dll', 'steam_api64.dll')
-foreach ($name in $required) { if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Missing runtime file: $name" } }
+$runtime = @($exeName, $packName, 'libgodotsteam.windows.template_release.x86_64.dll', 'steam_api64.dll')
+foreach ($name in $runtime) { if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Missing runtime file: $name" } }
+# License notices shipped beside the exe (2026-12-05). tools/build_release_windows.sh puts them in the build folder;
+# a repair of an older build that has none takes them from the repository (licenses/).
+$notices = @('LICENSES.txt', 'GODOT_COPYRIGHT.txt')
+$required = $runtime + $notices
+$sourceOf = @{}
+foreach ($name in $runtime) { $sourceOf[$name] = Join-Path $source $name }
+foreach ($name in $notices) {
+    $path = Join-Path $source $name
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        if (-not $RepairMissingPublicConfig) { throw "Missing license notice: $name (build with tools/build_release_windows.sh)" }
+        $path = Join-Path $repo "licenses/$name"
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing license notice in the repository: licenses/$name" }
+    }
+    if ((Get-Item -LiteralPath $path).Length -lt 1000) { throw "License notice looks empty: $name" }
+    $sourceOf[$name] = $path
+}
 
 # Works on Windows PowerShell 5.1 and PowerShell 7 (2026-11-24: this PC has no pwsh).
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
@@ -89,7 +105,7 @@ if ($RepairMissingPublicConfig -and $publicEntries.Count -ne 0) { throw 'Repair 
 New-Item -ItemType Directory -Path $work | Out-Null
 $content=Join-Path $output 'content'
 New-Item -ItemType Directory -Path $content | Out-Null
-foreach ($name in $required) { Copy-Item -LiteralPath (Join-Path $source $name) -Destination (Join-Path $content $name) }
+foreach ($name in $required) { Copy-Item -LiteralPath $sourceOf[$name] -Destination (Join-Path $content $name) }
 $targetPack=Join-Path $content $packName
 
 if ($RepairMissingPublicConfig) {
@@ -186,7 +202,7 @@ $check=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
 if (@($check.problems).Count -ne 0 -or -not $check.public_config_ok) { throw 'PCK check refused upload preparation.' }
 $hashes=@(foreach ($name in $required) {
     $h=(Get-FileHash -LiteralPath (Join-Path $content $name) -Algorithm SHA256).Hash
-    $original=(Get-FileHash -LiteralPath (Join-Path $source $name) -Algorithm SHA256).Hash
+    $original=(Get-FileHash -LiteralPath $sourceOf[$name] -Algorithm SHA256).Hash
     if ($name -ne $packName -and $h -ne $original) { throw 'Runtime binary changed.' }
     [pscustomobject]@{file=$name;sha256=$h;source_sha256=$original}
 })

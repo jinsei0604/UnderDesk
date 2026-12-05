@@ -28,6 +28,8 @@ bash tools/build_release_windows.sh <出力フォルダ> verify    # 検証版�
 
 - オンラインの接続先（Project URL と公開用の鍵）は、書き出しのたびに写しの中で `supabase_public.env` に書く（`tools/make_supabase_public_config.gd`）。値は環境変数 `SUPABASE_URL`・`SUPABASE_PUBLISHABLE_KEY`、無ければ開発用の `supabase_poc.local.env` から。どちらのファイルも Git では管理しない。秘密の鍵（Secret key・service_role）は道具が拒否する。
 
+- ライセンスの表示（`licenses/LICENSES.txt`・`licenses/GODOT_COPYRIGHT.txt`）は、書き出しの道具が最新か確かめてから exe の横へ写す（pck には入れない）。Godot・GodotSteam・文字・他者の素材を入れ替えたら `godot --headless --path . -s res://tools/make_license_notices.gd` で作り直し、読んで確かめてから commit する（中身の作り方は `tools/license_notices.gd`）。
+
 #### Steam アップロード準備（必須）
 
 手動エクスポートの出力を SteamPipe の content に直接コピーしない。`include_filter` は存在しない公開設定ファイルを生成しないため、手動エクスポートが成功してもオンライン接続できない場合がある。
@@ -47,7 +49,7 @@ pwsh -File tools/verify_steam_upload.ps1 -PreparedDirectory <配布準備フォ�
 bash tools/build_release_windows.sh <新しい配布準備フォルダ> repair <配布済みフォルダ> <新しい作業用フォルダ>
 ```
 
-元の全リソースの内容と実行ファイル・Steam DLL を照合し、`supabase_public.env` だけを追加する。既存の配布物・作業ツリーは変更しない。公開設定は従来の生成ツールで検査して作る。作業用フォルダにはローカル設定のコピーが残るため、配布・共有・コミットしない。アップロード対象は生成した `content/` 内の4ファイルだけ。
+元の全リソースの内容と実行ファイル・Steam DLL を照合し、`supabase_public.env` だけを追加する。既存の配布物・作業ツリーは変更しない。公開設定は従来の生成ツールで検査して作る。作業用フォルダにはローカル設定のコピーが残るため、配布・共有・コミットしない。アップロード対象は生成した `content/` 内の6ファイルだけ（実行に要る4つと、ライセンスの表示 `LICENSES.txt`・`GODOT_COPYRIGHT.txt`）。
 - 配布版の保存先は `%APPDATA%\MakersAndChallengers`（`project.godot` の `config/custom_user_dir_name.template`）。エディター・テストは今までどおり `%APPDATA%\Godot\app_userdata\Makers & Challengers`。
 - 書き出した版はコマンドラインで場面を差し替えられない。検証版は `MakersAndChallengers.console.exe -- --report=<出力> [--ui=1] [--steam=1]` で `tools/verify_export_online.gd` が動く。開発機で動かす時は `APPDATA` を別のフォルダに向けると、保存・ログが分かれる。
 
