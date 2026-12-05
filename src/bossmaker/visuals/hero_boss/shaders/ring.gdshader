@@ -13,9 +13,11 @@ uniform vec3 pal[4];
 uniform float glow = .5;
 uniform vec3 glow_col = vec3(.3, .7, 1.);
 uniform float fade = 1.;
+// 格子（2px）。半分の解像度の描画先で描く時（rbm_hero_fx_half_res.gd）は 1（計算する位置は 2 の時と同じ）。
+uniform float grid_px = 2.;
 
 void fragment(){
-	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
+	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, grid_px);
 	vec2 p = (uv * size - center) / vec2(1., squash);
 	float r = length(p);
 	// 輪と光が届かない所はノイズを計算しない（2026-12-02 性能。画面より大きい矩形の全画素で計算していた）。輪の太さは最大で

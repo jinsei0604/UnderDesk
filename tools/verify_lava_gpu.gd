@@ -3,6 +3,8 @@ extends RefCounted
 ## 起動: godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_lava_gpu.gd --output=<dir> [--perf] [--1080] [--capture] [--selection-only] [--defeat-only] [--awakened-defeat] [--english]
 ## --perf は実時間（録画モードなし）で、同じ起動で同じ技を2回ずつ測る。--capture は確認動画用（--write-movie と一緒に使う）。
 ## --new-only（2026-11-13）: 登場・支援（覚醒前後×回復・強化）・撃破（覚醒前後）だけ。--perf・--capture と組み合わせられる。
+## --single-only（2026-12-04）: 挑戦の画面の単体攻撃だけ（--awakened で覚醒後）。--perf なら同じ起動で2回。
+## 20ms超のコマ（slow）には、描画の CPU・GPU の時間と物の数・ドローコール・プリミティブも残す。--trace なら全部のコマを残す（trace）。
 const Driver = preload("res://src/bossmaker/visuals/lava/rbm_lava_presentation.gd")
 const Victory = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
@@ -87,6 +89,10 @@ func _run() -> void:
 	if "--selection-only" in _args():
 		await _selection()
 		return
+	if "--single-only" in _args():
+		for repetition in (2 if "--perf" in _args() else 1):
+			await _case("challenge", "single", "--awakened" in _args())
+		return
 	if "--defeat-only" in _args():
 		await _defeat(false)
 		await _defeat(true)
@@ -161,7 +167,10 @@ func _case(mode: String, kind: String, awakened: bool, counter: bool = false) ->
 	var numbers_seen := false
 	var samples: Array = []
 	var slow: Array = []
+	var trace: Array = []
 	var shots := {}
+	var rid := _tree().root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
 	var last := Time.get_ticks_usec()
 	_mark(tag, "start")
 	view._present_batch([entry], before)
@@ -176,8 +185,16 @@ func _case(mode: String, kind: String, awakened: bool, counter: bool = false) ->
 			observed = true
 			if frame > 8:
 				samples.append(dt)
+				var row := {"ms": snappedf(dt, 0.1), "age": snappedf(driver.age, 0.01), "frame": frame,
+					"cpu": snappedf(RenderingServer.viewport_get_measured_render_time_cpu(rid), 0.1),
+					"gpu": snappedf(RenderingServer.viewport_get_measured_render_time_gpu(rid), 0.1),
+					"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+					"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+					"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))}
+				if "--trace" in _args():
+					trace.append(row)
 				if dt > 20:
-					slow.append({"ms": dt, "age": driver.age, "frame": frame})
+					slow.append(row)
 			if driver.move != ({"single": "post_single" if awakened else "pre_single", "aoe": "post_all" if awakened else "pre_all"}[kind]):
 				_fail(tag + ": wrong move " + driver.move)
 			for moment in _moments(driver.move):
@@ -213,7 +230,7 @@ func _case(mode: String, kind: String, awakened: bool, counter: bool = false) ->
 		if stage._visuals[key].self_modulate != Color.WHITE:
 			_fail(tag + ": ally color not restored")
 	samples.sort()
-	report.cases.append({"id": tag, "impact_count": seen.size(), "numbers_visible": numbers_seen, "frames": samples.size(), "max_ms": samples.back() if not samples.is_empty() else 0, "slow": slow})
+	report.cases.append({"id": tag, "impact_count": seen.size(), "numbers_visible": numbers_seen, "frames": samples.size(), "max_ms": samples.back() if not samples.is_empty() else 0, "slow": slow, "trace": trace})
 	report.cases.back().merge(_timings(samples))
 	print("LAVA_CASE ", tag, " ", JSON.stringify(_timings(samples)))
 	await _close_view()
@@ -617,6 +634,8 @@ func _expected_case_count() -> int:
 		return 14 if "--perf" in _args() else 7
 	if "--selection-only" in _args():
 		return 1
+	if "--single-only" in _args():
+		return 2 if "--perf" in _args() else 1
 	if "--defeat-only" in _args():
 		return 2
 	if "--awakened-defeat" in _args():

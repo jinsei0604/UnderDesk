@@ -52,7 +52,11 @@ func _build() -> void:
 	splash = blast_quad(back, LAVA, LAVA, {"amp": 22., "k": .08, "seed": 2.2, "glow": .7, "glow_col": Vector3(1., .5, .15), "glow_r": 30.})
 	jet = magma_quad(front, {"seed": 4.0})
 	for i in range(3):
-		rings.append(ring_quad(front, RBMHeroFx.A4_AMBER, {"squash": .4, "breakup": .5, "seed": 3.0 + i * 2.1, "glow": .4, "glow_col": Vector3(1., .5, .15)}))
+		var ring := ring_quad(front, RBMHeroFx.A4_AMBER, {"squash": .4, "breakup": .5, "seed": 3.0 + i * 2.1, "glow": .4, "glow_col": Vector3(1., .5, .15)})
+		# 性能（2026-12-04）: 叩きつけの後の衝撃波の輪3枚は画面のほぼ全体を覆う矩形で、1920×1080 ではこの区間の描画（GPU）の約45%だった
+		# （GPU が遅い時に約0.7秒 29〜36ms のコマが続いた）。爆炎と同じく、半分の解像度で描いて2倍に拡大して重ねる（rbm_hero_fx_half_res.gd。計算する位置は同じ）。
+		RBMHeroFxHalfRes.wrap(front, ring)
+		rings.append(ring)
 	b_front = batch(front, false)
 	b_add = batch(front)
 

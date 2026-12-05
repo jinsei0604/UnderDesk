@@ -345,6 +345,32 @@ func test_awakening_turns_into_the_awakened_form_with_the_aura() -> void:
 	await get_tree().process_frame
 	assert_null(f.stage._visuals.boss.find_child("LavaSunAura", false, false))
 
+# 性能（2026-12-04）: 単体攻撃の叩きつけの衝撃波の輪3枚（画面のほぼ全体を覆う矩形）は、爆炎と同じく半分の解像度の描画先で描き、
+# 2倍に拡大して元の層の同じ順番の所へ重ねる（1920×1080 でこの区間の描画の約45%だった）。画素の比較は tools/verify_blast_half_res_gpu.gd の RING_CASES。
+func test_single_attack_rings_render_at_half_resolution_in_the_same_order() -> void:
+	assert_true(RBMHeroFxHalfRes.enabled, "on by default")
+	var fx = _fx_in_tree(Driver.FX_SCRIPTS["pre_single"])
+	var front: Node2D = fx.front
+	assert_eq(fx.rings.size(), 3)
+	var last: int = (fx.jet as Node).get_index()
+	for q in fx.rings:
+		assert_true((q as ColorRect).get_viewport() is SubViewport, "drawn in its own half-resolution target")
+		assert_almost_eq(float((q.material as ShaderMaterial).get_shader_parameter("grid_px")), 1.0, 0.001, "one pixel per 2x2 block")
+		var display: Sprite2D = null
+		for n in front.get_children():
+			if n is Sprite2D and (n as Sprite2D).texture == q.get_viewport().get_texture():
+				display = n
+		assert_not_null(display, "the enlarged picture takes the ring's place in the front layer")
+		if display != null:
+			assert_gt(display.get_index(), last, "after the lava jet, ring by ring (same order as before)")
+			last = display.get_index()
+	assert_lt(last, (fx.b_front as Node).get_index(), "under the rocks and sparks, as before")
+	# ほかの技の輪は今までどおり元の層へ直接描く（シェーダーの格子の既定は 2）
+	var other = _fx_in_tree(Driver.FX_SCRIPTS["post_single"])
+	for q in other.rings:
+		assert_eq((q as ColorRect).get_parent(), other.front)
+		assert_null((q.material as ShaderMaterial).get_shader_parameter("grid_px"), "the shader's default 2px grid")
+
 func test_selection_save_and_reload() -> void:
 	RBMLocalStageRepository.set_stages_dir_for_testing("user://lava_integration_roundtrip")
 	var creator := RBMCreatorMain.new()
