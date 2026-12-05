@@ -2,16 +2,16 @@ extends "res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd"
 ## 騎士の登場（案B・第2版）。黒鉄の鎧・紫の布・紫に光る兜のすき間。重く、規律正しい。
 ## 寄り: 剣を地に立てて待つ騎士の兜。暗がりで、兜のすき間に紫の光が横に走って灯る（低い響き）。
 ## 引き: 剣を顔の前に立てて礼をし、刃に紫の光が下から上へ走る（澄んだ金属音）
-## → 剣を払って低く構える（斬撃の弧・火花・地面の傷）→ 味方が身構える → 題字。
+## → 剣を払って低く構える（斬撃の弧・火花・地面の傷。体は最後まで味方の方を向く）→ 味方が身構える → 題字。
 
 ## この演出で鳴らす音（事前読み込みの宣言）。
 const SOUNDS := ["enc:knight_step", "enc:knight_visor", "enc:knight_raise", "enc:knight_ring", "enc:knight_swing"]
 
 const PURPLE := Color(0.72, 0.42, 1.0)
-## 兜のすき間（ポーズ画像 512×512 の上の画素）
-const VISOR := {0: Vector2(280, 182), 7: Vector2(254, 190), 8: Vector2(256, 140), 2: Vector2(254, 222), 6: Vector2(232, 226), 3: Vector2(250, 218)}
+## 兜のすき間（ポーズ画像 512×512 の上の画素）。8・9 は 2026-12-04 に今の絵の位置へ合わせ直した（兜の外に浮いていた）
+const VISOR := {0: Vector2(280, 182), 7: Vector2(254, 190), 8: Vector2(246, 222), 9: Vector2(240, 210), 2: Vector2(254, 222), 6: Vector2(232, 226), 3: Vector2(250, 218)}
 ## 剣を立てた姿勢（8）の刃の根元と先
-const BLADE_8 := [Vector2(256, 236), Vector2(256, 104)]
+const BLADE_8 := [Vector2(226, 224), Vector2(226, 104)]
 
 var visor := 0.0
 var blade_k := 0.0
@@ -98,14 +98,13 @@ func advance(t: float, _dt: float) -> void:
 	if t >= 1.75 and t < 2.4:
 		blade_k = (t - 1.75) / 0.3
 	p.se(1.75, "enc:knight_ring", -1.0)
-	# 剣を払って低く構える（9 → 3 → 2）
+	# 剣を払って低く構える（9 → 2。振りは斬撃の弧で見せる）。
+	# 2026-12-04 ユーザー「一瞬後ろを向いているのをやめて」: 間にあった 3（体が右を向き剣が右下）を使わない。
 	if t >= 2.40:
 		bs.pose = 9
 	if t >= 2.52:
-		bs.pose = 3
-		arc = (t - 2.52) / 0.12
-	if t >= 2.70:
 		bs.pose = 2
+		arc = (t - 2.52) / 0.12
 	p.at(2.52, "swing", func():
 		p.sfx.play("enc:knight_swing", 0.0)
 		p.camera.shake(3, 0.25)
