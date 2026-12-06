@@ -274,10 +274,13 @@ func update() -> void:
 			value = view.main.draft.battle_background
 	current_background = value
 	# 戦っているボスの専用背景(backgrounds/<boss_id>/background.png)。無いときは昼/夜の標準背景(rbm_battle_backgrounds.gd)。
-	var path := RBMBattleBackgrounds.path_for(RBMVisualAssets.boss_asset(view._boss_appearance_id), value, boss_backgrounds, background_convention)
+	var boss_asset := RBMVisualAssets.boss_asset(view._boss_appearance_id)
+	var path := RBMBattleBackgrounds.path_for(boss_asset, value, boss_backgrounds, background_convention)
 	if path != current_background_path:
 		current_background_path = path
 		background.texture = load(path)
+		# ボスの専用背景なら、小さな動き（雲・光・鳥など。表示専用、2026-12-05 採用）を付ける。それ以外の背景は止まった絵のまま。
+		RBMBattleBackgroundAnim.refresh(background, boss_asset, path)
 	# 行動順の枠は行の数に合わせる。LOG・やめるはそのすぐ下。
 	var rows := maxi(1, view._turn_order_panel.get_node("TurnOrderList").get_child_count())
 	_order_backdrop.size.y = 36+ORDER_ROW*rows

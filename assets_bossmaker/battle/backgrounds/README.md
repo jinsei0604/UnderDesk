@@ -49,3 +49,14 @@
 ## 承認済み背景（竜・宇宙飛行士・異形紳士・機械武者）
 
 上記4体は640×360のドット絵背景を配置済み。1280×720ではNearestで2倍表示します。通常・覚醒後は共通です。パーティー4人の足元が同じ平坦な地面に収まる構図で確認済み。
+
+## 背景の小さな動き（`<boss_id>/anim/`、2026-12-05 採用）
+
+全15体の専用背景に、表示だけの小さな動き（雲の層が流れる・灯りが揺らぐ・光の筋・霧・鳥・振り子など）が付きます。ユーザーが音なしの動画で採用した試作（`prototypes/bg_anim_2026-12-05`、第2版）を本番にしたものです。元の絵をずらして揺らす動きはしません（2026-12-05 のユーザーの判断）。
+
+- 動かす部品: `src/bossmaker/visuals/battle_background/rbm_battle_background_anim.gd`（`RBMBattleBackgroundAnim`）。台本はとなりの `rbm_battle_background_anim_specs.gd`、絵の明るさ・雲・振り子はシェーダー `rbm_battle_background_anim.gdshader`。
+- 戦闘画面（`rbm_fullscreen_battle_ui.gd`）が背景を決めた時に付けます。動くのは `<boss_id>/background.png` が使われている時だけで、上書きの背景・昼/夜の標準背景・台本の無いボスは今までどおり止まった絵です。覚醒後も同じ動きです。
+- `anim/` の中身: 印（`light.png`・`motion.png`）、雲を流すボスは `sky.png`（雲を抜いた空）・`cloud.png`（雲だけの層、画面より広い）、振り子のボスは `rig.png`・`rigbase.png`、光の筋・霧のボスは前もって作った `beam_<番号>.png`・`fog_<番号>.png`。どれも背景の1ドット＝1画素で、背景の絵に合わせて作ってあります。**背景の絵を差し替えたら、そのボスの `anim/` も作り直します**（合わないと光や雲がずれます）。
+- 作り直し: 印は試作の `make_masks.gd`（決まりは試作の `specs.gd` の `"masks"`）で作り、`godot --headless --path . -s res://tools/make_battle_background_anim.gd` で本番へ写して光の筋・霧の絵を作り、取り込みます。
+- 確かめ方: `tests/bossmaker/test_rbm_battle_background_anim.gd`、実画面は `tools/verify_battle_background_anim_gpu.gd`（録画と、`--mode=measure` の実時間の計測）。
+- 時間は実時間で、戦闘の2倍速でも速くなりません。戦闘の状態・乱数には触れません。

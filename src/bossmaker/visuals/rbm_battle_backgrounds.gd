@@ -12,6 +12,9 @@ extends RefCounted
 ##   3. Creator の「昼/夜」で選んだ標準背景(中庭)
 ## 専用背景が無いのは正常な状態で、エラーにしない。
 ##
+## 専用背景（2. の命名規則の背景）には、表示だけの小さな動きが付く（RBMBattleBackgroundAnim、2026-12-05 採用。
+## 素材は backgrounds/<boss_id>/anim/）。上書き・標準背景は止まった絵のまま。
+##
 ## 専用背景の追加手順(例: 朽ちた機械武者):
 ##   1. 画像を assets_bossmaker/battle/backgrounds/musha/background.png として置く
 ##   2. Godot エディタを一度開いて画像を取り込む(.import ができる)
