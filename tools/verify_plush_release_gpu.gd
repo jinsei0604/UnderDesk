@@ -30,13 +30,15 @@ func _observe_audio() -> void:
 	if not is_instance_valid(stage):return
 	var driver=stage._skill_presentation
 	if not is_instance_valid(driver) or not driver is Driver or driver.kind!="awakening":return
-	if scream_seen or not driver._body.sound_marks.has("loom"):return
+	# 2026-12-07 の驚かし方（v13）: 叫びは、顔が出た時ではなく、止まって見つめた後に飛びかかる瞬間（SCARE_LUNGE）に鳴る
+	if scream_seen or not driver._body.sound_marks.has("scare_scream"):return
 	for player in driver._body.audio._players:
-		if player.playing and player.stream.resource_path.ends_with("v12/audio/awakening_scream.wav"):
+		if player.playing and player.stream.resource_path.ends_with("v13/audio/scream_high.wav"):
 			scream_seen=true
-			var item:={"age":driver.age,"face_visible":driver._body.face_visible(),"blackout":driver._body.blackout(),"path":player.stream.resource_path,"gain_db":player.volume_db}
+			var body=driver._body
+			var item:={"age":driver.age,"phase":body.scare_phase(),"face_visible":body.face_visible(),"blackout":body.blackout(),"path":player.stream.resource_path,"gain_db":player.volume_db,"lunge":body.SCARE_LUNGE}
 			scream_observations.append(item)
-			if not item.face_visible or item.blackout!=0.0:_fail("New scream is not synchronized with bright face reveal")
+			if not item.face_visible or item.phase!="lunge" or driver.age-body.SCARE_LUNGE>.1:_fail("Scream is not synchronized with the lunge")
 
 func _expected_case_count() -> int:
 	var args := OS.get_cmdline_user_args()

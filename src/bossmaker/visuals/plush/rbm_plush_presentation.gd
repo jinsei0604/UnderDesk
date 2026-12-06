@@ -1,6 +1,6 @@
 extends Node2D
 ## Visual adapter only: the battle has already resolved the entry. Never writes HP or RNG.
-const Render=preload("res://src/bossmaker/visuals/plush/rbm_plush_v12_render.gd")
+const Render=preload("res://src/bossmaker/visuals/plush/rbm_plush_v13_render.gd")
 const Camera=preload("res://src/bossmaker/visuals/rbm_battlefield_camera.gd")
 const AudioCatalog=preload("res://src/bossmaker/rbm_audio_catalog.gd")
 const SOUNDS=["neutral_blunt_swing","neutral_impact_light","neutral_impact_heavy","heal_hp","buff_atk","boss_move_heavy","boss_impact_mass","neutral_sword_swing","wind_cast","wind_burst"]

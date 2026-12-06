@@ -24,6 +24,8 @@ const KNOWN_RECORDS := {
 	"res://assets_bossmaker/battle/plush/v10/audio/PROVENANCE.json": "合成した音（外部の素材なし）",
 	"res://assets_bossmaker/battle/plush/v12/audio/PROVENANCE.json": "Female Scream 1（CC0、ASSETS に載せる）",
 	"res://assets_bossmaker/battle/plush/v12/audio/LICENSE.md": "Female Scream 1（CC0、ASSETS に載せる）",
+	"res://assets_bossmaker/battle/plush/v13/audio/PROVENANCE.json": "覚醒の驚かす場面の音（叫びは Female Scream 1 の加工＝ASSETS に載せる、弦は GeneralUser GS で鳴らした自作の和音＝表示の義務なし、他は合成）",
+	"res://assets_bossmaker/battle/plush/v13/audio/LICENSE.md": "同上（v13 の驚かす場面の音）",
 	"res://src/bossmaker/README.md": "コードの説明",
 	"res://src/bossmaker/title_rooms/README.md": "タイトルの部屋の説明",
 }

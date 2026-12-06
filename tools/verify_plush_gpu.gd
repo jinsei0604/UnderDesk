@@ -159,7 +159,7 @@ func _awakening() -> void:
 		if is_instance_valid(d) and d is Driver:
 			observed=true
 			if i>8:samples.append(dt)
-			for t in [.5,.85,1.4,1.9,2.40,2.72,3.15,3.38,3.40,3.45,3.55,3.72,4.10,5.60]:
+			for t in [.5,.85,1.4,1.9,2.40,2.72,3.20,3.60,4.00,4.42,5.00,5.20,5.45,5.70,5.95,6.22,6.30,6.60,7.02,7.30,8.80]:
 				if d.age>=t and not saved.has(t):_save("awakening_"+str(t));saved[t]=true
 		if observed and not view._presenter.is_playing():break
 	if seen.size()!=1 or stage._asset_ids.boss!="plush_awakened" or stage.scale!=Vector2.ONE:_fail("awakening finish contract")
@@ -278,6 +278,11 @@ func _open_view(mode: String, definition: Dictionary) -> bool:
 		return false
 	var ticks := 0
 	while view._presenter.is_playing() and ticks < 600:
+		await _tree().process_frame
+		ticks += 1
+	# 登場（2026-11-17 からぬいぐるみにもある）が終わるのを待つ。待たないと、覚醒などの演出が登場の画面に隠れたまま撮れる
+	var encounter_node = view.get("_encounter")
+	while encounter_node != null and is_instance_valid(encounter_node) and encounter_node.is_playing() and ticks < 1200:
 		await _tree().process_frame
 		ticks += 1
 	stage.set_state(view.session.battle.presentation_state())

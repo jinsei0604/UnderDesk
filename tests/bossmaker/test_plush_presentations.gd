@@ -248,24 +248,46 @@ func test_v7_grab_and_darkness_cancel_restore_actual_party_visuals() -> void:
 			f.stage.queue_free()
 			await get_tree().process_frame
 
-func test_v9_awakening_silent_blackout_one_sting_and_cancel() -> void:
-	for moment in [2.85,3.42,4.2]:
+func test_v13_awakening_scare_plays_each_cue_once_and_cancel_restores() -> void:
+	# 2026-12-07 採用の驚かし方（案I）: 真っ暗 → 奥の赤い目と心臓 → 無音 → 左下に顔（叫ばない）→ 首カクッ → 口が裂ける → 叫んで飛びかかる
+	for moment in [2.85,3.30,4.45,5.20,6.30]:
 		var f:=_fixture("single")
 		var snapshot: Dictionary=f.session.battle.snapshot().duplicate(true)
 		f.stage.play_entry({"actor":"boss","action":"awakening"})
 		var d=f.stage._skill_presentation
 		f.stage._tween.custom_step(moment)
+		var marks: Dictionary=d._body.sound_marks
 		if moment==2.85:
 			assert_eq(d._body.blackout(),1.0)
-			assert_false(d._body.sound_marks.has("loom"),"Silence precedes the face")
+			assert_eq(d._body.scare_phase(),"black")
+			assert_false(marks.has("scare_hb0"),"Silence precedes the eyes")
 			assert_false(d._revealed)
-		else:
-			assert_true(d._body.sound_marks.has("loom"))
+		if moment==3.30:
+			assert_eq(d._body.scare_phase(),"eyes")
+			assert_true(marks.has("scare_hb0"))
+			assert_false(marks.has("scare_hb1"),"The second heartbeat follows 0.45 s later")
+			assert_false(d._body.face_visible(),"Only the distant eyes, not the close face")
+		if moment==4.45:
+			assert_eq(d._body.scare_phase(),"face")
+			assert_true(d._body.face_visible())
+			assert_true(marks.has("scare_stab") and marks.has("scare_ring"))
+			assert_false(marks.has("scare_scream"),"The face first stares without screaming")
+		if moment==5.20:
+			assert_true(marks.has("scare_creak0"))
+			assert_false(marks.has("scare_creak1"))
+			assert_false(marks.has("scare_rip"))
+		if moment==6.30:
+			assert_eq(d._body.scare_phase(),"lunge")
+			assert_true(marks.has("scare_rip") and marks.has("scare_boom") and marks.has("scare_scream"))
+			assert_true(marks.has("scare_ring_off"),"The ringing stops when the scream starts")
+			assert_false(d._revealed,"The awakened form appears only after the scare")
+		if moment>2.85:
 			var voice: int=d._body.audio._next
 			f.stage._tween.custom_step(.01)
-			assert_eq(d._body.audio._next,voice,"The jolt plays once, never every frame")
+			assert_eq(d._body.audio._next,voice,"Each cue plays once, never every frame")
 		f.stage.cancel()
 		for player in d._body.audio._players:assert_false(player.playing)
+		assert_false(d._body.scare_layer.is_visible_in_tree(),"The face layer disappears with the cancelled presentation")
 		assert_eq(f.stage._asset_ids.boss,"plush")
 		assert_true(f.stage._visuals.boss.visible)
 		assert_eq(f.stage.scale,Vector2.ONE)
@@ -291,28 +313,62 @@ func test_v9_rush_has_one_final_damage_event_and_hits_every_resolved_target() ->
 	f.stage._tween.custom_step(3)
 	assert_eq(seen.size(),1);assert_eq(f.session.battle.snapshot(),snapshot)
 
-func test_v9_complete_black_then_face_and_sound_share_the_same_update() -> void:
-	var approved_path:="res://assets_bossmaker/battle/plush/v12/audio/awakening_scream.wav"
-	assert_has(Driver.warm_paths("plush","awakening"),approved_path,"Approved scream is loaded before the cue")
+func test_v13_black_eyes_silence_then_face_stab_and_scream_on_lunge() -> void:
+	var root:="res://assets_bossmaker/battle/plush/v13/audio/"
+	for key in ["heartbeat","stab","ring","creak_0","creak_1","creak_2","rip","boom","scream_high"]:
+		assert_has(Driver.warm_paths("plush","awakening"),root+key+".wav","Every scare sound is loaded before the cue")
 	var f:=_fixture("single")
+	var seen: Array=[];f.stage.impact.connect(func(e):seen.append(e))
 	f.stage.play_entry({"actor":"boss","action":"awakening"})
 	var d=f.stage._skill_presentation
+	assert_almost_eq(d.duration,9.82,.001,"Approved scare: reveal at 7.00 s plus the unchanged 2.82 s afterwards")
+	assert_almost_eq(d.impact_time,7.0,.001)
+	var body=d._body
 	f.stage._tween.custom_step(2.5)
-	assert_eq(d._body.camera.zoom,2,"V7 anticipation retains its integer zoom")
-	f.stage._tween.custom_step(.8)
-	assert_eq(d._body.blackout(),1.0)
-	assert_false(d._body.face_visible())
-	assert_false(d._body.sound_marks.has("loom"))
-	for player in d._body.audio._players:assert_false(player.playing,"Complete black contains silence")
-	f.stage._tween.custom_step(.101)
-	assert_eq(d._body.blackout(),0.0,"Background returns in the first face update")
-	assert_true(d._body.face_visible())
-	assert_true(d._body.sound_marks.has("loom"),"Sound and face use the identical JUMP boundary")
-	assert_eq(d._body.sound_streams["loom_jolt_v9"].resource_path,approved_path,"The approved human-voice scream replaces only the old audio asset")
-	assert_almost_eq(d._body.sound_streams["loom_jolt_v9"].get_length(),1.20,.001)
-	assert_eq(d._body.camera.zoom,1,"No slow face zoom")
+	assert_eq(body.camera.zoom,2,"V7 anticipation retains its integer zoom")
+	f.stage._tween.custom_step(.5)
+	assert_eq(body.blackout(),1.0)
+	assert_eq(body.scare_phase(),"black")
+	assert_false(body.face_visible())
+	for player in body.audio._players:assert_false(player.playing,"Complete black contains silence")
+	f.stage._tween.custom_step(.16)
+	assert_eq(body.scare_phase(),"eyes")
+	assert_true(_playing(body,root+"heartbeat.wav"),"The red eyes and the heartbeat share one update")
+	f.stage._tween.custom_step(1.22)
+	assert_eq(body.scare_phase(),"gone")
+	assert_false(body.sound_marks.has("scare_stab"),"Silence after the eyes vanish")
+	f.stage._tween.custom_step(.021)
+	assert_eq(body.scare_phase(),"face")
+	assert_true(body.face_visible(),"The face appears at the lower left")
+	assert_true(_playing(body,root+"stab.wav") and _playing(body,root+"ring.wav"),"Face, string stab and ringing share one update")
+	assert_false(_playing(body,root+"scream_high.wav"),"No scream while the face stares")
+	assert_eq(body.camera.zoom,1,"No slow battlefield zoom behind the face")
+	assert_eq(body.blackout(),1.0,"The battlefield stays hidden behind the face")
+	f.stage._tween.custom_step(1.79)
+	for i in 3:assert_true(body.sound_marks.has("scare_creak"+str(i)),"Three jerky head tilts")
+	assert_true(body.sound_marks.has("scare_rip"))
+	assert_false(body.sound_marks.has("scare_scream"))
+	f.stage._tween.custom_step(.011)
+	assert_eq(body.scare_phase(),"lunge")
+	assert_true(_playing(body,root+"scream_high.wav") and _playing(body,root+"boom.wav"),"Scream and impact start with the lunge")
+	assert_false(_playing(body,root+"ring.wav"),"The ringing is cut by the scream")
+	for player in body.audio._players:
+		if player.playing and player.stream.resource_path==root+"scream_high.wav":assert_almost_eq(player.volume_db,-1.0,.001)
+	f.stage._tween.custom_step(.78)
+	assert_false(d._revealed)
+	assert_eq(seen.size(),0)
+	f.stage._tween.custom_step(.02)
+	assert_true(d._revealed)
+	assert_eq(body.scare_phase(),"revealed")
+	assert_eq(body.blackout(),0.0)
+	assert_eq(f.stage._asset_ids.boss,"plush_awakened")
 	f.stage.cancel()
 	assert_eq(f.stage.scale,Vector2.ONE)
+
+func _playing(body,path: String) -> bool:
+	for player in body.audio._players:
+		if player.playing and player.stream!=null and player.stream.resource_path==path:return true
+	return false
 
 func test_v11_preparation_then_rush_and_cancel_restore_the_original_view() -> void:
 	for moment in [.65,1.55,2.36,3.40,4.49,5.8]:
