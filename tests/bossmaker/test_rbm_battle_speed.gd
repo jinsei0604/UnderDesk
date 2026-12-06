@@ -2,9 +2,11 @@ extends GutTest
 ## 戦闘の速さ（1倍／2倍、2026-12-03、rbm_battle_speed.gd）。
 ## 速めるのは行動の演出の再生中だけ・登場と勝利の演出は1倍・演出の音は速く（高さは SEFast で戻す）・
 ## 鳴り終わってから元へ戻す・選んだ速さを保存する・画面を出たら必ず1倍に戻す。
+## 覚醒の演出（ボス・味方）は戦闘の行動ではないので、2倍を選んでいても1倍（2026-12-07）。
 
 class FakePresenter:
 	extends Node
+	signal entry_started(entry: Dictionary)
 	var playing := false
 	func is_playing() -> bool:
 		return playing
@@ -90,6 +92,101 @@ func test_intro_and_victory_stay_at_normal_speed() -> void:
 	encounter.playing = false
 	await _frames(2)
 	assert_eq(Engine.time_scale, 2.0)
+
+func test_awakening_presentations_stay_at_normal_speed() -> void:
+	RBMGameSettings.battle_speed = 2.0
+	presenter.playing = true
+	presenter.entry_started.emit({"actor": 0, "action": "skill", "skill_id": "hero_slash"})
+	await _frames(2)
+	assert_eq(Engine.time_scale, 2.0, "a normal action runs at 2x")
+	presenter.entry_started.emit({"actor": "boss", "action": "awakening"})
+	assert_eq(Engine.time_scale, 1.0, "the boss awakening is back to 1x from its first frame")
+	await _frames(3)
+	assert_eq(Engine.time_scale, 1.0, "and stays at 1x while it plays")
+	presenter.entry_started.emit({"actor": 1, "action": "skill", "skill_id": "butler_awakening", "awakening_multiplier": 1.5, "awakening_turns": 3})
+	await _frames(3)
+	assert_eq(Engine.time_scale, 1.0, "an ally awakening is not sped up either")
+	presenter.entry_started.emit({"actor": "boss", "action": "attack", "target": 0})
+	await _frames(2)
+	assert_eq(Engine.time_scale, 2.0, "the next battle action is fast again")
+	presenter.entry_started.emit({"actor": "boss", "action": "awakening"})
+	await _frames(1)
+	presenter.playing = false
+	await _frames(2)
+	assert_eq(Engine.time_scale, 1.0)
+
+func test_real_awakening_entries_are_recognised() -> void:
+	# ボスの覚醒（RBMBattle._maybe_trigger_awakening の出来事）
+	var draft := RBMCreatorDraft.new()
+	draft.appearance_id = "appearance_plush"
+	draft.boss_name = "Speed QA"
+	draft.hp = 400
+	draft.atk = 1
+	draft.spd = 1
+	draft.add_party_character("hero")
+	var poke := draft.add_skill({"name": "poke", "type": "attack", "target": "single", "attribute": "NEUTRAL", "atk_multiplier": 0.01})
+	draft.normal_actions_enabled = true
+	draft.normal_action_percentages[poke] = 100.0
+	draft.set_awakening({"conditions": [{"type": "hp_at_most", "percent": 99.0}], "condition_logic": "AND", "buff": {"buff_multiplier": 1.2, "duration_turns": 2}, "heal": {"heal_mode": "fixed", "heal_fixed_amount": 1, "heal_percent": 0.0}})
+	var session := RBMCreatorTestSession.new(draft.to_definition(), 3)
+	var boss_awakening: Dictionary = {}
+	var others: Array = []
+	for i in range(12):
+		if session.battle.battle_over or not boss_awakening.is_empty():
+			break
+		for e in session.resolve_ally_action({"type": "attack"}):
+			if str(e.get("action", "")) == "awakening":
+				boss_awakening = e
+			else:
+				others.append(e)
+	assert_false(boss_awakening.is_empty(), "the boss awakened")
+	assert_true(RBMBattleSpeed.keeps_normal_speed(boss_awakening))
+	assert_false(others.is_empty())
+	for e in others:
+		assert_false(RBMBattleSpeed.keeps_normal_speed(e), "attacks stay fast: " + str(e.get("action")))
+	# 味方の覚醒（覚醒のスキルの出来事）
+	var started := RBMDefinitionLoader.start_battle({
+		"boss": {"boss_id": "speed_qa", "boss_name": "Speed QA", "hp": 99999, "atk": 1, "spd": 1,
+			"skills": [{"skill_id": "poke", "name": "poke", "type": "attack", "target": "single", "attribute": "NEUTRAL", "atk_multiplier": 0.01}],
+			"normal_actions": [{"skill_id": "poke", "weight": 1}]},
+		"party": [{"character_id": "hero"}]}, 7)
+	assert_true(bool(started.get("ok", false)))
+	var battle: RBMBattle = started.get("battle")
+	for i in range(50):
+		battle.advance_to_next_decision()
+		if battle.pending_ally_id() >= 0:
+			break
+	var log := battle.resolve_pending_ally_action({"type": "skill", "skill_id": "hero_awakening", "target_id": -1})
+	var ally_awakening: Dictionary = {}
+	for e in log:
+		if str(e.get("skill_id", "")) == "hero_awakening":
+			ally_awakening = e
+	assert_false(ally_awakening.is_empty(), "the hero awakened")
+	assert_true(RBMBattleSpeed.keeps_normal_speed(ally_awakening))
+	assert_false(RBMBattleSpeed.keeps_normal_speed({"actor": 0, "action": "skill", "skill_id": "hero_slash"}))
+	assert_false(RBMBattleSpeed.keeps_normal_speed({"actor": 0, "action": "awakening_end"}), "the end of an ally awakening has no motion")
+
+func test_a_sound_started_after_returning_to_normal_speed_is_not_left_fast() -> void:
+	RBMGameSettings.battle_speed = 2.0
+	var player := AudioStreamPlayer.new()
+	player.stream = AudioStreamGenerator.new()
+	stage.add_child(player)
+	presenter.playing = true
+	await _frames(2)
+	player.play()
+	await _frames(2)
+	assert_eq(player.pitch_scale, 2.0, "the attack sound is sped up")
+	presenter.entry_started.emit({"actor": "boss", "action": "awakening"})
+	await _frames(2)
+	assert_eq(Engine.time_scale, 1.0)
+	if player.playing:
+		assert_eq(player.pitch_scale, 2.0, "a sound already playing keeps its speed until it ends")
+	player.stream = AudioStreamGenerator.new()
+	player.play()
+	await _frames(2)
+	assert_eq(player.pitch_scale, 1.0, "the awakening reusing the player plays at its own speed")
+	assert_eq(str(player.bus), "Master")
+	presenter.playing = false
 
 func test_stage_sounds_play_faster_on_the_pitch_restoring_bus_and_come_back_after_they_stop() -> void:
 	RBMGameSettings.battle_speed = 2.0
