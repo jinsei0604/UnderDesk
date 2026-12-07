@@ -44,6 +44,28 @@ func test_the_notice_files_are_up_to_date() -> void:
 		assert_true(bytes.get_string_from_utf8().contains("\r\n"), name + " の改行は CRLF")
 		assert_eq(_read(name), String(built[name]), name + " が最新（古ければ tools/make_license_notices.gd で作り直す）")
 
+## git archive の写しでは core.autocrlf で部品のライセンスのファイルが CRLF になる。改行が違っても同じ文になる
+## （2026-12-07、書き出しの道具の --check が古いと判断して止まった）
+func test_the_notices_do_not_depend_on_the_line_endings_of_the_source_files() -> void:
+	var original := Notices.lf(FileAccess.get_file_as_string(Notices.GODOTSTEAM_LICENSE))
+	assert_gt(original.count("\n"), 5, "GodotSteam のライセンスは複数行")
+	var built := {}
+	for eol in ["\n", "\r\n"]:
+		var path := "user://test_rbm_license_notices_%s.md" % ("crlf" if eol == "\r\n" else "lf")
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(original.replace("\n", eol))
+		f.close()
+		assert_eq(FileAccess.get_file_as_string(path).contains("\r\n"), eol == "\r\n", "写しの改行: " + path)
+		built[eol] = Notices.build(path)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		assert_eq(built[eol].errors, [], "文書を作る時の問題: " + path)
+	for name in [Notices.MAIN_FILE, Notices.GODOT_FILE]:
+		var from_crlf := String(built["\r\n"][name])
+		assert_false(from_crlf.contains("\r"), name + " の文に CR が混ざらない")
+		assert_eq(from_crlf, String(built["\n"][name]), name + " は元のファイルの改行で変わらない")
+		assert_eq(from_crlf, _read(name), name + " は CRLF の元のファイルからでも最新と判断される")
+		assert_eq(Notices.file_bytes(from_crlf), FileAccess.get_file_as_bytes(Notices.OUT_DIR.path_join(name)), name + " の書くバイト列は同じ")
+
 func test_the_notices_name_the_game_and_every_bundled_part() -> void:
 	var text := _read(Notices.MAIN_FILE)
 	assert_true(text.begins_with(Notices.GAME_TITLE + "\n" + Notices.GAME_COPYRIGHT + "\n"), "最初にゲームの名前と著作権表示")

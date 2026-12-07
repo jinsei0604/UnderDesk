@@ -41,15 +41,17 @@ const ASSETS := [
 ]
 
 ## { "LICENSES.txt": 文, "GODOT_COPYRIGHT.txt": 文, "errors": [...] }（改行は \n。書く時に CRLF にする）
-static func build() -> Dictionary:
+## 元のファイルが CRLF でも改行は \n にそろえる（git archive の写しでは core.autocrlf で部品のライセンスのファイルが
+## CRLF になり、--check が古いと判断して書き出しが止まった。2026-12-07）。godotsteam_license はテストで差し替えるため。
+static func build(godotsteam_license: String = GODOTSTEAM_LICENSE) -> Dictionary:
 	var errors: Array = []
 	var fonts := shipped_fonts(errors)
 	var mit_body := mit_permission_text()
 	if mit_body.is_empty():
 		errors.append("Godot のライセンスの文から MIT の本文を取り出せない")
-	var steam_license := FileAccess.get_file_as_string(GODOTSTEAM_LICENSE).strip_edges()
+	var steam_license := lf(FileAccess.get_file_as_string(godotsteam_license)).strip_edges()
 	if steam_license.is_empty():
-		errors.append("GodotSteam のライセンスのファイルが読めない: " + GODOTSTEAM_LICENSE)
+		errors.append("GodotSteam のライセンスのファイルが読めない: " + godotsteam_license)
 	var ofl := String(Engine.get_license_info().get("OFL-1.1", "")).strip_edges()
 	if ofl.is_empty() and not fonts.is_empty():
 		errors.append("エンジンから OFL-1.1 の文を取り出せない")
@@ -123,7 +125,7 @@ static func build() -> Dictionary:
 		out.append("")
 		out.append(String(sections[i][1]).strip_edges())
 	out.append("")
-	return {MAIN_FILE: "\n".join(out), GODOT_FILE: godot_copyright_text(), "errors": errors}
+	return {MAIN_FILE: lf("\n".join(out)), GODOT_FILE: lf(godot_copyright_text()), "errors": errors}
 
 static func version_string() -> String:
 	var v := Engine.get_version_info()
@@ -261,10 +263,14 @@ static func _be32(d: PackedByteArray, at: int) -> int:
 ## 書く形（Windows のメモ帳でも崩れない: UTF-8 の BOM ＋ CRLF）
 static func file_bytes(text: String) -> PackedByteArray:
 	var bom := PackedByteArray([0xEF, 0xBB, 0xBF])
-	return bom + text.replace("\r\n", "\n").replace("\n", "\r\n").to_utf8_buffer()
+	return bom + lf(text).replace("\n", "\r\n").to_utf8_buffer()
 
 ## 読んだファイルを比べる形へ（BOM を外し、改行を \n に）
 static func normalize(bytes: PackedByteArray) -> String:
 	if bytes.size() >= 3 and bytes[0] == 0xEF and bytes[1] == 0xBB and bytes[2] == 0xBF:
 		bytes = bytes.slice(3)
-	return bytes.get_string_from_utf8().replace("\r\n", "\n")
+	return lf(bytes.get_string_from_utf8())
+
+## 改行を \n にそろえる
+static func lf(text: String) -> String:
+	return text.replace("\r\n", "\n")
