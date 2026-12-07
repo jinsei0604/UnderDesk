@@ -7,6 +7,8 @@ extends RefCounted
 ## - 勝利: 挑戦の戦闘で勝った時に1回（RBMChallengeBattleView.challenge_won）。
 ## 保存はアカウントごとの手元のファイル（討伐記録と同じ置き場の隣 account_stats/<アカウント>.json）。Steam Cloud には置かない。
 ## この版より前の戦闘は数えていない（記録を始めた日 since を出す）。壊れたファイルは脇へ避けて0から数え直す。
+## 2026-12-07: アカウントの画像（avatar。RBMAvatar の id、空＝初期のアイコン）と、サーバー（公開したボスの作者の画像）へ
+## 伝え終わったか（avatar_synced）も同じファイルに置く。伝えられなかった時は、次にアカウントページを開いた時・公開した後に送り直す。
 
 const FORMAT := "rbm_account_stats"
 const VERSION := 1
@@ -25,7 +27,8 @@ func path() -> String:
 	return "%s/%s.json" % [stats_dir(), account_id]
 
 func empty() -> Dictionary:
-	return {"format": FORMAT, "version": VERSION, "account": account_id, "since": int(Time.get_unix_time_from_system()), "challenges": 0, "wins": 0}
+	return {"format": FORMAT, "version": VERSION, "account": account_id, "since": int(Time.get_unix_time_from_system()), "challenges": 0, "wins": 0,
+		"avatar": RBMAvatar.DEFAULT, "avatar_synced": true}
 
 ## 読む（無ければ今日から始める記録を作って保存する）。
 func load_stats() -> Dictionary:
@@ -36,7 +39,8 @@ func load_stats() -> Dictionary:
 		if json.parse(FileAccess.get_file_as_string(p)) == OK and json.data is Dictionary and str(json.data.get("format", "")) == FORMAT:
 			var d: Dictionary = json.data
 			data = {"format": FORMAT, "version": VERSION, "account": account_id, "since": maxi(0, int(d.get("since", 0))),
-				"challenges": maxi(0, int(d.get("challenges", 0))), "wins": maxi(0, int(d.get("wins", 0)))}
+				"challenges": maxi(0, int(d.get("challenges", 0))), "wins": maxi(0, int(d.get("wins", 0))),
+				"avatar": RBMAvatar.normalize(str(d.get("avatar", ""))), "avatar_synced": bool(d.get("avatar_synced", true))}
 		else:
 			DirAccess.rename_absolute(p, p + ".corrupt.%d" % int(Time.get_unix_time_from_system()))
 	if data.is_empty():
@@ -67,3 +71,42 @@ func wins() -> int:
 
 func since_unix() -> int:
 	return int(data.get("since", 0))
+
+## アカウントの画像（RBMAvatar の id。空＝初期のアイコン）。
+func avatar() -> String:
+	return RBMAvatar.normalize(str(data.get("avatar", RBMAvatar.DEFAULT)))
+
+## 保存した画像だけを読む（ファイルが無くても作らない。公開の時に作者の画像として送る）。
+static func saved_avatar(account: String) -> String:
+	var p := RBMAccountStats.new(account).path()
+	if not FileAccess.file_exists(p):
+		return RBMAvatar.DEFAULT
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(p)) != OK or not (json.data is Dictionary):
+		return RBMAvatar.DEFAULT
+	return RBMAvatar.normalize(str((json.data as Dictionary).get("avatar", "")))
+
+## サーバーへ伝え終わっていない画像があるか。
+func avatar_needs_sync() -> bool:
+	return not bool(data.get("avatar_synced", true))
+
+## 画像を選んだ時（サーバーへ伝えるまでは avatar_synced=false）。
+func set_avatar(id: String) -> void:
+	load_stats()
+	data["avatar"] = RBMAvatar.normalize(id)
+	data["avatar_synced"] = false
+	_save()
+
+## サーバーへ伝え終わった時。伝えている間に別の画像へ変えていたら、そちらはまだ伝えていないので何もしない。
+func mark_avatar_synced(id: String) -> void:
+	load_stats()
+	if avatar() == RBMAvatar.normalize(id):
+		data["avatar_synced"] = true
+		_save()
+
+## 今のアカウント（挑戦の画面の討伐記録・回数と同じ決め方）: ゲームとして動いている時（窓があり、保存先をテスト用に
+## 差し替えていない）は Steam のアカウント、それ以外は LOCAL_ACCOUNT。
+static func account_for(steam_id: String) -> String:
+	if DisplayServer.get_name() == "headless" or not RBMLocalStageRepository._stages_dir_override.is_empty():
+		return RBMDefeatRecord.LOCAL_ACCOUNT
+	return RBMDefeatRecord.sanitize_account(steam_id)

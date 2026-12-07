@@ -64,6 +64,8 @@ static func parse(response_code: int, body: PackedByteArray) -> Dictionary:
 			# 2026-11-22: Edge Function が返した断った理由（本文の error_kind。例: demo_publish_limit）。error_kind は今までどおり
 			# "http_4xx" のまま（ほかの流れの判断を変えない）。理由で文を出し分けたい所（オンライン公開）だけがこれを読む。
 			"server_error_kind": parsed_4xx.get("error_kind", ""),
+			# 2026-12-07: 公開できない言葉で断られた時の、見つかった言葉（作者が直す場所を探せるように）
+			"server_blocked_word": parsed_4xx.get("blocked_word", ""),
 			"rows": [],
 		}
 
@@ -124,4 +126,5 @@ static func _try_parse_supabase_error(body_text: String) -> Dictionary:
 		"message": str(data.get("message", "")),
 		"code": str(data.get("code", "")),
 		"error_kind": str(data.get("error_kind", "")),
+		"blocked_word": str(data.get("blocked_word", "")),
 	}

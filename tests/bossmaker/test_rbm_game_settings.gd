@@ -134,3 +134,63 @@ func test_the_panel_follows_the_language_both_ways() -> void:
 		assert_eq((panel.find_child("FullscreenButton", true, false) as Button).text, "Fullscreen" if english else "全画面")
 		assert_eq((panel.find_child("WindowedButton", true, false) as Button).text, "Windowed" if english else "ウィンドウ")
 		assert_eq((panel.find_child("SettingsCloseButton", true, false) as Button).text, "Close" if english else "閉じる")
+
+## 2026-12-07: 設定の一番下の「お問い合わせ」（サポートのアドレス・コピー・メールを開く）。
+func _support_panel() -> RBMSettingsPanel:
+	var holder := Node.new()
+	add_child_autofree(holder)
+	var settings := RBMGameSettings.new()
+	holder.add_child(settings)
+	var panel := RBMSettingsPanel.new()
+	panel.setup(settings)
+	holder.add_child(panel)
+	return panel
+
+func test_the_support_row_copies_the_address_and_opens_mail() -> void:
+	RBMLocale.set_locale("ja")
+	var panel := _support_panel()
+	var copied: Array = []
+	var opened: Array = []
+	panel.copy_text = func(text: String) -> void: copied.append(text)
+	panel.open_url = func(url: String) -> Error:
+		opened.append(url)
+		return OK
+	panel.open_settings()
+	assert_eq((panel.find_child("SupportLabel", true, false) as Label).text, "お問い合わせ")
+	assert_eq((panel.find_child("SupportEmailLabel", true, false) as Label).text, "hamal.support@gmail.com")
+	(panel.find_child("SupportCopyButton", true, false) as Button).pressed.emit()
+	assert_eq(copied, ["hamal.support@gmail.com"])
+	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "コピーしました")
+	(panel.find_child("SupportMailButton", true, false) as Button).pressed.emit()
+	assert_eq(opened.size(), 1)
+	var url := str(opened[0])
+	assert_true(url.begins_with("mailto:hamal.support@gmail.com?subject="), url)
+	assert_true(url.uri_decode().contains("Makers & Challengers お問い合わせ（製品版）"), url.uri_decode())
+	assert_false(url.contains(" "), "the subject and body are encoded")
+	panel.close_settings()
+	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "", "the note goes away when closed")
+
+func test_when_mail_cannot_open_the_panel_says_to_copy() -> void:
+	RBMLocale.set_locale("ja")
+	var panel := _support_panel()
+	panel.open_url = func(_url: String) -> Error: return ERR_CANT_OPEN
+	panel.open_settings()
+	panel.open_support_mail()
+	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "メールを開けませんでした。アドレスをコピーしてください")
+
+func test_the_support_row_fits_in_the_window_in_both_languages() -> void:
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var panel := _support_panel()
+		panel.refresh_locale()
+		panel.open_settings()
+		var win := panel.get_node("SettingsWindow") as Control
+		var close := panel.find_child("SettingsCloseButton", true, false) as Control
+		for n in ["SupportCopyButton", "SupportMailButton"]:
+			var b := panel.find_child(n, true, false) as Button
+			assert_true(b.get_combined_minimum_size().x <= b.size.x + 0.5, "%s %s fits" % [locale, n])
+			assert_lt(b.position.y + b.size.y, close.position.y, "%s above the close button" % n)
+			assert_lt(b.position.x + b.size.x, win.size.x - 30.0)
+		var label := panel.find_child("SupportLabel", true, false) as Label
+		assert_true(label.get_combined_minimum_size().x <= label.size.x + 0.5, "%s caption fits" % locale)
+		assert_eq(label.text, "お問い合わせ" if locale == "ja" else "Contact")

@@ -30,8 +30,8 @@ const SUBDIR_NAME := "defeat_records"
 const CLOUD_FILE := "defeat_records.json"
 ## Steam のアカウントが分からない時（Steam を使っていない・テスト）の記録の持ち主。
 const LOCAL_ACCOUNT := "local"
-## 倒したボスの表示用の情報（名前・見た目・作者。2026-12-03）
-const INFO_KEYS := ["name", "appearance", "author"]
+## 倒したボスの表示用の情報（名前・見た目・作者。2026-12-03）。作者のアカウントの画像（RBMAvatar の id）は 2026-12-07 から。
+const INFO_KEYS := ["name", "appearance", "author", "author_avatar"]
 const INFO_MAX_LENGTH := 64
 
 var account_id := LOCAL_ACCOUNT

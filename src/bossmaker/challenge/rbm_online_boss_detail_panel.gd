@@ -259,7 +259,9 @@ func _build_header(summary: Dictionary) -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
 	var author := str(summary.get("author_name", ""))
-	var author_label := S.label(_content, tr("by %s") % (author if not author.is_empty() else tr("（未設定）")), Rect2(INFO_X, 96, info_width, 24), 15, S.MUTED, "DetailAuthor")
+	# 作者名の横に、作者が選んだアカウントの画像（2026-12-07）
+	_content.add_child(RBMAvatar.build_framed(str(summary.get("author_avatar", "")), Rect2(INFO_X, 94, 28, 28), Color(S.CARD_EDGE, 0.9), "DetailAuthorAvatar"))
+	var author_label := S.label(_content, tr("by %s") % (author if not author.is_empty() else tr("（未設定）")), Rect2(INFO_X + 38, 96, info_width - 38, 24), 15, S.MUTED, "DetailAuthor")
 	author_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	author_label.clip_text = true
 	S.rect(_content, Rect2(INFO_X, 132, info_width, 1), S.PANEL_EDGE)

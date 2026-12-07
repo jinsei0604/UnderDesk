@@ -407,6 +407,9 @@ func _build_account_ui() -> void:
 	_account_page.data_source = account_values
 	_title_screen.add_child(_account_page)
 	_account_button.pressed.connect(_account_page.open)
+	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
+	_account_button.pressed.connect(sync_account_avatar)
+	_account_page.avatar_chosen.connect(_on_account_avatar_chosen)
 	_account_page.closed.connect(func(): _account_button.grab_focus(true))
 	_build_music_room_ui()
 
@@ -450,26 +453,65 @@ func menu_bgm_track() -> String:
 		return "" if RBMBattleBgm.battle_screen_shown(challenge_entry) else "challenge"
 	return ""
 
-## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数は挑戦の画面と同じアカウントの物。
+## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数・アカウントの画像は挑戦の画面と同じアカウントの物。
 func account_values() -> Dictionary:
-	var out := {"name": "", "since_unix": 0, "counts": {}, "challenges": 0, "wins": 0, "defeated": [], "made": RBMLocalStageRepository.list()}
+	var out := {"name": "", "since_unix": 0, "counts": {}, "challenges": 0, "wins": 0, "avatar": RBMAvatar.DEFAULT, "defeated": [], "made": RBMLocalStageRepository.list()}
 	if is_instance_valid(challenge_entry):
 		var profile: Dictionary = challenge_entry.steam_profile()
 		out["name"] = str(profile.get("name", ""))
-		out["steam_ready"] = bool(profile.get("logged_on", false))
 		var book: RBMDefeatRecord = challenge_entry.defeat_book()
 		out["counts"] = book.counts()
 		var bosses: Dictionary = book.data.get("bosses", {})
 		for boss_id in bosses:
 			var e: Dictionary = bosses[boss_id]
 			(out["defeated"] as Array).append({"boss_id": boss_id, "name": str(e.get("name", "")), "appearance": str(e.get("appearance", "")),
-				"author": str(e.get("author", "")), "mode": str(e.get("mode", "")), "hard": bool(e.get("hard", false)), "at": int(e.get("at", 0))})
+				"author": str(e.get("author", "")), "author_avatar": str(e.get("author_avatar", "")), "mode": str(e.get("mode", "")),
+				"hard": bool(e.get("hard", false)), "at": int(e.get("at", 0))})
 		var stats: RBMAccountStats = challenge_entry.account_stats()
 		stats.load_stats()
 		out["since_unix"] = stats.since_unix()
 		out["challenges"] = stats.challenges()
 		out["wins"] = stats.wins()
+		out["avatar"] = stats.avatar()
 	return out
+
+## アカウントの画像を選び直した時（2026-12-07）: 手元に保存して、公開したボスの作者の画像もサーバーで書き換える。
+func _on_account_avatar_chosen(id: String) -> void:
+	if not is_instance_valid(challenge_entry):
+		return
+	challenge_entry.account_stats().set_avatar(id)
+	sync_account_avatar()
+
+var _avatar_publisher: RBMBossPublisher
+var _avatar_sync_busy := false
+
+func set_avatar_publisher_for_testing(publisher: RBMBossPublisher) -> void:
+	_avatar_publisher = publisher
+
+## まだサーバーへ伝えていないアカウントの画像を送る（set-author-avatar）。届かなければ次に開いた時にもう一度。
+## 送っている間にまた選び直していたら、続けてそれも送る。窓の無い実行（自動テスト）は、テスト用の送り手が無ければ送らない。
+func sync_account_avatar() -> void:
+	if _avatar_sync_busy or not is_instance_valid(challenge_entry):
+		return
+	if _avatar_publisher == null and DisplayServer.get_name() == "headless":
+		return
+	var stats: RBMAccountStats = challenge_entry.account_stats()
+	stats.load_stats()
+	if not stats.avatar_needs_sync():
+		return
+	if _avatar_publisher == null:
+		_avatar_publisher = RBMBossPublisher.new()
+		_avatar_publisher.name = "AccountAvatarPublisher"
+		add_child(_avatar_publisher)
+	_avatar_sync_busy = true
+	var id := stats.avatar()
+	var ok: bool = await _avatar_publisher.sync_author_avatar(id)
+	_avatar_sync_busy = false
+	if not ok:
+		return
+	stats.mark_avatar_synced(id)
+	if stats.avatar_needs_sync():
+		sync_account_avatar()
 
 ## 製品版／体験版（RBMEdition、2026-10-28）。製品版の見た目・動きは変えない（体験版の時だけ置く・製品版は体験版のデータがある時だけ尋ねる）。
 ## 体験版: 左上の「ガイド」と、初めて起動した時のガイド（RBMDemoGuide）。

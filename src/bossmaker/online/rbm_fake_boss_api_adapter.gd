@@ -108,9 +108,19 @@ func configure_list_popular_response(response: Dictionary) -> void:
 func configure_list_hard_response(response: Dictionary) -> void:
 	_list_hard_response = response
 
-func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "") -> Dictionary:
-	publish_calls.append({"ticket": ticket_hex, "payload": payload, "boss_id": boss_id})
+func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "", author_avatar: String = "") -> Dictionary:
+	publish_calls.append({"ticket": ticket_hex, "payload": payload, "boss_id": boss_id, "author_avatar": author_avatar})
 	return _publish_response.duplicate(true)
+
+var _set_author_avatar_response: Dictionary = {"ok": true, "updated": 0}
+var set_author_avatar_calls: Array[Dictionary] = []
+
+func configure_set_author_avatar_response(response: Dictionary) -> void:
+	_set_author_avatar_response = response
+
+func set_author_avatar(ticket_hex: String, author_avatar: String) -> Dictionary:
+	set_author_avatar_calls.append({"ticket": ticket_hex, "author_avatar": author_avatar})
+	return _set_author_avatar_response.duplicate(true)
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:
 	unpublish_calls.append({"ticket": ticket_hex, "boss_id": boss_id})

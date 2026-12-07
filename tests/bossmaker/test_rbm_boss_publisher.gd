@@ -372,3 +372,73 @@ func test_publish_uses_the_server_reason_of_a_4xx_rejection() -> void:
 	_schedule_ticket_success(auth)
 	assert_false(await publisher2.publish(_cleared_draft()))
 	assert_eq(publisher2.last_error_kind(), "http_4xx", "without a server reason the kind stays http_4xx")
+
+## 2026-12-07: 公開できない言葉で断られた時は、見つかった言葉を last_error_message にする（画面の文に入れる）。
+## 管理者が止めたボス・アカウントは、理由だけ（言葉は無いので、今までどおり message）。
+func test_an_inappropriate_text_rejection_keeps_the_blocked_word() -> void:
+	var auth := _ready_steam_auth()
+	var api := RBMFakeBossApiAdapter.new()
+	api.configure_publish_response({"ok": false, "error_kind": "http_4xx", "http_status": 422, "server_error_kind": "inappropriate_text", "server_blocked_word": "rapist", "message": "リクエストエラー (HTTP 422)"})
+	var publisher := _publisher(auth, api)
+	_schedule_ticket_success(auth)
+	assert_false(await publisher.publish(_cleared_draft()))
+	assert_eq(publisher.last_error_kind(), "inappropriate_text")
+	assert_eq(publisher.last_error_message(), "rapist")
+	var api2 := RBMFakeBossApiAdapter.new()
+	api2.configure_publish_response({"ok": false, "error_kind": "http_4xx", "http_status": 403, "server_error_kind": "boss_blocked", "server_blocked_word": "", "message": "リクエストエラー (HTTP 403)"})
+	var publisher2 := _publisher(auth, api2)
+	_schedule_ticket_success(auth)
+	assert_false(await publisher2.publish(_cleared_draft()))
+	assert_eq(publisher2.last_error_kind(), "boss_blocked")
+	assert_eq(publisher2.last_error_message(), "リクエストエラー (HTTP 403)")
+
+# --- 作者のアカウントの画像（2026-12-07） ---------------------------------------------
+const AVATAR_TEST_DIR := "user://test_publisher_author_avatar"
+
+func _clear_avatar_dir() -> void:
+	var stats_dir := ProjectSettings.globalize_path(AVATAR_TEST_DIR + "/account_stats")
+	for f in DirAccess.get_files_at(stats_dir):
+		DirAccess.remove_absolute(stats_dir + "/" + f)
+	DirAccess.remove_absolute(stats_dir)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(AVATAR_TEST_DIR))
+
+func test_publish_sends_the_account_picture() -> void:
+	RBMLocalStageRepository.set_stages_dir_for_testing(AVATAR_TEST_DIR + "/stages")
+	var auth := _ready_steam_auth()
+	var api := RBMFakeBossApiAdapter.new()
+	var publisher := _publisher(auth, api)
+	_schedule_ticket_success(auth)
+	assert_true(await publisher.publish(_cleared_draft()))
+	assert_eq(str(api.publish_calls[0].get("author_avatar", "?")), RBMAvatar.DEFAULT, "no picture chosen: the default icon (empty)")
+	RBMAccountStats.new(RBMDefeatRecord.LOCAL_ACCOUNT).set_avatar("gentleman")
+	_schedule_ticket_success(auth)
+	assert_true(await publisher.publish(_cleared_draft(), "fake-boss-id"))
+	assert_eq(str(api.publish_calls[1].get("author_avatar", "")), "gentleman")
+	RBMLocalStageRepository.set_stages_dir_for_testing("")
+	_clear_avatar_dir()
+
+func test_sync_author_avatar_sends_the_picture_with_a_ticket_without_touching_the_publish_state() -> void:
+	var auth := _ready_steam_auth()
+	var api := RBMFakeBossApiAdapter.new()
+	api.configure_set_author_avatar_response({"ok": true, "updated": 3})
+	var publisher := _publisher(auth, api)
+	watch_signals(publisher)
+	_schedule_ticket_success(auth)
+	assert_true(await publisher.sync_author_avatar("musha"))
+	assert_eq(api.set_author_avatar_calls.size(), 1)
+	assert_eq(str(api.set_author_avatar_calls[0].author_avatar), "musha")
+	assert_false(str(api.set_author_avatar_calls[0].ticket).is_empty())
+	assert_eq(publisher.current_state(), RBMBossPublisher.PublishState.IDLE, "the creator's publish status is not changed")
+	assert_signal_not_emitted(publisher, "publish_failed")
+	api.configure_set_author_avatar_response({"ok": false, "error_kind": "network_error"})
+	_schedule_ticket_success(auth)
+	assert_false(await publisher.sync_author_avatar("Not Valid"))
+	assert_eq(str(api.set_author_avatar_calls[1].author_avatar), RBMAvatar.DEFAULT, "an unknown picture is sent as the default")
+	assert_signal_not_emitted(publisher, "publish_failed")
+
+func test_sync_author_avatar_without_steam_sends_nothing() -> void:
+	var auth := _ready_steam_auth(false, false)
+	var api := RBMFakeBossApiAdapter.new()
+	var publisher := _publisher(auth, api)
+	assert_false(await publisher.sync_author_avatar("musha"))
+	assert_eq(api.set_author_avatar_calls.size(), 0)

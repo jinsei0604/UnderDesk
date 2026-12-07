@@ -5,12 +5,17 @@ extends Control
 ## 見た目は紺＋水色（RBMChallengeListStyle。歓迎画面・ガイドと同じ）。閉じる・Esc。スライダーはキーボードの左右でも動く。
 ## BGM のスライダーを動かしている間だけ試聴の曲を流す（効果音・全体は短い音で確かめる）。2026-12-07 からホームにもメニューの BGM
 ## （RBMMenuBgm）が流れるので、それが聞こえている時は試聴の曲を重ねない（流れている曲の大きさが変わるので分かる）。
+## 2026-12-07: 一番下に「お問い合わせ」（サポートのアドレス・コピー・メールを開く。ユーザーが案を承認）。
 
 signal closed
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
 const Menu := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
-const PANEL_SIZE := Vector2(680, 430)
+const PANEL_SIZE := Vector2(680, 510)
+## サポートの連絡先（HAMAL の Gmail。2026-12-07 ユーザー指定）
+const SUPPORT_EMAIL := "hamal.support@gmail.com"
+## 「コピーしました」などを出しておく秒数
+const SUPPORT_FEEDBACK_SECONDS := 2.5
 ## [音量の種類, 見出しの文言, ノードの名前の頭]
 const ROWS := [["master", "全体の音量", "Master"], ["bgm", "BGMの音量", "Bgm"], ["se", "効果音の音量", "Se"]]
 const ROW_Y := 104.0
@@ -35,6 +40,14 @@ var _close: Button
 var _preview: AudioStreamPlayer
 var _preview_left := 0.0
 var _dragging := false
+var _support_label: Label
+var _support_copy: Button
+var _support_mail: Button
+var _support_feedback: Label
+var _support_feedback_left := 0.0
+## メールを開く・クリップボードに入れる（テストで差し替える）。
+var open_url: Callable = func(url: String) -> Error: return OS.shell_open(url)
+var copy_text: Callable = func(text: String) -> void: DisplayServer.clipboard_set(text)
 
 func setup(game_settings: RBMGameSettings) -> void:
 	settings = game_settings
@@ -67,6 +80,7 @@ func _ready() -> void:
 	_display_label = S.label(panel, "", Rect2(40, display_y, SLIDER_X - 48, 44), 18, S.SILVER, "DisplayLabel")
 	_fullscreen_button = _button(panel, Rect2(SLIDER_X, display_y, 170, 44), "FullscreenButton", func(): _set_fullscreen(true))
 	_window_button = _button(panel, Rect2(SLIDER_X + 180, display_y, 170, 44), "WindowedButton", func(): _set_fullscreen(false))
+	_build_support(panel, display_y + ROW_STEP + 8.0)
 	_close = _button(panel, Rect2((PANEL_SIZE.x - 200) / 2.0, PANEL_SIZE.y - 66, 200, 48), "SettingsCloseButton", close_settings)
 	S.button_style(_close, true)
 	_preview = AudioStreamPlayer.new()
@@ -86,6 +100,41 @@ func _button(parent: Control, rect: Rect2, node_name: String, on_pressed: Callab
 	b.pressed.connect(on_pressed)
 	parent.add_child(b)
 	return b
+
+## お問い合わせ: アドレスと「コピー」「メールを開く」（メールのアプリが無い PC でも、アドレスを写して使える）。
+func _build_support(panel: Control, y: float) -> void:
+	S.rect(panel, Rect2(40, y - 8, PANEL_SIZE.x - 80, 1), S.PANEL_EDGE)
+	_support_label = S.label(panel, "", Rect2(40, y + 4, SLIDER_X - 48, 50), 18, S.SILVER, "SupportLabel")
+	_support_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var email := S.label(panel, SUPPORT_EMAIL, Rect2(SLIDER_X, y, 230, 22), 15, S.TEXT, "SupportEmailLabel")
+	email.add_theme_font_override("font", S.number_font())
+	_support_feedback = S.label(panel, "", Rect2(SLIDER_X + 230, y, PANEL_SIZE.x - 40 - SLIDER_X - 230, 22), 13, S.EMPHASIS, "SupportFeedbackLabel")
+	_support_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_support_feedback.clip_text = true
+	_support_copy = _button(panel, Rect2(SLIDER_X, y + 26, 120, 34), "SupportCopyButton", copy_support_email)
+	_support_mail = _button(panel, Rect2(SLIDER_X + 130, y + 26, 170, 34), "SupportMailButton", open_support_mail)
+
+func copy_support_email() -> void:
+	copy_text.call(SUPPORT_EMAIL)
+	_show_support_feedback(tr("コピーしました"))
+
+## メールのアプリで、宛先と件名（ゲームの名前と、製品版か体験版か）を入れた新しいメールを開く。
+## 本文の下に、調べる時に使う版と OS を入れておく（個人の情報は入れない）。
+func open_support_mail() -> void:
+	var edition := tr("体験版") if RBMEdition.is_demo() else tr("製品版")
+	var subject := tr("Makers & Challengers お問い合わせ（%s）") % edition
+	var body := "
+
+----
+Makers & Challengers (%s) / %s %s" % [edition, OS.get_name(), OS.get_version()]
+	var err: Error = open_url.call("mailto:%s?subject=%s&body=%s" % [SUPPORT_EMAIL, subject.uri_encode(), body.uri_encode()])
+	if err != OK:
+		_show_support_feedback(tr("メールを開けませんでした。アドレスをコピーしてください"))
+
+func _show_support_feedback(text: String) -> void:
+	_support_feedback.text = text
+	_support_feedback_left = SUPPORT_FEEDBACK_SECONDS
+	set_process(true)
 
 func _build_slider(parent: Control, kind: String, prefix: String, y: float) -> void:
 	var slider := HSlider.new()
@@ -138,6 +187,9 @@ func refresh_locale() -> void:
 	_fullscreen_button.text = tr("全画面")
 	_window_button.text = tr("ウィンドウ")
 	_close.text = tr("閉じる")
+	_support_label.text = tr("お問い合わせ")
+	_support_copy.text = tr("コピー")
+	_support_mail.text = tr("メールを開く")
 
 func open_settings() -> void:
 	for kind in _sliders:
@@ -151,6 +203,8 @@ func close_settings() -> void:
 	if not visible:
 		return
 	_stop_preview()
+	_support_feedback.text = ""
+	_support_feedback_left = 0.0
 	visible = false
 	closed.emit()
 
@@ -195,18 +249,25 @@ func _start_preview() -> void:
 	_preview.play()
 
 func _stop_preview() -> void:
-	set_process(false)
+	set_process(_support_feedback_left > 0.0)
 	_preview_left = 0.0
 	if is_instance_valid(_preview):
 		_preview.stop()
 
 func _process(delta: float) -> void:
+	if _support_feedback_left > 0.0:
+		_support_feedback_left -= delta
+		if _support_feedback_left <= 0.0:
+			_support_feedback.text = ""
 	if _dragging:
 		_preview_left = PREVIEW_HOLD
 		return
-	_preview_left -= delta
-	if _preview_left <= 0.0:
-		_stop_preview()
+	if _preview_left > 0.0:
+		_preview_left -= delta
+		if _preview_left <= 0.0:
+			_stop_preview()
+	elif _support_feedback_left <= 0.0:
+		set_process(false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):

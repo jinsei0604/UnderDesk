@@ -115,11 +115,18 @@ func _interpret(completed: Array) -> Dictionary:
 	row["http_status"] = response_code
 	return row
 
-func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "") -> Dictionary:
-	var body := {"ticket": ticket_hex, "payload": payload}
+## author_avatar: 作者のアカウントの画像（RBMAvatar の id。空＝初期のアイコン。2026-12-07）。作者名の横に出す。
+func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "", author_avatar: String = "") -> Dictionary:
+	var body := {"ticket": ticket_hex, "payload": payload, "author_avatar": author_avatar}
 	if not boss_id.is_empty():
 		body["boss_id"] = boss_id
 	return await _request(_function_url("publish-boss"), HTTPClient.METHOD_POST, JSON.stringify(body))
+
+## アカウントの画像を変えた時（2026-12-07）: その人が公開したボスすべての作者の画像を書き換える（set-author-avatar）。
+## 応答: {ok, updated（書き換えた行の数）}。
+func set_author_avatar(ticket_hex: String, author_avatar: String) -> Dictionary:
+	var body := {"ticket": ticket_hex, "author_avatar": author_avatar}
+	return await _request(_function_url("set-author-avatar"), HTTPClient.METHOD_POST, JSON.stringify(body))
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:
 	var body := {"ticket": ticket_hex, "boss_id": boss_id}

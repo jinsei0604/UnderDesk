@@ -136,7 +136,8 @@ func publish(draft: RBMCreatorDraft, boss_id: String = "") -> bool:
 		return false
 
 	_set_state(PublishState.UPLOADING)
-	var response: Dictionary = await _api_adapter.publish(str(ticket_result.get("hex", "")), payload, boss_id)
+	# 作者のアカウントの画像（作者名の横に出す。2026-12-07）も一緒に送る
+	var response: Dictionary = await _api_adapter.publish(str(ticket_result.get("hex", "")), payload, boss_id, current_author_avatar())
 	_steam_auth.complete_ticket()
 	RBMLoadingState.end(LOADING_OP_PUBLISH)
 
@@ -146,7 +147,9 @@ func publish(draft: RBMCreatorDraft, boss_id: String = "") -> bool:
 		publish_succeeded.emit(_last_boss_id, int(response.get("revision", 0)))
 		return true
 
-	_fail(error_kind_of(response), str(response.get("message", "")))
+	# 公開できない言葉で断られた時は、見つかった言葉を詳細にする（画面の文に入れる。2026-12-07）
+	var blocked_word := str(response.get("server_blocked_word", ""))
+	_fail(error_kind_of(response), blocked_word if not blocked_word.is_empty() else str(response.get("message", "")))
 	return false
 
 ## ソフト取り下げ——DB上のボスデータ自体は削除しない、既存のunpublish-boss
@@ -180,6 +183,23 @@ func unpublish(boss_id: String) -> bool:
 
 	_fail(error_kind_of(response), str(response.get("message", "")))
 	return false
+
+## 公開する時に一緒に送る作者の画像: 今のアカウントの画像（RBMAccountStats、アカウントページで選ぶ。2026-12-07）。
+func current_author_avatar() -> String:
+	_ensure_setup()
+	return RBMAccountStats.saved_avatar(RBMAccountStats.account_for(_steam_auth.steam_id()))
+
+## アカウントの画像を変えた時（2026-12-07）: その人が公開したボスすべての作者の画像をサーバーで書き換える（set-author-avatar）。
+## 公開の状態（current_state）・publish_failed は使わない（ボス作成の公開の表示に出さない）。書き換えられたら true。
+## Steam が使えない・通信できない時は false（呼ぶ側が後で送り直す。RBMAccountStats.avatar_needs_sync）。
+func sync_author_avatar(author_avatar: String) -> bool:
+	_ensure_setup()
+	var ticket := await RBMSteamTicketProvider.acquire_ticket(_steam_auth)
+	if not bool(ticket.get("ok", false)):
+		return false
+	var response: Dictionary = await _api_adapter.set_author_avatar(str(ticket.get("hex", "")), RBMAvatar.normalize(author_avatar))
+	_steam_auth.complete_ticket()
+	return bool(response.get("ok", false))
 
 ## publish()/unpublish()共通のSteamチケット取得手順（可用性/ログイン確認
 ## →チケット要求→callback待ち）。呼び出し元がREQUESTING_TICKET/FAILED等の

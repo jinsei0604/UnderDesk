@@ -618,8 +618,9 @@ func _start_challenge(definition: Dictionary, encounter: Dictionary) -> void:
 			"rate": RBMDefeatRecord.official_rate(_online_list_view.summary_for(_confirm_view.stage_id)),
 			# この PC で公開したボスか（補助の判定、2026-10-22）。勝利の演出の最中に保存を読まないよう、ここで1回だけ調べる
 			"published_here": RBMLocalStageRepository.online_boss_ids().has(_confirm_view.stage_id),
-			# アカウントページの「倒したボス」に出す名前・見た目・作者（2026-12-03）
-			"name": _confirm_view._draft.boss_name, "appearance": _confirm_view._draft.appearance_id, "author": _confirm_view._draft.author_name}
+			# アカウントページの「倒したボス」に出す名前・見た目・作者（2026-12-03）と作者の画像（一覧の行の値。2026-12-07）
+			"name": _confirm_view._draft.boss_name, "appearance": _confirm_view._draft.appearance_id, "author": _confirm_view._draft.author_name,
+			"author_avatar": RBMAvatar.normalize(str(_online_list_view.summary_for(_confirm_view.stage_id).get("author_avatar", "")))}
 	_count_account("challenge")
 	# Phase 3.5 Step 4 §5/§18: ボス詳細ウィンドウが非公開情報を漏らさない
 	# ようにするため、確認画面が既に読み込み済みのdraft（_confirm_view自身の

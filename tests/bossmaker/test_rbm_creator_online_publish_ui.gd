@@ -599,3 +599,32 @@ func test_trial_publish_limit_rejection_shows_the_limit_message() -> void:
 	var status_label: Label = summary.find_child("OnlinePublishStatusLabel", true, false)
 	assert_true(status_label.text.contains("体験版で公開できるボスは2体まで"), status_label.text)
 	assert_false(status_label.text.contains("送信内容"))
+
+## 2026-12-07: サーバーの禁止語・管理者の停止で断られた時は、その理由の文を出す（禁止語は見つかった言葉も）。
+func test_moderation_rejections_show_their_own_messages() -> void:
+	var cases := [
+		[{"server_error_kind": "inappropriate_text", "server_blocked_word": "ちんぽ", "http_status": 422}, "公開できない言葉（「ちんぽ」）"],
+		[{"server_error_kind": "boss_blocked", "http_status": 403}, "このボスは管理者によって公開が止められています"],
+		[{"server_error_kind": "owner_blocked", "http_status": 403}, "このアカウントは管理者によって公開が止められています"],
+	]
+	for c in cases:
+		var creator := _new_creator()
+		var auth := _ready_steam_auth(true, true)
+		var api := RBMFakeBossApiAdapter.new()
+		var response: Dictionary = {"ok": false, "error_kind": "http_4xx", "message": "リクエストエラー"}
+		response.merge(c[0], true)
+		api.configure_publish_response(response)
+		var summary := _summary_of(creator)
+		_install_fake_publisher(summary, auth, api)
+		_make_cleared(creator)
+		creator.go_to_step(5)
+		var fake_steam := auth.adapter_for_testing() as RBMFakeSteamAdapter
+		var button: Button = summary.find_child("PublishOnlineButton", true, false)
+		button.pressed.emit()
+		await wait_process_frames(1)
+		fake_steam.fire_ticket_response(fake_steam.last_issued_handle(), RBMFakeSteamAdapter.RESULT_OK, 3, PackedByteArray([1, 2, 3]))
+		await wait_process_frames(2)
+		var status_label: Label = summary.find_child("OnlinePublishStatusLabel", true, false)
+		assert_true(status_label.text.contains(c[1]), status_label.text)
+		assert_false(status_label.text.contains("リクエストエラー"), status_label.text)
+	await get_tree().process_frame

@@ -1336,3 +1336,25 @@ func test_the_saved_boss_panel_has_no_detail_page() -> void:
 	assert_null(panel.find_child("DetailNextPageButton", true, false))
 	panel.show_page(2)
 	assert_eq(panel.current_page(), 1)
+
+## 2026-12-07: 作者名の横に、作者が選んだアカウントの画像（一覧の行の author_avatar）。選んでいない・前のサーバーの行は初期のアイコン。
+func test_cards_and_the_detail_show_the_author_picture() -> void:
+	var api := _fake_api()
+	api.configure_list_response({"ok": true, "bosses": [
+		{"id": "a", "boss_name": "ボスA", "author_name": "AAA", "author_avatar": "lion", "published_at": "2026-09-30T03:00:00+00:00", "creator_mode": "advanced", "appearance_id": "appearance_dragon"},
+		{"id": "b", "boss_name": "ボスB", "author_name": "BBB", "published_at": "2026-09-29T03:00:00+00:00", "creator_mode": "simple", "appearance_id": "appearance_golem"},
+	]})
+	api.configure_get_response({"ok": true, "boss": {"id": "x", "boss_name": "", "author_name": "", "revision": 1, "payload": _published_payload("詳細ボス")}})
+	var view := _view_with(api)
+	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	var pic_a := _card(view, "a").find_child("AuthorAvatar", true, false).get_node("Picture") as TextureRect
+	var pic_b := _card(view, "b").find_child("AuthorAvatar", true, false).get_node("Picture") as TextureRect
+	assert_eq(pic_a.texture, RBMAvatar.texture("lion"), "the lion's face")
+	assert_eq(pic_b.texture, RBMAvatar.default_texture(), "no picture: the default icon")
+	var author := _card(view, "a").find_child("AuthorLabel", true, false) as Label
+	assert_gt(author.position.x, _card(view, "a").find_child("AuthorAvatar", true, false).position.x + 19.0, "the name sits right of the picture")
+	_card(view, "a").pressed.emit()
+	await get_tree().process_frame
+	var detail_pic := _detail_node(view, "DetailAuthorAvatar").get_node("Picture") as TextureRect
+	assert_eq(detail_pic.texture, RBMAvatar.texture("lion"))
+	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("by %s") % "AAA")

@@ -96,7 +96,9 @@ func _build(boss: Dictionary, category: String, rank: int) -> void:
 ## （RBMSavedBossCard、2026-10）は、カードの土台はそのままに、ここだけを差し替える。
 func _build_details(boss: Dictionary, category: String) -> void:
 	var author := str(boss.get("author_name", ""))
-	var author_label := S.label(self, tr("by %s") % (author if not author.is_empty() else tr("（未設定）")), Rect2(122, 36, 200, 22), 13, S.MUTED, "AuthorLabel")
+	# 作者名の横に、作者が選んだアカウントの画像（2026-12-07。選んでいない・前のサーバーは初期のアイコン）
+	add_child(RBMAvatar.build_framed(str(boss.get("author_avatar", "")), Rect2(122, 37, 20, 20), Color(S.CARD_EDGE, 0.9), "AuthorAvatar"))
+	var author_label := S.label(self, tr("by %s") % (author if not author.is_empty() else tr("（未設定）")), Rect2(146, 36, 176, 22), 13, S.MUTED, "AuthorLabel")
 	author_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	author_label.clip_text = true
 	if category == RBMOnlineBossListView.CATEGORY_NEW:

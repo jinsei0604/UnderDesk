@@ -389,6 +389,15 @@ func _online_publish_failure_message(error_kind: String, detail: String) -> Stri
 			return tr("体験版で公開できるボスは%d体までです。公開中のボスを非公開にすると入れ替えられます。") % RBMEdition.DEMO_MAX_ONLINE_PUBLISHED
 		"demo_not_allowed":
 			return tr("このボスは体験版では公開できません。製品版で公開できます。")
+		# 不適切なボス対策（2026-12-07）: サーバーの禁止語・管理者が止めたボスとアカウント
+		"inappropriate_text":
+			if detail.is_empty():
+				return tr("公開できない言葉が含まれています。名前やメッセージを直してください。")
+			return tr("公開できない言葉（「%s」）が含まれています。名前やメッセージを直してください。") % detail
+		"boss_blocked":
+			return tr("このボスは管理者によって公開が止められています。")
+		"owner_blocked":
+			return tr("このアカウントは管理者によって公開が止められています。")
 		"not_found":
 			return tr("投稿先が見つかりませんでした。")
 		"network_error", "http_5xx":

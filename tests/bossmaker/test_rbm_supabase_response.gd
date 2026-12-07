@@ -77,3 +77,11 @@ func test_4xx_keeps_the_edge_function_error_kind_as_server_error_kind() -> void:
 	assert_eq(result.get("supabase_message", ""), "The trial version can publish up to 2 bosses")
 	var plain := RBMSupabaseResponse.parse(401, _body('{"message":"Invalid API key","code":"401"}'))
 	assert_eq(plain.get("server_error_kind", ""), "", "PostgREST/gateway style bodies have no error_kind")
+
+## 2026-12-07: 公開できない言葉で断られた時の、見つかった言葉（blocked_word）を server_blocked_word に残す。
+func test_4xx_keeps_the_blocked_word_of_an_inappropriate_text_rejection() -> void:
+	var result := RBMSupabaseResponse.parse(422, _body('{"ok":false,"error_kind":"inappropriate_text","message":"x","blocked_word":"まんこ"}'))
+	assert_eq(result.get("server_error_kind", ""), "inappropriate_text")
+	assert_eq(result.get("server_blocked_word", ""), "まんこ")
+	var other := RBMSupabaseResponse.parse(403, _body('{"ok":false,"error_kind":"boss_blocked","message":"x"}'))
+	assert_eq(other.get("server_blocked_word", ""), "", "ほかの理由では空")
