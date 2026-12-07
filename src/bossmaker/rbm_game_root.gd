@@ -361,22 +361,11 @@ func _build_ui() -> void:
 	_title_screen.add_child(_title_boot_launcher)
 
 	# 言語切替ボタン——ホーム画面右上、モニター群(上中央/左下/右下)とは重ならない
-	# 領域(いずれも画面下寄りにあるため右上は空いている)。RBMUiThemeの
-	# SecondaryButton（LOG/戻る等、補助操作と同じ控えめな見た目）をそのまま
-	# 使い、新しいデザイン言語は持ち込まない。表示文字列自体
+	# 領域(いずれも画面下寄りにあるため右上は空いている)。右上の4つは RBMHomeCornerButton
+	# （アイコンと文字のタイル。2026-12-07 ユーザーが案B を選んだ）。表示文字列自体
 	# （「日本語」「English」）は各言語の自称であり、どちらのUI言語でも
 	# 変わらない——tr()は使わない。
-	_locale_button = Button.new()
-	_locale_button.name = "LocaleToggleButton"
-	_locale_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
-	_locale_button.focus_mode = Control.FOCUS_ALL
-	_locale_button.custom_minimum_size = Vector2(112.0, 40.0)
-	_locale_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_locale_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_locale_button.offset_left = -112.0 - 16.0
-	_locale_button.offset_right = -16.0
-	_locale_button.offset_top = 16.0
-	_locale_button.offset_bottom = 16.0 + 40.0
+	_locale_button = RBMHomeCornerButton.create("LocaleToggleButton", "globe", 0)
 	_locale_button.pressed.connect(_on_locale_button_pressed)
 	_title_screen.add_child(_locale_button)
 	RBMLocale.locale_changed.connect(_on_locale_changed)
@@ -392,71 +381,47 @@ func _build_ui() -> void:
 
 ## ホーム右上の言語ボタンの左の「設定」と、音量・全画面の設定の画面（2026-11-08。RBMSettingsPanel）。
 func _build_settings_ui() -> void:
-	_settings_button = Button.new()
-	_settings_button.name = "SettingsButton"
+	_settings_button = RBMHomeCornerButton.create("SettingsButton", "gear", 1)
 	_settings_button.text = tr("設定")
-	_settings_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
-	_settings_button.focus_mode = Control.FOCUS_ALL
-	_settings_button.custom_minimum_size = Vector2(112.0, 40.0)
-	_settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_settings_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_settings_button.offset_left = -112.0 - 16.0 - 8.0 - 112.0
-	_settings_button.offset_right = -112.0 - 16.0 - 8.0
-	_settings_button.offset_top = 16.0
-	_settings_button.offset_bottom = 16.0 + 40.0
 	_title_screen.add_child(_settings_button)
 	_settings_panel = RBMSettingsPanel.new()
 	_settings_panel.setup(_game_settings)
 	_title_screen.add_child(_settings_panel)
 	_settings_button.pressed.connect(_settings_panel.open_settings)
-	_settings_panel.closed.connect(_settings_button.grab_focus)
+	# 閉じて戻った時、ボタンへフォーカスは戻すが枠は出さない（マウスで戻ると赤い枠が残って見えた。2026-12-07）。
+	# キーボード・パッドで動かせば、次のボタンには枠が出る。
+	_settings_panel.closed.connect(func(): _settings_button.grab_focus(true))
 	_build_account_ui()
+	# 右上のボタンは、ホームの上に重ねて開く画面（設定・アカウント・BGM）より下に置く（2026-12-07）。
+	# 後から足した「アカウント」「BGM」は設定の画面より後に入っていて、設定・アカウントの画面の上に出ていた。
+	for corner_button in [_account_button, _music_room_button]:
+		_title_screen.move_child(corner_button, _settings_panel.get_index())
 
 ## ホーム右上の「BGM」の左の「アカウント」と、アカウントページ（2026-12-03、案C。RBMAccountPage）。
 ## 2026-12-07: 「設定」の横に「BGM」を入れたので、1つ左へずらした（右から 言語・設定・BGM・アカウント）。
 func _build_account_ui() -> void:
-	_account_button = Button.new()
-	_account_button.name = "AccountButton"
+	_account_button = RBMHomeCornerButton.create("AccountButton", "person", 3)
 	_account_button.text = tr("アカウント")
-	_account_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
-	_account_button.focus_mode = Control.FOCUS_ALL
-	_account_button.custom_minimum_size = Vector2(112.0, 40.0)
-	_account_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_account_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_account_button.offset_left = -112.0 - 16.0 - (8.0 + 112.0) * 3.0
-	_account_button.offset_right = -112.0 - 16.0 - (8.0 + 112.0) * 2.0 - 8.0
-	_account_button.offset_top = 16.0
-	_account_button.offset_bottom = 16.0 + 40.0
 	_title_screen.add_child(_account_button)
 	_account_page = RBMAccountPage.new()
 	_account_page.data_source = account_values
 	_title_screen.add_child(_account_page)
 	_account_button.pressed.connect(_account_page.open)
-	_account_page.closed.connect(_account_button.grab_focus)
+	_account_page.closed.connect(func(): _account_button.grab_focus(true))
 	_build_music_room_ui()
 
 ## ホーム右上の「設定」の横（左）の「BGM」と、ゲームの全部の曲を聴くページ（2026-12-07、ユーザーの依頼。RBMMusicRoom）。
 ## メニューの BGM（RBMMenuBgm）も、ここで作る。どの画面でどの曲を流すかは menu_bgm_track()。
 func _build_music_room_ui() -> void:
-	_music_room_button = Button.new()
-	_music_room_button.name = "MusicRoomButton"
+	_music_room_button = RBMHomeCornerButton.create("MusicRoomButton", "note", 2)
 	_music_room_button.text = tr("BGM")
-	_music_room_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
-	_music_room_button.focus_mode = Control.FOCUS_ALL
-	_music_room_button.custom_minimum_size = Vector2(112.0, 40.0)
-	_music_room_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_music_room_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_music_room_button.offset_left = -112.0 - 16.0 - (8.0 + 112.0) * 2.0
-	_music_room_button.offset_right = -112.0 - 16.0 - 8.0 - 112.0 - 8.0
-	_music_room_button.offset_top = 16.0
-	_music_room_button.offset_bottom = 16.0 + 40.0
 	_title_screen.add_child(_music_room_button)
 	_music_room = RBMMusicRoom.new()
 	# ホームを出している間に、ページの絵の切り出しと行を少しずつ作っておく（押した瞬間に止まらない）
 	_music_room.warm_when = func() -> bool: return menu_bgm_track() == "home"
 	_title_screen.add_child(_music_room)
 	_music_room_button.pressed.connect(_music_room.open)
-	_music_room.closed.connect(_music_room_button.grab_focus)
+	_music_room.closed.connect(func(): _music_room_button.grab_focus(true))
 	_menu_bgm = RBMMenuBgm.new()
 	_menu_bgm.track_source = menu_bgm_track
 	add_child(_menu_bgm)
@@ -657,7 +622,7 @@ func _build_quit_ui() -> void:
 	_quit_dialog.get_ok_button().custom_minimum_size = Vector2(144, 44)
 	_quit_dialog.get_cancel_button().custom_minimum_size = Vector2(144, 44)
 	_quit_dialog.confirmed.connect(request_quit)
-	_quit_dialog.canceled.connect(func(): _quit_button.grab_focus())
+	_quit_dialog.canceled.connect(func(): _quit_button.grab_focus(true))  # 枠は出さない（設定などから戻った時と同じ）
 	_update_quit_text()
 
 func _update_quit_text() -> void:

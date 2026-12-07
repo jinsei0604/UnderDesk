@@ -25,6 +25,26 @@ func test_frames_match_the_approved_video_script() -> void:
 		assert_eq(image.get_format(), Image.FORMAT_RGB8)
 		assert_eq(_md5(image), str(logo.reference_md5[key]), "t=%s の絵が台本と同じ" % key)
 
+## マーク（左右対称のしずくと角＝太い線）の中心線と HAMAL の文字が、画面の真ん中にある。
+## 左上へ飛び出す星座まで入れた範囲で真ん中に置いていたので、マークが 3 ドット右にあり、文字がマークより左にずれて見えた（2026-12-07 に直した）。
+func test_the_mark_and_the_word_sit_on_the_screen_center() -> void:
+	var logo := RBMLogoIntro.new()
+	autofree(logo)
+	var center := 320 / 2.0
+	var lo := 9999
+	var hi := -1
+	for i in range(0, logo._cells.size(), 4):
+		if logo._cells[i + 2] == 1:
+			lo = mini(lo, logo._cells[i])
+			hi = maxi(hi, logo._cells[i])
+	assert_eq((lo + hi + 1) / 2.0, center, "マークの中心線が画面の真ん中")
+	var tlo := 9999
+	var thi := -1
+	for k in range(0, logo._text_cells.size(), 4):
+		tlo = mini(tlo, logo._text_cells[k])
+		thi = maxi(thi, logo._text_cells[k])
+	assert_almost_eq((tlo + thi + 1) / 2.0, center, 0.5, "HAMAL の文字の範囲の中心も真ん中（文字の幅が奇数なので半ドットまで）")
+
 func test_timeline_fade_and_sound() -> void:
 	var logo := RBMLogoIntro.new()
 	autofree(logo)

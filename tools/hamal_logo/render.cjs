@@ -45,12 +45,18 @@ const C = {
 const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
-// 図の置き場所（ドットの範囲の中心を画面の中心へ）
-let minI = 1e9, maxI = -1, minJ = 1e9, maxJ = -1;
-for (let j = 0; j < B.H; j++) for (let i = 0; i < B.W; i++) if (B.kind[j * B.W + i]) { minI = Math.min(minI, i); maxI = Math.max(maxI, i); minJ = Math.min(minJ, j); maxJ = Math.max(maxJ, j); }
+// 図の置き場所。縦はドットの範囲の中心を画面の中心へ。横は左右対称の本体（しずくと角＝太い線）の中心線を画面の中心へ
+//  （左上へ飛び出す星座を範囲に入れると、本体と HAMAL の文字が右へ 3 ドットずれて見える。2026-12-07 に直した）
+let minI = 1e9, maxI = -1, minJ = 1e9, maxJ = -1, bodyMinI = 1e9, bodyMaxI = -1;
+for (let j = 0; j < B.H; j++) for (let i = 0; i < B.W; i++) {
+  const kd = B.kind[j * B.W + i];
+  if (!kd) continue;
+  minI = Math.min(minI, i); maxI = Math.max(maxI, i); minJ = Math.min(minJ, j); maxJ = Math.max(maxJ, j);
+  if (kd === 1) { bodyMinI = Math.min(bodyMinI, i); bodyMaxI = Math.max(bodyMaxI, i); }
+}
 const textH = TEXT ? FONT.H.length : 0;
 const groupH = (maxJ - minJ + 1) + (TEXT ? TEXT_GAP + textH : 0);
-const OX = Math.round(CW / 2 - (minI + maxI + 1) / 2), OY = Math.round((CH - groupH) / 2) - minJ;
+const OX = Math.round(CW / 2 - (bodyMinI + bodyMaxI + 1) / 2), OY = Math.round((CH - groupH) / 2) - minJ;
 // 文字のドット（字ごとに、上からの段 row を持つ）
 const textCells = [];
 let textX0 = 0, textW = 0;

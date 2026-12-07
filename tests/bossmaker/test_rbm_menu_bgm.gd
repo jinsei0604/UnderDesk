@@ -407,6 +407,37 @@ func test_the_music_room_button_sits_next_to_settings() -> void:
 	await get_tree().process_frame
 	assert_eq(music.text, "Music")
 
+## 右上のボタン（アカウント・BGM・設定・言語）はホームだけに出す。ホームの上に開く画面（設定・アカウント・BGM）より下に置く。
+## 後から足した「アカウント」「BGM」が設定の画面より上にあり、設定・アカウントの画面の上に出ていた（2026-12-07 に直した）。
+func test_the_top_right_buttons_stay_under_the_pages_opened_from_the_home() -> void:
+	var root := await _root()
+	for button_name in ["AccountButton", "MusicRoomButton", "SettingsButton", "LocaleToggleButton"]:
+		var button := root.find_child(button_name, true, false) as Control
+		assert_not_null(button, button_name)
+		for page_name in ["_settings_panel", "_account_page", "_music_room"]:
+			var page := root.get(page_name) as Control
+			assert_eq(page.get_parent(), button.get_parent())
+			assert_lt(button.get_index(), page.get_index(), "%s は %s より下" % [button_name, page_name])
+
+## 設定・アカウント・BGM のページやゲーム終了の確認から戻った時、ボタンにフォーカスは戻す（キーボード・パッドで続けて動かせる）が、
+## 枠は出さない（マウスで戻ると赤い枠が残って見えた。2026-12-07 に直した）。
+func test_returning_from_a_page_gives_focus_back_without_the_ring() -> void:
+	var root := await _root()
+	await _pass_title(root)
+	for pair in [["SettingsButton", "SettingsCloseButton"], ["AccountButton", "AccountBackButton"], ["MusicRoomButton", "MusicRoomBackButton"]]:
+		var button := root.find_child(pair[0], true, false) as Button
+		button.pressed.emit()
+		await get_tree().process_frame
+		(root.find_child(pair[1], true, false) as Button).pressed.emit()
+		await get_tree().process_frame
+		assert_true(button.has_focus(), "%s へフォーカスが戻る" % pair[0])
+		assert_false(button.has_focus(true), "%s の枠は出さない" % pair[0])
+	assert_not_null(root._quit_button, "タイトルの後にゲーム終了のボタンがある")
+	root._quit_dialog.canceled.emit()
+	await get_tree().process_frame
+	assert_true(root._quit_button.has_focus(), "ゲーム終了の確認をやめるとボタンへ戻る")
+	assert_false(root._quit_button.has_focus(true), "ゲーム終了のボタンにも枠は出さない")
+
 # ---------------------------------------------------------------------------
 # BGM を聴くページ（RBMMusicRoom）
 # ---------------------------------------------------------------------------
