@@ -89,10 +89,14 @@ func _tick() -> void:
 		track = bgm.current_track().get_file()
 		db = bgm.player.volume_db
 		pos = bgm.player.get_playback_position()
-	timeline.append([snappedf(clock, 0.001), track, snappedf(db, 0.1), snappedf(pos, 0.01), _playing_players(), Engine.get_process_frames()])
+	# 2026-12-07 からはメニューの曲（RBMMenuBgm）もある。戦闘の画面が出たら止まる（ボスの曲と重ならない）
+	var menu = game.get("_menu_bgm") if is_instance_valid(game) else null
+	var menu_on: bool = menu != null and (menu as RBMMenuBgm).player.playing
+	timeline.append([snappedf(clock, 0.001), track, snappedf(db, 0.1), snappedf(pos, 0.01), _playing_players(), Engine.get_process_frames(), menu_on])
 	if awakening_started >= 0.0 and not awakening_se_heard and is_instance_valid(stage_audio):
 		for key in (stage_audio.get("history") as Array):
-			if str(key).ends_with("_awakening"):
+			# 作り直した覚醒の音は版の印が付く（異形紳士は gentleman_awakening_v2、2026-11-23）
+			if str(key).ends_with("_awakening") or str(key).contains("_awakening_v"):
 				awakening_se_heard = true
 	if track != _last:
 		_event("track", track if not track.is_empty() else "(無音)")
@@ -332,4 +336,9 @@ func _check_end(tag: String, marks: Dictionary) -> void:
 	for row in timeline:
 		max_players = maxi(max_players, int(row[4]))
 	_check(tag + " 2曲が同時に鳴らない（鳴っている再生器は最大1つ）", max_players <= 1, "最大 %d" % max_players)
+	var overlap := 0
+	for row in timeline:
+		if not str(row[1]).is_empty() and bool(row[6]):
+			overlap += 1
+	_check(tag + " ボスの曲とメニューの曲が重ならない", overlap == 0, "重なったコマ %d" % overlap)
 	_check(tag + " ゲーム全体の時間は 1 のまま", is_equal_approx(Engine.time_scale, 1.0))

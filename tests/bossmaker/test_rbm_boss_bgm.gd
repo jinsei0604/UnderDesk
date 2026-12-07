@@ -88,8 +88,9 @@ func test_the_musha_files_in_the_boss_folder_are_used_automatically() -> void:
 	assert_eq(RBMBossBgm.path_for("musha_awakened", true), MUSHA_AWAKENED, "覚醒後の外見のID(_awakened)でも同じフォルダ")
 	assert_eq(RBMBossBgm.convention_path("dragon", true), BGM_ROOT + "dragon/dragon_awakened.ogg", "命名規則: <boss_id>/<boss_id>_awakened.ogg")
 
+## 2026-12-07 から全15体に曲がある。曲の無いボス（外見の ID が知らない物・空）は今までどおり BGM なし。
 func test_a_boss_without_its_own_bgm_keeps_playing_without_music() -> void:
-	for id in ["golem", "wolf", ""]:
+	for id in ["unknown_boss", ""]:
 		assert_eq(RBMBossBgm.path_for(id, false), "", "%s: 専用の曲が無いボスは今までどおり BGM なし" % id)
 		assert_eq(RBMBossBgm.path_for(id, true), "")
 
@@ -104,23 +105,25 @@ func test_the_override_table_wins_and_a_bad_path_falls_back() -> void:
 	assert_eq(RBMBossBgm.path_for("musha", true, table), MUSHA_AWAKENED, "読めない上書きは命名規則の曲に戻す")
 	assert_eq(RBMBossBgm.volume_db("musha", true, table), -3.0 + RBMBossBgm.ALL_DB)
 	assert_eq(RBMBossBgm.volume_db("musha", false, table), RBMBossBgm.ALL_DB, "書かなければ曲のままの音量(＋全体の調整)")
-	assert_eq(RBMBossBgm.volume_db("golem", false), RBMBossBgm.ALL_DB)
+	assert_eq(RBMBossBgm.volume_db("unknown_boss", false), RBMBossBgm.ALL_DB)
 
-## 2026-10-17 ユーザー: BGM が小さすぎる → 2曲とも曲全体の大きさを REFERENCE_LUFS(-24)にそろえて鳴らす(曲のファイルは変えない)。
-## 測った大きさ: 覚醒前 -34.3 LUFS・覚醒後 -37.9 LUFS(覚醒後のほうが小さい仕上がり)。
+## 2026-10-17 ユーザー: BGM が小さすぎる → 曲全体の大きさを REFERENCE_LUFS(-24)にそろえて鳴らす(曲のファイルは変えない)。
+## 2026-12-07 決めた曲「零式起動」に入れ替え。測った大きさ: 覚醒前 -17.4 LUFS・覚醒後 -14.9 LUFS(一番大きい所 -1.3・-1.1dBFS)。
 func test_the_musha_tracks_are_played_at_the_reference_loudness() -> void:
 	assert_eq(RBMBossBgm.REFERENCE_LUFS, -24.0)
 	assert_eq(RBMBossBgm.ALL_DB, -3.0, "2026-10-17 ユーザー: 攻撃の効果音と合わせるため、全体をほんの少し下げる")
-	assert_almost_eq(RBMBossBgm.volume_db("musha", false) - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - (-34.3), 0.05, "覚醒前 +10.3dB")
-	assert_almost_eq(RBMBossBgm.volume_db("musha", true) - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - (-37.9), 0.05, "覚醒後 +13.9dB(覚醒前と同じ大きさに)")
-	# 曲の最大の値(覚醒前 -17.4dBFS・覚醒後 -20.2dBFS)に足しても音割れしない
-	assert_lt(-17.4 + RBMBossBgm.volume_db("musha", false), -3.0)
-	assert_lt(-20.2 + RBMBossBgm.volume_db("musha", true), -3.0)
+	assert_almost_eq(RBMBossBgm.volume_db("musha", false) - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - (-17.4), 0.05, "覚醒前 -6.6dB")
+	assert_almost_eq(RBMBossBgm.volume_db("musha", true) - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - (-14.9), 0.05, "覚醒後 -9.1dB(覚醒前と同じ大きさに)")
+	# 曲の最大の値に足しても音割れしない
+	assert_lt(-1.3 + RBMBossBgm.volume_db("musha", false), -3.0)
+	assert_lt(-1.1 + RBMBossBgm.volume_db("musha", true), -3.0)
 
 ## 置いた曲(今後足す曲も)が、取り込みの設定でループすること・命名規則どおりであること。
 func test_every_boss_bgm_file_is_named_by_the_rule_and_imported_as_a_loop() -> void:
 	var found := 0
 	for folder in DirAccess.get_directories_at(BGM_ROOT):
+		if folder == "menu":
+			continue  # メニューの曲（menu_<id>.ogg、2026-12-07）は test_rbm_menu_bgm.gd で確かめる
 		for file in DirAccess.get_files_at(BGM_ROOT + folder):
 			if not file.ends_with(".ogg"):
 				continue
@@ -132,26 +135,24 @@ func test_every_boss_bgm_file_is_named_by_the_rule_and_imported_as_a_loop() -> v
 			var offset := float(config.get_value("params", "loop_offset", 0.0))
 			var length := (load(BGM_ROOT + folder + "/" + file) as AudioStream).get_length()
 			assert_true(offset >= 0.0 and offset < length - 1.0, "%s のループの戻り先は曲の中(%.3f 秒)" % [file, offset])
-	assert_gte(found, 2)
+	assert_eq(found, 25, "2026-12-07: 全15体（覚醒のある10体は2曲）")
 
-## 2026-10-17 ユーザー: 「違和感がなく、曲をできるだけ削らず、途中で切れたように聞こえない」戻り先。曲の終わり(本編と同じ厚さの
-## 盛り上げ)から静かな前奏(1小節目)へ戻ると音の分布が 14〜15dB 変わり切れたように聞こえるため、作曲どおりの「8小節目の盛り上げ →
-## 9小節目」と同じつながりになる9小節目の頭(154BPM で 12.4675 秒)のすぐ後の、段差の小さい点へ戻す。前奏は戦闘の最初の1回だけ。
-func test_the_musha_tracks_loop_back_to_the_start_of_bar_nine() -> void:
-	var bar9 := 8 * 4 * 60.0 / 154.0
+## 2026-10-17 ユーザー: 「違和感がなく、曲をできるだけ削らず、途中で切れたように聞こえない」戻り先。前奏は戦闘の最初の1回だけ。
+## 2026-12-07 決めた曲「零式起動」（♩140・覚醒後 ♩156）は、曲の終わりのつなぎ（属和音）から本体の頭（5小節目）へ戻るように
+## 書いた曲なので、前奏4小節の後へ戻す（書き出しで、つなぎ目の波が途切れないように重ねてある。render_game.mjs）。
+func test_the_musha_tracks_loop_back_to_the_start_of_bar_five() -> void:
 	var normal := RBMBossBgm.load_stream(MUSHA_NORMAL) as AudioStreamOggVorbis
 	var awakened := RBMBossBgm.load_stream(MUSHA_AWAKENED) as AudioStreamOggVorbis
-	assert_almost_eq(normal.loop_offset, 12.4688, 0.00001, "覚醒前: 9小節目の頭の 1.3 ミリ秒後")
-	assert_almost_eq(awakened.loop_offset, 12.46965, 0.00001, "覚醒後: 9小節目の頭の 2.1 ミリ秒後")
-	for stream in [normal, awakened]:
-		assert_between((stream as AudioStreamOggVorbis).loop_offset - bar9, 0.0, 0.003, "9小節目の頭から 3 ミリ秒以内")
+	assert_almost_eq(normal.loop_offset, 4 * 4 * 60.0 / 140.0, 0.0001, "覚醒前: 5小節目の頭")
+	assert_almost_eq(awakened.loop_offset, 4 * 4 * 60.0 / 156.0, 0.0001, "覚醒後: 5小節目の頭")
 
 func test_the_musha_tracks_loop_and_keep_their_length() -> void:
 	for path in [MUSHA_NORMAL, MUSHA_AWAKENED]:
 		var stream := RBMBossBgm.load_stream(path) as AudioStreamOggVorbis
 		assert_not_null(stream)
 		assert_true(stream.loop, "%s はループする" % path.get_file())
-		assert_almost_eq(stream.get_length(), 99.74, 0.01, "曲の長さは渡された曲のまま(154BPM・64小節)")
+	assert_almost_eq((RBMBossBgm.load_stream(MUSHA_NORMAL) as AudioStreamOggVorbis).get_length(), 72.0, 0.01, "覚醒前: 前奏4小節＋本体38小節(♩140)")
+	assert_almost_eq((RBMBossBgm.load_stream(MUSHA_AWAKENED) as AudioStreamOggVorbis).get_length(), 64.615, 0.01, "覚醒後: ♩156")
 
 # ---------------------------------------------------------------------------
 # 鳴り方(rbm_battle_bgm.gd)
@@ -307,7 +308,7 @@ func test_a_boss_without_an_awakened_track_keeps_the_normal_track_and_its_volume
 	assert_almost_eq(_bgm(view).player.volume_db, 5.0 + RBMBossBgm.ALL_DB, 0.01, "音量も覚醒前の曲の値")
 
 func test_a_boss_without_its_own_bgm_plays_nothing_in_battle() -> void:
-	var view := _fake_view("appearance_golem")
+	var view := _fake_view("appearance_unknown_for_test")  # 2026-12-07 から全15体に曲があるので、曲の無い外見で確かめる
 	var battle := _start(view)
 	_step(view)
 	assert_eq(_bgm(view).current_track(), "", "専用の曲が無いボスは BGM なし(今までどおり)")
@@ -370,12 +371,12 @@ func _open(mode: String, appearance_id: String, awaken := false) -> Control:
 		await get_tree().process_frame
 	return view
 
-func test_every_battle_screen_plays_the_musha_track_and_no_track_for_other_bosses() -> void:
+func test_every_battle_screen_plays_the_musha_track_and_the_golem_track() -> void:
 	for mode in ["test", "clear_check", "challenge"]:
 		var musha := await _open(mode, "appearance_musha")
 		assert_eq(_bgm(musha).current_track(), MUSHA_NORMAL, "%s: 武者の戦闘は覚醒前の曲" % mode)
 		var golem := await _open(mode, "appearance_golem")
-		assert_eq(_bgm(golem).current_track(), "", "%s: ゴーレムは今までどおり BGM なし" % mode)
+		assert_eq(_bgm(golem).current_track(), BGM_ROOT + "golem/golem_normal.ogg", "%s: ゴーレムも専用の曲（2026-12-07〜）" % mode)
 		musha.queue_free()
 		golem.queue_free()
 		await get_tree().process_frame
@@ -397,6 +398,8 @@ func test_a_real_awakening_switches_to_the_awakened_track_in_every_battle_screen
 # ---------------------------------------------------------------------------
 # 2026-11-02 体験版のボス3体の曲（竜は覚醒前・覚醒後、スライム・幽霊は1曲）。曲のファイルは渡されたまま。
 # 2026-11-03 ユーザーがループ修正版（曲の末尾の余韻を次の周の頭に重ね、終わりの無音を無くした版）に差し替え。
+# 2026-12-07 ユーザーが MC_BGM で決めた曲に入れ替え（竜＝覚醒前「天翔ける竜」・覚醒後「翠鱗の咆哮」、スライム「ぷるぷる紅玉」、
+# 幽霊「宵闇のいたずら」）。どれも前奏4小節の後（5小節目の頭）へ戻る。
 # ---------------------------------------------------------------------------
 const DRAGON_NORMAL := "res://assets_bossmaker/audio/bgm/dragon/dragon_normal.ogg"
 const DRAGON_AWAKENED := "res://assets_bossmaker/audio/bgm/dragon/dragon_awakened.ogg"
@@ -412,20 +415,22 @@ func test_the_dragon_slime_and_ghost_tracks_are_used_by_their_bosses() -> void:
 		assert_eq(RBMBossBgm.path_for(pair[0], true), pair[1], "%s: 覚醒後の曲は無いので同じ曲を続ける" % pair[0])
 		assert_false(ResourceLoader.exists(RBMBossBgm.convention_path(pair[0], true)), "%s には覚醒後の曲を置かない" % pair[0])
 
-## 曲ごとの大きさ（2026-11-03 ループ修正版で測定）を REFERENCE_LUFS にそろえて鳴らす。最大の値（ピーク）に足しても音割れしない。
+## 曲ごとの大きさ（2026-12-07 の曲で測定）を REFERENCE_LUFS にそろえて鳴らす。最大の値（ピーク）に足しても音割れしない。
 func test_the_new_tracks_are_played_at_the_reference_loudness() -> void:
-	for row in [["dragon", false, -38.8, -25.4], ["dragon", true, -37.3, -21.3], ["slime", false, -35.9, -25.6], ["ghost", false, -40.3, -28.6]]:
+	for row in [["dragon", false, -15.2, -0.9], ["dragon", true, -14.4, -1.1], ["slime", false, -16.1, -1.0], ["ghost", false, -13.9, -0.9]]:
 		var db := RBMBossBgm.volume_db(row[0], row[1])
 		assert_almost_eq(db - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - float(row[2]), 0.05, "%s %s" % [row[0], "覚醒後" if row[1] else "覚醒前"])
 		assert_lt(float(row[3]) + db, -3.0, "%s のピークに足しても余裕がある" % row[0])
 
-func test_the_new_tracks_loop_from_the_top_and_keep_their_length() -> void:
-	for row in [[DRAGON_NORMAL, 103.790], [DRAGON_AWAKENED, 90.370], [SLIME_NORMAL, 97.215], [GHOST_NORMAL, 93.442]]:
+func test_the_new_tracks_loop_after_their_intro_and_keep_their_length() -> void:
+	# [曲, 前奏4小節の長さ（秒）, 曲の長さ（秒）]。竜の覚醒前は 6/8（1小節＝4分音符3つ）・♩150
+	for row in [[DRAGON_NORMAL, 4 * 3 * 60.0 / 150.0, 60.0], [DRAGON_AWAKENED, 4 * 4 * 60.0 / 168.0, 60.0],
+			[SLIME_NORMAL, 4 * 4 * 60.0 / 132.0, 76.364], [GHOST_NORMAL, 4 * 4 * 60.0 / 136.0, 74.118]]:
 		var stream := RBMBossBgm.load_stream(row[0]) as AudioStreamOggVorbis
 		assert_not_null(stream)
 		assert_true(stream.loop, "%s はループする" % String(row[0]).get_file())
-		assert_eq(stream.loop_offset, 0.0, "%s は曲の頭へ戻る（前奏が無く、頭から本編）" % String(row[0]).get_file())
-		assert_almost_eq(stream.get_length(), float(row[1]), 0.01, "曲の長さは渡された曲のまま")
+		assert_almost_eq(stream.loop_offset, float(row[1]), 0.0001, "%s は前奏の後（5小節目の頭）へ戻る" % String(row[0]).get_file())
+		assert_almost_eq(stream.get_length(), float(row[2]), 0.01, "曲の長さ")
 
 func test_every_battle_screen_plays_the_trial_bosses_tracks() -> void:
 	for mode in ["test", "clear_check", "challenge"]:

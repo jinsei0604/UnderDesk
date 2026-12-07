@@ -412,7 +412,8 @@ func _build_settings_ui() -> void:
 	_settings_panel.closed.connect(_settings_button.grab_focus)
 	_build_account_ui()
 
-## ホーム右上の「設定」の左の「アカウント」と、アカウントページ（2026-12-03、案C。RBMAccountPage）。
+## ホーム右上の「BGM」の左の「アカウント」と、アカウントページ（2026-12-03、案C。RBMAccountPage）。
+## 2026-12-07: 「設定」の横に「BGM」を入れたので、1つ左へずらした（右から 言語・設定・BGM・アカウント）。
 func _build_account_ui() -> void:
 	_account_button = Button.new()
 	_account_button.name = "AccountButton"
@@ -422,8 +423,8 @@ func _build_account_ui() -> void:
 	_account_button.custom_minimum_size = Vector2(112.0, 40.0)
 	_account_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_account_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_account_button.offset_left = -112.0 - 16.0 - 8.0 - 112.0 - 8.0 - 112.0
-	_account_button.offset_right = -112.0 - 16.0 - 8.0 - 112.0 - 8.0
+	_account_button.offset_left = -112.0 - 16.0 - (8.0 + 112.0) * 3.0
+	_account_button.offset_right = -112.0 - 16.0 - (8.0 + 112.0) * 2.0 - 8.0
 	_account_button.offset_top = 16.0
 	_account_button.offset_bottom = 16.0 + 40.0
 	_title_screen.add_child(_account_button)
@@ -432,6 +433,57 @@ func _build_account_ui() -> void:
 	_title_screen.add_child(_account_page)
 	_account_button.pressed.connect(_account_page.open)
 	_account_page.closed.connect(_account_button.grab_focus)
+	_build_music_room_ui()
+
+## ホーム右上の「設定」の横（左）の「BGM」と、ゲームの全部の曲を聴くページ（2026-12-07、ユーザーの依頼。RBMMusicRoom）。
+## メニューの BGM（RBMMenuBgm）も、ここで作る。どの画面でどの曲を流すかは menu_bgm_track()。
+func _build_music_room_ui() -> void:
+	_music_room_button = Button.new()
+	_music_room_button.name = "MusicRoomButton"
+	_music_room_button.text = tr("BGM")
+	_music_room_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	_music_room_button.focus_mode = Control.FOCUS_ALL
+	_music_room_button.custom_minimum_size = Vector2(112.0, 40.0)
+	_music_room_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_music_room_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_music_room_button.offset_left = -112.0 - 16.0 - (8.0 + 112.0) * 2.0
+	_music_room_button.offset_right = -112.0 - 16.0 - 8.0 - 112.0 - 8.0
+	_music_room_button.offset_top = 16.0
+	_music_room_button.offset_bottom = 16.0 + 40.0
+	_title_screen.add_child(_music_room_button)
+	_music_room = RBMMusicRoom.new()
+	# ホームを出している間に、ページの絵の切り出しと行を少しずつ作っておく（押した瞬間に止まらない）
+	_music_room.warm_when = func() -> bool: return menu_bgm_track() == "home"
+	_title_screen.add_child(_music_room)
+	_music_room_button.pressed.connect(_music_room.open)
+	_music_room.closed.connect(_music_room_button.grab_focus)
+	_menu_bgm = RBMMenuBgm.new()
+	_menu_bgm.track_source = menu_bgm_track
+	add_child(_menu_bgm)
+	# ホームで BGM が流れている時は、設定の「BGMの音量」を動かしても試聴の曲を重ねない（流れている曲の大きさが変わる）。
+	_settings_panel.bgm_audible = _menu_bgm.is_audible
+
+## 今の画面で流すメニューの曲（RBMBgmCatalog.MENU の id。流さないなら空文字）。RBMMenuBgm が毎フレーム読む。
+## - タイトル（起動のロゴ・ボスの部屋）・BGM を聴くページ: 流さない
+## - ホーム（設定・ガイド・歓迎の画面を開いていても）: "home"、アカウントページ: "account"
+## - ボス作成: "creator"、挑戦（一覧・確認）: "challenge"。ただし戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果）が
+##   出ている間は流さない（ボスの曲＝RBMBattleBgm か無音）
+func menu_bgm_track() -> String:
+	if is_instance_valid(_logo_intro) and _logo_intro.is_inside_tree():
+		return ""
+	if is_instance_valid(_title_boot_launcher) and _title_boot_launcher.is_visible_in_tree():
+		return ""
+	if _title_screen.visible:
+		if is_instance_valid(_music_room) and _music_room.visible:
+			return ""
+		if is_instance_valid(_account_page) and _account_page.visible:
+			return "account"
+		return "home"
+	if is_instance_valid(creator_entry) and creator_entry.visible:
+		return "" if RBMBattleBgm.battle_screen_shown(creator_entry) else "creator"
+	if is_instance_valid(challenge_entry) and challenge_entry.visible:
+		return "" if RBMBattleBgm.battle_screen_shown(challenge_entry) else "challenge"
+	return ""
 
 ## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数は挑戦の画面と同じアカウントの物。
 func account_values() -> Dictionary:
@@ -462,6 +514,9 @@ var _settings_button: Button
 var _settings_panel: RBMSettingsPanel
 var _account_button: Button
 var _account_page: RBMAccountPage
+var _music_room_button: Button
+var _music_room: RBMMusicRoom
+var _menu_bgm: RBMMenuBgm
 var _demo_guide: RBMDemoGuide
 var _demo_guide_button: Button
 ## 体験版の初めての起動だけの歓迎画面（2026-10-29）。「はじめる」で閉じると、続けてガイドを開く（同時には出さない）。
@@ -512,6 +567,11 @@ func _build_edition_ui() -> void:
 		_carry_over_button.pressed.connect(_open_carry_over_dialog)
 		_title_screen.add_child(_carry_over_button)
 		_refresh_carry_over_button()
+	# 左上の「ガイド」「体験版から引き継ぐ」は、ホームの上に重ねて開く画面（設定・アカウント・BGM）より下に置く。
+	# 上に置くと、開いた画面の「戻る」（同じ左上）に重なって見え、押すとガイド・引き継ぎが開いてしまう（2026-12-07）。
+	for corner_button in [_demo_guide_button, _carry_over_button]:
+		if is_instance_valid(corner_button):
+			_title_screen.move_child(corner_button, _settings_panel.get_index())
 	if _title_boot_launcher.has_signal("boot_completed"):
 		_title_boot_launcher.connect("boot_completed", _on_boot_completed_for_edition)
 	# タイトル（ボスの部屋）が一番上のまま（ガイドのボタンもタイトルの下）。
@@ -649,6 +709,10 @@ func _refresh_demo_ui_locale() -> void:
 		_account_button.text = tr("アカウント")
 	if is_instance_valid(_account_page):
 		_account_page.refresh_locale()
+	if is_instance_valid(_music_room_button):
+		_music_room_button.text = tr("BGM")
+	if is_instance_valid(_music_room):
+		_music_room.refresh_locale()
 	if is_instance_valid(_demo_guide_button):
 		_demo_guide_button.text = tr("ガイド")
 	if is_instance_valid(_demo_guide):

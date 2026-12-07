@@ -257,6 +257,24 @@ static func hgradient(parent: Node, area: Rect2, from: Color, to: Color, start: 
 		_gradients[key] = texture
 	return _texture_rect(parent, area, _gradients[key])
 
+## 縦の色の移り変わり（RBMChallengeListStyle.gradient_rect の縦向きと同じ見た目。画像は横1×縦256で使い回す。
+## gradient_rect の 512×512 の画像は、作った次のフレームに約20ms かかる。BGM を聴くページの「再生中」の上の帯、2026-12-07）。
+static func vgradient(parent: Node, area: Rect2, from: Color, to: Color, start := 0.0, end := 1.0) -> TextureRect:
+	var key := str(["v", from, to, start, end])
+	if not _gradients.has(key):
+		var g := Gradient.new()
+		g.set_color(0, from)
+		g.set_color(1, to)
+		g.set_offset(0, start)
+		g.set_offset(1, end)
+		var texture := GradientTexture2D.new()
+		texture.gradient = g
+		texture.width = 1
+		texture.height = 256
+		texture.fill_to = Vector2(0, 1)
+		_gradients[key] = texture
+	return _texture_rect(parent, area, _gradients[key])
+
 static func _texture_rect(parent: Node, area: Rect2, texture: Texture2D) -> TextureRect:
 	var t := TextureRect.new()
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -1,0 +1,456 @@
+extends GutTest
+## 2026-12-07 ユーザー: 決めた BGM（MC_BGM）を全部ゲームに入れる・ホーム／ボス作成／挑戦のボス選び／アカウントにメニューの曲を流す・
+## ホームの「設定」の横に、題を付けて全部の曲を聴けるページ（そのページではメニューの BGM なし）。
+## - 曲のファイル（render_game.mjs で書き出し）: どれも「前奏4小節 → 本体」で、ループの戻り先＝前奏の長さ（5小節目の頭）、曲の長さどおり。
+## - 音量: 曲全体の大きさ（LUFS）を REFERENCE_LUFS にそろえ、ALL_DB を足す（ボスの曲もメニューの曲も同じ基準）。
+## - メニューの BGM（RBMMenuBgm）: 画面ごとの曲・戦闘の画面では止める・消してから次の曲・止めた位置から続ける。
+## - BGM を聴くページ（RBMMusicRoom）: 製品版は29曲、体験版は体験版のボスの曲とメニューの曲だけ。押した曲を流す・一時停止・次の曲・閉じたら止める。
+
+const BGM_ROOT := "res://assets_bossmaker/audio/bgm/"
+## [bgm/ からのパス, ♩, 1小節の4分音符の数, ループの戻り先（秒）, 曲の長さ（秒）, LUFS, 一番大きい所（dBFS）]
+const TRACKS := [
+	["menu/menu_home.ogg", 100, 4, 9.6, 86.4, -14.4, -1.0],
+	["menu/menu_creator.ogg", 112, 4, 8.571429, 77.142834, -13.1, -1.1],
+	["menu/menu_challenge.ogg", 116, 4, 8.27585, 82.758571, -15.4, -1.0],
+	["menu/menu_account.ogg", 72, 4, 13.333333, 119.999955, -17.9, -1.0],
+	["hero_boss/hero_boss_normal.ogg", 124, 4, 7.741927, 81.29034, -17.7, -1.0],
+	["hero_boss/hero_boss_awakened.ogg", 128, 4, 7.5, 78.75, -14.8, -1.1],
+	["wolf/wolf_normal.ogg", 140, 4, 6.857143, 71.999932, -15.5, -1.0],
+	["golem/golem_normal.ogg", 132, 3, 5.454535, 68.181746, -15.7, -0.9],
+	["gentleman/gentleman_normal.ogg", 124, 4, 7.741927, 116.129025, -15.5, -1.1],
+	["gentleman/gentleman_awakened.ogg", 140, 4, 6.857143, 102.857052, -15.1, -1.0],
+	["flower/flower_normal.ogg", 112, 4, 8.571429, 89.999955, -13.8, -1.1],
+	["flower/flower_awakened.ogg", 128, 4, 7.5, 78.75, -14.8, -1.1],
+	["lava/lava_normal.ogg", 138, 4, 6.956531, 73.04356, -16.4, -1.7],
+	["lava/lava_awakened.ogg", 152, 4, 6.315782, 66.315828, -15.4, -1.0],
+	["slime/slime_normal.ogg", 132, 4, 7.272721, 76.36356, -16.1, -1.0],
+	["knight/knight_normal.ogg", 132, 4, 7.272721, 76.36356, -16.7, -1.1],
+	["ghost/ghost_normal.ogg", 136, 4, 7.058821, 74.117574, -13.9, -0.9],
+	["dragon/dragon_normal.ogg", 150, 3, 4.8, 60.0, -15.2, -0.9],
+	["dragon/dragon_awakened.ogg", 168, 4, 5.714286, 60.000023, -14.4, -1.1],
+	["musha/musha_normal.ogg", 140, 4, 6.857143, 71.999932, -17.4, -1.3],
+	["musha/musha_awakened.ogg", 156, 4, 6.153832, 64.615306, -14.9, -1.1],
+	["astronaut/astronaut_normal.ogg", 120, 4, 8.0, 84.0, -14.6, -1.1],
+	["astronaut/astronaut_awakened.ogg", 138, 4, 6.956531, 73.04356, -15.0, -1.0],
+	["plush/plush_normal.ogg", 152, 3, 4.736848, 94.736893, -17.2, -0.9],
+	["plush/plush_awakened.ogg", 168, 3, 4.285714, 85.714308, -14.7, -0.9],
+	["lion/lion_normal.ogg", 140, 4, 6.857143, 71.999932, -15.5, -0.9],
+	["lion/lion_awakened.ogg", 156, 4, 6.153832, 64.615306, -16.3, -1.3],
+	["clock/clock_normal.ogg", 138, 3, 5.217392, 104.347914, -15.9, -1.0],
+	["clock/clock_awakened.ogg", 152, 3, 4.736848, 94.736893, -15.4, -0.9],
+]
+
+var _saved_locale := "ja"
+
+func before_each() -> void:
+	_saved_locale = RBMLocale.current_locale()
+
+func after_each() -> void:
+	RBMLocale.set_locale(_saved_locale)
+	RBMEdition.reset_for_testing()
+
+# ---------------------------------------------------------------------------
+# 曲のファイル
+# ---------------------------------------------------------------------------
+
+func test_every_track_loops_back_to_the_end_of_its_four_bar_intro() -> void:
+	for row in TRACKS:
+		var path := BGM_ROOT + str(row[0])
+		var stream := load(path) as AudioStreamOggVorbis
+		assert_not_null(stream, "%s を読める" % row[0])
+		if stream == null:
+			continue
+		assert_true(stream.loop, "%s は取り込みの設定でループする" % row[0])
+		var intro := 4.0 * float(row[2]) * 60.0 / float(row[1])
+		assert_almost_eq(stream.loop_offset, float(row[3]), 0.00001, "%s の戻り先は書き出した前奏の長さ" % row[0])
+		assert_almost_eq(stream.loop_offset, intro, 0.0001, "%s の戻り先は前奏4小節の後（5小節目の頭）" % row[0])
+		assert_almost_eq(stream.get_length(), float(row[4]), 0.01, "%s の長さ" % row[0])
+
+func test_there_are_no_other_bgm_files_than_the_decided_ones() -> void:
+	var listed := {}
+	for row in TRACKS:
+		listed[str(row[0])] = true
+	var found := 0
+	for folder in DirAccess.get_directories_at(BGM_ROOT):
+		for file in DirAccess.get_files_at(BGM_ROOT + folder):
+			if file.ends_with(".ogg"):
+				found += 1
+				assert_true(listed.has(folder + "/" + file), "%s/%s は決めた曲の一覧にある" % [folder, file])
+	assert_eq(found, TRACKS.size(), "メニュー4曲＋ボス25曲")
+
+func test_every_boss_uses_its_decided_tracks() -> void:
+	for entry in RBMCreatorAppearanceCatalog.all():
+		var appearance := str(entry["id"])
+		var boss_id := RBMVisualAssets.boss_asset(appearance)
+		assert_eq(RBMBossBgm.path_for(boss_id, false), BGM_ROOT + "%s/%s_normal.ogg" % [boss_id, boss_id], "%s の戦闘の曲" % boss_id)
+		var awakened := RBMBossBgm.path_for(boss_id, true)
+		if bool(entry.get("supports_awakening", false)):
+			assert_eq(awakened, BGM_ROOT + "%s/%s_awakened.ogg" % [boss_id, boss_id], "%s は覚醒後の曲に替わる" % boss_id)
+		else:
+			assert_eq(awakened, RBMBossBgm.path_for(boss_id, false), "%s は覚醒が無いので1曲" % boss_id)
+
+func test_every_track_plays_at_the_reference_loudness_without_clipping() -> void:
+	for row in TRACKS:
+		var rel := str(row[0])
+		var db := 0.0
+		if rel.begins_with("menu/"):
+			db = RBMBgmCatalog.menu_volume_db(rel.get_file().get_basename().trim_prefix("menu_"))
+		else:
+			var boss_id := rel.get_base_dir()
+			db = RBMBossBgm.volume_db(boss_id, rel.ends_with("_awakened.ogg"))
+		assert_almost_eq(db - RBMBossBgm.ALL_DB, RBMBossBgm.REFERENCE_LUFS - float(row[5]), 0.05, "%s は -24 LUFS にそろえる" % rel)
+		assert_lt(float(row[6]) + db, -6.0, "%s の一番大きい所に足しても余裕がある" % rel)
+
+# ---------------------------------------------------------------------------
+# 曲の一覧（RBMBgmCatalog）
+# ---------------------------------------------------------------------------
+
+func test_the_catalog_lists_every_track_in_the_full_version() -> void:
+	var tracks := RBMBgmCatalog.tracks(false)
+	assert_eq(tracks.size(), 29, "メニュー4曲＋ボス25曲")
+	var keys := {}
+	for t in tracks:
+		assert_false(keys.has(t["key"]), "%s は1回だけ" % t["key"])
+		keys[t["key"]] = true
+		assert_true(ResourceLoader.exists(str(t["path"]), "AudioStream"), "%s の曲がある" % t["key"])
+		assert_false(str(t["title"]).is_empty(), "%s に題がある" % t["key"])
+	assert_eq(str(tracks[0]["title"]), "星図のひろば", "ホームの曲が最初")
+	assert_eq([str(tracks[1]["title"]), str(tracks[2]["title"]), str(tracks[3]["title"])], ["設計図とインク", "ランキング・ナイト", "プロフィールの灯り"])
+	var musha_awakened := tracks.filter(func(t): return t["key"] == "musha_awakened")
+	assert_eq(musha_awakened.size(), 1)
+	assert_eq(str(musha_awakened[0]["asset"]), "musha_awakened", "覚醒後の曲は覚醒後の絵")
+
+func test_the_demo_lists_only_the_trial_bosses_and_the_menu_tracks() -> void:
+	var tracks := RBMBgmCatalog.tracks(true)
+	assert_eq(tracks.size(), 10, "メニュー4曲＋竜2・スライム・幽霊・機械武者2")
+	for t in tracks:
+		if str(t["kind"]) == "boss":
+			assert_true(RBMEdition.DEMO_APPEARANCES.has(str(t["appearance"])), "%s は体験版のボス" % t["key"])
+
+func test_every_title_and_caption_has_an_english_translation() -> void:
+	RBMLocale.set_locale("en")
+	for t in RBMBgmCatalog.tracks(false):
+		for key in ["title", "caption"]:
+			var text := str(t[key])
+			assert_ne(String(TranslationServer.translate(text)), text, "%s の %s「%s」は英語に訳される" % [t["key"], key, text])
+
+# ---------------------------------------------------------------------------
+# メニューの BGM（RBMMenuBgm）
+# ---------------------------------------------------------------------------
+
+var _want := ""
+
+func _menu_bgm() -> RBMMenuBgm:
+	var m := RBMMenuBgm.new()
+	m.track_source = func() -> String: return _want
+	add_child_autofree(m)
+	return m
+
+func _run(m: RBMMenuBgm, seconds: float) -> void:
+	var t := 0.0
+	while t < seconds:
+		m._process(0.05)
+		t += 0.05
+
+func test_the_menu_bgm_fades_in_on_the_music_bus() -> void:
+	var m := _menu_bgm()
+	_want = "home"
+	_run(m, 0.05)
+	assert_eq(m.current_track(), "home")
+	assert_eq(m.player.bus, &"Music", "設定の「BGMの音量」で変わる")
+	assert_lt(m.player.volume_db, RBMBgmCatalog.menu_volume_db("home") - 6.0, "はじめは小さい")
+	_run(m, RBMMenuBgm.FADE_IN + 0.1)
+	assert_almost_eq(m.player.volume_db, RBMBgmCatalog.menu_volume_db("home"), 0.01, "大きくし終わると曲の音量")
+
+func test_switching_screens_fades_out_first_then_starts_the_next_track() -> void:
+	var m := _menu_bgm()
+	_want = "home"
+	_run(m, 1.0)
+	_want = "account"
+	_run(m, RBMMenuBgm.FADE_OUT * 0.5)
+	assert_eq(m.current_track(), "home", "消している途中は前の曲のまま（2曲を重ねない）")
+	_run(m, RBMMenuBgm.FADE_OUT)
+	assert_eq(m.current_track(), "account", "消し終わったら次の曲")
+	assert_true(m._positions.has("home"), "止めた位置を覚える")
+
+func test_returning_to_a_screen_resumes_its_track() -> void:
+	var m := _menu_bgm()
+	m._positions["home"] = 12.5
+	_want = "home"
+	_run(m, 0.05)
+	assert_eq(m.current_track(), "home")
+	assert_almost_eq(m.resume_position("home"), 12.5, 0.001)
+
+func test_no_track_means_silence() -> void:
+	var m := _menu_bgm()
+	_want = "home"
+	_run(m, 1.0)
+	_want = ""
+	_run(m, RBMMenuBgm.FADE_OUT + 0.1)
+	assert_eq(m.current_track(), "", "戦闘・BGM を聴くページでは止める")
+	assert_false(m.is_audible())
+	_want = "nonexistent"
+	_run(m, 0.1)
+	assert_eq(m.current_track(), "", "知らない id は流さない")
+
+func test_a_battle_screen_is_found_only_while_it_is_shown_and_not_muted() -> void:
+	var area := Control.new()
+	add_child_autofree(area)
+	var view := Control.new()
+	area.add_child(view)
+	var bgm := RBMBattleBgm.attach(view)
+	await get_tree().process_frame
+	assert_true(RBMBattleBgm.battle_screen_shown(area), "出ている戦闘の画面")
+	view.visible = false
+	assert_false(RBMBattleBgm.battle_screen_shown(area), "隠れた戦闘の画面は数えない")
+	view.visible = true
+	bgm.enabled = false
+	assert_false(RBMBattleBgm.battle_screen_shown(area), "音を消したプレビューは数えない")
+	bgm.enabled = true
+	var other := Control.new()
+	add_child_autofree(other)
+	assert_false(RBMBattleBgm.battle_screen_shown(other), "ほかの場所の戦闘の画面は数えない")
+
+# ---------------------------------------------------------------------------
+# 本物のホーム（RBMGameRoot）
+# ---------------------------------------------------------------------------
+
+func _root() -> RBMGameRoot:
+	var root := RBMGameRoot.new()
+	add_child_autofree(root)
+	await get_tree().process_frame
+	return root
+
+func _pass_title(root: RBMGameRoot) -> void:
+	root._title_boot_launcher._finish_start()
+	await get_tree().process_frame
+
+func test_each_screen_has_its_menu_track() -> void:
+	var root := await _root()
+	assert_eq(root.menu_bgm_track(), "", "タイトル（ボスの部屋）の間は流さない")
+	await _pass_title(root)
+	assert_eq(root.menu_bgm_track(), "home", "ホーム")
+	(root.find_child("SettingsButton", true, false) as Button).pressed.emit()
+	assert_eq(root.menu_bgm_track(), "home", "設定を開いてもホームの曲のまま")
+	(root.find_child("SettingsCloseButton", true, false) as Button).pressed.emit()
+	(root.find_child("AccountButton", true, false) as Button).pressed.emit()
+	assert_eq(root.menu_bgm_track(), "account", "アカウントページ")
+	root._account_page.close()
+	(root.find_child("MusicRoomButton", true, false) as Button).pressed.emit()
+	assert_eq(root.menu_bgm_track(), "", "BGM を聴くページではメニューの BGM なし")
+	root._music_room.close()
+	assert_eq(root.menu_bgm_track(), "home")
+	root._create_button.pressed.emit()
+	assert_eq(root.menu_bgm_track(), "creator", "ボス作成")
+	root._on_creator_exit_requested()
+	root._challenge_button.pressed.emit()
+	assert_eq(root.menu_bgm_track(), "challenge", "挑戦のボス選び")
+	var battle_view := root.challenge_entry._battle_view as Control
+	battle_view.visible = true
+	assert_eq(root.menu_bgm_track(), "", "挑戦の戦闘（と結果）の間はボスの曲だけ")
+	battle_view.visible = false
+	assert_eq(root.menu_bgm_track(), "challenge", "一覧に戻ったら挑戦の曲")
+	root._on_challenge_exit_requested()
+	assert_eq(root.menu_bgm_track(), "home")
+
+func test_the_home_plays_its_track_after_the_title() -> void:
+	var root := await _root()
+	await _pass_title(root)
+	for i in range(3):
+		await get_tree().process_frame
+	assert_eq(root._menu_bgm.current_track(), "home")
+	assert_true(root._menu_bgm.is_audible())
+
+## 左上の「ガイド」（体験版）・「体験版から引き継ぐ」（製品版）は、ホームの上に開く画面（設定・アカウント・BGM）より下。
+## 上にあると、開いた画面の左上の「戻る」に重なって見え、押すとガイド・引き継ぎが開いてしまっていた（2026-12-07 に直した）。
+func test_the_corner_buttons_stay_under_the_pages_opened_from_the_home() -> void:
+	for demo in [true, false]:
+		RBMEdition.set_demo_for_testing(demo)
+		var root := await _root()
+		var corner := root.find_child("DemoGuideButton" if demo else "DemoCarryOverButton", true, false) as Control
+		assert_not_null(corner, "体験版はガイド・製品版は引き継ぎのボタン")
+		for page_name in ["_settings_panel", "_account_page", "_music_room"]:
+			var page := root.get(page_name) as Control
+			assert_eq(page.get_parent(), corner.get_parent())
+			assert_lt(corner.get_index(), page.get_index(), "%s: %s より下" % ["体験版" if demo else "製品版", page_name])
+		root.queue_free()
+		await get_tree().process_frame
+	RBMEdition.reset_for_testing()
+
+func test_the_music_room_button_sits_next_to_settings() -> void:
+	var root := await _root()
+	var music := root.find_child("MusicRoomButton", true, false) as Button
+	var settings := root.find_child("SettingsButton", true, false) as Button
+	var account := root.find_child("AccountButton", true, false) as Button
+	assert_not_null(music)
+	assert_almost_eq(settings.get_global_rect().position.x - music.get_global_rect().end.x, 8.0, 0.5, "設定のすぐ左")
+	assert_almost_eq(music.get_global_rect().position.x - account.get_global_rect().end.x, 8.0, 0.5, "その左にアカウント")
+	assert_eq(music.text, "BGM")
+	RBMLocale.set_locale("en")
+	await get_tree().process_frame
+	assert_eq(music.text, "Music")
+
+# ---------------------------------------------------------------------------
+# BGM を聴くページ（RBMMusicRoom）
+# ---------------------------------------------------------------------------
+
+func _room() -> RBMMusicRoom:
+	var room := RBMMusicRoom.new()
+	add_child_autofree(room)
+	room.open()
+	return room
+
+func test_the_page_lists_every_track_with_its_title() -> void:
+	var room := _room()
+	var rows := room.find_child("MusicRoomRows", true, false)
+	var buttons := rows.get_children().filter(func(c): return c is Button)
+	assert_eq(buttons.size(), 29)
+	assert_eq(((buttons[0] as Node).find_child("TitleLabel", true, false) as Label).text, "星図のひろば")
+	assert_eq(((buttons[0] as Node).find_child("CaptionLabel", true, false) as Label).text, "ホーム")
+	var musha := room.find_child("Track_musha_awakened", true, false)
+	assert_eq((musha.find_child("TitleLabel", true, false) as Label).text, "零式起動")
+	assert_not_null(musha.find_child("AwakenedTag", true, false), "覚醒後の曲には札")
+	assert_eq((room.find_child("MusicRoomCountLabel", true, false) as Label).text, "29 曲")
+	assert_false(room.is_playing(), "開いた時は何も流さない")
+	assert_eq((room.find_child("NowPlayingCaption", true, false) as Label).text, "曲を選んでください")
+
+func test_pressing_a_track_plays_it_and_pressing_again_pauses() -> void:
+	var room := _room()
+	var row := room.find_child("Track_dragon_awakened", true, false) as Button
+	row.pressed.emit()
+	assert_eq(room.current_key(), "dragon_awakened")
+	assert_true(room.player.playing)
+	assert_eq(room.player.bus, &"Music")
+	assert_almost_eq(room.player.volume_db, RBMBossBgm.volume_db("dragon", true), 0.01, "戦闘と同じ音量")
+	assert_eq((room.find_child("NowPlayingTitle", true, false) as Label).text, "翠鱗の咆哮")
+	assert_eq((room.find_child("NowPlayingSub", true, false) as Label).text, "竜　覚醒後")
+	row.pressed.emit()
+	assert_true(room.paused, "流している曲を押すと一時停止")
+	assert_eq((room.find_child("PlayPauseButton", true, false) as Button).text, "再生")
+	row.pressed.emit()
+	assert_false(room.paused, "もう一度で続きから")
+	(room.find_child("NextTrackButton", true, false) as Button).pressed.emit()
+	assert_eq(room.current_key(), RBMBgmCatalog.tracks(false)[room.current]["key"])
+	assert_eq(room.current, room.tracks.map(func(t): return t["key"]).find("dragon_awakened") + 1, "次の曲")
+
+## 一時停止の間も、止めた位置（時間・進みの棒）を出したまま（0:00 に戻さない）。
+func test_pausing_keeps_showing_the_position() -> void:
+	var room := _room()
+	room.select(0)
+	room.player.seek(12.4)
+	room._process(0.016)
+	room.toggle_pause()
+	room._process(0.016)
+	var at := room.player.get_playback_position()
+	assert_gt(at, 12.0, "止めた位置")
+	assert_eq((room.find_child("TimeLabel", true, false) as Label).text, RBMBgmCatalog.time_text(at), "時間は止めた位置のまま")
+	assert_gt((room.find_child("ProgressFill", true, false) as Control).size.x, 10.0, "進みの棒も止めた位置のまま")
+
+func test_closing_the_page_stops_the_music() -> void:
+	var room := _room()
+	room.select(0)
+	assert_true(room.player.playing)
+	watch_signals(room)
+	(room.find_child("MusicRoomBackButton", true, false) as Button).pressed.emit()
+	assert_false(room.visible)
+	assert_false(room.player.playing, "閉じたら止める")
+	assert_signal_emitted(room, "closed")
+
+## 曲の長さは一覧の表（RBMBgmCatalog.LENGTHS）で出す。表はファイルの長さと同じ（曲を差し替えたら表も直す）。
+func test_the_catalog_knows_every_track_length() -> void:
+	assert_eq(RBMBgmCatalog.LENGTHS.size(), TRACKS.size(), "表は決めた曲の数だけ")
+	for row in TRACKS:
+		assert_true(RBMBgmCatalog.LENGTHS.has(str(row[0])), "%s の長さが表にある" % row[0])
+	for t in RBMBgmCatalog.tracks(false):
+		var stream := load(str(t["path"])) as AudioStream
+		assert_almost_eq(float(t["length"]), stream.get_length(), 0.01, "%s の表の長さ＝ファイルの長さ" % t["key"])
+
+## 開く時に曲のファイルを読まない（29曲を読むと約0.17秒止まる）。押した曲だけ読み、持つのは今の曲だけ。
+func test_opening_the_page_reads_no_song_files() -> void:
+	var room := _room()
+	assert_true(room._streams.is_empty(), "開いただけでは曲を読まない")
+	assert_eq(((room.find_child("Track_menu_home", true, false) as Node).find_child("LengthLabel", true, false) as Label).text, "1:26", "長さは表から")
+	room.select(0)
+	room.select(5)
+	assert_eq(room._streams.size(), 1, "持っておくのは今の曲だけ")
+
+## ホームを出している間（warm_when）に、閉じたままの画面を少しずつ作っておく。開く時はその画面を出すだけ。
+func test_the_page_is_built_ahead_while_the_home_is_shown_and_reused() -> void:
+	var room := RBMMusicRoom.new()
+	add_child_autofree(room)
+	var home := [false]
+	room.warm_when = func() -> bool: return home[0]
+	for i in range(80):
+		room._process(0.016)
+	assert_eq(room.get_child_count(), 1, "ホームでなければ何も作らない（再生器だけ）")
+	home[0] = true
+	var frames := 0
+	while frames < 800 and (room._rows.size() < 29 or not room._rows_left.is_empty()):
+		room._process(0.016)
+		frames += 1
+	assert_eq(room._rows.size(), 29, "閉じたまま全部の行を作り終える")
+	assert_gt(frames, RBMMusicRoom.WARM_DELAY_FRAMES, "ホームが出た直後は待ってから作る")
+	assert_false(room.visible)
+	var first := room._rows[0]
+	room.open()
+	assert_same(room._rows[0], first, "開く時は作ってある行を出すだけ")
+	room.close()
+	room.open()
+	assert_same(room._rows[0], first, "閉じてもう一度開いても作り直さない")
+	room.close()
+	RBMLocale.set_locale("en")
+	room.refresh_locale()
+	room.open()
+	assert_ne(room._rows[0], first, "言語が変わったら作り直す")
+	assert_eq((room._rows[0].find_child("TitleLabel", true, false) as Label).text, "Star Chart Plaza")
+
+## 「覚醒後」の札はボスの名前のすぐ後ろ（どの行も同じ間隔）。
+func test_the_awakened_tag_follows_the_boss_name_at_the_same_gap() -> void:
+	var room := _room()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for key in ["dragon_awakened", "musha_awakened", "astronaut_awakened", "gentleman_awakened", "clock_awakened"]:
+		var row := room.find_child("Track_" + key, true, false) as Control
+		var caption := row.find_child("CaptionLabel", true, false) as Control
+		var tag := row.find_child("AwakenedTag", true, false) as Control
+		var gap := tag.get_global_rect().position.x - caption.get_global_rect().end.x
+		assert_almost_eq(gap, 10.0, 0.5, "%s: 名前と札の間" % key)
+		assert_almost_eq(caption.size.x, caption.get_combined_minimum_size().x, 0.5, "%s: 名前の幅は文字の幅" % key)
+
+func test_the_demo_page_shows_only_its_tracks_and_says_more_are_in_the_full_version() -> void:
+	RBMEdition.set_demo_for_testing(true)
+	var room := _room()
+	var rows := room.find_child("MusicRoomRows", true, false).get_children().filter(func(c): return c is Button)
+	assert_eq(rows.size(), 10)
+	assert_null(room.find_child("Track_hero_boss_normal", true, false), "製品版のボスの曲は並べない")
+	assert_not_null(room.find_child("DemoNote", true, false))
+
+func test_the_page_follows_the_language() -> void:
+	var room := _room()
+	room.select(4)
+	RBMLocale.set_locale("en")
+	room.refresh_locale()
+	assert_eq((room.find_child("MusicRoomTitleLabel", true, false) as Label).text, "Music")
+	assert_eq((room.find_child("MusicRoomCountLabel", true, false) as Label).text, "29 tracks")
+	assert_eq(((room.find_child("Track_menu_home", true, false) as Node).find_child("TitleLabel", true, false) as Label).text, "Star Chart Plaza")
+	assert_eq((room.find_child("NowPlayingCaption", true, false) as Label).text, "Now Playing")
+	assert_eq(room.current, 4, "流している曲はそのまま")
+
+# ---------------------------------------------------------------------------
+# 設定の試聴の曲
+# ---------------------------------------------------------------------------
+
+func test_the_settings_preview_is_skipped_while_the_menu_bgm_is_heard() -> void:
+	var settings := RBMGameSettings.new()
+	add_child_autofree(settings)
+	var panel := RBMSettingsPanel.new()
+	panel.setup(settings)
+	add_child_autofree(panel)
+	panel.bgm_audible = func() -> bool: return true
+	panel._on_slider_changed(0.5, "bgm")
+	assert_false(panel._preview.playing, "メニューの BGM が聞こえている時は試聴の曲を重ねない")
+	panel.bgm_audible = func() -> bool: return false
+	panel._on_slider_changed(0.6, "bgm")
+	assert_true(panel._preview.playing, "聞こえていない時は今までどおり試聴の曲")
+	panel.close_settings()
+	settings.set_volume("bgm", 1.0)

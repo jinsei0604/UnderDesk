@@ -3,7 +3,8 @@ extends Control
 
 ## ホームの「設定」で開く画面（2026-11-08）: 全体・BGM・効果音の音量と、全画面／ウィンドウ。値の持ち主は RBMGameSettings。
 ## 見た目は紺＋水色（RBMChallengeListStyle。歓迎画面・ガイドと同じ）。閉じる・Esc。スライダーはキーボードの左右でも動く。
-## ホームでは BGM が鳴っていないので、BGM のスライダーを動かしている間だけ試聴の曲を流す（効果音・全体は短い音で確かめる）。
+## BGM のスライダーを動かしている間だけ試聴の曲を流す（効果音・全体は短い音で確かめる）。2026-12-07 からホームにもメニューの BGM
+## （RBMMenuBgm）が流れるので、それが聞こえている時は試聴の曲を重ねない（流れている曲の大きさが変わるので分かる）。
 
 signal closed
 
@@ -21,6 +22,8 @@ const PREVIEW_BOSS := "musha"
 const PREVIEW_HOLD := 1.2
 
 var settings: RBMGameSettings
+## 今 BGM が聞こえているか（RBMGameRoot が RBMMenuBgm.is_audible を渡す）。true の時は試聴の曲を流さない。
+var bgm_audible: Callable
 var _title: Label
 var _row_labels: Array[Label] = []
 var _sliders := {}
@@ -177,6 +180,8 @@ func _after_change(kind: String) -> void:
 		preload("res://src/bossmaker/rbm_audio.gd").cue(settings.get_parent(), "ui_confirm")
 
 func _start_preview() -> void:
+	if bgm_audible.is_valid() and bool(bgm_audible.call()) and not _preview.playing:
+		return
 	_preview_left = PREVIEW_HOLD
 	set_process(true)
 	if _preview.playing:

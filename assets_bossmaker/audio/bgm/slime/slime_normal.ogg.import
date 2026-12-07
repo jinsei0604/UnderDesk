@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/slime_normal.ogg-55e4f1259f829c958e1d5121d674
 [params]
 
 loop=true
-loop_offset=0
+loop_offset=7.272721
 bpm=0
 beat_count=0
 bar_beats=4

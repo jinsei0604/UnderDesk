@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/ghost_normal.ogg-bbbb8fa1db52a59b6b16fb6f6f24
 [params]
 
 loop=true
-loop_offset=0
+loop_offset=7.058821
 bpm=0
 beat_count=0
 bar_beats=4

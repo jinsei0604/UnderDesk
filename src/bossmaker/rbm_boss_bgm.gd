@@ -13,7 +13,7 @@ extends RefCounted
 ## 曲の追加手順(例: 竜の覚醒前・覚醒後):
 ##   1. dragon_normal.ogg・dragon_awakened.ogg を assets_bossmaker/audio/bgm/dragon/ に置く
 ##   2. Godot で取り込み、.import の loop を true にする(assets_bossmaker/audio/bgm/README.md)
-##   3. 曲の大きさ(LUFS)を測り、BOSS_BGM に音量の調整を書く(REFERENCE_LUFS にそろえる。下の musha が例)
+##   3. 曲の大きさ(LUFS)を測り、BOSS_BGM に音量の調整を書く(REFERENCE_LUFS にそろえる。下の表が例)
 ## これだけで竜の戦闘に使われる。戦闘のコードは触らなくてよい。
 
 const ROOT := "res://assets_bossmaker/audio/bgm/"
@@ -31,13 +31,24 @@ const ALL_DB := -3.0
 ##   "normal_db" / "awakened_db": 曲を鳴らす音量の調整(dB。曲のファイルは変えない。書かなければ 0)
 ##   "normal" / "awakened": 命名規則と違うパスを使う時だけ(ROOT からの相対パスか res:// から始まるパス)
 const BOSS_BGM := {
-	# 朽ちた機械武者(2026-10-17 測定: 覚醒前 -34.3 LUFS・覚醒後 -37.9 LUFS → -24 LUFS にそろえる)
-	"musha": {"normal_db": 10.3, "awakened_db": 13.9},
-	# 竜(2026-11-03 ループ修正版で測定: 覚醒前 -38.8 LUFS・覚醒後 -37.3 LUFS)
-	"dragon": {"normal_db": 14.8, "awakened_db": 13.3},
-	# スライム・幽霊(2026-11-03 ループ修正版で測定: -35.9 LUFS・-40.3 LUFS。覚醒は無いので1曲だけ)
-	"slime": {"normal_db": 11.9},
-	"ghost": {"normal_db": 16.3},
+	# 2026-12-07 全15体の曲を、ユーザーが MC_BGM で決めた曲に入れ替えた（GeneralUser GS で鳴らして書き出した物。
+	# prototypes/bgm_all_2026-11-23/render_game.mjs）。値 = REFERENCE_LUFS(-24) − 曲の LUFS（ffmpeg ebur128 の I）。
+	# どの曲も一番大きい所は -1dBFS 前後なので、足しても -7dBFS 以下（ALL_DB も足す）。
+	"slime": {"normal_db": -7.9},  # -16.1 LUFS「ぷるぷる紅玉」
+	"wolf": {"normal_db": -8.5},  # -15.5 LUFS「白銀の狩人」
+	"knight": {"normal_db": -7.3},  # -16.7 LUFS「黒鉄の行軍」
+	"dragon": {"normal_db": -8.8, "awakened_db": -9.6},  # 覚醒前 -15.2 LUFS「天翔ける竜」・覚醒後 -14.4 LUFS「翠鱗の咆哮」
+	"ghost": {"normal_db": -10.1},  # -13.9 LUFS「宵闇のいたずら」
+	"golem": {"normal_db": -8.3},  # -15.7 LUFS「石のパッサカリア」
+	"musha": {"normal_db": -6.6, "awakened_db": -9.1},  # 覚醒前 -17.4 LUFS・覚醒後 -14.9 LUFS「零式起動」
+	"astronaut": {"normal_db": -9.4, "awakened_db": -9.0},  # 覚醒前 -14.6 LUFS・覚醒後 -15.0 LUFS「無重力のラジオ」
+	"gentleman": {"normal_db": -8.5, "awakened_db": -8.9},  # 覚醒前 -15.5 LUFS・覚醒後 -15.1 LUFS「霧のタンゴ」
+	"plush": {"normal_db": -6.8, "awakened_db": -9.3},  # 覚醒前 -17.2 LUFS・覚醒後 -14.7 LUFS「ほつれたオルゴール」
+	"hero_boss": {"normal_db": -6.3, "awakened_db": -9.2},  # 覚醒前 -17.7 LUFS・覚醒後 -14.8 LUFS「サイレンの夜」
+	"lion": {"normal_db": -8.5, "awakened_db": -7.7},  # 覚醒前 -15.5 LUFS・覚醒後 -16.3 LUFS「金環の聖獣」
+	"flower": {"normal_db": -10.2, "awakened_db": -9.2},  # 覚醒前 -13.8 LUFS・覚醒後 -14.8 LUFS「聖堂の白磁」
+	"lava": {"normal_db": -7.6, "awakened_db": -8.6},  # 覚醒前 -16.4 LUFS・覚醒後 -15.4 LUFS「業火の聖歌」
+	"clock": {"normal_db": -8.1, "awakened_db": -8.6},  # 覚醒前 -15.9 LUFS・覚醒後 -15.4 LUFS「振り子のメヌエット」
 }
 
 ## 上書きに書いたのに使えなかったパス(警告は1パスにつき1回だけ)。

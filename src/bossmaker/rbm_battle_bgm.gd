@@ -46,6 +46,8 @@ var _paths: Array[String] = ["", ""]
 ## [覚醒前, 覚醒後] の曲を鳴らす音量の調整(dB)。覚醒後の曲が無い時は覚醒前の値。
 var _gains: Array[float] = [0.0, 0.0]
 var _paths_boss := ""
+## 今ある BGM の部品（画面ごとに1つ）。メニューの BGM（RBMMenuBgm、2026-12-07）が「戦闘の画面が出ているか」を知るのに使う。
+static var _live: Array[WeakRef] = []
 
 ## 戦闘の画面に1つ付ける(付いていればそれを返す)。
 static func attach(p_view: Node) -> RBMBattleBgm:
@@ -66,11 +68,31 @@ static func ensure_bus() -> String:
 		AudioServer.set_bus_send(index, "Master")
 	return BUS
 
+## under の中に、出ている戦闘の画面（BGM を鳴らす画面。音を消したプレビューは除く）があるか。メニューの BGM はこの間は鳴らさない
+## （戦闘と結果の間は、ボスの曲か無音）。
+static func battle_screen_shown(under: Node) -> bool:
+	var alive: Array[WeakRef] = []
+	var shown := false
+	for ref in _live:
+		var bgm := ref.get_ref() as RBMBattleBgm
+		if bgm == null or not is_instance_valid(bgm):
+			continue
+		alive.append(ref)
+		if shown or not bgm.enabled or not is_instance_valid(bgm.view) or not bgm.is_inside_tree():
+			continue
+		if under != null and not under.is_ancestor_of(bgm):
+			continue
+		if bgm.view is CanvasItem and (bgm.view as CanvasItem).is_visible_in_tree():
+			shown = true
+	_live = alive
+	return shown
+
 func _ready() -> void:
 	player = AudioStreamPlayer.new()
 	player.name = "BgmPlayer"
 	player.bus = ensure_bus()
 	add_child(player)
+	_live.append(weakref(self))
 
 ## 鳴らしている曲のパス(消している途中も含む。鳴らしていなければ空文字)。
 func current_track() -> String:

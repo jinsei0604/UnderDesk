@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/dragon_normal.ogg-72c6893af3bde6e6baa5bd1b156
 [params]
 
 loop=true
-loop_offset=0
+loop_offset=4.8
 bpm=0
 beat_count=0
 bar_beats=4

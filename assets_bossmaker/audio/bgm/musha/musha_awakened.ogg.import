@@ -13,7 +13,7 @@ dest_files=["res://.godot/imported/musha_awakened.ogg-74ef9e76d8ca020f9eec02af90
 [params]
 
 loop=true
-loop_offset=12.46965
+loop_offset=6.153832
 bpm=0
 beat_count=0
 bar_beats=4
