@@ -295,7 +295,7 @@ Deno.test("each row carries the plain clearer and challenger counts, never the c
   const body: ListHardBossesResponseBody = await (await handleListHardBosses(req(), db)).json();
   const row = body.bosses![0];
   assertEquals([row.unique_challengers, row.unique_clearers], [25, 3], "3/25 = 12% is the clear rate to show");
-  assertEquals(Object.keys(row).sort(), ["appearance_id", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
+  assertEquals(Object.keys(row).sort(), ["appearance_id", "author_avatar", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
   assertEquals(JSON.stringify(body).includes(String(4 / 27)), false, "the corrected rate (3+1)/(25+2) is internal only");
 });
 

@@ -163,7 +163,7 @@ Deno.test("only published bosses are ever read, and private columns never reach 
     const { body } = await search(fake, `q=${encodeURIComponent(q)}`);
     assertEquals(body.bosses!.some((b) => b.boss_name === "非公開の秘密"), false, `非公開は出ない（${q}）`);
     for (const row of body.bosses!) {
-      assertEquals(Object.keys(row).sort(), ["appearance_id", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"], "返すのはカードの項目だけ");
+      assertEquals(Object.keys(row).sort(), ["appearance_id", "author_avatar", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"], "返すのはカードの項目だけ");
     }
   }
   for (const call of fake.selectCalls.filter((c) => c.table === "bosses")) {

@@ -96,7 +96,7 @@ Deno.test("only published bosses are counted and drawn, with card fields only", 
   for (const value of [0, 0.5, 0.99]) {
     const { body } = await draw(fake, "", value);
     assertEquals(body.bosses![0].boss_name === "D", false, "非公開は引かない");
-    assertEquals(Object.keys(body.bosses![0]).sort(), ["appearance_id", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
+    assertEquals(Object.keys(body.bosses![0]).sort(), ["appearance_id", "author_avatar", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
   }
   for (const call of [...fake.countCalls, ...fake.selectCalls.filter((c) => c.table === "bosses")]) {
     assertEquals(new URLSearchParams(call.query).get("is_published"), "eq.true");

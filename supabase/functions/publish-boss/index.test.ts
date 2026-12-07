@@ -208,3 +208,118 @@ Deno.test("payload larger than the size limit is rejected", async () => {
   const res = await handlePublish(req, verifierSucceedingAs("1"), db, 480);
   assertEquals(res.status, 413);
 });
+
+// --- 2026-12-07 発売前の不適切なボス対策（管理者が止めたボス・アカウント、公開できない言葉） ---
+
+Deno.test("a boss stopped by the admin cannot be republished by its owner", async () => {
+  const db = freshDb();
+  const res1 = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000001"), db, 480);
+  const body1: PublishResponseBody = await res1.json();
+  // 管理者の道具が非公開にして止めた後
+  db.rowsOf("bosses")[0].is_published = false;
+  db.seed("moderation_blocks", [{ kind: "boss", target: body1.boss_id, reason: "test" }]);
+  const res2 = await handlePublish(
+    await postJson({ ticket: "4af203", boss_id: body1.boss_id, payload: validPayload({ battle_hash: "b".repeat(64) }) }),
+    verifierSucceedingAs("76561198000000001"),
+    db,
+    480,
+  );
+  assertEquals(res2.status, 403);
+  const body2: PublishResponseBody = await res2.json();
+  assertEquals(body2.error_kind, "boss_blocked");
+  assertEquals(db.rowsOf("bosses")[0].is_published, false, "止めたボスは非公開のまま");
+  assertEquals(db.rowsOf("bosses")[0].revision, 1);
+  // 同じ人の別のボスは公開できる（止めたのはそのボスだけ）
+  const res3 = await handlePublish(
+    await postJson({ ticket: "4af203", payload: validPayload({ battle_hash: "c".repeat(64), boss_name: "別のボス" }) }),
+    verifierSucceedingAs("76561198000000001"),
+    db,
+    480,
+  );
+  assertEquals(res3.status, 201);
+});
+
+Deno.test("an account stopped by the admin cannot publish new bosses, other accounts can", async () => {
+  const db = freshDb();
+  db.seed("moderation_blocks", [{ kind: "owner", target: "76561198000000009", reason: "test" }]);
+  const res = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000009"), db, 480);
+  assertEquals(res.status, 403);
+  assertEquals((await res.json() as PublishResponseBody).error_kind, "owner_blocked");
+  assertEquals(db.rowsOf("bosses").length, 0);
+  const other = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000001"), db, 480);
+  assertEquals(other.status, 201);
+});
+
+Deno.test("a boss stopped by the admin does not block a different boss whose id is the owner's SteamID by chance", async () => {
+  // target は kind と組で比べる（boss の行が SteamID と同じ文字列でもアカウントは止まらない）
+  const db = freshDb();
+  db.seed("moderation_blocks", [{ kind: "boss", target: "76561198000000001", reason: "test" }]);
+  const res = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000001"), db, 480);
+  assertEquals(res.status, 201);
+});
+
+Deno.test("a boss with a word that cannot be published is refused with the word, nothing is written", async () => {
+  const db = freshDb();
+  for (const payload of [
+    validPayload({ boss_name: "セックスモンスター" }),
+    validPayload({ author_name: "rapist" }),
+    validPayload({ draft_fields: { hp: 1000, author_notes: "キチガイ" } }),
+    validPayload({ draft_fields: { hp: 1000, skills: [{ name: "N1GGER SLAM" }] } }),
+  ]) {
+    const res = await handlePublish(await postJson({ ticket: "4af203", payload }), verifierSucceedingAs("76561198000000001"), db, 480);
+    assertEquals(res.status, 422);
+    const body: PublishResponseBody = await res.json();
+    assertEquals(body.ok, false);
+    assertEquals(body.error_kind, "inappropriate_text");
+    assertEquals(typeof body.blocked_word, "string");
+  }
+  assertEquals(db.rowsOf("bosses").length, 0);
+  // 普通の名前は公開できる
+  const ok = await handlePublish(
+    await postJson({ ticket: "4af203", payload: validPayload({ boss_name: "ヒューマンコード", author_name: "Therapist" }) }),
+    verifierSucceedingAs("76561198000000001"),
+    db,
+    480,
+  );
+  assertEquals(ok.status, 201);
+});
+
+Deno.test("a boss_id that is not id-shaped is not put into the block query", async () => {
+  const db = freshDb();
+  const res = await handlePublish(
+    await postJson({ ticket: "4af203", boss_id: "x),kind.eq.owner&a=(", payload: validPayload() }),
+    verifierSucceedingAs("76561198000000001"),
+    db,
+    480,
+  );
+  assertEquals(res.status, 404);
+  const blockQueries = db.selectCalls.filter((c) => c.table === "moderation_blocks");
+  assertEquals(blockQueries.length, 1);
+  assertEquals(blockQueries[0].query, "target=in.(76561198000000001)&select=kind,target");
+});
+
+Deno.test("when the block table cannot be read, nothing is published", async () => {
+  const db = freshDb();
+  db.failSelectCall("moderation_blocks", 1);
+  const res = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000001"), db, 480);
+  assertEquals(res.status, 502);
+  assertEquals(db.rowsOf("bosses").length, 0);
+});
+
+// 2026-12-07: 作者が選んだアカウントの画像を行に書く（旧版のゲームは送らない＝空、形が違えば空）。
+Deno.test("the author's picture id is stored on publish and on update", async () => {
+  const db = freshDb();
+  const res1 = await handlePublish(await postJson({ ticket: "4af203", payload: validPayload(), author_avatar: "musha" }), verifierSucceedingAs("76561198000000001"), db, 480);
+  const body1: PublishResponseBody = await res1.json();
+  assertEquals(db.rowsOf("bosses")[0].author_avatar, "musha");
+  await handlePublish(
+    await postJson({ ticket: "4af203", boss_id: body1.boss_id, payload: validPayload({ battle_hash: "b".repeat(64) }), author_avatar: "Bad Value!" }),
+    verifierSucceedingAs("76561198000000001"),
+    db,
+    480,
+  );
+  assertEquals(db.rowsOf("bosses")[0].author_avatar, "", "形が違う値は空");
+  const db2 = freshDb();
+  await handlePublish(await postJson({ ticket: "4af203", payload: validPayload() }), verifierSucceedingAs("76561198000000001"), db2, 480);
+  assertEquals(db2.rowsOf("bosses")[0].author_avatar, "", "送らなければ空");
+});

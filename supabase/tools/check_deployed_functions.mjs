@@ -65,6 +65,12 @@ out.push(await call("search-bosses edition=demo", fn(`search-bosses?q=${encodeUR
 out.push(await call("get-boss missing id edition=demo", fn("get-boss?id=00000000-0000-4000-8000-000000000000&edition=demo")));
 out.push(await call("demo-challenge-status no ticket", fn("demo-challenge-status"), { method: "POST", body: {} }));
 out.push(await call("demo-challenge-status fake ticket", fn("demo-challenge-status"), { method: "POST", body: { ticket: "aabbcc" } }));
+// 公開の入口（2026-12-07 の禁止語・作者の画像）。どちらも入力の確認か Steam の確認で止まり、DB には書かない。
+// デプロイの前は set-author-avatar が 404
+out.push(await call("publish-boss no ticket", fn("publish-boss"), { method: "POST", body: {} }));
+out.push(await call("set-author-avatar no ticket", fn("set-author-avatar"), { method: "POST", body: {} }));
+out.push(await call("set-author-avatar bad picture", fn("set-author-avatar"), { method: "POST", body: { ticket: "aabbcc", author_avatar: "Not Valid!" } }));
+out.push(await call("set-author-avatar fake ticket", fn("set-author-avatar"), { method: "POST", body: { ticket: "aabbcc", author_avatar: "lion" } }));
 // 違う鍵（JWT の確認が効いているか）
 const BAD = "sb_publishable_this_key_does_not_exist_0000";
 out.push(await call("list-bosses bad key", fn("list-bosses?limit=5"), { key: BAD }));
@@ -74,5 +80,6 @@ out.push(await call("REST bosses (direct)", "/rest/v1/bosses?select=id,owner_ste
 out.push(await call("REST boss_challenge_records (direct)", "/rest/v1/boss_challenge_records?select=boss_id,challenger_steam_id&limit=1"));
 out.push(await call("REST boss_battle_tickets (direct)", "/rest/v1/boss_battle_tickets?select=id&limit=1"));
 out.push(await call("REST demo_challenge_slots (direct)", "/rest/v1/demo_challenge_slots?select=steam_id&limit=1"));
+out.push(await call("REST moderation_blocks (direct)", "/rest/v1/moderation_blocks?select=kind,target&limit=1"));
 out.push(await call("RPC claim_demo_challenge_slot (direct)", "/rest/v1/rpc/claim_demo_challenge_slot", { method: "POST", body: { p_boss_id: NO_ID, p_steam_id: "1" } }));
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out, null, 2));

@@ -12,11 +12,14 @@
 
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { bodyRequestsDemo, demoCondition, isDemoPayload, requestedDemo } from "../_shared/edition.ts";
+import { authorAvatarOf } from "../_shared/public_boss_query.ts";
 
 export interface BossDetailRow {
   id: string;
   boss_name: string;
   author_name: string;
+  // 作者が選んだアカウントの画像（2026-12-07。空は初期の画像）
+  author_avatar: string;
   revision: number;
   published_at: string;
   payload: Record<string, unknown>;
@@ -50,7 +53,7 @@ export async function handleGetBoss(req: Request, db: SupabaseRestClient): Promi
 
   const result = await db.select<BossDetailRow>(
     "bosses",
-    `id=eq.${id}&is_published=eq.true&select=id,boss_name,author_name,revision,published_at,payload`,
+    `id=eq.${id}&is_published=eq.true&select=id,boss_name,author_name,author_avatar,revision,published_at,payload`,
   );
   if (!result.ok) {
     return jsonResponse({ ok: false, error_kind: "db_error", message: result.errorMessage ?? "" }, 502);
@@ -62,7 +65,8 @@ export async function handleGetBoss(req: Request, db: SupabaseRestClient): Promi
   if (requestedDemo(url) && !isDemoPayload(result.rows[0].payload)) {
     return jsonResponse({ ok: false, error_kind: "demo_unavailable", message: "This boss is not available in the trial version" }, 403);
   }
-  return jsonResponse({ ok: true, boss: result.rows[0] }, 200);
+  const boss = result.rows[0];
+  return jsonResponse({ ok: true, boss: { ...boss, author_avatar: authorAvatarOf(boss.author_avatar) } }, 200);
 }
 
 if (import.meta.main) {

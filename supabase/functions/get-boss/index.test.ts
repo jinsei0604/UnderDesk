@@ -60,7 +60,7 @@ Deno.test("the publisher's Steam ID is never returned", async () => {
   const text = await res.text();
   assertEquals(res.status, 200);
   assertEquals(text.includes("owner_steam_id"), false);
-  assertEquals(Object.keys((JSON.parse(text) as GetBossResponseBody).boss!).sort(), ["author_name", "boss_name", "id", "payload", "published_at", "revision"]);
+  assertEquals(Object.keys((JSON.parse(text) as GetBossResponseBody).boss!).sort(), ["author_avatar", "author_name", "boss_name", "id", "payload", "published_at", "revision"]);
 });
 
 Deno.test("a malformed id is rejected before touching the DB", async () => {
@@ -68,4 +68,17 @@ Deno.test("a malformed id is rejected before touching the DB", async () => {
   const req = new Request("http://localhost/get-boss?id=not-a-uuid", { method: "GET" });
   const res = await handleGetBoss(req, db);
   assertEquals(res.status, 400);
+});
+
+// 2026-12-07: 詳細にも作者のアカウントの画像（無ければ空）。SteamID は今までどおり返さない。
+Deno.test("the detail has the author's picture id and no SteamID", async () => {
+  const db = dbWithBosses();
+  db.rowsOf("bosses")[0].author_avatar = "healer";
+  const res = await handleGetBoss(new Request(`http://localhost/get-boss?id=${PUBLISHED_ID}`, { method: "GET" }), db);
+  const body: GetBossResponseBody = await res.json();
+  assertEquals(body.boss!.author_avatar, "healer");
+  assertEquals(Object.prototype.hasOwnProperty.call(body.boss!, "owner_steam_id"), false);
+  const db2 = dbWithBosses();
+  const res2 = await handleGetBoss(new Request(`http://localhost/get-boss?id=${PUBLISHED_ID}`, { method: "GET" }), db2);
+  assertEquals((await res2.json() as GetBossResponseBody).boss!.author_avatar, "");
 });

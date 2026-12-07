@@ -19,6 +19,8 @@ export const BOSS_SUMMARY_SELECT = [
   "id",
   "boss_name",
   "author_name",
+  // 作者が選んだアカウントの画像（ゲームの絵の id。選んでいなければ空。2026-12-07）
+  "author_avatar",
   "published_at",
   "revision",
   "creator_mode:payload->draft_fields->>creator_mode",
@@ -31,6 +33,7 @@ export interface BossSummaryDbRow {
   id: string;
   boss_name: string;
   author_name: string;
+  author_avatar?: unknown;
   published_at: string;
   revision: number;
   creator_mode: string | null;
@@ -42,6 +45,7 @@ export interface PublicBossRow {
   id: string;
   boss_name: string;
   author_name: string;
+  author_avatar: string;
   published_at: string;
   revision: number;
   creator_mode: string;
@@ -141,11 +145,20 @@ export function publicBossFilter(conditions: string[]): string {
   return params.join("&");
 }
 
+// アカウントの画像の id（ゲームの絵の id。英小文字・数字・_ だけ、40文字まで。空は「選んでいない」＝ゲームは初期の画像）。
+// DB の列にも同じ決まり（bosses_author_avatar_format）。ほかの値は空にする（古い行・壊れた値でも一覧を止めない）。
+export const AUTHOR_AVATAR_PATTERN = /^[a-z0-9_]{0,40}$/;
+
+export function authorAvatarOf(value: unknown): string {
+  return typeof value === "string" && AUTHOR_AVATAR_PATTERN.test(value) ? value : "";
+}
+
 export function toPublicRow(row: BossSummaryDbRow, stats: ChallengeStats): PublicBossRow {
   return {
     id: String(row.id),
     boss_name: String(row.boss_name ?? ""),
     author_name: String(row.author_name ?? ""),
+    author_avatar: authorAvatarOf(row.author_avatar),
     published_at: String(row.published_at ?? ""),
     revision: Number(row.revision ?? 1),
     creator_mode: row.creator_mode !== null && VALID_MODES.has(String(row.creator_mode)) ? String(row.creator_mode) : DEFAULT_CREATOR_MODE,

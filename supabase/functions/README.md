@@ -14,7 +14,7 @@
 ## Steam の本人確認（公開・挑戦の記録・未挑戦）
 
 - ゲームは GetAuthTicketForWebApi（identity `makers-and-challengers-backend`、`RBMSteamAuth.WEB_API_IDENTITY` と `steam-auth/index.ts` の `WEB_API_IDENTITY` を必ず同じにする）で ticket を取り、hex で送る。関数は Valve の AuthenticateUserTicket（`https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/`。Publisher Web API Key の問い合わせは partner 用の宛先、という Valve の説明に従う）で確かめた SteamID だけを使う。リクエストに入っている SteamID は使わない。
-- 要る Secrets（Supabase の Edge Functions → Secrets）: `STEAM_APP_ID`（正式 AppID 5482410）と `STEAM_PUBLISHER_WEB_API_KEY`（Steamworks の Users & Permissions → Manage Groups → アプリのグループ → Create WebAPI Key。管理者だけが作れる）。どちらかが無い間、`publish-boss`・`unpublish-boss`・`record-challenge-attempt`・`record-challenge-clear`・`issue-battle-ticket`・`submit-battle-result`・`list-my-hard-awards`・`list-unchallenged-bosses` は 503 `not_configured` を返す。
+- 要る Secrets（Supabase の Edge Functions → Secrets）: `STEAM_APP_ID`（正式 AppID 5482410）と `STEAM_PUBLISHER_WEB_API_KEY`（Steamworks の Users & Permissions → Manage Groups → アプリのグループ → Create WebAPI Key。管理者だけが作れる）。どちらかが無い間、`publish-boss`・`unpublish-boss`・`record-challenge-attempt`・`record-challenge-clear`・`issue-battle-ticket`・`submit-battle-result`・`list-my-hard-awards`・`list-unchallenged-bosses`・`set-author-avatar` は 503 `not_configured` を返す。
 - 鍵はゲーム・Git・ログ・チャットに入れない。入れ方: ダッシュボードで入力するか、リポジトリの外に置いた一時ファイルで `supabase secrets set --env-file <ファイル>`（流した後にファイルを消す）。Edge Functions の出口の IP は決まっていないので、鍵の IP の制限は付けない。
 - 確かめ（読み取りだけ）: 書き出した検証版で `MakersAndChallengers.console.exe -- --report=<出力> --steam=1`（本物の ticket で `list-unchallenged-bosses` を呼ぶ。鍵が入っていれば 200）。
 
@@ -30,6 +30,17 @@
   - 通信できずに始めた戦闘（チケットが無い）の結果は、後で送っても数えない（勝ったことを確かめられない結果を無条件に受け付けないため）。その勝ちの討伐記録（手元）は、今までどおり旧来のクリアの記録の応答（作者本人か）で決める（通信できなければ記録しない）。案: 通信できる時に、よく挑戦するボスのチケットを数枚あらかじめ受け取っておく（期限内なら後で送れる）。
 - **難関ボス討伐の認定**（作者本人を除く）: 結果50回以上・挑戦者10人以上・通常クリア率5%以下（`20 × クリアした人 ≤ 挑戦者`、整数で比べる）。認定されるのは、初めて結果でクリアした時に「ほかの人」（作者・本人を除く挑戦者）のクリア率が5%以下だったプレイヤー。ほかに挑戦者がいなかった時（最初のクリア）は 0% と決めつけず判定保留とし、ボスが条件を満たした時に認定する。初回クリア時に5%を超えていた人は対象外。条件に届いていなければ保留し、後で満たした時にさかのぼって認定する。一度認定したら取り消さない（DB のトリガーで守る）。数えるのも認定するのも DB（`submit_boss_battle_result` の中の `award_hard_defeats`。1ボス分の行だけを boss_id の索引で読む）。クリアした人が1人以上いると、5%以下には挑戦者20人以上が要るので、「10人以上」はその時いつも満たされる。
 - 適用の順序: migration `20261023000000_hard_defeat_award`（本番で空実行してから）→ 関数のデプロイ（`record-challenge-attempt`・新しい `issue-battle-ticket`・`submit-battle-result`・`list-my-hard-awards`、数え方の `list-bosses`・`search-bosses`・`random-boss`・`list-unchallenged-bosses`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。逆にすると、無い関数・列を呼んで失敗する（ゲームは失敗しても戦闘を止めず、旧版のサーバーとしてチケットを頼まない）。確かめ: `supabase/tools/verify_hard_defeat_checks.sql`（境界・チケット・遡及・権限。取り消し付き）。戻し方: 関数を前の版へ戻してから `supabase/rollback/20261023000000_drop_hard_defeat_award.sql`。
+
+## 禁止語・管理者の止め・作者の画像（2026-12-07、本番に適用・デプロイ済み）
+
+- **禁止語**（`_shared/moderation.ts`）: `publish-boss` が payload の文字列の値すべて（キーは見ない）を調べ、性的な語・差別の語があれば 422 `inappropriate_text`（`blocked_word` に見つかった語）で断る。一般の悪口・暴力の語は止めない（ボスの名前・技の名前に普通に使うため）。日本語はひらがな・カタカナ・全角半角をそろえて比べ、地名などの誤検出は許可の一覧で外す。
+- **管理者の止め**（表 `moderation_blocks`、migration `20261207000000`）: `kind`＝`boss`（ボスの id）か `owner`（SteamID）。`publish-boss` は止められたボス・持ち主の公開を 403 `boss_blocked`・`owner_blocked` で断る。表を読めないと公開しない（502）。管理者の道具は `supabase/tools/moderate_bosses.mjs`（recent・find・show・hide・restore・ban・unban・blocks。SteamID は画面に出さない）、空実行の確かめは `supabase/tools/check_moderate_bosses.mjs`。
+- **作者の画像**（列 `bosses.author_avatar`、migration `20261208000000`）: ゲームの絵の id（味方・ボスの顔。英小文字・数字・`_`、40文字まで。空＝初期のアイコン）。画像そのものは置かない。
+  - `publish-boss`: 本文の `author_avatar` を書く。新しい行は、送られない・形が違えば空。公開し直しは、送られない・形が違えば今の値のまま（旧版のゲームが画像を消さない）。
+  - `set-author-avatar`（新しい関数）: Steam の ticket で確かめた本人のボスすべて（非公開も）の `author_avatar` を書き換える。応答 `{ok, updated}`（SteamID は返さない）。400 形が違う・401 ticket・502 DB。
+  - 一覧・検索・ランダム・人気・高難度・未挑戦・詳細（`get-boss`）が `author_avatar` を返す。
+  - ゲーム: アカウントページで選び（`RBMAvatar`・`RBMAccountStats`）、公開の時に一緒に送る。選び直したら `set-author-avatar` を呼び、届かなければ次にアカウントページを開いた時に送り直す。
+  - 適用の順序: migration → 関数のデプロイ（`set-author-avatar`・`publish-boss`・`get-boss`・`list-bosses`・`list-unchallenged-bosses`・`search-bosses`・`random-boss`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。戻し方: 関数を前の版へ戻してから `supabase/rollback/20261208000000_drop_author_avatar_from_bosses.sql`。
 
 ## 読み取りの関数と公開範囲
 

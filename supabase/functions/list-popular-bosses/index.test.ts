@@ -288,7 +288,7 @@ Deno.test("each row carries the unique challenger count for display and nothing 
 
   const body: ListPopularBossesResponseBody = await (await handleListPopularBosses(req(), db)).json();
   assertEquals(body.bosses!.map((b) => [b.id, b.unique_challengers]), [["played", 3], ["unplayed", 0]]);
-  assertEquals(Object.keys(body.bosses![0]).sort(), ["appearance_id", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
+  assertEquals(Object.keys(body.bosses![0]).sort(), ["appearance_id", "author_avatar", "author_name", "boss_name", "creator_mode", "id", "published_at", "revision", "unique_challengers", "unique_clearers"]);
   assertEquals(JSON.stringify(body).includes("7656119800000000"), false);
 });
 

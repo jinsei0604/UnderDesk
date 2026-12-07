@@ -23,6 +23,8 @@ import { RealSteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
 import { WEB_API_IDENTITY } from "../steam-auth/index.ts";
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { DEMO_MAX_PUBLISHED, isDemoPayload } from "../_shared/edition.ts";
+import { findBlockedWordInPayload } from "../_shared/moderation.ts";
+import { AUTHOR_AVATAR_PATTERN } from "../_shared/public_boss_query.ts";
 
 const BATTLE_HASH_PATTERN = /^[0-9a-f]{64}$/;
 const MAX_PAYLOAD_BYTES = 262144; // 256KiB -- generous for a single boss definition, rejects abuse.
@@ -31,6 +33,8 @@ export interface PublishRequestBody {
   ticket?: unknown;
   boss_id?: unknown;
   payload?: unknown;
+  // 作者が選んだアカウントの画像（2026-12-07。無い・形が違えば空＝初期の画像。旧版のゲームは送らない）
+  author_avatar?: unknown;
 }
 
 export interface PublishResponseBody {
@@ -39,6 +43,13 @@ export interface PublishResponseBody {
   revision?: number;
   error_kind?: string;
   message?: string;
+  // inappropriate_text の時だけ: 見つかった言葉（作者が直す場所を探せるように。2026-12-07）
+  blocked_word?: string;
+}
+
+interface ModerationBlockRow {
+  kind: string;
+  target: string;
 }
 
 function isValidHexTicket(value: unknown): value is string {
@@ -150,6 +161,7 @@ export async function handlePublish(
     return jsonResponse({ ok: false, error_kind: "invalid_payload", message: "'payload' is missing required fields" }, 400);
   }
   const bossId = typeof body.boss_id === "string" && body.boss_id.length > 0 ? body.boss_id : null;
+  const authorAvatar = typeof body.author_avatar === "string" && AUTHOR_AVATAR_PATTERN.test(body.author_avatar) ? body.author_avatar : "";
 
   // --- Steam ticket verification (SteamID extraction happens only here) ---
   const verification = await verifier.verifyTicket(body.ticket, expectedAppId, WEB_API_IDENTITY);
@@ -158,6 +170,33 @@ export async function handlePublish(
     return jsonResponse({ ok: false, error_kind: verification.errorKind, message: verification.message }, status);
   }
   const ownerSteamId = verification.steamId as string;
+
+  // --- 管理者が止めたボス・アカウント（2026-12-07。表 moderation_blocks、supabase/tools/moderate_bosses.mjs で入れる） ---
+  // 止めたボスは作者が公開し直せない。止めたアカウントは新しいボスも公開できない（取り下げ・挑戦は今までどおり）。
+  // boss_id はクライアントの値なので、英数字とハイフン（UUID の形）の時だけ問い合わせに入れる（それ以外は後で not_found になる）
+  const bossIdForQuery = bossId !== null && /^[0-9A-Za-z-]{1,64}$/.test(bossId) ? bossId : null;
+  const blockTargets = bossIdForQuery !== null ? `${ownerSteamId},${bossIdForQuery}` : ownerSteamId;
+  const blocks = await db.select<ModerationBlockRow>("moderation_blocks", `target=in.(${blockTargets})&select=kind,target`);
+  if (!blocks.ok) {
+    return jsonResponse({ ok: false, error_kind: "db_error", message: blocks.errorMessage ?? "" }, 502);
+  }
+  if (blocks.rows.some((row) => row.kind === "owner" && row.target === ownerSteamId)) {
+    return jsonResponse({ ok: false, error_kind: "owner_blocked", message: "This account cannot publish bosses" }, 403);
+  }
+  if (bossId !== null && blocks.rows.some((row) => row.kind === "boss" && row.target === bossId)) {
+    return jsonResponse({ ok: false, error_kind: "boss_blocked", message: "This boss cannot be published" }, 403);
+  }
+
+  // --- 他の人に見える文字の確認（差別語・露骨な性的な言葉。_shared/moderation.ts） ---
+  const blockedWord = findBlockedWordInPayload(payload as unknown as Record<string, unknown>);
+  if (blockedWord !== null) {
+    return jsonResponse({
+      ok: false,
+      error_kind: "inappropriate_text",
+      message: "The boss contains a word that cannot be published",
+      blocked_word: blockedWord,
+    }, 422);
+  }
 
   // --- 体験版(体験版のアプリのチケット、2026-10-28): SIMPLE・体験版の4体だけ、公開は1人2体まで(このボスの更新は数えない) ---
   // 2026-11-22: 数えるのは「体験版から公開した分」(published_edition=demo)だけ。製品版から公開したボスは数えない(ユーザー確定)。
@@ -223,6 +262,7 @@ export async function handlePublish(
     const inserted = await db.insert<BossRow>("bosses", {
       owner_steam_id: ownerSteamId,
       author_name: payload.author_name,
+      author_avatar: authorAvatar,
       boss_name: payload.boss_name,
       schema_version: payload.schema_version,
       revision,
@@ -241,6 +281,7 @@ export async function handlePublish(
 
   const updated = await db.update<BossRow>("bosses", `id=eq.${bossId}`, {
     author_name: payload.author_name,
+    author_avatar: authorAvatar,
     boss_name: payload.boss_name,
     schema_version: payload.schema_version,
     revision,

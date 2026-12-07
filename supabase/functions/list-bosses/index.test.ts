@@ -419,3 +419,16 @@ Deno.test("the card counts only players with a settled battle result; starting a
     "b1: p1 (cleared) and p2 (only losses; old clear records do not count); b2: nobody settled a battle, so the card shows —",
   );
 });
+
+// 2026-12-07: 作者が選んだアカウントの画像（author_avatar）を返す。無い・形が違う値は空（ゲームは初期の画像）。
+Deno.test("each row has the author's picture id, empty when missing or malformed", async () => {
+  const db = new FakePostgrestClient();
+  db.seed("bosses", [
+    { id: "1", boss_name: "A", author_name: "A", author_avatar: "musha", published_at: "2026-01-03T00:00:00Z", revision: 1, is_published: true, payload: { draft_fields: {} } },
+    { id: "2", boss_name: "B", author_name: "B", published_at: "2026-01-02T00:00:00Z", revision: 1, is_published: true, payload: { draft_fields: {} } },
+    { id: "3", boss_name: "C", author_name: "C", author_avatar: "<script>", published_at: "2026-01-01T00:00:00Z", revision: 1, is_published: true, payload: { draft_fields: {} } },
+  ]);
+  const res = await handleListBosses(new Request("http://localhost/list-bosses", { method: "GET" }), db);
+  const body: ListBossesResponseBody = await res.json();
+  assertEquals(body.bosses!.map((b) => b.author_avatar), ["musha", "", ""]);
+});
