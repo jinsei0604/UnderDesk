@@ -5,7 +5,10 @@ extends RefCounted
 ## - ホームの「BGM」ボタンが「設定」の左隣にあり、アカウント・言語のボタンと重ならない
 ## - ホーム・ボス作成・挑戦のボス選び・アカウントでそれぞれの曲が Music バスで鳴り（バスの音の大きさで確かめる）、
 ##   BGM を聴くページを開くとメニューの曲が消える（ページでは押した曲だけ）。ページを閉じるとホームの曲が続きから戻る
-## - ページの行の数（製品版 29・体験版 10）、題・説明の文字がはみ出さない、押した曲の再生・進み・一時停止
+## - タイトル画面（宇宙飛行士の部屋）でタイトル画面の曲「Challengers are asleep.」が Music バスで鳴り、START の後はホームの曲へ替わる
+##   （2026-12-07 追加）。タイトル画面の曲を流している間のタイトルのコマの重さ（実時間）
+## - ページの行の数（製品版 30・体験版 11）、題・説明・作曲者の文字がはみ出さない、押した曲の再生・進み・一時停止
+## - 「再生中」の欄: 日本語の画面だけ英語の題の下に日本語の訳（RBMBgmCatalog.TITLE_MEANINGS）、題・訳・ボスの名前が重ならない
 ## - ページを開いたコマの重さ（実時間。最初に開いた時と2回目）
 ## - ホームを出している間に、ページの絵と行を前もって作る間のホームのコマの重さ（実時間）
 ## 保存先は出力フォルダの中の一時フォルダだけ。体験版の歓迎画面は隠すだけ（見たことを保存しない）。通信・Steam には触れない。
@@ -141,7 +144,16 @@ func _run(edition: String, locale: String) -> void:
 	await _frames(12)
 	_show_locale(locale)
 	await _frames(6)
-	_check(tag + " タイトルの間はメニューの曲なし", game.menu_bgm_track() == "", game.menu_bgm_track())
+	_check(tag + " タイトル画面ではタイトル画面の曲", game.menu_bgm_track() == "title", game.menu_bgm_track())
+	var title_menu: RBMMenuBgm = game.get("_menu_bgm")
+	var title_frames := await _frame_times(2.0)
+	metrics[tag + "_title_worst_ms"] = snappedf(title_frames.worst, 0.1)
+	metrics[tag + "_title_over20"] = title_frames.over20
+	metrics[tag + "_title_over33"] = title_frames.over33
+	_check(tag + " タイトル画面の曲が流れる", title_menu.current_track() == "title" and title_menu.player.playing and title_menu.player.bus == RBMBattleBgm.BUS, "%s %s" % [title_menu.current_track(), title_menu.player.bus])
+	var title_peak := await _loudest(1.0)
+	_check(tag + " タイトル画面の曲が Music バスで聞こえる", title_peak > -40.0, "%.1f dB" % title_peak)
+	await _shot(tag + "_title")
 	var start := game.find_child("StartButton", true, false) as Button
 	if start != null and start.is_visible_in_tree():
 		await _click(start)
@@ -153,7 +165,7 @@ func _run(edition: String, locale: String) -> void:
 	metrics[tag + "_home_warm_worst_ms"] = snappedf(home_frames.worst, 0.1)
 	metrics[tag + "_home_warm_over20"] = home_frames.over20
 	metrics[tag + "_home_warm_over33"] = home_frames.over33
-	_check(tag + " ホームの間にページを作り終える", room._rows.size() == (10 if edition == "demo" else 29) and room._rows_left.is_empty() and not room.visible, room._rows.size())
+	_check(tag + " ホームの間にページを作り終える", room._rows.size() == (11 if edition == "demo" else 30) and room._rows_left.is_empty() and not room.visible, room._rows.size())
 
 	# --- ホーム: ボタンの位置と曲 ---------------------------------------------------
 	var music_button := game.find_child("MusicRoomButton", true, false) as Button
@@ -185,12 +197,17 @@ func _run(edition: String, locale: String) -> void:
 	_check(tag + " ページではメニューの曲が鳴っていない", not menu.player.playing, menu.current_track())
 	var quiet := await _loudest(0.5)
 	_check(tag + " 曲を選ぶまでは無音", quiet < -80.0, "%.1f dB" % quiet)
-	var expected_rows := 10 if edition == "demo" else 29
+	var expected_rows := 11 if edition == "demo" else 30
 	_check(tag + " 曲の数", room.tracks.size() == expected_rows and room.find_child("MusicRoomRows", true, false).get_children().filter(func(n): return n is Button).size() == expected_rows, room.tracks.size())
 	var demo_note := room.find_child("DemoNote", true, false) as Label
 	_check(tag + " 体験版だけ製品版の案内", (demo_note != null and demo_note.is_visible_in_tree()) == (edition == "demo"), "")
 	_check(tag + " ページの文字がはみ出さない", _no_overflow(room), "")
 	_check(tag + " 曲名が省略されない", _titles_fit(room), "")
+	var title_row := room.find_child("Track_menu_title", true, false) as Control
+	var composer := title_row.find_child("ComposerLabel", true, false) as Label if title_row != null else null
+	_check(tag + " タイトル画面の曲が先頭で作曲者を出す", room._rows.find(title_row) == 0 and composer != null and composer.is_visible_in_tree()
+		and composer.text == ("作曲：偏頭痛" if locale == "ja" else "Music by 偏頭痛")
+		and composer.get_global_rect().end.x <= title_row.get_global_rect().end.x - 120.0, composer.text if composer != null else "")
 	await _shot(tag + "_01_room")
 	# 2回目に開いた時の重さも測る（閉じてもう一度）
 	await _click(room.find_child("MusicRoomBackButton", true, false) as Control)
@@ -208,6 +225,15 @@ func _run(edition: String, locale: String) -> void:
 	metrics[tag + "_play_worst_ms"] = snappedf(play_ms, 0.1)
 	await _wait(1.5)
 	_check(tag + " 押した曲が流れる", room.is_playing() and room.current_key() == key, room.current_key())
+	# 日本語の画面だけ、英語の題の下に日本語の訳（2026-12-07 ユーザーが案B）。英語の画面では出さない
+	var meaning := room.find_child("NowPlayingMeaning", true, false) as Label
+	var now_title := room.find_child("NowPlayingTitle", true, false) as Label
+	var now_sub := room.find_child("NowPlayingSub", true, false) as Label
+	var want_meaning := str(RBMBgmCatalog.TITLE_MEANINGS.get(now_title.text, "")) if locale == "ja" else ""
+	_check(tag + " 題の訳は日本語の画面だけ", meaning != null and meaning.is_visible_in_tree() == (locale == "ja") and (locale != "ja" or (meaning.text == want_meaning and not want_meaning.is_empty())), meaning.text if meaning != null else "")
+	_check(tag + " 題・訳・ボスの名前が重ならない", now_title.get_global_rect().end.y <= (meaning.get_global_rect().position.y if meaning.visible else now_sub.get_global_rect().position.y) + 0.5
+		and (not meaning.visible or meaning.get_global_rect().end.y <= now_sub.get_global_rect().position.y + 0.5)
+		and now_title.get_combined_minimum_size().y <= now_title.size.y + 0.5, "%s / %s / %s" % [now_title.get_global_rect(), meaning.get_global_rect(), now_sub.get_global_rect()])
 	_check(tag + " 曲が進む", room.player.get_playback_position() > 1.0, "%.2f s" % room.player.get_playback_position())
 	var fill := room.find_child("ProgressFill", true, false) as Control
 	_check(tag + " 進みの棒が伸びる", fill != null and fill.size.x > 0.5, fill.size.x if fill != null else -1)

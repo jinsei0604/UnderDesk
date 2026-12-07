@@ -34,21 +34,21 @@ const BOSS_BGM := {
 	# 2026-12-07 全15体の曲を、ユーザーが MC_BGM で決めた曲に入れ替えた（GeneralUser GS で鳴らして書き出した物。
 	# prototypes/bgm_all_2026-11-23/render_game.mjs）。値 = REFERENCE_LUFS(-24) − 曲の LUFS（ffmpeg ebur128 の I）。
 	# どの曲も一番大きい所は -1dBFS 前後なので、足しても -7dBFS 以下（ALL_DB も足す）。
-	"slime": {"normal_db": -7.9},  # -16.1 LUFS「ぷるぷる紅玉」
-	"wolf": {"normal_db": -8.5},  # -15.5 LUFS「白銀の狩人」
-	"knight": {"normal_db": -7.3},  # -16.7 LUFS「黒鉄の行軍」
-	"dragon": {"normal_db": -8.8, "awakened_db": -9.6},  # 覚醒前 -15.2 LUFS「天翔ける竜」・覚醒後 -14.4 LUFS「翠鱗の咆哮」
-	"ghost": {"normal_db": -10.1},  # -13.9 LUFS「宵闇のいたずら」
-	"golem": {"normal_db": -8.3},  # -15.7 LUFS「石のパッサカリア」
-	"musha": {"normal_db": -6.6, "awakened_db": -9.1},  # 覚醒前 -17.4 LUFS・覚醒後 -14.9 LUFS「零式起動」
-	"astronaut": {"normal_db": -9.4, "awakened_db": -9.0},  # 覚醒前 -14.6 LUFS・覚醒後 -15.0 LUFS「無重力のラジオ」
-	"gentleman": {"normal_db": -8.5, "awakened_db": -8.9},  # 覚醒前 -15.5 LUFS・覚醒後 -15.1 LUFS「霧のタンゴ」
-	"plush": {"normal_db": -6.8, "awakened_db": -9.3},  # 覚醒前 -17.2 LUFS・覚醒後 -14.7 LUFS「ほつれたオルゴール」
-	"hero_boss": {"normal_db": -6.3, "awakened_db": -9.2},  # 覚醒前 -17.7 LUFS・覚醒後 -14.8 LUFS「サイレンの夜」
-	"lion": {"normal_db": -8.5, "awakened_db": -7.7},  # 覚醒前 -15.5 LUFS・覚醒後 -16.3 LUFS「金環の聖獣」
-	"flower": {"normal_db": -10.2, "awakened_db": -9.2},  # 覚醒前 -13.8 LUFS・覚醒後 -14.8 LUFS「聖堂の白磁」
-	"lava": {"normal_db": -7.6, "awakened_db": -8.6},  # 覚醒前 -16.4 LUFS・覚醒後 -15.4 LUFS「業火の聖歌」
-	"clock": {"normal_db": -8.1, "awakened_db": -8.6},  # 覚醒前 -15.9 LUFS・覚醒後 -15.4 LUFS「振り子のメヌエット」
+	"slime": {"normal_db": -7.9},  # -16.1 LUFS「It's only a slime.」
+	"wolf": {"normal_db": -8.5},  # -15.5 LUFS「蒼牙」
+	"knight": {"normal_db": -7.3},  # -16.7 LUFS「鉄律」
+	"dragon": {"normal_db": -8.8, "awakened_db": -9.6},  # 覚醒前 -15.2 LUFS「The sky belongs to it.」・覚醒後 -14.4 LUFS「Now the sky is falling.」
+	"ghost": {"normal_db": -10.1},  # -13.9 LUFS「Nobody is there.」
+	"golem": {"normal_db": -8.3},  # -15.7 LUFS「The stone remembers.」
+	"musha": {"normal_db": -6.6, "awakened_db": -9.1},  # 覚醒前 -17.4 LUFS「錆鞘」・覚醒後 -14.9 LUFS「墨刃」
+	"astronaut": {"normal_db": -9.4, "awakened_db": -9.0},  # 覚醒前 -14.6 LUFS「The radio is still on.」・覚醒後 -15.0 LUFS「Gravity let go.」
+	"gentleman": {"normal_db": -8.5, "awakened_db": -8.9},  # 覚醒前 -15.5 LUFS「A gentleman never hurries.」・覚醒後 -15.1 LUFS「His eyes are red now.」
+	"plush": {"normal_db": -6.8, "awakened_db": -9.3},  # 覚醒前 -17.2 LUFS「Someone loved it once.」・覚醒後 -14.7 LUFS「It still wants a hug.」
+	"hero_boss": {"normal_db": -6.3, "awakened_db": -9.2},  # 覚醒前 -17.7 LUFS「The city calls for a hero.」・覚醒後 -14.8 LUFS「No one is coming to save you.」
+	"lion": {"normal_db": -8.5, "awakened_db": -7.7},  # 覚醒前 -15.5 LUFS「Kneel, and it may spare you.」・覚醒後 -16.3 LUFS「It spares no one now.」
+	"flower": {"normal_db": -10.2, "awakened_db": -9.2},  # 覚醒前 -13.8 LUFS「A white flower for the chapel.」・覚醒後 -14.8 LUFS「It blooms where you fall.」
+	"lava": {"normal_db": -7.6, "awakened_db": -8.6},  # 覚醒前 -16.4 LUFS「The furnace never sleeps.」・覚醒後 -15.4 LUFS「Everything melts eventually.」
+	"clock": {"normal_db": -8.1, "awakened_db": -8.6},  # 覚醒前 -15.9 LUFS「Dinner is served on time.」・覚醒後 -15.4 LUFS「This is the last course.」
 }
 
 ## 上書きに書いたのに使えなかったパス(警告は1パスにつき1回だけ)。

@@ -78,6 +78,9 @@ func _ready() -> void:
 	_status_label.add_theme_color_override("font_color", Color(0.75, 0.97, 1.0, 0.98))
 	_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_status_label.modulate.a = 0.0
+	# 2026-12-07 ユーザー: 押した時の英語の「LINK ESTABLISHED」が照準の輪と十字に重なって読めないので出さない。
+	# 文字の切り替わりは RBMHomeMonitorSfx が「接続」の音を鳴らす合図なので、文字は入れ替えたまま、画面には出さない。
+	_status_label.visible = false
 	add_child(_status_label)
 
 	_reticle = RBMHomeMonitorReticleDraw.new()
@@ -300,9 +303,7 @@ func _run_boot_and_expand(token: int) -> void:
 				_panel_draw.full_scan_pos = -1.0
 			if ct2 >= 0.7 and not status_shown:
 				status_shown = true
-				_status_label.text = "LINK ESTABLISHED"
-				var tws := _status_label.create_tween()
-				tws.tween_property(_status_label, "modulate:a", 1.0, 0.12)
+				_status_label.text = "LINK ESTABLISHED"  # 画面には出さない（音の合図だけ。_ready の説明）
 		else:
 			var pt: float = (t - wake_dur - ring_dur - connect_dur) / pre_expand_dur
 			_reticle.radius_frac = lerp(0.88, 0.05, ease(pt, 2.0))

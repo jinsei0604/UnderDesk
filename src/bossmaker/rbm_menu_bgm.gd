@@ -3,9 +3,10 @@ extends Node
 
 ## メニューの BGM（2026-12-07。音の専用）。RBMGameRoot の子として1つ置き、今見えている画面に合わせて曲を替える。
 ## 戦闘の状態・乱数・行動順・保存データには触れない（どの画面が見えているかを読むだけ）。
-## - 曲（RBMBgmCatalog.MENU）: ホーム「星図のひろば」・ボス作成「設計図とインク」・挑戦のボス選び「ランキング・ナイト」・
-##   アカウント「プロフィールの灯り」。どの画面の曲かは track_source（RBMGameRoot.menu_bgm_track()）が決める。
-## - 鳴らさない時（空文字）: タイトル（ボスの部屋）・BGM を聴くページ・戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果。
+## - 曲（RBMBgmCatalog.MENU）: タイトル画面「Challengers are asleep.」（作曲 偏頭痛）・ホーム「Everyone is awake now.」・
+##   ボス作成「Make it a little meaner.」・挑戦のボス選び「Pick one you can't beat.」・アカウント「Every win is written down.」。
+##   どの画面の曲かは track_source（RBMGameRoot.menu_bgm_track()）が決める。
+## - 鳴らさない時（空文字）: 起動のロゴ・BGM を聴くページ・戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果。
 ##   そこではボスの曲＝RBMBattleBgm が鳴る）。
 ## - 替える時は、今の曲を FADE_OUT 秒で消してから次の曲を FADE_IN 秒で大きくする（2曲を重ねない。調も速さも違うため）。
 ## - 曲ごとに止めた位置を覚えておき、同じ画面に戻ったら続きから流す（ホーム⇔アカウントを行き来しても頭からにならない）。

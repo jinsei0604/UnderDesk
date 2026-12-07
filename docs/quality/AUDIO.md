@@ -8,9 +8,9 @@
 ## 1. 現状（2026-10時点）
 
 - **BGMはボス専用の戦闘BGMだけ（2026-10-17〜）。** 曲は `assets_bossmaker/audio/bgm/<boss_id>/<boss_id>_normal.ogg`（覚醒前・覚醒の無いボスの1曲）・`_awakened.ogg`（覚醒後）に置くだけで使われる（選曲 `RBMBossBgm`、再生 `RBMBattleBgm`。追加の手順はそのフォルダの README.md）。2026-12-07 から全15ボスに曲がある（覚醒のあるボスは覚醒前・覚醒後の2曲、25曲。ユーザーが MC_BGM で決めた曲）。
-- **メニューの曲（2026-12-07〜）:** ホーム・ボス作成の画面・挑戦のボス選び・アカウントにそれぞれの曲（`assets_bossmaker/audio/bgm/menu/`、再生 `RBMMenuBgm`、画面ごとの選曲 `RBMGameRoot.menu_bgm_track()`）。画面が変わったら消してから次の曲（重ねない）、止めた位置から続ける。起動のロゴ・タイトル（ボスの部屋）・戦闘の画面・BGM を聴くページでは流さない（戦闘の画面ではボスの曲だけ）。勝利・敗北のジングルは無い。
-- **BGM を聴くページ（2026-12-07〜、`RBMMusicRoom`）:** ホームの「BGM」から全29曲（体験版は10曲）を題付きで聴ける。曲の一覧・題・長さは `RBMBgmCatalog`。
-- どの曲も「前奏4小節 → 本体」で、最後まで行くと5小節目の頭へ戻る（`loop_offset`）。音量は曲全体の大きさを `REFERENCE_LUFS`（-24）にそろえ、`ALL_DB`（-3dB）を足す（ボスの曲もメニューの曲も同じ）。曲・音量・差し替えの手順は `assets_bossmaker/audio/bgm/README.md`。
+- **メニューの曲（2026-12-07〜）:** タイトル画面（宇宙飛行士の部屋。曲は偏頭痛さん作曲の「Challengers are asleep.」）・ホーム・ボス作成の画面・挑戦のボス選び・アカウントにそれぞれの曲（`assets_bossmaker/audio/bgm/menu/`、再生 `RBMMenuBgm`、画面ごとの選曲 `RBMGameRoot.menu_bgm_track()`）。画面が変わったら消してから次の曲（重ねない）、止めた位置から続ける。起動のロゴ・戦闘の画面・BGM を聴くページでは流さない（戦闘の画面ではボスの曲だけ）。勝利・敗北のジングルは無い。
+- **BGM を聴くページ（2026-12-07〜、`RBMMusicRoom`）:** ホームの「BGM」から全30曲（体験版は11曲）を題付きで聴ける（タイトル画面の曲には作曲者を添える）。題は英語の短い文（狼・騎士・機械武者だけ漢字2文字）で、日本語の画面では「再生中」の欄に日本語の訳を添える。曲の一覧・題・長さは `RBMBgmCatalog`。
+- どの曲も「前奏4小節 → 本体」で、最後まで行くと5小節目の頭へ戻る（`loop_offset`）。タイトル画面の曲だけは曲の終わりで自然に消える作りで、音の出だし（0.67秒）へ戻る。音量は曲全体の大きさを `REFERENCE_LUFS`（-24）にそろえ、`ALL_DB`（-3dB）を足す（ボスの曲もメニューの曲も同じ）。曲・音量・差し替えの手順は `assets_bossmaker/audio/bgm/README.md`。
 - オーディオバスは `default_bus_layout.tres`（Godot が起動時に読む）で決める: Master と、BGM 用の Music（Master へ送る）。SFX バスは無く、SEは Master へ直接。音量の設定画面はまだない。
 - **ゲーム全体の音量（2026-10-17、ユーザーが B 案に決定）:** Master の最後のリミッター（`AudioEffectHardLimiter`）の入口で +3dB、出口の上限 -1dB。Godot ではバスの音量はエフェクトの後にかかるので、+3dB はリミッターの入口でかける（Master の音量は 0dB のまま。今後の音量の設定はここを 0dB 以下で動かす）。BGM と SE のつり合いは変えていない。測り方と結果は `prototypes/volume_balance_2026-10-17/`。
 - SEは `RBMAudio`（`rbm_audio.gd`）が鳴らす。同時8音、基準の音量 −9dB（`play_sound(key, gain_db)` は −9 + gain）。読み込んだ音は保持して使い回す。

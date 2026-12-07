@@ -105,6 +105,31 @@ func test_right_click_eventually_triggers_creator_transition() -> void:
 	assert_true(root.creator_entry.visible, "ボス作成 monitor must navigate to Creator")
 	assert_false(root._title_screen.visible)
 
+## 2026-12-07 ユーザー: 押した時の英語の「LINK ESTABLISHED」が照準の輪と十字に重なって読めないので出さない。
+## 文字の切り替わりは「接続」の音（RBMHomeMonitorSfx）の合図なので、音はこれまでどおりその瞬間に鳴る。
+func test_the_english_link_text_is_never_shown_but_still_cues_its_sound() -> void:
+	var root := await _make_root()
+	for monitor in [root._creator_monitor, root._challenge_monitor]:
+		var status := monitor.find_child("HomeMonitorStatusLabel", true, false) as Label
+		var sfx: RBMHomeMonitorSfx = root._creator_monitor_sfx if monitor == root._creator_monitor else root._challenge_monitor_sfx
+		_click(monitor)
+		var cued := false
+		var shown := false
+		var elapsed := 0.0
+		while elapsed < 2.0 and not root.creator_entry.visible and not root.challenge_entry.visible:
+			await get_tree().process_frame
+			elapsed += maxf(get_tree().root.get_process_delta_time(), 1.0 / 60.0)
+			cued = cued or sfx._prev_status_text == "LINK ESTABLISHED"
+			shown = shown or (status.is_visible_in_tree() and status.modulate.a > 0.01)
+		assert_true(cued, "%s: 接続の音の合図は今までどおり" % monitor.name)
+		assert_false(shown, "%s: 英語の文字は画面に出さない" % monitor.name)
+		await _await_seconds(1.5)
+		if root.creator_entry.visible:
+			root._on_creator_exit_requested()
+		if root.challenge_entry.visible:
+			root._on_challenge_exit_requested()
+		await _await_seconds(0.5)
+
 # =============================================================================
 # BOOT中の状態遷移
 # =============================================================================

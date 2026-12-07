@@ -464,7 +464,7 @@ func _build_music_room_ui() -> void:
 	_settings_panel.bgm_audible = _menu_bgm.is_audible
 
 ## 今の画面で流すメニューの曲（RBMBgmCatalog.MENU の id。流さないなら空文字）。RBMMenuBgm が毎フレーム読む。
-## - タイトル（起動のロゴ・ボスの部屋）・BGM を聴くページ: 流さない
+## - タイトル（宇宙飛行士の部屋。START まで）: "title"（2026-12-07 追加）。起動の HAMAL のロゴの間・BGM を聴くページ: 流さない
 ## - ホーム（設定・ガイド・歓迎の画面を開いていても）: "home"、アカウントページ: "account"
 ## - ボス作成: "creator"、挑戦（一覧・確認）: "challenge"。ただし戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果）が
 ##   出ている間は流さない（ボスの曲＝RBMBattleBgm か無音）
@@ -472,7 +472,7 @@ func menu_bgm_track() -> String:
 	if is_instance_valid(_logo_intro) and _logo_intro.is_inside_tree():
 		return ""
 	if is_instance_valid(_title_boot_launcher) and _title_boot_launcher.is_visible_in_tree():
-		return ""
+		return "title"
 	if _title_screen.visible:
 		if is_instance_valid(_music_room) and _music_room.visible:
 			return ""

@@ -20,6 +20,9 @@ const LIST_RECT := Rect2(40, 96, 768, 600)
 const ROW_SIZE := Vector2(752, 56)
 const PANEL_RECT := Rect2(832, 96, 408, 600)
 const ART_SIZE := Vector2(360, 210)
+## 「再生中」の欄の題の位置（2行まで入る高さ。下にそろえる）。絵の箱（48〜258）の下。
+const TITLE_TOP := 262.0
+const TITLE_H := 66.0
 const THUMB := 44.0
 const KIT := preload("res://src/bossmaker/rbm_result_screen_kit.gd")
 ## ホームを出してから作り始めるまでのフレーム（ホームが出る瞬間の動きと重ねない）。
@@ -52,6 +55,8 @@ var _warm_assets: Array[String] = []
 var _now_caption: Label
 var _now_title: Label
 var _now_sub: Label
+## 英語の題の日本語の訳（日本語の画面だけ。RBMBgmCatalog.TITLE_MEANINGS）。
+var _now_meaning: Label
 var _art: TextureRect
 var _note: NoteIcon
 var _bar_fill: ColorRect
@@ -353,6 +358,10 @@ func _row(i: int, t: Dictionary) -> Button:
 	if bool(t.get("awakened", false)):
 		var tag := M.tag(line, tr("覚醒後"), Vector2.ZERO, S.HARD, S.HARD_EDGE, Color(S.INSET, 0.9), false, "AwakenedTag")
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# 作曲者を書く曲（タイトル画面の曲）は、流れる画面の後ろに「作曲：名前」
+	var credit_text := _credit(t)
+	if not credit_text.is_empty():
+		S.label(line, credit_text, Rect2(0, 0, 0, 20), 12, S.SILVER, "ComposerLabel")
 	var bars := PlayingBars.new()
 	bars.name = "PlayingBars"
 	bars.position = Vector2(ROW_SIZE.x - 108, (ROW_SIZE.y - 18) * 0.5)
@@ -362,8 +371,21 @@ func _row(i: int, t: Dictionary) -> Button:
 	length.add_theme_font_override("font", S.number_font())
 	length.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	length.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	M.accessible_name(b, "%s %s" % [title.text, caption.text])
+	M.accessible_name(b, ("%s %s %s" % [title.text, caption.text, credit_text]).strip_edges())
 	return b
+
+## 英語の題の日本語の訳（日本語の画面だけ出す。英語の画面・漢字の題では空文字）。
+func _meaning(t: Dictionary) -> String:
+	return str(t.get("meaning", "")) if RBMLocale.current_locale() == "ja" else ""
+
+## 流れる画面（ボスの名前）の行の上端。題の訳を出す時はその下。
+func _sub_top(with_meaning: bool) -> float:
+	return TITLE_TOP + TITLE_H + (28.0 if with_meaning else 4.0)
+
+## 「作曲：名前」（作曲者を書く曲だけ。書かない曲は空文字）。
+func _credit(t: Dictionary) -> String:
+	var composer := str(t.get("composer", ""))
+	return "" if composer.is_empty() else tr("作曲：%s") % composer
 
 ## 行の見た目（流している行だけ光らせる）。見た目を変えるのは状態が変わった行だけ（上書きを付け直すと、行の中の文字の
 ## 組み立てが全部やり直しになり、29行で数十ms止まる）。
@@ -419,10 +441,14 @@ func _build_now_playing() -> void:
 	_note.position = (ART_SIZE - _note.size) * 0.5
 	_note.color = Color(S.ACCENT_SOFT, 0.9)
 	art_box.add_child(_note)
-	_now_title = S.label(panel, "", Rect2(24, 276, w, 64), 24, S.TEXT, "NowPlayingTitle")
+	# 題（2行まで。下にそろえる）→ 日本語の画面なら題の訳 → 流れる画面かボスの名前
+	_now_title = S.label(panel, "", Rect2(24, TITLE_TOP, w, TITLE_H), 24, S.TEXT, "NowPlayingTitle")
 	_now_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_now_title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_now_sub = S.label(panel, "", Rect2(24, 344, w, 22), 14, S.MUTED, "NowPlayingSub")
+	_now_meaning = S.label(panel, "", Rect2(24, TITLE_TOP + TITLE_H + 2, w, 20), 14, S.SILVER, "NowPlayingMeaning")
+	_now_meaning.clip_text = true
+	_now_meaning.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_now_sub = S.label(panel, "", Rect2(24, _sub_top(false), w, 22), 14, S.MUTED, "NowPlayingSub")
 	S.rect(panel, Rect2(24, 390, w, 6), S.INSET, "ProgressTrack")
 	_bar_fill = S.rect(panel, Rect2(24, 390, 0, 6), S.ACCENT_SOFT, "ProgressFill")
 	_time_label = S.label(panel, "", Rect2(24, 402, 120, 22), 14, S.SILVER, "TimeLabel")
@@ -463,6 +489,8 @@ func _refresh_now_playing() -> void:
 	if current < 0:
 		_now_caption.text = tr("曲を選んでください")
 		_now_title.text = ""
+		_now_meaning.text = ""
+		_now_meaning.visible = false
 		_now_sub.text = ""
 		_art.texture = null
 		_note.visible = true
@@ -473,9 +501,16 @@ func _refresh_now_playing() -> void:
 	var t: Dictionary = tracks[current]
 	_now_caption.text = tr("一時停止中") if paused else tr("再生中")
 	_now_title.text = tr(str(t.get("title", "")))
+	var meaning := _meaning(t)
+	_now_meaning.text = meaning
+	_now_meaning.visible = not meaning.is_empty()
+	_now_sub.position.y = _sub_top(_now_meaning.visible)
 	var sub := tr(str(t.get("caption", "")))
 	if str(t.get("kind", "")) == "boss":
 		sub += "　" + (tr("覚醒後") if bool(t.get("awakened", false)) else tr("覚醒前"))
+	var credit_text := _credit(t)
+	if not credit_text.is_empty():
+		sub += "　" + credit_text
 	_now_sub.text = sub
 	var asset := str(t.get("asset", ""))
 	_art.texture = S.fitted_sprite(asset, _art_fit()) if not asset.is_empty() else null
