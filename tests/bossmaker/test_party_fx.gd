@@ -28,12 +28,12 @@ func _session(ally: String) -> RBMCreatorTestSession:
 	session.battle.party[0].sp = session.battle.party[0].max_sp
 	return session
 
-func _stage(session: RBMCreatorTestSession) -> RBMBattleStage:
+func _stage(session: RBMCreatorTestSession, appearance: String = "appearance_golem") -> RBMBattleStage:
 	var stage := RBMBattleStage.new()
 	stage.size = Vector2(1280, 720)
 	stage.set_meta("fullscreen_formation", true)
 	add_child_autofree(stage)
-	stage.configure(session.battle, "appearance_golem")
+	stage.configure(session.battle, appearance)
 	stage.set_state(session.battle.presentation_state())
 	return stage
 
@@ -150,3 +150,39 @@ func test_cancel_during_the_slashes_removes_the_effect_and_restores_the_stage() 
 			assert_eq(stage._visuals[key].position, stage._homes[key], "%s back home after cancel at %.2f" % [key, t])
 			assert_true(stage._visuals[key].visible)
 		assert_true(stage._multi.is_empty(), "no pending small numbers after cancel at %.2f" % t)
+
+## 2026-12-07 ユーザーの報告「元から公開してあるボスに挑むとエフェクトが一切ない」（相手は機械武者）: 機械武者の墨は z 3 に
+## BackBufferCopy を置く。Godot はそれを通った後、画面を読む物に新しい写しを取らないので、エフェクトの画面全体の処理（_post、z 9）が
+## エフェクトを描く前の古い画面を読み、エフェクトを塗りつぶしていた。_post の直前（同じ z・木の順で1つ前）に写し直しを置き、
+## _post を出している間だけ写す。画素で確かめるのは tools/verify_party_fx_gpu.gd --pixels --boss=appearance_musha。
+func test_the_screen_pass_copies_the_screen_right_before_it_even_against_the_musha_boss() -> void:
+	for skill in [["samurai", "samurai_slash_all"], ["healer", "healer_shock"]]:
+		var session := _session(str(skill[0]))
+		var stage := _stage(session, "appearance_musha")
+		var musha_copy := false
+		for c in stage.get_children():
+			if c is BackBufferCopy and int(c.z_index) < 9:
+				musha_copy = true
+		assert_true(musha_copy, "the musha ink keeps its own screen copy below the party effect (the situation of the report)")
+		var log := session.resolve_ally_action({"type": "skill", "skill_id": str(skill[1])})
+		stage.play_entry(log[0])
+		var host: Node = null
+		var post_seen := false
+		for i in range(400):
+			if stage._tween == null or not stage._tween.is_valid():
+				break
+			stage._tween.custom_step(1.0 / 60.0)
+			for c in stage.get_children():
+				if str(c.name).begins_with("PartyFx_") and not c.is_queued_for_deletion():
+					host = c
+			if host == null or not is_instance_valid(host) or not host.active:
+				continue
+			var copy: BackBufferCopy = host._post_copy
+			assert_eq(copy.copy_mode, BackBufferCopy.COPY_MODE_VIEWPORT, "%s: copies the whole screen" % skill[1])
+			assert_eq(copy.z_index, host._post.z_index, "%s: the copy is drawn at the screen pass layer" % skill[1])
+			assert_eq(copy.get_index(), host._post.get_index() - 1, "%s: the copy comes right before the screen pass" % skill[1])
+			assert_eq(copy.visible, host._post.visible, "%s: the copy is taken only while the screen pass is shown" % skill[1])
+			if host._post.visible:
+				post_seen = true
+		assert_true(post_seen, "%s: the screen pass was shown at some point" % skill[1])
+		stage.cancel()

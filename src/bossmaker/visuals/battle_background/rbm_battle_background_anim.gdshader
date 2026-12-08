@@ -37,6 +37,13 @@ uniform float group_value[16];
 uniform float group_mode[16];
 uniform vec4 group_param[16]; // mode 1: (強さ, 速さ, -, -)  mode 2・3: (強さ, 速さ, 向き x, 向き y)
 uniform vec4 group_param2[16]; // mode 3（風の帯・しわの陰影）: (波長, 鋭さ, ゆらぎ, 明暗の両方なら 1)
+// 背景の modulate（CanvasItem の色。2026-12-07）。fragment の COLOR には絵の色も入っているので、vertex の COLOR（頂点の色×modulate）を受け取って掛ける。
+// 掛けないと、宵闇の亡霊の耐久勝利の退場が背景を明るくする所（rbm_survival_ghost.gd）が効かなかった。ふだんは白（1）なので絵は同じ。
+varying vec4 v_modulate;
+
+void vertex() {
+	v_modulate = COLOR;
+}
 
 float bayer4(vec2 d) {
 	int x = int(mod(d.x, 4.0));
@@ -103,5 +110,5 @@ void fragment() {
 		}
 		c.rgb *= 1.0 + v * lm.g;
 	}
-	COLOR = c;
+	COLOR = c * v_modulate;
 }

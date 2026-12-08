@@ -17,6 +17,11 @@ var _fx: RBMPartyFxBase
 var _world: Node2D
 var _dim: ColorRect
 var _post: ColorRect
+## 画面全体の処理（_post）の直前に、その時点の画面を写し直す（2026-12-07）。
+## Godot は BackBufferCopy を1回通ると、その後で画面を読む物に新しい写しを取らない。機械武者の墨（rbm_musha_ink_director.gd）は
+## z 3 に BackBufferCopy を置くので、これが無いと _post（z 9）はエフェクトを描く前の古い画面を読み、エフェクトを塗りつぶしていた。
+## ほかのボスでは、この写しは _post が最初に画面を読む時の写しと同じ所で取られるので、出す絵は前と同じ。
+var _post_copy: BackBufferCopy
 var _under: Node2D
 var _back: Node2D
 var _mid: Node2D
@@ -66,6 +71,11 @@ func setup(stage: Control, fx_script: Script, attr: String) -> void:
 	_fx.under = _under
 	_world.add_child(_fx)
 	_fx.setup(_back, _front, [_fx.boss_foot])
+	_post_copy = BackBufferCopy.new()
+	_post_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_post_copy.z_index = 9
+	_post_copy.visible = false
+	add_child(_post_copy)
 	_post = ColorRect.new()
 	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_post.position = Vector2(-POST_MARGIN, -POST_MARGIN)
@@ -167,6 +177,7 @@ static func post_active(view: Dictionary) -> bool:
 
 func _apply_post(view: Dictionary, t: float) -> void:
 	_post.visible = post_active(view)
+	_post_copy.visible = _post.visible
 	if not _post.visible:
 		return
 	var pm := _post.material as ShaderMaterial

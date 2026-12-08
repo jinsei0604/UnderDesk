@@ -16,9 +16,11 @@ var _dawn := 0.0
 var _shadow_x := 0.0
 var veil: Node2D
 ## 戦闘の背景の絵（夜明けで、背景そのものを明るく暖かい色へ。2026-12-04 ユーザー「背景ごと明るく」）
+## 2026-12-07 ユーザー「背景の明るさが明るくないからもっと明るく。朝くらい」: 12-06 から背景の動きのシェーダーが modulate を
+## 捨てていて効いていなかった（rbm_battle_background_anim.gdshader で直した）。そのうえで朝の明るさへ上げた（前は 2.15, 1.85, 1.45）。
 var _bg: CanvasItem
 var _bg_modulate := Color.WHITE
-const DAY := Color(2.15, 1.85, 1.45)
+const DAY := Color(3.3, 3.0, 2.55)
 
 func duration() -> float:
 	return 2.7
