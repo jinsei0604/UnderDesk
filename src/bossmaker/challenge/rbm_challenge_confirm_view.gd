@@ -246,9 +246,9 @@ func _refresh() -> void:
 	_challenge_button.visible = true
 
 	_boss_name_label.text = _draft.boss_name
-	# §10: 作者名は「ボスごとに公開時入力」——空欄は他の未入力フィールドと
-	# 同じ語彙「（未設定）」で表示する。
-	_author_label.text = tr("by %s") % (_draft.author_name if not _draft.author_name.is_empty() else tr("（未設定）"))
+	# 作者名は公開した人のアカウントページの名前（2026-12-08）。空欄は、アカウントページの名前を
+	# 決めていない時と同じ「無名」で表示する。
+	_author_label.text = tr("by %s") % (_draft.author_name if not _draft.author_name.is_empty() else tr("無名"))
 	_mode_label.text = RBMChallengeUiKit.mode_display_text(_draft.creator_mode)
 	if _draft.appearance_id.is_empty():
 		_preview_swatch.texture = null

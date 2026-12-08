@@ -279,7 +279,8 @@ func test_window_close_and_back_use_the_same_unsaved_judgement() -> void:
 	main2.draft.boss_name = "変更"
 	assert_true(main2.request_window_close())
 	_btn(root, "ExitConfirmCancelButton").pressed.emit()
-	main2.draft.boss_name = ""
+	# 元の状態＝新しいボスの最初の名前「無名」（2026-12-08 から。以前は空）
+	main2.draft.boss_name = RBMCreatorDraft.default_name()
 	assert_false(main2.has_unsaved_changes())
 	assert_false(main2.request_window_close(), "back to the reference state: no prompt")
 	assert_eq(quits[0], 0)

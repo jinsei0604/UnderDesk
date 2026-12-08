@@ -245,7 +245,7 @@ static func set_card_selected(card: PanelContainer, is_selected: bool) -> void:
 
 static func _author_display_text(entry: Dictionary) -> String:
 	var author_name := str(entry.get("author_name", ""))
-	return author_name if not author_name.is_empty() else TranslationServer.translate("（未設定）")
+	return author_name if not author_name.is_empty() else TranslationServer.translate("無名")
 
 static func _percent_text(rate: float) -> String:
 	return "%.1f%%" % (rate * 100.0)

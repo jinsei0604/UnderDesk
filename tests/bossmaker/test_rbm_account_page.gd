@@ -244,6 +244,7 @@ func test_an_old_stats_file_or_an_unknown_picture_falls_back_to_the_default() ->
 	f.close()
 	stats.load_stats()
 	assert_eq([stats.challenges(), stats.avatar(), stats.avatar_needs_sync()], [3, RBMAvatar.DEFAULT, false])
+	assert_eq(stats.player_name(), "", "a file from before the name existed: 無名")
 	stats.set_avatar("not_a_picture")
 	assert_eq(stats.avatar(), RBMAvatar.DEFAULT)
 
@@ -471,3 +472,224 @@ func test_defeat_records_keep_the_author_picture() -> void:
 	var again := RBMDefeatRecord.new("local")
 	again.load_records()
 	assert_eq(str(again.data.bosses["b1"].get("author_avatar", "")), "clock")
+
+# --- 名前（2026-12-07。Steam の名前は出さない・初期は無名・自分で決める） ----------------------------
+func test_the_name_starts_empty_and_is_saved_per_account() -> void:
+	var stats := RBMAccountStats.new("local")
+	stats.load_stats()
+	assert_eq(stats.player_name(), "", "no name at first (shown as 無名)")
+	stats.set_player_name("  かさ  ")
+	var again := RBMAccountStats.new("local")
+	again.load_stats()
+	assert_eq(again.player_name(), "かさ", "saved with the spaces trimmed")
+	again.add_win()
+	again.set_avatar("musha")
+	assert_eq(again.player_name(), "かさ", "counting and choosing a picture keep the name")
+	var other := RBMAccountStats.new("76561198000000002")
+	other.load_stats()
+	assert_eq(other.player_name(), "", "each account has its own name")
+	again.set_player_name("")
+	var cleared := RBMAccountStats.new("local")
+	cleared.load_stats()
+	assert_eq(cleared.player_name(), "", "an empty name goes back to 無名")
+
+func test_names_are_cleaned_and_limited() -> void:
+	assert_eq(RBMAccountStats.sanitize_name("a\nb\tc\u007f"), "abc", "no line breaks or control characters")
+	assert_eq(RBMAccountStats.sanitize_name("   "), "")
+	assert_eq(RBMAccountStats.sanitize_name("あ".repeat(30)), "あ".repeat(RBMAccountStats.MAX_NAME_LENGTH))
+	assert_eq(RBMAccountStats.MAX_NAME_LENGTH, RBMCreatorDraft.MAX_AUTHOR_NAME_LENGTH, "the same limit as a boss author name")
+	var stats := RBMAccountStats.new("local")
+	DirAccess.make_dir_recursive_absolute(RBMAccountStats.stats_dir())
+	var f := FileAccess.open(stats.path(), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"format": RBMAccountStats.FORMAT, "version": 1, "since": 5, "name": "x\n" + "い".repeat(40)}))
+	f.close()
+	stats.load_stats()
+	assert_eq(stats.player_name(), ("xい" + "い".repeat(40)).left(RBMAccountStats.MAX_NAME_LENGTH), "a hand-edited file is cleaned when read")
+
+func test_an_unset_name_shows_anonymous() -> void:
+	var v := _values()
+	v["name"] = ""
+	var page := await _page(v)
+	assert_eq(_text(page, "PlayerNameLabel"), "無名")
+	assert_eq(_text(page, "ChangeNameButton"), "名前を変える")
+	TranslationServer.set_locale("en")
+	page.refresh_locale()
+	await get_tree().process_frame
+	assert_eq(_text(page, "PlayerNameLabel"), "Anonymous")
+	assert_eq(_text(page, "ChangeNameButton"), "Change Name")
+
+func test_changing_the_name() -> void:
+	var page := await _page(_values())
+	watch_signals(page)
+	(page.find_child("ChangeNameButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_not_null(page.find_child("NameEditor", true, false))
+	assert_eq(page.name_editor_text(), "テストの名前", "starts with the current name")
+	var edit := page.find_child("NameEdit", true, false) as LineEdit
+	assert_eq(edit.max_length, RBMAccountStats.MAX_NAME_LENGTH)
+	assert_eq(edit.placeholder_text, "無名")
+	assert_eq(_text(page, "NameEditorCount"), "6 / 20")
+	await get_tree().process_frame
+	assert_true(edit.has_focus(), "ready to type")
+	# やめる: 何も変えない
+	edit.text = "別の名前"
+	(page.find_child("NameEditorCancelButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_null(page.find_child("NameEditor", true, false))
+	assert_signal_not_emitted(page, "name_chosen")
+	assert_eq(_text(page, "PlayerNameLabel"), "テストの名前")
+	# 決める: 名札の名前が変わり、name_chosen（前後の空白は取る）
+	(page.find_child("ChangeNameButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	edit = page.find_child("NameEdit", true, false) as LineEdit
+	edit.text = "  新しい名前 "
+	(page.find_child("NameEditorOkButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_signal_emitted_with_parameters(page, "name_chosen", ["新しい名前"])
+	assert_eq(_text(page, "PlayerNameLabel"), "新しい名前")
+	assert_null(page.find_child("NameEditor", true, false))
+	# 同じ名前で決めても送らない
+	(page.find_child("ChangeNameButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	(page.find_child("NameEditorOkButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_signal_emit_count(page, "name_chosen", 1)
+	# 空にして Enter: 無名へ戻る
+	(page.find_child("ChangeNameButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	edit = page.find_child("NameEdit", true, false) as LineEdit
+	edit.text = ""
+	edit.text_submitted.emit("")
+	await get_tree().process_frame
+	assert_signal_emit_count(page, "name_chosen", 2)
+	assert_eq(get_signal_parameters(page, "name_chosen"), [""])
+	assert_eq(_text(page, "PlayerNameLabel"), "無名")
+
+## 長い名前でも「画像を変える」「名前を変える」に重ならない。記録の行もボタンに重ならない（日本語・英語）。
+func test_a_long_name_and_the_record_line_stay_clear_of_the_buttons() -> void:
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var v := _values()
+		v["name"] = "あ".repeat(RBMAccountStats.MAX_NAME_LENGTH)
+		v["challenges"] = 99999
+		v["wins"] = 99999
+		var page := await _page(v)
+		var label := page.find_child("PlayerNameLabel", true, false) as Label
+		var rename := page.find_child("ChangeNameButton", true, false) as Button
+		var change := page.find_child("ChangeAvatarButton", true, false) as Button
+		assert_eq(rename.position.x, change.position.x, "the two buttons line up")
+		assert_eq(rename.size, change.size)
+		assert_lt(change.position.y + change.size.y, rename.position.y, "one above the other")
+		assert_lte(label.position.x + label.size.x, change.position.x, "the name stays left of the buttons")
+		var font_size := label.get_theme_font_size("font_size")
+		assert_between(font_size, RBMAccountPage.NAME_FONT_MIN, RBMAccountPage.NAME_FONT_SIZE, "a long name gets smaller")
+		var card := page.find_child("ProfileCard", true, false) as Control
+		for n in ["SinceLabel", "LineChallengesCaption", "LineChallengesValue", "LineWinsCaption", "LineWinsValue"]:
+			var l := card.find_child(n, true, false) as Label
+			assert_lte(l.position.x + l.get_combined_minimum_size().x, rename.position.x, "%s (%s) stays left of the buttons" % [n, locale])
+		page.queue_free()
+		await get_tree().process_frame
+
+## ゲームの画面から: 名札の名前はアカウントの保存の名前だけ（Steam の名前は使わない）。決めた名前はアカウントに保存される。
+func test_the_game_saves_the_chosen_name_for_the_account() -> void:
+	var root := RBMGameRoot.new()
+	add_child_autofree(root)
+	await get_tree().process_frame
+	assert_eq(str(root.account_values().get("name", "x")), "", "無名 at first")
+	root._account_page.open()
+	await get_tree().process_frame
+	assert_eq(_text(root._account_page, "PlayerNameLabel"), "無名")
+	root._account_page.name_chosen.emit("ホームの名前")
+	var stats := RBMAccountStats.new(root.challenge_entry.account_stats().account_id)
+	stats.load_stats()
+	assert_eq(stats.player_name(), "ホームの名前", "saved for this account")
+	assert_eq(str(root.account_values().get("name", "")), "ホームの名前")
+
+# ---------------------------------------------------------------------------
+# 2026-12-08 ユーザー「アカウント名は作者名にも使おう」: 名前を変えたら、公開したボスの作者名もサーバーで書き換える。
+# サーバーへ伝えた名前（name_synced）を覚える。名前に対応する前のサーバーへは、同じ名前を送り続けない（次に開いた時にもう一度）。
+
+## 送り手の代わり（Steam・サーバーへ出ない）。送った物を覚え、決めた答えを返す。
+class StubProfilePublisher:
+	extends RBMBossPublisher
+	var calls: Array = []
+	var results: Array = []
+	func sync_author_profile(author_avatar: String, author_name: Variant = null) -> Dictionary:
+		calls.append([author_avatar, author_name])
+		if not results.is_empty():
+			return results.pop_front()
+		return {"ok": true, "name_saved": author_name != null, "blocked_word": ""}
+
+func test_the_name_sync_mark_and_the_saved_name() -> void:
+	var stats := RBMAccountStats.new("local")
+	stats.load_stats()
+	assert_false(stats.name_needs_sync(), "no name chosen: nothing to send (old bosses already have an empty author)")
+	assert_eq(RBMAccountStats.saved_name("local"), "")
+	stats.set_player_name("かさ")
+	assert_true(stats.name_needs_sync())
+	assert_eq(RBMAccountStats.saved_name("local"), "かさ")
+	stats.mark_name_synced("前の名前")
+	assert_true(stats.name_needs_sync(), "a different name was sent: still to send")
+	stats.mark_name_synced("かさ")
+	var again := RBMAccountStats.new("local")
+	again.load_stats()
+	assert_false(again.name_needs_sync(), "remembered in the file")
+	again.set_player_name("")
+	assert_true(again.name_needs_sync(), "going back to 無名 is sent too")
+	# 数字でないアカウントは local に読み替えられるので、ファイルの無い Steam の番号で確かめる
+	assert_false(FileAccess.file_exists(RBMAccountStats.new("76561190000000001").path()))
+	assert_eq(RBMAccountStats.saved_name("76561190000000001"), "", "no file: unnamed, and no file is made")
+	assert_false(FileAccess.file_exists(RBMAccountStats.new("76561190000000001").path()))
+
+func _root_with_stub() -> Array:
+	var root := RBMGameRoot.new()
+	add_child_autofree(root)
+	await get_tree().process_frame
+	var stub := StubProfilePublisher.new()
+	autofree(stub)
+	root.set_avatar_publisher_for_testing(stub)
+	return [root, stub]
+
+func test_choosing_a_name_changes_the_author_name_of_published_bosses() -> void:
+	var pair: Array = await _root_with_stub()
+	var root: RBMGameRoot = pair[0]
+	var stub: StubProfilePublisher = pair[1]
+	root._account_page.name_chosen.emit("竜使いカサ")
+	await get_tree().process_frame
+	assert_eq(stub.calls, [[RBMAvatar.DEFAULT, "竜使いカサ"]], "the name goes with the current picture")
+	var stats := RBMAccountStats.new(root.challenge_entry.account_stats().account_id)
+	stats.load_stats()
+	assert_false(stats.name_needs_sync())
+	await root.sync_account_avatar()
+	assert_eq(stub.calls.size(), 1, "nothing more to send")
+
+func test_an_older_server_gets_the_name_again_later_without_a_loop() -> void:
+	var pair: Array = await _root_with_stub()
+	var root: RBMGameRoot = pair[0]
+	var stub: StubProfilePublisher = pair[1]
+	stub.results = [{"ok": true, "name_saved": false, "blocked_word": ""}]
+	root._account_page.name_chosen.emit("カサ")
+	await get_tree().process_frame
+	assert_eq(stub.calls.size(), 1, "sent once, not again and again")
+	var stats := RBMAccountStats.new(root.challenge_entry.account_stats().account_id)
+	stats.load_stats()
+	assert_true(stats.name_needs_sync(), "the server did not save it: kept to send later")
+	await root.sync_account_avatar()
+	assert_eq(stub.calls.size(), 2)
+	stats.load_stats()
+	assert_false(stats.name_needs_sync())
+
+func test_a_blocked_name_is_not_sent_again_and_the_picture_still_goes() -> void:
+	var pair: Array = await _root_with_stub()
+	var root: RBMGameRoot = pair[0]
+	var stub: StubProfilePublisher = pair[1]
+	var stats: RBMAccountStats = root.challenge_entry.account_stats()
+	stats.set_avatar("musha")
+	stats.set_player_name("porn king")
+	stub.results = [{"ok": false, "name_saved": false, "blocked_word": "porn"}]
+	await root.sync_account_avatar()
+	await get_tree().process_frame
+	assert_eq(stub.calls, [["musha", "porn king"], ["musha", null]], "refused: then the picture alone")
+	stats.load_stats()
+	assert_false(stats.name_needs_sync(), "the refused name is not sent again")
+	assert_false(stats.avatar_needs_sync())

@@ -232,6 +232,8 @@ func _build_appearance_card(parent: Control) -> void:
 func _on_edit_name_pressed() -> void:
 	_editing_name = true
 	_name_edit.text = draft.boss_name
+	# 空のまま決めると「無名」（英語 Nameless）になることを、入力欄の薄い文字で見せる（2026-12-08）
+	_name_edit.placeholder_text = RBMCreatorDraft.default_name()
 	refresh()
 	# 開いたらすぐ打てるように、入力欄へフォーカス（PX-08、2026-10-18）
 	_name_edit.caret_column = _name_edit.text.length()
@@ -251,7 +253,8 @@ func _on_name_edit_text_changed(value: String) -> void:
 func _on_confirm_name_pressed() -> void:
 	var typing := _name_edit.has_focus()
 	_editing_name = false
-	set_boss_name(_name_edit.text)
+	# 空（空白だけを含む）のまま決めたら「無名」（英語 Nameless）にする（2026-12-08、アカウント名と同じ考え方）
+	set_boss_name(_name_edit.text if not _name_edit.text.strip_edges().is_empty() else RBMCreatorDraft.default_name())
 	_return_focus_after_editing(typing)
 
 func _on_cancel_name_pressed() -> void:

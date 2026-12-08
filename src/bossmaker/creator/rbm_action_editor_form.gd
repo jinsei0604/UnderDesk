@@ -636,6 +636,8 @@ func open_for_awakening(awakening: Dictionary, title: String = "") -> void:
 
 func _load_from_skill(skill: Dictionary) -> void:
 	_name_edit.text = str(skill.get("name", ""))
+	# 空のままなら「無名」（英語 Nameless）になることを、入力欄の薄い文字で見せる（開いた時の言語で）
+	_name_edit.placeholder_text = RBMCreatorDraft.default_name()
 	var type_id := str(skill.get("type", ATTACK))
 	_type_option.select(TYPE_IDS.find(type_id))
 	_attack_target_option.select(0 if str(skill.get("target", "single")) == "single" else 1)
@@ -696,7 +698,9 @@ func _on_save_pressed() -> void:
 
 func _editor_action_data() -> Dictionary:
 	var type_id: String = TYPE_IDS[_type_option.selected]
-	var data := {"name": _name_edit.text, "type": type_id}
+	# 名前を空（空白だけを含む）のままにしたら「無名」（英語 Nameless）にする（2026-12-08 ユーザー「わざわざつけるのだるい人がいる」）
+	var action_name := _name_edit.text if not _name_edit.text.strip_edges().is_empty() else RBMCreatorDraft.default_name()
+	var data := {"name": action_name, "type": type_id}
 	match type_id:
 		ATTACK:
 			data["target"] = "single" if _attack_target_option.selected == 0 else "all"

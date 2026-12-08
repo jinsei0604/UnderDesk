@@ -638,6 +638,8 @@ func start_new() -> void:
 	draft.hp = RBMCreatorDraft.NEW_BOSS_HP
 	draft.atk = RBMCreatorDraft.NEW_BOSS_ATK
 	draft.spd = RBMCreatorDraft.NEW_BOSS_SPD
+	# 名前を付けなくても進めるように、最初から「無名」（英語 Nameless）を入れておく（2026-12-08）
+	draft.boss_name = RBMCreatorDraft.default_name()
 	current_stage_id = ""
 	current_step = 1
 	has_reached_summary = false

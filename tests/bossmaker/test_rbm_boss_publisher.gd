@@ -442,3 +442,52 @@ func test_sync_author_avatar_without_steam_sends_nothing() -> void:
 	var publisher := _publisher(auth, api)
 	assert_false(await publisher.sync_author_avatar("musha"))
 	assert_eq(api.set_author_avatar_calls.size(), 0)
+
+# 2026-12-08 ユーザー「アカウント名は作者名にも使おう」: 公開する時の作者名は今のアカウントページの名前（空＝無名）。
+# 名前を変えたら、公開したボスの作者名もサーバーで書き換える（set-author-avatar に author_name を付ける）。
+
+func test_publish_sends_the_account_name_as_the_author() -> void:
+	RBMLocalStageRepository.set_stages_dir_for_testing(AVATAR_TEST_DIR + "/stages")
+	var auth := _ready_steam_auth()
+	var api := RBMFakeBossApiAdapter.new()
+	var publisher := _publisher(auth, api)
+	var draft := _cleared_draft()
+	_schedule_ticket_success(auth)
+	assert_true(await publisher.publish(draft))
+	var first: Dictionary = api.publish_calls[0].payload
+	assert_eq(str(first.author_name), "", "no name chosen yet: unnamed (shown as 無名)")
+	RBMAccountStats.new(RBMDefeatRecord.LOCAL_ACCOUNT).set_player_name("  竜使いカサ  ")
+	_schedule_ticket_success(auth)
+	assert_true(await publisher.publish(draft, "fake-boss-id"))
+	var second: Dictionary = api.publish_calls[1].payload
+	assert_eq(str(second.author_name), "竜使いカサ")
+	assert_eq(str((second.draft_fields as Dictionary).author_name), "竜使いカサ", "the copy inside the boss data matches")
+	assert_eq(draft.author_name, "", "the draft itself is not changed (no unsaved change, clear check untouched)")
+	assert_true(draft.is_clear_check_currently_valid())
+	RBMLocalStageRepository.set_stages_dir_for_testing("")
+	_clear_avatar_dir()
+
+func test_sync_author_profile_sends_the_name_and_reports_whether_the_server_saved_it() -> void:
+	var auth := _ready_steam_auth()
+	var api := RBMFakeBossApiAdapter.new()
+	var publisher := _publisher(auth, api)
+	api.configure_set_author_avatar_response({"ok": true, "updated": 2, "author_name_saved": true})
+	_schedule_ticket_success(auth)
+	var saved: Dictionary = await publisher.sync_author_profile("musha", " 名前 ")
+	assert_eq([saved.ok, saved.name_saved, saved.blocked_word], [true, true, ""])
+	assert_eq(str(api.set_author_avatar_calls[0].author_name), "名前", "the name is cleaned before sending")
+	# 名前に対応する前のサーバー（author_name_saved を返さない）: 画像は届いたが名前は届いていない
+	api.configure_set_author_avatar_response({"ok": true, "updated": 2})
+	_schedule_ticket_success(auth)
+	var old_server: Dictionary = await publisher.sync_author_profile("musha", "名前")
+	assert_eq([old_server.ok, old_server.name_saved], [true, false])
+	# 名前を送らない時
+	_schedule_ticket_success(auth)
+	var no_name: Dictionary = await publisher.sync_author_profile("musha")
+	assert_null(api.set_author_avatar_calls[2].author_name, "no name: the field is not sent")
+	assert_false(no_name.name_saved)
+	# 断る言葉: サーバーの 400 の理由と言葉を返す
+	api.configure_set_author_avatar_response({"ok": false, "error_kind": "http_4xx", "server_error_kind": "blocked_word", "server_blocked_word": "porn"})
+	_schedule_ticket_success(auth)
+	var blocked: Dictionary = await publisher.sync_author_profile("musha", "porn king")
+	assert_eq([blocked.ok, blocked.name_saved, blocked.blocked_word], [false, false, "porn"])

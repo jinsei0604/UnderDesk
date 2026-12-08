@@ -83,6 +83,13 @@ var spd: int = 1
 const NEW_BOSS_HP := 3000
 const NEW_BOSS_ATK := 150
 const NEW_BOSS_SPD := 90
+
+## 名前を付けなかった時のボス名・行動名（2026-12-08 ユーザー「わざわざつけるのだるい人がいると思う」）。
+## 日本語「無名」・英語「Nameless」。アカウントの「無名」（英語 Anonymous）とは英語が違うので、翻訳の文脈 default_name で分ける。
+## 作った時の言語の文字のまま保存する（後で言語を変えても名前は変わらない）。
+static func default_name() -> String:
+	return TranslationServer.translate("無名", "default_name")
+
 var weak_attributes: Array[String] = []
 var resist_attributes: Array[String] = []
 

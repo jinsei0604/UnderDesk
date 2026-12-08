@@ -9,10 +9,17 @@ extends RefCounted
 ## この版より前の戦闘は数えていない（記録を始めた日 since を出す）。壊れたファイルは脇へ避けて0から数え直す。
 ## 2026-12-07: アカウントの画像（avatar。RBMAvatar の id、空＝初期のアイコン）と、サーバー（公開したボスの作者の画像）へ
 ## 伝え終わったか（avatar_synced）も同じファイルに置く。伝えられなかった時は、次にアカウントページを開いた時・公開した後に送り直す。
+## 2026-12-07: アカウントページの名前（name）も同じファイルに置く。ユーザー「Steam のアカウント名だと個人情報がもれるので自分で
+## 設定できるように、初期は無名」。空＝無名（表示は tr("無名")）。Steam の名前は使わない。
+## 2026-12-08 ユーザー「アカウント名は作者名にも使おう」: 公開する時に作者名として送り（RBMBossPublisher）、名前を変えたら公開済みの
+## ボスの作者名も書き換える（set-author-avatar に author_name を付ける）。サーバーに伝えた名前を name_synced に覚える（無い＝空の名前
+## を伝えた扱い。今までのボスの作者名は空なので、名前を決めていない人は何も送らない）。
 
 const FORMAT := "rbm_account_stats"
 const VERSION := 1
 const SUBDIR_NAME := "account_stats"
+## 名前の長さの上限（ボスの作者名 RBMCreatorDraft.MAX_AUTHOR_NAME_LENGTH と同じ）
+const MAX_NAME_LENGTH := 20
 
 var account_id := RBMDefeatRecord.LOCAL_ACCOUNT
 var data: Dictionary = {}
@@ -28,7 +35,7 @@ func path() -> String:
 
 func empty() -> Dictionary:
 	return {"format": FORMAT, "version": VERSION, "account": account_id, "since": int(Time.get_unix_time_from_system()), "challenges": 0, "wins": 0,
-		"avatar": RBMAvatar.DEFAULT, "avatar_synced": true}
+		"avatar": RBMAvatar.DEFAULT, "avatar_synced": true, "name": "", "name_synced": ""}
 
 ## 読む（無ければ今日から始める記録を作って保存する）。
 func load_stats() -> Dictionary:
@@ -40,7 +47,8 @@ func load_stats() -> Dictionary:
 			var d: Dictionary = json.data
 			data = {"format": FORMAT, "version": VERSION, "account": account_id, "since": maxi(0, int(d.get("since", 0))),
 				"challenges": maxi(0, int(d.get("challenges", 0))), "wins": maxi(0, int(d.get("wins", 0))),
-				"avatar": RBMAvatar.normalize(str(d.get("avatar", ""))), "avatar_synced": bool(d.get("avatar_synced", true))}
+				"avatar": RBMAvatar.normalize(str(d.get("avatar", ""))), "avatar_synced": bool(d.get("avatar_synced", true)),
+				"name": sanitize_name(str(d.get("name", ""))), "name_synced": sanitize_name(str(d.get("name_synced", "")))}
 		else:
 			DirAccess.rename_absolute(p, p + ".corrupt.%d" % int(Time.get_unix_time_from_system()))
 	if data.is_empty():
@@ -85,6 +93,48 @@ static func saved_avatar(account: String) -> String:
 	if json.parse(FileAccess.get_file_as_string(p)) != OK or not (json.data is Dictionary):
 		return RBMAvatar.DEFAULT
 	return RBMAvatar.normalize(str((json.data as Dictionary).get("avatar", "")))
+
+## アカウントページの名前（空＝まだ決めていない。表示は「無名」）。
+func player_name() -> String:
+	return sanitize_name(str(data.get("name", "")))
+
+## 名前を決めた時（空にすると無名へ戻る）。
+func set_player_name(text: String) -> void:
+	load_stats()
+	data["name"] = sanitize_name(text)
+	_save()
+
+## 自分の公開したボスの作者名へ、まだ伝えていない名前があるか。
+func name_needs_sync() -> bool:
+	return player_name() != sanitize_name(str(data.get("name_synced", "")))
+
+## サーバーへ名前を伝え終わった時（断られた名前も、同じ名前を何度も送らないようにここで覚える）。伝えている間に別の名前へ
+## 変えていたら、そちらはまだ伝えていないので何もしない。
+func mark_name_synced(text: String) -> void:
+	load_stats()
+	if player_name() == sanitize_name(text):
+		data["name_synced"] = sanitize_name(text)
+		_save()
+
+## 保存した名前だけを読む（ファイルが無くても作らない。公開の時に作者名として送る）。空＝無名。
+static func saved_name(account: String) -> String:
+	var p := RBMAccountStats.new(account).path()
+	if not FileAccess.file_exists(p):
+		return ""
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(p)) != OK or not (json.data is Dictionary):
+		return ""
+	return sanitize_name(str((json.data as Dictionary).get("name", "")))
+
+## 名前に使える形へ（改行・制御文字を除き、前後の空白を取り、上限の長さで切る）。
+static func sanitize_name(text: String) -> String:
+	var out := ""
+	for i in range(text.length()):
+		var c := text.unicode_at(i)
+		if c < 32 or c == 127:
+			continue
+		out += char(c)
+	return out.strip_edges().left(MAX_NAME_LENGTH).strip_edges()
 
 ## サーバーへ伝え終わっていない画像があるか。
 func avatar_needs_sync() -> bool:

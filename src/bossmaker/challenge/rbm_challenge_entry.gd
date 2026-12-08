@@ -876,13 +876,6 @@ func account_stats() -> RBMAccountStats:
 		_account_stats = RBMAccountStats.new(account)
 	return _account_stats
 
-## アカウントページ用: Steam の名前とログインできているか（ゲームとして動いている時だけ。テスト・検証では空・false）。
-func steam_profile() -> Dictionary:
-	if not _uses_real_steam_records():
-		return {"name": "", "logged_on": false}
-	var recorder := _online_recorder()
-	return {"name": recorder.steam_persona_name(), "logged_on": recorder.steam_logged_on()}
-
 ## アカウントページ用: 今のアカウントの討伐記録（読み直したもの）。
 func defeat_book() -> RBMDefeatRecord:
 	var book := _defeat_book()

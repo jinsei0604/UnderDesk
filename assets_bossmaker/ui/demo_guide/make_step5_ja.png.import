@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bslnowngfw2gq"
-path="res://.godot/imported/create_en.png-2eff120de64c05b543cd3fc350d91616.ctex"
+uid="uid://tv5lc5wtsl7x"
+path="res://.godot/imported/make_step5_ja.png-e42d4bfe00607e9fcfc68732369e1517.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets_bossmaker/ui/demo_guide/create_en.png"
-dest_files=["res://.godot/imported/create_en.png-2eff120de64c05b543cd3fc350d91616.ctex"]
+source_file="res://assets_bossmaker/ui/demo_guide/make_step5_ja.png"
+dest_files=["res://.godot/imported/make_step5_ja.png-e42d4bfe00607e9fcfc68732369e1517.ctex"]
 
 [params]
 

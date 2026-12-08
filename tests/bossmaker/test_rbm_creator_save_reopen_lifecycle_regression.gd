@@ -134,7 +134,8 @@ func test_save_then_new_creation_does_not_show_stale_save_success_screen() -> vo
 	assert_false(main._save_view.visible, "新規作成でも保存完了画面が残留表示されてはならない")
 	assert_true(main._steps_root.visible, "新規作成は必ず通常のCreator STEP画面から始まること")
 	assert_eq(main.current_step, 1, "新規作成は必ずSTEP1から始まること")
-	assert_eq(main.draft.boss_name, "", "新規作成では前のボスの内容を引き継がないこと")
+	# 2026-12-08 から新しいボスは最初から「無名」（「旧ボス」を引き継がない）
+	assert_eq(main.draft.boss_name, RBMCreatorDraft.default_name(), "新規作成では前のボスの内容を引き継がないこと")
 	assert_eq(main.current_stage_id, "", "新規作成はstage_idを持たないこと")
 
 # ---------------------------------------------------------------------------

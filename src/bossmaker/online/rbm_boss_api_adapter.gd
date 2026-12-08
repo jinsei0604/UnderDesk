@@ -124,8 +124,12 @@ func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "", auth
 
 ## アカウントの画像を変えた時（2026-12-07）: その人が公開したボスすべての作者の画像を書き換える（set-author-avatar）。
 ## 応答: {ok, updated（書き換えた行の数）}。
-func set_author_avatar(ticket_hex: String, author_avatar: String) -> Dictionary:
+## 2026-12-08: author_name（アカウントページの名前）を渡すと作者名も書き換える（null なら送らない＝名前はそのまま）。書き換えた
+## サーバーは author_name_saved=true を返す。断る言葉が入っていた時は error_kind="blocked_word"（何も書き換えない）。
+func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null) -> Dictionary:
 	var body := {"ticket": ticket_hex, "author_avatar": author_avatar}
+	if author_name != null:
+		body["author_name"] = str(author_name)
 	return await _request(_function_url("set-author-avatar"), HTTPClient.METHOD_POST, JSON.stringify(body))
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:

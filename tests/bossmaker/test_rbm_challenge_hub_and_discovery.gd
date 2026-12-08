@@ -585,13 +585,14 @@ func test_detail_panel_shows_large_image_author_and_mode() -> void:
 	assert_true(entry._confirm_view._author_label.text.contains("テスト作者"))
 	assert_eq(entry._confirm_view._mode_label.text, "HARDCORE")
 
-func test_author_name_defaults_to_placeholder_when_empty() -> void:
+## 2026-12-08: 作者名が空のボスは、アカウントページで名前を決めていない時と同じ「無名」（前は「（未設定）」）。
+func test_author_name_defaults_to_anonymous_when_empty() -> void:
 	_publish("作者名未設定ボス")
 	var entry := _new_entry()
 	entry.enter_challenge()
 	entry._open_local_published_list()
 	_click_card(entry._list_rows.get_child(0))
-	assert_true(entry._confirm_view._author_label.text.contains("（未設定）"))
+	assert_eq(entry._confirm_view._author_label.text, "by 無名")
 
 # ---------------------------------------------------------------------------
 # ■ 戦闘開始（追加確認なし）

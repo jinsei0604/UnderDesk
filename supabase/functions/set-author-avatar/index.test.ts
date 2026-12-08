@@ -65,3 +65,50 @@ Deno.test("without the Steam key nothing changes", async () => {
   assertEquals(res.status, 503);
   assertEquals(d.rowsOf("bosses").map((r) => r.author_avatar), ["", "slime", "wolf"]);
 });
+
+// 2026-12-08: アカウントページの名前（作者名）も一緒に書き換える
+Deno.test("with author_name, the name of every boss of the verified owner changes too", async () => {
+  const d = db();
+  const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", author_name: "  ぷるぷる職人  " }), verifierAs("76561198000000001"), d, 480);
+  assertEquals(res.status, 200);
+  const body: SetAuthorAvatarResponseBody = await res.json();
+  assertEquals(body.author_name_saved, true);
+  assertEquals(d.rowsOf("bosses").map((r) => r.author_name ?? null), ["ぷるぷる職人", "ぷるぷる職人", null]);
+  assertEquals(d.rowsOf("bosses").map((r) => r.author_avatar), ["musha", "musha", "wolf"]);
+});
+
+Deno.test("an empty author_name puts the name back to unnamed", async () => {
+  const d = db();
+  const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "", author_name: "" }), verifierAs("76561198000000001"), d, 480);
+  assertEquals(res.status, 200);
+  assertEquals(d.rowsOf("bosses").map((r) => r.author_name ?? null), ["", "", null]);
+});
+
+Deno.test("without author_name the name is left alone and author_name_saved is not set", async () => {
+  const d = db();
+  const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha" }), verifierAs("76561198000000001"), d, 480);
+  const body: SetAuthorAvatarResponseBody = await res.json();
+  assertEquals(body.author_name_saved, undefined);
+  assertEquals(d.rowsOf("bosses").map((r) => r.author_name ?? null), [null, null, null]);
+});
+
+Deno.test("a too long, non-text or control-character name is refused before Steam and the DB", async () => {
+  for (const name of ["あ".repeat(21), 12, "a\u0007b", "line\nbreak"]) {
+    const d = db();
+    const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", author_name: name }), verifierAs("76561198000000001"), d, 480);
+    assertEquals(res.status, 400, JSON.stringify(name));
+    assertEquals(d.rowsOf("bosses").map((r) => r.author_avatar), ["", "slime", "wolf"]);
+  }
+  const ok = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", author_name: "あ".repeat(20) }), verifierAs("76561198000000001"), db(), 480);
+  assertEquals(ok.status, 200, "20 characters is fine");
+});
+
+Deno.test("a name with a blocked word changes nothing and says which word", async () => {
+  const d = db();
+  const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", author_name: "porn king" }), verifierAs("76561198000000001"), d, 480);
+  assertEquals(res.status, 400);
+  const body: SetAuthorAvatarResponseBody = await res.json();
+  assertEquals(body.error_kind, "blocked_word");
+  assertEquals(typeof body.blocked_word, "string");
+  assertEquals(d.rowsOf("bosses").map((r) => r.author_avatar), ["", "slime", "wolf"]);
+});

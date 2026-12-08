@@ -1,6 +1,7 @@
 extends RefCounted
 ## アカウントページ（2026-12-03、rbm_account_page.gd。2026-12-07 案B から棚を除いた形・アカウントの画像）の実画面の確認。
-## 本物の RBMGameRoot を起動し、ホームの「アカウント」から 名札 → 画像を選ぶ → 決める → 倒したボス → 作ったボス → 公開中のボス と
+## 本物の RBMGameRoot を起動し、ホームの「アカウント」から 名札 → 画像を選ぶ → 決める → 名前を変える（2026-12-07、初期は無名）→
+## 倒したボス → 作ったボス → 公開中のボス と
 ## 本物のクリックでたどって撮る。ホームの「設定」のお問い合わせの行と、オンラインの一覧のカード・詳細の作者の画像も撮る（日本語・英語）。
 ## 保存先は出力フォルダの中の一時フォルダだけ（見本の討伐記録・回数・保存したボスを入れる）。通信・Steam には触れない
 ## （画像をサーバーへ伝える送り手は Steam が使えない偽物に差し替え、オンラインの一覧は偽物の応答）。
@@ -37,6 +38,25 @@ func _wait(sec: float) -> void:
 func _shot(tag: String) -> void:
 	await RenderingServer.frame_post_draw
 	tree.root.get_texture().get_image().save_png(out.path_join(tag + ".png"))
+
+## キーボードで文字を打つ（1文字ずつ、本物の入力と同じ道を通す）。
+func _type(text: String) -> void:
+	for i in range(text.length()):
+		for pressed in [true, false]:
+			var e := InputEventKey.new()
+			e.unicode = text.unicode_at(i)
+			e.pressed = pressed
+			tree.root.push_input(e)
+		await _frames(1)
+
+func _key(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = keycode
+		e.physical_keycode = keycode
+		e.pressed = pressed
+		tree.root.push_input(e)
+	await _frames(1)
 
 ## ホイールを1目盛り回す（up=true で上へ）。
 func _wheel(c: Control, up: bool) -> void:
@@ -155,7 +175,9 @@ func _run(locale: String) -> void:
 	_check(locale + " お気に入り・最近倒したボスの棚は無い", page.find_child("FavoritesButton", true, false) == null and page.find_child("*Shelf*", true, false) == null)
 	_check(locale + " 初期のアイコン", (page.find_child("AvatarFrame", true, false).get_node("Avatar") as TextureRect).texture == RBMAvatar.default_texture())
 	_check(locale + " 文字がはみ出さない", _no_overflow(page))
-	_check(locale + " 名札と入口が画面に収まる", _inside_screen(page, ["ProfileCard", "DefeatedBossesButton", "MadeBossesButton", "PublishedBossesButton", "ChangeAvatarButton"]))
+	_check(locale + " 名札と入口が画面に収まる", _inside_screen(page, ["ProfileCard", "DefeatedBossesButton", "MadeBossesButton", "PublishedBossesButton", "ChangeAvatarButton", "ChangeNameButton"]))
+	_check(locale + " 名前を決めていなければ「無名」（Steam の名前は出さない）", (page.find_child("PlayerNameLabel", true, false) as Label).text == TranslationServer.translate("無名"),
+		(page.find_child("PlayerNameLabel", true, false) as Label).text)
 	# 画像を選ぶ → 金環の聖獣 → 決める
 	await _click(page.find_child("ChangeAvatarButton", true, false) as Control)
 	await _frames(4)
@@ -207,6 +229,35 @@ func _run(locale: String) -> void:
 	saved.load_stats()
 	_check(locale + " 画像を保存（サーバーへはまだ）", saved.avatar() == "lion" and saved.avatar_needs_sync(), [saved.avatar(), saved.avatar_needs_sync()])
 	_check(locale + " 偽物の送り手は何も送らない", fake_api.set_author_avatar_calls.is_empty())
+	# 名前を変える（2026-12-07）: 窓を開く → キーで打つ → 決める → 名札に出る・保存される。長い名前も撮る
+	await _click(page.find_child("ChangeNameButton", true, false) as Control)
+	await _frames(4)
+	await _shot(locale + "_04b_name_editor")
+	var editor := page.find_child("NameEditor", true, false)
+	var edit := page.find_child("NameEdit", true, false) as LineEdit
+	_check(locale + " 名前の窓が開き、入力欄にフォーカス", editor != null and edit != null and edit.has_focus())
+	_check(locale + " 名前の窓の文字がはみ出さない", _no_overflow(editor))
+	await _type("かさ★Maker")
+	await _frames(3)
+	await _shot(locale + "_04c_name_typed")
+	_check(locale + " 打った文字が入る", edit.text == "かさ★Maker", edit.text)
+	await _click(page.find_child("NameEditorOkButton", true, false) as Control)
+	await _frames(6)
+	await _shot(locale + "_04d_card_named")
+	_check(locale + " 決めた名前が名札に出る", (page.find_child("PlayerNameLabel", true, false) as Label).text == "かさ★Maker")
+	var named := RBMAccountStats.new("local")
+	named.load_stats()
+	_check(locale + " 名前を保存（手元だけ）", named.player_name() == "かさ★Maker", named.player_name())
+	await _click(page.find_child("ChangeNameButton", true, false) as Control)
+	await _frames(4)
+	edit = page.find_child("NameEdit", true, false) as LineEdit
+	edit.text = "あ".repeat(RBMAccountStats.MAX_NAME_LENGTH)
+	await _key(KEY_ENTER)
+	await _frames(6)
+	await _shot(locale + "_04e_card_long_name")
+	var long_label := page.find_child("PlayerNameLabel", true, false) as Label
+	_check(locale + " 20文字の名前も「画像を変える」「名前を変える」に重ならない", long_label.text.length() == RBMAccountStats.MAX_NAME_LENGTH and long_label.get_global_rect().end.x <= (page.find_child("ChangeAvatarButton", true, false) as Control).get_global_rect().position.x,
+		[long_label.text.length(), long_label.get_theme_font_size("font_size")])
 	await _click(page.find_child("DefeatedBossesButton", true, false) as Control)
 	await _frames(4)
 	await _shot(locale + "_05_defeated")

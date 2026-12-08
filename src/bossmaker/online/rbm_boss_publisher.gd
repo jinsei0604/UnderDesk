@@ -119,6 +119,11 @@ func publish(draft: RBMCreatorDraft, boss_id: String = "") -> bool:
 		_fail(str(built.get("error", "unknown")), "Clear Checkを再確認してください。")
 		return false
 	var payload: Dictionary = built["payload"]
+	# 作者名＝今のアカウントページの名前（2026-12-08 ユーザー「アカウント名は作者名にも使おう」。空＝無名。下書きの方は変えない＝
+	# 保存の状態・クリアチェックに触れない。作者名はクリアチェックの照合に入っていない）
+	var author_name := current_author_name()
+	payload["author_name"] = author_name
+	(payload["draft_fields"] as Dictionary)["author_name"] = author_name
 	# 体験版: SIMPLE・体験版の4体だけ、公開は1人2体まで（公開中のボスの更新は数えない）。サーバーでも同じ制限をかける。
 	if RBMEdition.is_demo():
 		if not RBMEdition.allows_online_boss(draft.creator_mode, draft.appearance_id):
@@ -193,13 +198,30 @@ func current_author_avatar() -> String:
 ## 公開の状態（current_state）・publish_failed は使わない（ボス作成の公開の表示に出さない）。書き換えられたら true。
 ## Steam が使えない・通信できない時は false（呼ぶ側が後で送り直す。RBMAccountStats.avatar_needs_sync）。
 func sync_author_avatar(author_avatar: String) -> bool:
+	return bool((await sync_author_profile(author_avatar)).get("ok", false))
+
+## 公開する時に一緒に送る作者名: 今のアカウントページの名前（RBMAccountStats。空＝無名。2026-12-08）。
+func current_author_name() -> String:
+	_ensure_setup()
+	return RBMAccountStats.saved_name(RBMAccountStats.account_for(_steam_auth.steam_id()))
+
+## アカウントの画像と名前（2026-12-08）を、その人が公開したボスすべてへ書き換える（set-author-avatar）。author_name が null なら
+## 名前は送らない。戻り値: {ok, name_saved（サーバーが名前を書き換えた。名前に対応する前のサーバーは返さない）, blocked_word
+## （名前に断る言葉があって何も書き換えなかった時、その言葉）}。Steam が使えない・通信できない時は ok=false。
+func sync_author_profile(author_avatar: String, author_name: Variant = null) -> Dictionary:
 	_ensure_setup()
 	var ticket := await RBMSteamTicketProvider.acquire_ticket(_steam_auth)
 	if not bool(ticket.get("ok", false)):
-		return false
-	var response: Dictionary = await _api_adapter.set_author_avatar(str(ticket.get("hex", "")), RBMAvatar.normalize(author_avatar))
+		return {"ok": false, "name_saved": false, "blocked_word": ""}
+	var name_arg: Variant = null if author_name == null else RBMAccountStats.sanitize_name(str(author_name))
+	var response: Dictionary = await _api_adapter.set_author_avatar(str(ticket.get("hex", "")), RBMAvatar.normalize(author_avatar), name_arg)
 	_steam_auth.complete_ticket()
-	return bool(response.get("ok", false))
+	var blocked := ""
+	if str(response.get("server_error_kind", response.get("error_kind", ""))) == "blocked_word":
+		blocked = str(response.get("server_blocked_word", response.get("blocked_word", "")))
+		if blocked.is_empty():
+			blocked = "?"
+	return {"ok": bool(response.get("ok", false)), "name_saved": name_arg != null and bool(response.get("author_name_saved", false)), "blocked_word": blocked}
 
 ## publish()/unpublish()共通のSteamチケット取得手順（可用性/ログイン確認
 ## →チケット要求→callback待ち）。呼び出し元がREQUESTING_TICKET/FAILED等の

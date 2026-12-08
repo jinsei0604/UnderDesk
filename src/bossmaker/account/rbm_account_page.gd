@@ -10,11 +10,15 @@ extends Control
 ##   お気に入りは発売後に回したので入口も出さない（2026-12-07）。
 ## 値は open() のたびに読み直す（data_source が返す物）。言語を切り替えたら作り直す。
 ## 画像を決めたら avatar_chosen を出す（保存とサーバーへの反映は RBMGameRoot）。
+## 名前（2026-12-07、ユーザー「Steam のアカウント名だと個人情報がもれるので自分で設定できるように、初期は無名」）:
+##   「名前を変える」で開く窓で決める。空＝「無名」。決めたら name_chosen を出す（保存は RBMGameRoot、RBMAccountStats の name）。
 ## 試作: prototypes/account_page_2026-12-03（案A・B・C）、prototypes/account_page_2026-12-07（案A・B・C・画像を選ぶ画面）。
 
 signal closed
 ## 画像を選び直した時（RBMAvatar の id。空＝初期のアイコン）。
 signal avatar_chosen(id: String)
+## 名前を決め直した時（RBMAccountStats.sanitize_name 済み。空＝無名）。
+signal name_chosen(player_name: String)
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
 const M := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
@@ -37,6 +41,11 @@ const PICKER_SCROLL_RECT := Rect2(24, 100, 800, 340)
 const PICKER_LIST_X := 16.0
 const PICKER_LIST_TOP := 6.0
 const PICKER_SECTION_GAP := 14.0
+## 名前を変える窓
+const NAME_EDITOR_RECT := Rect2(290, 212, 700, 296)
+## 名札の名前の字の大きさ（長い名前は欄に収まるまで小さくする）
+const NAME_FONT_SIZE := 30
+const NAME_FONT_MIN := 20
 
 ## 値を返す Callable（RBMGameRoot が渡す）: {name, since_unix, counts{simple,hardcore,hard}, challenges, wins, avatar, defeated[], made[]}
 ## defeated: [{boss_id, name, appearance, author, author_avatar, mode, hard, at}]、made: RBMLocalStageRepository.list() の行
@@ -46,6 +55,7 @@ var page := "main"
 var _content: Control
 var _picker: Control
 var _picker_choice := RBMAvatar.DEFAULT
+var _name_editor: Control
 
 func _ready() -> void:
 	name = "AccountPage"
@@ -69,13 +79,18 @@ func close() -> void:
 func refresh_locale() -> void:
 	if visible:
 		var picking := is_instance_valid(_picker)
+		var naming := is_instance_valid(_name_editor)
+		var typed := name_editor_text() if naming else ""
 		show_page(page)
 		if picking:
 			open_picker(_picker_choice)
+		if naming:
+			open_name_editor(typed)
 
 func show_page(which: String) -> void:
 	page = which
 	_picker = null
+	_name_editor = null
 	for c in get_children():
 		c.queue_free()
 	_content = Control.new()
@@ -95,6 +110,10 @@ func show_page(which: String) -> void:
 
 func current_avatar() -> String:
 	return RBMAvatar.normalize(str(values.get("avatar", RBMAvatar.DEFAULT)))
+
+## 今の名前（空＝無名）。
+func current_name() -> String:
+	return RBMAccountStats.sanitize_name(str(values.get("name", "")))
 
 # --- 名札 ------------------------------------------------------------------
 func _build_main() -> void:
@@ -119,12 +138,26 @@ func _build_main() -> void:
 	S.button_style(change)
 	change.focus_mode = Control.FOCUS_ALL
 	card.add_child(change)
-	change.size = Vector2(maxf(150.0, change.get_combined_minimum_size().x), 36)
-	change.position = Vector2(CARD_SIZE.x - 28.0 - change.size.x, 32)
 	change.pressed.connect(func(): open_picker(current_avatar()))
+	# 「画像を変える」の下に「名前を変える」（2026-12-07）。2つは同じ幅で右にそろえる。
+	var rename := Button.new()
+	rename.name = "ChangeNameButton"
+	rename.text = tr("名前を変える")
+	rename.add_theme_font_size_override("font_size", 15)
+	S.button_style(rename)
+	rename.focus_mode = Control.FOCUS_ALL
+	card.add_child(rename)
+	rename.pressed.connect(func(): open_name_editor(current_name()))
+	var button_w := maxf(150.0, maxf(change.get_combined_minimum_size().x, rename.get_combined_minimum_size().x))
+	change.size = Vector2(button_w, 36)
+	change.position = Vector2(CARD_SIZE.x - 28.0 - button_w, 32)
+	rename.size = Vector2(button_w, 36)
+	rename.position = Vector2(change.position.x, 76)
 	var text_x := 28.0 + AVATAR_SIZE + 28.0
-	var player_name := str(values.get("name", ""))
-	var name_label := S.label(card, player_name if not player_name.is_empty() else tr("プレイヤー"), Rect2(text_x, 30, change.position.x - text_x - 16.0, 40), 30, S.TEXT, "PlayerNameLabel")
+	# 名前は自分で決めた物だけ（Steam の名前は出さない）。決めていなければ「無名」。
+	var player_name := current_name()
+	var name_label := S.label(card, player_name if not player_name.is_empty() else tr("無名"), Rect2(text_x, 30, change.position.x - text_x - 16.0, 40), NAME_FONT_SIZE, S.TEXT, "PlayerNameLabel")
+	_fit_font(name_label, NAME_FONT_SIZE, NAME_FONT_MIN)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# 記録を始めた日・挑戦した回数・勝った回数（1行）
@@ -371,6 +404,120 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and is_instance_valid(_picker) and event.is_action_pressed("ui_cancel"):
 		close_picker()
 		get_viewport().set_input_as_handled()
+	elif visible and is_instance_valid(_name_editor) and event.is_action_pressed("ui_cancel"):
+		close_name_editor()
+		get_viewport().set_input_as_handled()
+
+## 字の大きさを、欄の幅に収まるまで小さくする（min まで。それでも長ければ末尾を「…」）。
+func _fit_font(l: Label, size: int, min_size: int) -> void:
+	var font := l.get_theme_font("font")
+	var s := size
+	while s > min_size and font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x > l.size.x:
+		s -= 1
+	l.add_theme_font_size_override("font_size", s)
+
+# --- 名前を変える窓（2026-12-07） ---------------------------------------------------
+## 名前を変える窓を開く（text: 最初に入っている名前。空なら入力欄に薄く「無名」）。
+func open_name_editor(text: String) -> void:
+	close_name_editor(false)
+	_name_editor = Control.new()
+	_name_editor.name = "NameEditor"
+	_name_editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_name_editor.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_name_editor)
+	var dim := ColorRect.new()
+	dim.name = "NameEditorDim"
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_name_editor.add_child(dim)
+	var win := _panel(_name_editor, NAME_EDITOR_RECT, Color(S.PANEL, 0.98), S.ACCENT_SOFT, "NameEditorWindow")
+	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	var w := NAME_EDITOR_RECT.size.x
+	S.rect(win, Rect2(0, 0, w, 3), S.ACCENT_SOFT)
+	M.shadow(S.label(win, tr("名前を変える"), Rect2(40, 22, w - 80, 40), 28, S.TEXT, "NameEditorTitle"))
+	var note := S.label(win, tr("アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。"), Rect2(40, 62, w - 80, 20), 13, S.MUTED, "NameEditorNote")
+	note.clip_text = true
+	S.rect(win, Rect2(40, 92, w - 80, 1), S.PANEL_EDGE)
+	var edit := LineEdit.new()
+	edit.name = "NameEdit"
+	edit.position = Vector2(40, 112)
+	edit.size = Vector2(w - 80, 52)
+	edit.max_length = RBMAccountStats.MAX_NAME_LENGTH
+	edit.placeholder_text = tr("無名")
+	edit.clear_button_enabled = true
+	M.search_field(edit)
+	edit.add_theme_font_size_override("font_size", 22)
+	edit.text = RBMAccountStats.sanitize_name(text)
+	win.add_child(edit)
+	var count := S.label(win, "", Rect2(40, 170, w - 80, 20), 13, S.MUTED, "NameEditorCount")
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	M.number_font(count)
+	var update_count := func(value: String) -> void: count.text = "%d / %d" % [value.length(), RBMAccountStats.MAX_NAME_LENGTH]
+	update_count.call(edit.text)
+	edit.text_changed.connect(update_count)
+	# Enter で決める・Esc でやめる（ボス名の入力と同じ）
+	edit.text_submitted.connect(func(_t: String): _confirm_name())
+	edit.gui_input.connect(_on_name_edit_gui_input.bind(edit))
+	var cancel := Button.new()
+	cancel.name = "NameEditorCancelButton"
+	cancel.text = tr("やめる")
+	cancel.position = Vector2(w - 40 - 180 - 10 - 180, 226)
+	cancel.size = Vector2(180, 46)
+	cancel.add_theme_font_size_override("font_size", 15)
+	S.button_style(cancel)
+	cancel.focus_mode = Control.FOCUS_ALL
+	cancel.pressed.connect(close_name_editor)
+	win.add_child(cancel)
+	var ok := Button.new()
+	ok.name = "NameEditorOkButton"
+	# ボス名の入力（STEP1）と同じ「決定」（英語の「決める」は画像を選ぶ時の Choose なので使わない）
+	ok.text = tr("決定")
+	ok.position = Vector2(w - 40 - 180, 226)
+	ok.size = Vector2(180, 46)
+	ok.add_theme_font_size_override("font_size", 15)
+	S.button_style(ok, true)
+	ok.focus_mode = Control.FOCUS_ALL
+	ok.pressed.connect(_confirm_name)
+	win.add_child(ok)
+	# 開いたらすぐ打てるように、入力欄へフォーカス
+	edit.caret_column = edit.text.length()
+	edit.grab_focus.call_deferred()
+
+func _on_name_edit_gui_input(event: InputEvent, edit: LineEdit) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		edit.accept_event()
+		close_name_editor()
+
+## 名前を変える窓で今入っている文字（テスト・検証用）。
+func name_editor_text() -> String:
+	if not is_instance_valid(_name_editor):
+		return ""
+	var edit := _name_editor.find_child("NameEdit", true, false) as LineEdit
+	return edit.text if edit != null else ""
+
+func close_name_editor(refocus := true) -> void:
+	if is_instance_valid(_name_editor):
+		remove_child(_name_editor)
+		_name_editor.queue_free()
+	_name_editor = null
+	if refocus:
+		var rename := find_child("ChangeNameButton", true, false) as Button
+		if rename != null:
+			rename.grab_focus.call_deferred()
+
+func _confirm_name() -> void:
+	if not is_instance_valid(_name_editor):
+		return
+	var chosen := RBMAccountStats.sanitize_name(name_editor_text())
+	var changed := chosen != current_name()
+	values["name"] = chosen
+	show_page("main")
+	var rename := find_child("ChangeNameButton", true, false) as Button
+	if rename != null:
+		rename.grab_focus.call_deferred()
+	if changed:
+		name_chosen.emit(chosen)
 
 # --- 一覧（倒したボス・作ったボス・公開中のボス） -----------------------------------
 func _build_list(title: String, rows: Array, empty_text: String) -> void:

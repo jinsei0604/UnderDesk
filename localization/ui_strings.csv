@@ -933,17 +933,17 @@ HARDCORE でのボス作成は製品版で遊べます。,Building bosses in HAR
 はじめる,Start
 戦闘の遊び方,How to Battle
 自分だけのボスを作ろう,Make Your Own Boss
-味方の番になったら、通常攻撃・スキル・防御から行動を選ぼう,"On an ally's turn, choose Attack, Skill, or Defend"
+味方の番になったら通常攻撃・スキル・防御から行動を選ぼう,"On an ally's turn, choose Attack, Skill, or Defend"
 スキルにはSPを使うよ,Skills use SP
 ボスのHPを0にすれば勝利！ 味方が全滅すると敗北だよ,"Bring the boss's HP to 0 to win! If your whole party falls, you lose"
-弱点の属性で攻撃すると、ダメージが増えるよ,Attacking the boss's weakness deals more damage
+弱点の属性で攻撃するとダメージが増えるよ,Attacking the boss's weakness deals more damage
 技を作って、ボスの行動に加えよう,Create skills and add them to the boss's actions
 使用率で、ボスが技を使う割合を決められるよ,Usage Rate sets how often the boss uses each skill
 指定行動では、決めたターンに技を使わせられるよ,Scripted Actions make the boss use a skill on a set turn
 ボスや味方の能力・覚醒も自由に調整できるよ。完成したボスは保存でき、クリアチェックを突破するとオンラインに公開できるよ,"You can also tune the boss's and allies' stats and awakening. Save your boss, and publish it online after passing the Clear Check"
 一覧から挑戦するボスを選ぼう,Pick a boss to challenge from the list
 オンラインでは異なるボス15体に挑戦可能！ 同じボスには何度でも挑戦できるよ,Online you can challenge up to 15 different bosses! You can retry the same boss as often as you like
-体験版では4種類の外見からボスを作れるよ。ボスの保存は5体、オンライン公開は2体まで,"In the trial, you can build bosses from 4 looks. Save up to 5 bosses and publish up to 2 online"
+体験版では4種類の外見からボスを作れるよ。ボスの保存は5体・オンライン公開は2体まで,"In the trial, you can build bosses from 4 looks. Save up to 5 bosses and publish up to 2 online"
 製品版ではHARDCOREが開放！ 体験版のデータも同じPCの製品版に引き継げるよ,HARDCORE unlocks in the full version! Your trial data carries over to the full version on the same PC
 製品版で解放,Available in Full Version
 設定,Settings
@@ -1104,3 +1104,59 @@ Makers & Challengers お問い合わせ（%s）,Makers & Challengers Support (%s
 鉄の槌,Iron Hammer
 ボスのしるし,Boss Sigils
 味方の得物,Ally Gear
+無名,Anonymous
+無名,Nameless,default_name
+名前を変える,Change Name
+アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。,Your name on your account page and published bosses. Blank shows Anonymous.
+ボスを作ろう,Make a Boss
+ホームの「ボス作成」→「新しいボス戦を作る」で SIMPLE を選んで作り始めよう,"From the home screen, choose BOSS CREATOR → Create New Boss Battle, then pick SIMPLE to start"
+作り始めた後は作り方を変えられないよ,"Once you start, you can't switch to the other mode"
+ボスは STEP1〜5 の順に作るよ。画面の下の「次へ」で次の STEP へ進もう,Build your boss from STEP1 to STEP5. Press Next at the bottom of the screen to go to the next STEP
+ボスを作ろう：SIMPLE と HARDCORE,Make a Boss: SIMPLE and HARDCORE
+SIMPLE：使用率と指定ターンで手軽にボスを作れるよ。はじめてならこちら,SIMPLE: Quickly build a boss with usage rates and scripted turns. Best for your first boss
+HARDCORE：ターンごとの行動・条件・勝利条件まで細かく決められるよ,"HARDCORE: Set actions for each turn, conditions, and even the win condition in detail"
+ホームの「ボス作成」→「新しいボス戦を作る」で選ぶよ。STEP の順に作ろう。画面の下の「次へ」で次の STEP へ進むよ,Choose a mode from BOSS CREATOR → Create New Boss Battle on the home screen. Build in STEP order. Press Next at the bottom to go to the next STEP
+STEP1 外見と基本情報,STEP1 Appearance
+「編集」でボスの名前を決めよう,Press Edit to name your boss
+「外見を変更」でボスの姿を選ぼう,Press Change Appearance to pick the boss's look
+左の一覧で STEP を行き来できるよ,Use the list on the left to move between STEPs
+STEP2 能力,STEP2 Stats
+HP・ATK（攻撃力）・SPD（素早さ）を決めよう,"Set HP, ATK (attack), and SPD (speed)"
+弱点：この属性の攻撃で受けるダメージが増えるよ,Weak Attributes: the boss takes more damage from these attributes
+耐性：この属性の攻撃で受けるダメージが減るよ,Resist Attributes: the boss takes less damage from these attributes
+STEP3 行動,STEP3 Actions
+通常行動：ボスの技を作って使用率（使う割合）を決めよう。合計は100%,Normal Actions: make the boss's moves and set each usage rate (how often it's used). They add up to 100%
+指定行動：決めたターンに決めた技を使わせられるよ,Scripted Actions: make the boss use a chosen move on a chosen turn
+覚醒：条件を満たすとボスが覚醒して姿と力が変わるよ,"Awakening: when the condition is met, the boss awakens and its look and power change"
+行動のカードを押すと技の名前・威力・属性・対象を変えられるよ,"Press an action card to change the move's name, power, attribute, and target"
+STEP4 攻略パーティ,STEP4 Party
+味方を押して「編成に入れる」で挑戦する人が使うパーティを決めよう,"Press an ally, then Add to Party, to choose the party challengers will use"
+パーティは4人まで,Up to 4 allies in a party
+「ステータス編集」で味方の能力・技・覚醒も調整できるよ,"Use Edit Status to adjust allies' stats, skills, and awakening"
+挑戦する人はここで決めたパーティで戦うよ,Challengers fight with the party you choose here
+STEP5 最終確認,STEP5 Final Review
+テストバトル：自分で戦って強さを確かめよう,Test Battle: fight it yourself to check how strong it is
+クリアチェック：決めたパーティで勝てたら突破。突破したボスだけオンラインに公開できるよ,Clear Check: win with your chosen party to pass. Only bosses that pass can be published online
+「保存」で保存して「オンライン公開」でみんなに挑戦してもらおう,"Press Save to save, then Publish Online so everyone can challenge it"
+挑戦する人に見せる情報（HP・弱点など）もここで決められるよ,"You can also choose what challengers see here (HP, weaknesses, and more)"
+HARDCORE ① ターンごとの行動,HARDCORE ① Actions for Each Turn
+通常行動はターンごとに決めるよ。最後のターンの次は1ターン目に戻るよ,"Normal actions are set for each turn. After the last turn, it goes back to turn 1"
+「ターンを追加する」でターンを増やそう。カードを押すとそのターンの設定を開くよ,Press + Add Turn to add turns. Press a card to open that turn's settings
+ターンの始め・終わりに追加で行動させることもできるよ,You can also add extra actions at the start or end of a turn
+能力・攻略パーティ・最終確認は SIMPLE と同じだよ。HARDCORE には「勝利条件」の STEP が増えるよ,"Stats, Party, and Final Review work the same as SIMPLE. HARDCORE adds a Win Condition STEP"
+HARDCORE ② ターンの決め方,HARDCORE ② Setting a Turn
+決め方を選ぼう：確定（いつも同じ技）・使用率で抽選・条件で分岐,"Pick how the turn decides: Fixed (always the same move), Draw by Usage Rate, or Branch by Condition"
+条件で分岐：条件を満たした時の技とそれ以外の時の技を決めるよ,Branch by Condition: set one move for when the condition is met and another for all other times
+条件はボスのHP・ターン数・生き残っている味方の数・特定の味方の状態から選べるよ,"Conditions can use the boss's HP, the turn number, how many allies are left, or a specific ally's state"
+HARDCORE ③ 勝利条件,HARDCORE ③ Win Condition
+ボスを撃破する：ボスのHPを0にすれば勝ち,Defeat the Boss: win by bringing the boss's HP to 0
+指定ターンを生き残る：決めたターンの終わりまで味方が1人でも残れば勝ち,Survive Set Turns: win if at least one ally is still standing at the end of the set turn
+生き残るターン数を決めよう（1〜99ターン）,Set the turns to survive (1–99 turns)
+生き残る勝利条件ではボスのHPを0にしても戦闘は終わらないよ,"With a survival win condition, the battle doesn't end even if the boss's HP reaches 0"
+オンラインで挑戦しよう,Challenge Bosses Online
+「挑戦する」で戦闘開始！ 作者が決めたパーティで戦うよ,Press Challenge to start the battle! You fight with the party the creator chose
+ホームの「挑戦」から人気・高難度・新着・未挑戦の一覧も選べるよ,"From CHALLENGE on the home screen, you can also browse Popular, High Difficulty, New, and Unchallenged lists"
+遊び方,How to Play
+ボスの作り方,Making Bosses
+SIMPLE の作り方,Making SIMPLE
+HARDCORE の作り方,Making HARDCORE

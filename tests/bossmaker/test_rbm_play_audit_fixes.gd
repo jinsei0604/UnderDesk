@@ -200,14 +200,16 @@ func test_simple_cancel_after_editing_performance_restores_the_action() -> void:
 	_btn(simple, "ActionCancelButton").pressed.emit()
 	assert_eq(str(main.draft.find_skill(skill_id).get("name", "")), "かみつき", "設定画面のキャンセルで元に戻る")
 
-func test_simple_new_action_needs_a_name() -> void:
+## 2026-12-08 ユーザー「わざわざつけるのだるい人がいると思う」: 名前が空のまま作ると「無名」（以前は「行動名を入力してください」で止めていた）。
+func test_simple_new_action_without_a_name_is_nameless() -> void:
 	var main := await _new_main()
 	var simple := _simple(main)
 	_btn(simple, "AddNormalActionButton").pressed.emit()
 	_btn(simple, "ActionConfirmButton").pressed.emit()
-	assert_true(main.draft.skills.is_empty(), "名前が空なら作らない")
-	assert_true(simple._editor_view.visible, "設定画面のまま")
-	assert_true(simple._editor_error_label.visible, "理由を出す")
+	assert_eq(main.draft.skills.size(), 1, "名前が空でも作る")
+	assert_eq(str(main.draft.skills[0].get("name", "")), RBMCreatorDraft.default_name(), "名前は「無名」")
+	assert_false(simple._editor_view.visible, "設定画面を閉じて一覧へ戻る")
+	assert_false(simple._editor_error_label.visible, "理由は出さない")
 
 func test_simple_existing_save_with_zero_percent_entries_still_loads() -> void:
 	# 以前の版で0%のまま保存された通常行動（ボスが使わない）も、書き換えずに読み込める

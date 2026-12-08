@@ -3,7 +3,7 @@ extends GutTest
 ## 総合品質改善（2026-10-18）の回帰テスト。プレイ体験監査の残り（PX-07・PX-08・PX-09・PX-13）。
 ## - PX-07 新しいボスの能力の初期値（HP1・ATK1・SPD1 ではない）。保存済みのボスは変えない
 ## - PX-08 「名前を決める」で入力欄にフォーカス、Enter で決定、Esc でキャンセル
-## - PX-09 名前が空のまま「次へ」を押すと、名前の欄に一言が出る
+## - PX-09 名前が空のまま「次へ」を押すと、名前の欄に一言が出る（2026-12-08 から新しいボスは最初から「無名」。空は名前の無い古い保存データだけ）
 ## - PX-13 Esc で戻る・閉じる・キャンセル（挑戦・作成の各画面、戦闘中、保存の画面）
 ## 保存は一時のフォルダ（本物の保存には触れない）。通信・Steam は使わない。
 
@@ -127,6 +127,9 @@ func test_next_with_an_empty_name_shows_why() -> void:
 	var step1: RBMCreatorStep1Basic = main._step_views[0]
 	var hint := step1.find_child("NameRequiredLabel", true, false) as Label
 	assert_false(hint.visible, "最初は出さない")
+	# 2026-12-08: 新しいボスは最初から「無名」で、そのまま進める。名前が空になるのは、名前の無い古い保存データを開いた時だけ。
+	assert_eq(main.draft.boss_name, "無名")
+	step1.set_boss_name("")
 	assert_false(main.press_next(), "名前が空なら進めない（今までどおり）")
 	assert_true(hint.visible, "名前の欄に一言が出る")
 	assert_eq(hint.text, "ボス名を入力してください")

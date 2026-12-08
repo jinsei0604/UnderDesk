@@ -384,12 +384,15 @@ func test_the_corner_buttons_stay_under_the_pages_opened_from_the_home() -> void
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
 		var root := await _root()
-		var corner := root.find_child("DemoGuideButton" if demo else "DemoCarryOverButton", true, false) as Control
-		assert_not_null(corner, "体験版はガイド・製品版は引き継ぎのボタン")
-		for page_name in ["_settings_panel", "_account_page", "_music_room"]:
-			var page := root.get(page_name) as Control
-			assert_eq(page.get_parent(), corner.get_parent())
-			assert_lt(corner.get_index(), page.get_index(), "%s: %s より下" % ["体験版" if demo else "製品版", page_name])
+		# 2026-12-08: 製品版にも「ガイド」を置いた（製品版は「ガイド」と「体験版から引き継ぐ」の2つ）
+		var names := ["DemoGuideButton"] if demo else ["DemoGuideButton", "DemoCarryOverButton"]
+		for corner_name in names:
+			var corner := root.find_child(corner_name, true, false) as Control
+			assert_not_null(corner, corner_name)
+			for page_name in ["_settings_panel", "_account_page", "_music_room"]:
+				var page := root.get(page_name) as Control
+				assert_eq(page.get_parent(), corner.get_parent())
+				assert_lt(corner.get_index(), page.get_index(), "%s: %s が %s より下" % ["体験版" if demo else "製品版", corner_name, page_name])
 		root.queue_free()
 		await get_tree().process_frame
 	RBMEdition.reset_for_testing()

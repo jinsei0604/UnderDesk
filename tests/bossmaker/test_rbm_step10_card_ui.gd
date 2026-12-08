@@ -89,6 +89,11 @@ func test_step1_initial_card_display_shows_placeholder_when_name_is_empty() -> v
 	var step1: RBMCreatorStep1Basic = main._step_views[0]
 	assert_true(step1._name_normal_row.visible, "sanity: normal display must be showing on a fresh screen")
 	assert_false(step1._name_edit_row.visible, "the input row must not be shown until 編集 is pressed")
+	# 2026-12-08: 新しいボスは最初から「無名」（名前を付けなくても進める）
+	assert_eq(step1._name_display_label.text, "無名")
+	assert_eq(step1._edit_name_button.text, "編集")
+	# 名前の無い古い保存データ（空の名前）は、今までどおり「まだ設定されていません」
+	step1.set_boss_name("")
 	assert_eq(step1._name_display_label.text, "まだ設定されていません")
 	assert_eq(step1._edit_name_button.text, "名前を決める")
 

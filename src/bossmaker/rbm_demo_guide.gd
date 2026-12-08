@@ -1,9 +1,11 @@
 class_name RBMDemoGuide
 extends Control
 
-## 体験版のガイド（2026-10-28、2026-10-29 に作り直し）。体験版のホームの「ガイド」と、初めての起動の歓迎画面
-## （RBMDemoWelcome）の「はじめる」の後に出す3ページ: 戦闘の遊び方・自分だけのボスを作ろう・体験版でできること。
-## 製品版では作らない（RBMGameRoot が体験版の時だけ置く）。見た目は紺＋水色（RBMChallengeListStyle）。閉じる・前へ・次へ・Esc。
+## ガイド（2026-10-28 体験版のガイドとして作り、2026-10-29 に作り直し）。ホーム左上の「ガイド」と、体験版の初めての起動の
+## 歓迎画面（RBMDemoWelcome）の「はじめる」の後に出す。見た目は紺＋水色（RBMChallengeListStyle）。閉じる・前へ・次へ・Esc。
+## 2026-12-08: ボスの作り方のページを足し、製品版にも置く（クラス名は前のまま）。体験版: 戦闘の遊び方・ボスの作り方（SIMPLE）・
+## 体験版でできること。製品版: 戦闘の遊び方・SIMPLE の作り方・HARDCORE の作り方・オンライン。下の部のボタンで、その部の最初の
+## ページへ飛べる。説明が画像の下に入らない時は、画像を小さくして入れる。
 ##
 ## 2026-10-29 ユーザー確定: 文章中心をやめ、各ページに実際のゲームの画面（assets_bossmaker/ui/demo_guide/、体験版を
 ## 起動して撮って大事な所を切り抜いた画像。日本語・英語それぞれ）を大きく出し、番号の枠（Godot の UI として画像の上に
@@ -24,26 +26,96 @@ const BUTTON_ROW_Y := 646.0
 const MARK_COLOR := Color("ffcc4d")
 const MARK_TEXT := Color("10161c")
 
-## image: 画像の名前（<image>_<ja|en>.png）。marks: 番号の枠（画像の画素の座標）。lines: 番号の説明（marks と同じ順）。
-## notes: 番号の無い小さな補足。
-const PAGES := [
-	{"title": "戦闘の遊び方", "image": "battle",
-		"marks": [Rect2(916, 452, 350, 252), Rect2(248, 652, 208, 32), Rect2(16, 12, 640, 70)],
-		# ② の丸は枠の右（カードのすきま）に置く（左上だと HP の数字にかかる）。値は画像の画素の座標（丸の左上）。
-		"badges": {1: Vector2(446, 640)},
-		"lines": ["味方の番になったら、通常攻撃・スキル・防御から行動を選ぼう", "スキルにはSPを使うよ", "ボスのHPを0にすれば勝利！ 味方が全滅すると敗北だよ"],
-		"notes": ["弱点の属性で攻撃すると、ダメージが増えるよ"]},
-	{"title": "自分だけのボスを作ろう", "image": "create",
-		"marks": [Rect2(365, 207, 286, 36), Rect2(642, 47, 122, 120), Rect2(366, 292, 118, 78)],
-		# 英語の画面は行動のカードが折り返して高くなるので、枠の位置が違う
-		"marks_en": [Rect2(365, 233, 301, 36), Rect2(606, 65, 154, 118), Rect2(366, 318, 118, 100)],
-		"lines": ["技を作って、ボスの行動に加えよう", "使用率で、ボスが技を使う割合を決められるよ", "指定行動では、決めたターンに技を使わせられるよ"],
-		"notes": ["ボスや味方の能力・覚醒も自由に調整できるよ。完成したボスは保存でき、クリアチェックを突破するとオンラインに公開できるよ"]},
-	{"title": "体験版でできること", "image": "online",
-		"marks": [Rect2(16, 140, 412, 116), Rect2(577, 10, 298, 46)],
-		"lines": ["一覧から挑戦するボスを選ぼう", "オンラインでは異なるボス15体に挑戦可能！ 同じボスには何度でも挑戦できるよ"],
-		"notes": ["体験版では4種類の外見からボスを作れるよ。ボスの保存は5体、オンライン公開は2体まで", "製品版ではHARDCOREが開放！ 体験版のデータも同じPCの製品版に引き継げるよ"]},
-]
+## 1ページの形: section: 部の id（下の部のボタン）。title: 見出し。image: 画像の名前（<image>_<ja|en>.png）。
+## marks: 番号の枠（画像の画素の座標）。marks_en: 英語の画面で枠の位置が違う時だけ。lines: 番号の説明（marks と同じ順）。
+## notes: 番号の無い小さな補足。badges: 番号の丸を枠の左上以外に置く時（画像の画素の座標、丸の左上）。
+## ボスの作り方のページ（2026-12-08、ユーザー「体験版のガイドにボス作成の作り方を入れてほしい。今だとわからない。製品版にも
+## シンプルだけじゃなくハードコアの作成方法もわかりやすく。体験版はシンプルだけ」）の画像は、本物のゲームで撮った画面
+## （prototypes/creation_guide_2026-12-08/tools/capture_steps.gd）を build_guide_images.mjs で切り抜き、番号の枠の位置も
+## 撮った時の部品の矩形から計算した物。
+const PAGE_BATTLE := {"section": "play", "title": "戦闘の遊び方", "image": "battle",
+	"marks": [Rect2(916, 452, 350, 252), Rect2(248, 652, 208, 32), Rect2(16, 12, 640, 70)],
+	# ② の丸は枠の右（カードのすきま）に置く（左上だと HP の数字にかかる）。値は画像の画素の座標（丸の左上）。
+	"badges": {1: Vector2(446, 640)},
+	"lines": ["味方の番になったら通常攻撃・スキル・防御から行動を選ぼう", "スキルにはSPを使うよ", "ボスのHPを0にすれば勝利！ 味方が全滅すると敗北だよ"],
+	"notes": ["弱点の属性で攻撃するとダメージが増えるよ"]}
+## 体験版: 作り方を選ぶ画面（HARDCORE は製品版だけ）
+const PAGE_MAKE_MODE_DEMO := {"section": "make", "title": "ボスを作ろう", "image": "make_mode_demo",
+	"marks": [Rect2(20, 153, 608, 348), Rect2(20, 24, 1240, 52)],
+	"lines": ["ホームの「ボス作成」→「新しいボス戦を作る」で SIMPLE を選んで作り始めよう", "作り始めた後は作り方を変えられないよ"],
+	"notes": ["ボスは STEP1〜5 の順に作るよ。画面の下の「次へ」で次の STEP へ進もう"]}
+## 製品版: SIMPLE と HARDCORE の違い
+const PAGE_MAKE_MODE := {"section": "make", "title": "ボスを作ろう：SIMPLE と HARDCORE", "image": "make_mode",
+	"marks": [Rect2(20, 153, 608, 348), Rect2(652, 153, 608, 348), Rect2(20, 24, 1240, 52)],
+	"lines": ["SIMPLE：使用率と指定ターンで手軽にボスを作れるよ。はじめてならこちら", "HARDCORE：ターンごとの行動・条件・勝利条件まで細かく決められるよ", "作り始めた後は作り方を変えられないよ"],
+	"notes": ["ホームの「ボス作成」→「新しいボス戦を作る」で選ぶよ。STEP の順に作ろう。画面の下の「次へ」で次の STEP へ進むよ"]}
+const PAGE_STEP1 := {"section": "make", "title": "STEP1 外見と基本情報", "image": "make_step1",
+	"marks": [Rect2(794, 75, 72, 47), Rect2(746, 385, 120, 47), Rect2(29, 13, 195, 276)],
+	"marks_en": [Rect2(871, 75, 70, 47), Rect2(746, 385, 195, 47), Rect2(29, 13, 195, 276)],
+	"lines": ["「編集」でボスの名前を決めよう", "「外見を変更」でボスの姿を選ぼう", "左の一覧で STEP を行き来できるよ"],
+	"notes": []}
+const PAGE_STEP2 := {"section": "make", "title": "STEP2 能力", "image": "make_step2",
+	"marks": [Rect2(322, 75, 528, 223), Rect2(322, 334, 413, 47), Rect2(322, 417, 413, 47)],
+	"marks_en": [Rect2(322, 75, 528, 223), Rect2(322, 334, 516, 47), Rect2(322, 417, 516, 47)],
+	"lines": ["HP・ATK（攻撃力）・SPD（素早さ）を決めよう", "弱点：この属性の攻撃で受けるダメージが増えるよ", "耐性：この属性の攻撃で受けるダメージが減るよ"],
+	"notes": []}
+const PAGE_STEP3 := {"section": "make", "title": "STEP3 行動", "image": "make_step3",
+	"marks": [Rect2(380, 47, 412, 214), Rect2(380, 299, 412, 134), Rect2(380, 475, 412, 47)],
+	"marks_en": [Rect2(380, 47, 412, 240), Rect2(380, 325, 412, 155), Rect2(380, 522, 412, 47)],
+	"lines": ["通常行動：ボスの技を作って使用率（使う割合）を決めよう。合計は100%", "指定行動：決めたターンに決めた技を使わせられるよ", "覚醒：条件を満たすとボスが覚醒して姿と力が変わるよ"],
+	"notes": ["行動のカードを押すと技の名前・威力・属性・対象を変えられるよ"]}
+const PAGE_STEP4 := {"section": "make", "title": "STEP4 攻略パーティ", "image": "make_step4",
+	"marks": [Rect2(260, 236, 652, 100), Rect2(268, 79, 636, 151), Rect2(747, 496, 149, 44)],
+	"lines": ["味方を押して「編成に入れる」で挑戦する人が使うパーティを決めよう", "パーティは4人まで", "「ステータス編集」で味方の能力・技・覚醒も調整できるよ"],
+	"notes": ["挑戦する人はここで決めたパーティで戦うよ"]}
+const PAGE_STEP5 := {"section": "make", "title": "STEP5 最終確認", "image": "make_step5",
+	"marks": [Rect2(52, 271, 336, 47), Rect2(52, 425, 336, 47), Rect2(492, 508, 432, 52)],
+	"marks_en": [Rect2(52, 271, 336, 47), Rect2(52, 425, 336, 47), Rect2(468, 508, 467, 52)],
+	"lines": ["テストバトル：自分で戦って強さを確かめよう", "クリアチェック：決めたパーティで勝てたら突破。突破したボスだけオンラインに公開できるよ", "「保存」で保存して「オンライン公開」でみんなに挑戦してもらおう"],
+	"notes": ["挑戦する人に見せる情報（HP・弱点など）もここで決められるよ"]}
+## 製品版だけ: HARDCORE の作り方（能力・攻略パーティ・最終確認は SIMPLE と同じなので、違う所だけ）
+const PAGE_HARD_TURNS := {"section": "hard", "title": "HARDCORE ① ターンごとの行動", "image": "hard_turns",
+	"marks": [Rect2(380, 47, 412, 275), Rect2(380, 340, 412, 47), Rect2(380, 429, 412, 47)],
+	"lines": ["通常行動はターンごとに決めるよ。最後のターンの次は1ターン目に戻るよ", "「ターンを追加する」でターンを増やそう。カードを押すとそのターンの設定を開くよ", "ターンの始め・終わりに追加で行動させることもできるよ"],
+	"notes": ["能力・攻略パーティ・最終確認は SIMPLE と同じだよ。HARDCORE には「勝利条件」の STEP が増えるよ"]}
+const PAGE_HARD_TURN_SETTING := {"section": "hard", "title": "HARDCORE ② ターンの決め方", "image": "hard_turn_setting",
+	"marks": [Rect2(380, 74, 320, 47), Rect2(380, 117, 412, 178), Rect2(380, 291, 412, 47)],
+	"marks_en": [Rect2(380, 74, 466, 47), Rect2(380, 117, 466, 178), Rect2(380, 291, 466, 47)],
+	"lines": ["決め方を選ぼう：確定（いつも同じ技）・使用率で抽選・条件で分岐", "条件で分岐：条件を満たした時の技とそれ以外の時の技を決めるよ", "条件はボスのHP・ターン数・生き残っている味方の数・特定の味方の状態から選べるよ"],
+	"notes": []}
+const PAGE_HARD_VICTORY := {"section": "hard", "title": "HARDCORE ③ 勝利条件", "image": "hard_victory",
+	"marks": [Rect2(322, 79, 528, 56), Rect2(322, 173, 528, 56), Rect2(462, 288, 148, 43)],
+	"marks_en": [Rect2(322, 79, 528, 56), Rect2(322, 173, 528, 56), Rect2(460, 309, 148, 43)],
+	"lines": ["ボスを撃破する：ボスのHPを0にすれば勝ち", "指定ターンを生き残る：決めたターンの終わりまで味方が1人でも残れば勝ち", "生き残るターン数を決めよう（1〜99ターン）"],
+	"notes": ["生き残る勝利条件ではボスのHPを0にしても戦闘は終わらないよ"]}
+const PAGE_TRIAL := {"section": "trial", "title": "体験版でできること", "image": "online",
+	"marks": [Rect2(16, 140, 412, 116), Rect2(577, 10, 298, 46)],
+	"lines": ["一覧から挑戦するボスを選ぼう", "オンラインでは異なるボス15体に挑戦可能！ 同じボスには何度でも挑戦できるよ"],
+	"notes": ["体験版では4種類の外見からボスを作れるよ。ボスの保存は5体・オンライン公開は2体まで", "製品版ではHARDCOREが開放！ 体験版のデータも同じPCの製品版に引き継げるよ"]}
+const PAGE_ONLINE := {"section": "online", "title": "オンラインで挑戦しよう", "image": "online_full",
+	"marks": [Rect2(32, 54, 420, 124), Rect2(706, 544, 328, 60)],
+	"lines": ["一覧から挑戦するボスを選ぼう", "「挑戦する」で戦闘開始！ 作者が決めたパーティで戦うよ"],
+	"notes": ["ホームの「挑戦」から人気・高難度・新着・未挑戦の一覧も選べるよ"]}
+
+## 体験版のページ（ボスの作り方は SIMPLE だけ）と、製品版のページ（SIMPLE と HARDCORE）。
+const DEMO_PAGES := [PAGE_BATTLE, PAGE_MAKE_MODE_DEMO, PAGE_STEP1, PAGE_STEP2, PAGE_STEP3, PAGE_STEP4, PAGE_STEP5, PAGE_TRIAL]
+const PRODUCT_PAGES := [PAGE_BATTLE, PAGE_MAKE_MODE, PAGE_STEP1, PAGE_STEP2, PAGE_STEP3, PAGE_STEP4, PAGE_STEP5,
+	PAGE_HARD_TURNS, PAGE_HARD_TURN_SETTING, PAGE_HARD_VICTORY, PAGE_ONLINE]
+## 部（下の部のボタン。押すとその部の最初のページへ）: [id, 名前]
+const DEMO_SECTIONS := [["play", "遊び方"], ["make", "ボスの作り方"], ["trial", "体験版でできること"]]
+const PRODUCT_SECTIONS := [["play", "遊び方"], ["make", "SIMPLE の作り方"], ["hard", "HARDCORE の作り方"], ["online", "オンライン"]]
+## 説明の行の字の大きさと、番号の丸の大きさ（説明の高さを見積もって、入らない時は画像を小さくする）
+const LINE_FONT := 17
+const NOTE_FONT := 13
+const LINE_BADGE := 24.0
+const BODY_GAP := 3.0
+
+## 今の版（体験版／製品版）のページ。
+static func pages() -> Array:
+	return DEMO_PAGES if RBMEdition.is_demo() else PRODUCT_PAGES
+
+static func sections() -> Array:
+	return DEMO_SECTIONS if RBMEdition.is_demo() else PRODUCT_SECTIONS
 
 var _page := 0
 var _panel: Panel
@@ -56,6 +128,13 @@ var _prev: Button
 var _next: Button
 var _caption: Label
 var _close: Button
+## 下の部のボタン（id → Button）と、作った時の部（[id, 名前]。版は起動中に変わらないが、テストで版を切り替えても崩れないように持っておく）
+var _section_buttons := {}
+var _sections: Array = []
+
+## 見出しの上の小さな文字（体験版は「体験版ガイド」、製品版は「ガイド」）。
+static func caption_text() -> String:
+	return TranslationServer.translate("体験版ガイド") if RBMEdition.is_demo() else TranslationServer.translate("ガイド")
 
 static func seen_path() -> String:
 	return RBMEdition.data_root() + "/" + SEEN_FILE
@@ -69,7 +148,7 @@ static func mark_seen() -> void:
 
 ## そのページの画像（今の言語のもの。無ければ日本語のもの）。
 static func image_path(page: int, locale: String) -> String:
-	var base := IMAGE_DIR + str(PAGES[page]["image"])
+	var base := IMAGE_DIR + str(pages()[page]["image"])
 	var lang := "en" if locale.begins_with("en") else "ja"
 	if ResourceLoader.exists(base + "_" + lang + ".png"):
 		return base + "_" + lang + ".png"
@@ -91,7 +170,7 @@ func _ready() -> void:
 	_panel.position = -PANEL_SIZE / 2.0
 	_panel.add_theme_stylebox_override("panel", S.box(Color(S.PANEL, 0.98), S.ACCENT_SOFT))
 	add_child(_panel)
-	_caption = S.label(_panel, tr("体験版ガイド"), Rect2(24, 12, 300, 20), 13, S.MUTED, "DemoGuideCaption")
+	_caption = S.label(_panel, caption_text(), Rect2(24, 12, 300, 20), 13, S.MUTED, "DemoGuideCaption")
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_title = Menu.shadow(S.label(_panel, "", Rect2(24, 26, PANEL_SIZE.x - 200, 30), 24, S.TEXT, "DemoGuideTitle"))
 	_page_label = S.label(_panel, "", Rect2(PANEL_SIZE.x - 140, 18, 116, 30), 16, S.MUTED, "DemoGuidePage")
@@ -114,17 +193,45 @@ func _ready() -> void:
 	_next = _button(_panel, tr("次へ"), Rect2(PANEL_SIZE.x - 290, BUTTON_ROW_Y, 120, 44), "DemoGuideNextButton", func(): _show_page(_page + 1))
 	_close = _button(_panel, tr("閉じる"), Rect2(PANEL_SIZE.x - 160, BUTTON_ROW_Y, 136, 44), "DemoGuideCloseButton", close_guide, true)
 	_close.focus_mode = Control.FOCUS_ALL
+	# 部のボタン（左下。押すとその部の最初のページへ。今の部は水色の枠）
+	_sections = sections()
+	for s in _sections:
+		var id := str(s[0])
+		var b := _button(_panel, tr(str(s[1])), Rect2(24, BUTTON_ROW_Y, 120, 44), "DemoGuideSection_%s" % id, func(): _show_page(first_page_of(id)))
+		b.add_theme_font_size_override("font_size", 15)
+		_section_buttons[id] = b
+	_layout_section_buttons()
 	_show_page(0)
+
+## その部の最初のページの番号。
+static func first_page_of(section_id: String) -> int:
+	var list := pages()
+	for i in range(list.size()):
+		if str(list[i].get("section", "")) == section_id:
+			return i
+	return 0
+
+## 部のボタンを左から並べる（文字の幅に合わせる。言語を切り替えた時も並べ直す）。
+func _layout_section_buttons() -> void:
+	var x := 24.0
+	for s in _sections:
+		var b: Button = _section_buttons[str(s[0])]
+		b.size = Vector2(maxf(96.0, b.get_combined_minimum_size().x), 44)
+		b.position = Vector2(x, BUTTON_ROW_Y)
+		x += b.size.x + 8.0
 
 ## ホームの言語の切り替えの後に RBMGameRoot が呼ぶ。作った時の言語のまま残る固定の文字（見出し・前へ・次へ・閉じる）を
 ## 今の言語で付け直し、開いているページ（画像・番号の枠・説明）も今の言語で出し直す（2026-11-05）。
 func refresh_locale() -> void:
 	if not is_instance_valid(_panel):
 		return
-	_caption.text = tr("体験版ガイド")
+	_caption.text = caption_text()
 	_prev.text = tr("前へ")
 	_next.text = tr("次へ")
 	_close.text = tr("閉じる")
+	for s in _sections:
+		(_section_buttons[str(s[0])] as Button).text = tr(str(s[1]))
+	_layout_section_buttons()
 	_show_page(_page)
 
 func _button(parent: Control, text: String, rect: Rect2, node_name: String, on_pressed: Callable, primary: bool = false) -> Button:
@@ -157,17 +264,23 @@ func image_rect() -> Rect2:
 	return Rect2(_image.position, _image.size)
 
 func _show_page(index: int) -> void:
-	_page = clampi(index, 0, PAGES.size() - 1)
-	var page: Dictionary = PAGES[_page]
+	var list := pages()
+	_page = clampi(index, 0, list.size() - 1)
+	var page: Dictionary = list[_page]
 	_title.text = tr(str(page["title"]))
-	_page_label.text = "%d / %d" % [_page + 1, PAGES.size()]
+	_page_label.text = "%d / %d" % [_page + 1, list.size()]
 	_prev.disabled = _page == 0
-	_next.disabled = _page == PAGES.size() - 1
-	# 画像: 縦横比を保って IMAGE_BOX に収め、左右は真ん中・上に寄せる。
+	_next.disabled = _page == list.size() - 1
+	# 今の部のボタンを水色の枠にする。
+	for id in _section_buttons:
+		S.button_style(_section_buttons[id] as Button, str(id) == str(page.get("section", "")))
+	# 説明の高さを見積もり、画像はその上に入る大きさまで（縦横比を保って IMAGE_BOX に収め、左右は真ん中・上に寄せる）。
+	var body_h := body_height(page)
+	var max_h := minf(IMAGE_BOX.size.y, BUTTON_ROW_Y - 6.0 - body_h - 10.0 - IMAGE_BOX.position.y)
 	var texture: Texture2D = load(image_path(_page, TranslationServer.get_locale()))
 	_image.texture = texture
 	var source := Vector2(texture.get_width(), texture.get_height()) if texture != null else IMAGE_BOX.size
-	var scale := minf(IMAGE_BOX.size.x / source.x, IMAGE_BOX.size.y / source.y)
+	var scale := minf(IMAGE_BOX.size.x / source.x, max_h / source.y)
 	var shown := (source * scale).round()
 	_image.position = Vector2(IMAGE_BOX.position.x + roundf((IMAGE_BOX.size.x - shown.x) / 2.0), IMAGE_BOX.position.y)
 	_image.size = shown
@@ -211,14 +324,14 @@ func _show_page(index: int) -> void:
 		row.add_theme_constant_override("separation", 10)
 		_body.add_child(row)
 		var badge := _badge(i + 1, Vector2.ZERO, "DemoGuideLineBadge%d" % (i + 1))
-		badge.custom_minimum_size = Vector2(24, 24)
+		badge.custom_minimum_size = Vector2(LINE_BADGE, LINE_BADGE)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(badge)
 		var text := Label.new()
 		text.text = tr(str(lines[i]))
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.add_theme_font_size_override("font_size", 17)
+		text.add_theme_font_size_override("font_size", LINE_FONT)
 		text.add_theme_color_override("font_color", S.TEXT)
 		row.add_child(text)
 	for note in page["notes"]:
@@ -226,9 +339,31 @@ func _show_page(index: int) -> void:
 		n.name = "DemoGuideNote"
 		n.text = tr(str(note))
 		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		n.add_theme_font_size_override("font_size", 13)
+		n.add_theme_font_size_override("font_size", NOTE_FONT)
 		n.add_theme_color_override("font_color", S.MUTED)
 		_body.add_child(n)
+
+## 説明（番号の行と補足）の高さの見積もり（今の言語の文で、折り返しも数える）。画像の大きさを決めるのに使う。
+func body_height(page: Dictionary) -> float:
+	var font := get_theme_font("font", "Label")
+	var spacing := float(get_theme_constant("line_spacing", "Label"))
+	var total := 0.0
+	var count := 0
+	var line_width := PANEL_SIZE.x - 80.0 - LINE_BADGE - 10.0
+	for line in page["lines"]:
+		total += maxf(LINE_BADGE, _text_height(font, tr(str(line)), line_width, LINE_FONT, spacing))
+		count += 1
+	for note in page["notes"]:
+		total += _text_height(font, tr(str(note)), PANEL_SIZE.x - 80.0, NOTE_FONT, spacing)
+		count += 1
+	return total + BODY_GAP * maxf(0.0, count - 1)
+
+static func _text_height(font: Font, text: String, width: float, font_size: int, spacing: float) -> float:
+	var one := font.get_height(font_size)
+	var size := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, -1,
+		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
+	var rows := maxi(1, roundi(size.y / one))
+	return rows * one + (rows - 1) * spacing
 
 ## 番号の丸（黄色の丸に暗い数字）。
 func _badge(number: int, at: Vector2, node_name: String) -> Panel:

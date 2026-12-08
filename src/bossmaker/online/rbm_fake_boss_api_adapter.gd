@@ -118,8 +118,8 @@ var set_author_avatar_calls: Array[Dictionary] = []
 func configure_set_author_avatar_response(response: Dictionary) -> void:
 	_set_author_avatar_response = response
 
-func set_author_avatar(ticket_hex: String, author_avatar: String) -> Dictionary:
-	set_author_avatar_calls.append({"ticket": ticket_hex, "author_avatar": author_avatar})
+func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null) -> Dictionary:
+	set_author_avatar_calls.append({"ticket": ticket_hex, "author_avatar": author_avatar, "author_name": author_name})
 	return _set_author_avatar_response.duplicate(true)
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:

@@ -5,21 +5,32 @@
 // 本人の根拠は Steam のチケットで確かめた SteamID だけ（リクエストの SteamID は使わない。publish-boss と同じ）。
 // 非公開のボスも書き換える（後で公開し直した時に古い画像が出ないように）。
 // 応答に SteamID は入れない。
+//
+// 2026-12-08: アカウントページの名前（作者名）も同じ所で書き換える（author_name を付けた時だけ。ユーザー「アカウント名は作者名にも
+// 使おう」）。名前は20文字まで・制御文字なし。差別語・露骨な性的な言葉（_shared/moderation.ts）が入っていたら何も書き換えずに断る。
+// 名前を書き換えた時は author_name_saved=true を返す（付けない古い版のサーバーと見分けて、ゲームは送り直す）。
 
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { RealSteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
 import { WEB_API_IDENTITY } from "../steam-auth/index.ts";
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { AUTHOR_AVATAR_PATTERN } from "../_shared/public_boss_query.ts";
+import { findBlockedWord } from "../_shared/moderation.ts";
+
+/** 作者名の長さの上限（ゲームの RBMCreatorDraft.MAX_AUTHOR_NAME_LENGTH・RBMAccountStats.MAX_NAME_LENGTH と同じ）。 */
+export const MAX_AUTHOR_NAME_LENGTH = 20;
 
 export interface SetAuthorAvatarRequestBody {
   ticket?: unknown;
   author_avatar?: unknown;
+  author_name?: unknown;
 }
 
 export interface SetAuthorAvatarResponseBody {
   ok: boolean;
   updated?: number;
+  author_name_saved?: boolean;
+  blocked_word?: string;
   error_kind?: string;
   message?: string;
 }
@@ -58,6 +69,21 @@ export async function handleSetAuthorAvatar(
     return jsonResponse({ ok: false, error_kind: "invalid_request", message: "'author_avatar' must be a short id" }, 400);
   }
   const avatar = body.author_avatar;
+  let authorName: string | null = null;
+  if (body.author_name !== undefined) {
+    // deno-lint-ignore no-control-regex
+    if (typeof body.author_name !== "string" || /[\u0000-\u001f\u007f]/.test(body.author_name)) {
+      return jsonResponse({ ok: false, error_kind: "invalid_request", message: "'author_name' must be plain text" }, 400);
+    }
+    authorName = body.author_name.trim();
+    if (Array.from(authorName).length > MAX_AUTHOR_NAME_LENGTH) {
+      return jsonResponse({ ok: false, error_kind: "invalid_request", message: "'author_name' is too long" }, 400);
+    }
+    const blocked = findBlockedWord(authorName);
+    if (blocked !== null) {
+      return jsonResponse({ ok: false, error_kind: "blocked_word", message: "The name contains a word that cannot be used", blocked_word: blocked }, 400);
+    }
+  }
 
   const verification = await verifier.verifyTicket(body.ticket, expectedAppId, WEB_API_IDENTITY);
   if (!verification.ok) {
@@ -66,12 +92,16 @@ export async function handleSetAuthorAvatar(
   }
   const ownerSteamId = verification.steamId as string;
 
-  const updated = await db.update("bosses", `owner_steam_id=eq.${ownerSteamId}`, { author_avatar: avatar });
+  const changes: Record<string, string> = { author_avatar: avatar };
+  if (authorName !== null) changes.author_name = authorName;
+  const updated = await db.update("bosses", `owner_steam_id=eq.${ownerSteamId}`, changes);
   if (!updated.ok) {
     console.error(`db_error: ${updated.errorMessage ?? ""}`);
     return jsonResponse({ ok: false, error_kind: "db_error", message: "The server could not save the picture." }, 502);
   }
-  return jsonResponse({ ok: true, updated: updated.rows.length }, 200);
+  const response: SetAuthorAvatarResponseBody = { ok: true, updated: updated.rows.length };
+  if (authorName !== null) response.author_name_saved = true;
+  return jsonResponse(response, 200);
 }
 
 if (import.meta.main) {

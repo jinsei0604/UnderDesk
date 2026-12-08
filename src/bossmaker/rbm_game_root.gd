@@ -410,6 +410,7 @@ func _build_account_ui() -> void:
 	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
 	_account_button.pressed.connect(sync_account_avatar)
 	_account_page.avatar_chosen.connect(_on_account_avatar_chosen)
+	_account_page.name_chosen.connect(_on_account_name_chosen)
 	_account_page.closed.connect(func(): _account_button.grab_focus(true))
 	_build_music_room_ui()
 
@@ -457,8 +458,6 @@ func menu_bgm_track() -> String:
 func account_values() -> Dictionary:
 	var out := {"name": "", "since_unix": 0, "counts": {}, "challenges": 0, "wins": 0, "avatar": RBMAvatar.DEFAULT, "defeated": [], "made": RBMLocalStageRepository.list()}
 	if is_instance_valid(challenge_entry):
-		var profile: Dictionary = challenge_entry.steam_profile()
-		out["name"] = str(profile.get("name", ""))
 		var book: RBMDefeatRecord = challenge_entry.defeat_book()
 		out["counts"] = book.counts()
 		var bosses: Dictionary = book.data.get("bosses", {})
@@ -473,7 +472,17 @@ func account_values() -> Dictionary:
 		out["challenges"] = stats.challenges()
 		out["wins"] = stats.wins()
 		out["avatar"] = stats.avatar()
+		# 名前は自分で決めた物だけ（2026-12-07。前は Steam の名前を出していて、個人情報がもれるので止めた）。空＝無名。
+		out["name"] = stats.player_name()
 	return out
+
+## アカウントの名前を決め直した時（2026-12-07）: 手元に保存して、公開したボスの作者名もサーバーで書き換える（2026-12-08
+## ユーザー「アカウント名は作者名にも使おう」。これから公開するボスは RBMBossPublisher が今の名前を作者名にする）。
+func _on_account_name_chosen(player_name: String) -> void:
+	if not is_instance_valid(challenge_entry):
+		return
+	challenge_entry.account_stats().set_player_name(player_name)
+	sync_account_avatar()
 
 ## アカウントの画像を選び直した時（2026-12-07）: 手元に保存して、公開したボスの作者の画像もサーバーで書き換える。
 func _on_account_avatar_chosen(id: String) -> void:
@@ -488,8 +497,10 @@ var _avatar_sync_busy := false
 func set_avatar_publisher_for_testing(publisher: RBMBossPublisher) -> void:
 	_avatar_publisher = publisher
 
-## まだサーバーへ伝えていないアカウントの画像を送る（set-author-avatar）。届かなければ次に開いた時にもう一度。
+## まだサーバーへ伝えていないアカウントの画像と名前（2026-12-08）を送る（set-author-avatar）。届かなければ次に開いた時にもう一度。
 ## 送っている間にまた選び直していたら、続けてそれも送る。窓の無い実行（自動テスト）は、テスト用の送り手が無ければ送らない。
+## 名前: 名前に対応する前のサーバー（author_name_saved を返さない）なら、名前は伝えていない扱いのまま（次に開いた時にもう一度）。
+## 断る言葉が入った名前は、同じ名前を何度も送らないように伝えた扱いにする（公開する時は、その言葉を出して断られる）。
 func sync_account_avatar() -> void:
 	if _avatar_sync_busy or not is_instance_valid(challenge_entry):
 		return
@@ -497,7 +508,7 @@ func sync_account_avatar() -> void:
 		return
 	var stats: RBMAccountStats = challenge_entry.account_stats()
 	stats.load_stats()
-	if not stats.avatar_needs_sync():
+	if not stats.avatar_needs_sync() and not stats.name_needs_sync():
 		return
 	if _avatar_publisher == null:
 		_avatar_publisher = RBMBossPublisher.new()
@@ -505,16 +516,23 @@ func sync_account_avatar() -> void:
 		add_child(_avatar_publisher)
 	_avatar_sync_busy = true
 	var id := stats.avatar()
-	var ok: bool = await _avatar_publisher.sync_author_avatar(id)
+	var sent_name: Variant = stats.player_name() if stats.name_needs_sync() else null
+	var result: Dictionary = await _avatar_publisher.sync_author_profile(id, sent_name)
 	_avatar_sync_busy = false
-	if not ok:
+	if sent_name != null and (bool(result.get("name_saved", false)) or not str(result.get("blocked_word", "")).is_empty()):
+		stats.mark_name_synced(str(sent_name))
+	if not bool(result.get("ok", false)):
+		# 名前だけが断られた時は、画像だけをもう一度送る（名前はもう送らない）
+		if not str(result.get("blocked_word", "")).is_empty() and stats.avatar_needs_sync():
+			sync_account_avatar()
 		return
 	stats.mark_avatar_synced(id)
-	if stats.avatar_needs_sync():
+	# 送っている間に選び直した物だけを続けて送る（名前に対応する前のサーバーへ同じ名前を送り続けない）
+	if stats.avatar_needs_sync() or (sent_name != null and stats.player_name() != str(sent_name)) or (sent_name == null and stats.name_needs_sync()):
 		sync_account_avatar()
 
 ## 製品版／体験版（RBMEdition、2026-10-28）。製品版の見た目・動きは変えない（体験版の時だけ置く・製品版は体験版のデータがある時だけ尋ねる）。
-## 体験版: 左上の「ガイド」と、初めて起動した時のガイド（RBMDemoGuide）。
+## 体験版: 左上の「ガイド」と、初めて起動した時のガイド（RBMDemoGuide）。製品版も左上に「ガイド」（自動では開かない、2026-12-08）。
 ## 製品版: 同じ保存フォルダに体験版のデータ（RBMDemoCarryOver）があれば、ホームに来た時に引き継ぐか尋ねる。
 var _game_settings: RBMGameSettings
 var _settings_button: Button
@@ -533,18 +551,19 @@ var _carry_over_button: Button
 
 func _build_edition_ui() -> void:
 	var style = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+	# 左上の「ガイド」（2026-12-08 から製品版にも置く。製品版のガイドは SIMPLE と HARDCORE の作り方も。自動で開くのは体験版だけ）。
+	_demo_guide = RBMDemoGuide.new()
+	var guide_button := Button.new()
+	guide_button.name = "DemoGuideButton"
+	guide_button.text = tr("ガイド")
+	_demo_guide_button = guide_button
+	style.button(guide_button, 16)
+	guide_button.position = Vector2(16, 16)
+	guide_button.size = Vector2(160, 44)
+	guide_button.pressed.connect(func(): _demo_guide.open_guide())
+	_title_screen.add_child(guide_button)
+	_title_screen.add_child(_demo_guide)
 	if RBMEdition.is_demo():
-		_demo_guide = RBMDemoGuide.new()
-		var guide_button := Button.new()
-		guide_button.name = "DemoGuideButton"
-		guide_button.text = tr("ガイド")
-		_demo_guide_button = guide_button
-		style.button(guide_button, 16)
-		guide_button.position = Vector2(16, 16)
-		guide_button.size = Vector2(160, 44)
-		guide_button.pressed.connect(func(): _demo_guide.open_guide())
-		_title_screen.add_child(guide_button)
-		_title_screen.add_child(_demo_guide)
 		_demo_welcome = RBMDemoWelcome.new()
 		_demo_welcome.started.connect(_on_demo_welcome_started)
 		_title_screen.add_child(_demo_welcome)
@@ -569,7 +588,7 @@ func _build_edition_ui() -> void:
 		_carry_over_button.name = "DemoCarryOverButton"
 		_carry_over_button.text = tr("体験版から引き継ぐ")
 		style.button(_carry_over_button, 16)
-		_carry_over_button.position = Vector2(16, 16)
+		_carry_over_button.position = Vector2(184, 16)  # 「ガイド」の右
 		_carry_over_button.size = Vector2(240, 44)
 		_carry_over_button.pressed.connect(_open_carry_over_dialog)
 		_title_screen.add_child(_carry_over_button)
@@ -588,7 +607,7 @@ func _on_boot_completed_for_edition() -> void:
 	# 体験版の初めての起動: 先に歓迎画面だけを出す（ガイドは「はじめる」の後。_on_demo_welcome_started）。
 	if is_instance_valid(_demo_welcome) and not RBMDemoWelcome.was_seen():
 		_demo_welcome.open_welcome()
-	elif is_instance_valid(_demo_guide) and not RBMDemoGuide.was_seen():
+	elif RBMEdition.is_demo() and is_instance_valid(_demo_guide) and not RBMDemoGuide.was_seen():
 		RBMDemoGuide.mark_seen()  # 自動で出すのは1回だけ（途中でゲームを終えても、次の起動でまた出し続けない）
 		_demo_guide.open_guide()
 	# 製品版: 体験版のデータが残っていて、まだ一度も自動で尋ねていない時だけ尋ねる（「あとで」の後はホームのボタンから）。

@@ -181,9 +181,9 @@ func test_the_trial_guide_pages_and_seen_flag() -> void:
 	guide.open_guide()
 	assert_true(guide.visible)
 	assert_eq(guide.current_page(), 0)
-	(guide.find_child("DemoGuideNextButton", true, false) as Button).pressed.emit()
-	(guide.find_child("DemoGuideNextButton", true, false) as Button).pressed.emit()
-	assert_eq(guide.current_page(), RBMDemoGuide.PAGES.size() - 1)
+	for i in range(RBMDemoGuide.pages().size() - 1):
+		(guide.find_child("DemoGuideNextButton", true, false) as Button).pressed.emit()
+	assert_eq(guide.current_page(), RBMDemoGuide.pages().size() - 1)
 	assert_true((guide.find_child("DemoGuideNextButton", true, false) as Button).disabled)
 	(guide.find_child("DemoGuideCloseButton", true, false) as Button).pressed.emit()
 	assert_false(guide.visible)
@@ -215,7 +215,11 @@ func test_the_full_home_shows_the_carry_over_button_only_when_there_is_something
 	var button := root.find_child("DemoCarryOverButton", true, false) as Button
 	assert_not_null(button)
 	assert_false(button.visible, "nothing from a trial: the button stays hidden")
-	assert_null(root.find_child("DemoGuideButton", true, false), "the full version has no trial guide")
+	# 2026-12-08: 製品版にも「ガイド」（SIMPLE と HARDCORE の作り方）。引き継ぎのボタンはその右に、重ならずに並ぶ。
+	var guide_button := root.find_child("DemoGuideButton", true, false) as Button
+	assert_not_null(guide_button, "the full version has the guide too")
+	assert_gte(button.position.x, guide_button.position.x + guide_button.size.x, "the carry-over button sits right of the guide button")
+	assert_eq(button.position.y, guide_button.position.y)
 	RBMEdition.set_demo_for_testing(true)
 	RBMLocalStageRepository.set_stages_dir_for_testing(RBMEdition.demo_root() + "/stages")
 	RBMLocalStageRepository.save_new(_draft("体験版D"))

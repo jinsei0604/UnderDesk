@@ -309,7 +309,8 @@ func test_start_new_resets_current_stage_id_and_unsaved_state() -> void:
 
 	creator.start_new()
 	assert_true(creator.current_stage_id.is_empty())
-	assert_eq(creator.draft.boss_name, "")
+	# 2026-12-08 から新しいボスは最初から「無名」（前のボスの名前は引き継がない）
+	assert_eq(creator.draft.boss_name, RBMCreatorDraft.default_name())
 	assert_false(creator.has_unsaved_changes())
 
 # ---------------------------------------------------------------------------
@@ -480,7 +481,8 @@ func test_entry_new_boss_button_shows_a_blank_creator() -> void:
 	assert_false(entry.main.visible)
 	entry._on_choose_simple_mode_pressed()
 	assert_true(entry.main.visible)
-	assert_eq(entry.main.draft.boss_name, "")
+	# 2026-12-08 から新しいボスは最初から「無名」
+	assert_eq(entry.main.draft.boss_name, RBMCreatorDraft.default_name())
 	assert_true(entry.main.current_stage_id.is_empty())
 
 func test_entry_list_includes_drafts_playable_and_clear_checked_stages() -> void:
