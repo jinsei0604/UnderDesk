@@ -581,6 +581,10 @@ func _sync_visibility_checkboxes() -> void:
 		var checkbox: CheckBox = _visibility_checkboxes[key]
 		checkbox.button_pressed = draft.is_challenge_info_visible(key)
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。
+func guide_page_id() -> String:
+	return "make_step5"
+
 func is_step_valid() -> bool:
 	return true
 

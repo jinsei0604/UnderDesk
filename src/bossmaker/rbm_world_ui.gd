@@ -323,6 +323,9 @@ func creator_layout(main: RBMCreatorMain) -> void:
 		main._next_button.custom_minimum_size = Vector2(150, 44)
 		creator_button_style(main._back_button)
 		creator_button_style(main._next_button, true)
+		# 上の帯の「ガイド」（2026-12-09）も下の「戻る」「作成を終了」と同じ見た目に。
+		creator_button_style(main._guide_button)
+		main._guide_button.add_theme_font_size_override("font_size", 16)
 		# The existing top STEP label remains the sole progress count.
 		# Keep left step navigation and right live profile, as in the adopted layout.
 		center_exit_dialog(main)

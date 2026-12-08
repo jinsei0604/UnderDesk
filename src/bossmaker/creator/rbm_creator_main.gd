@@ -104,6 +104,13 @@ var _reference_authoring_snapshot: Dictionary = {}
 ## _steps_rootより前に置く——実際のスタイリング/構築はRBMCreatorUiKit.
 ## HeaderBarへ集約し、ここでは_refresh()で.textを更新するだけ。
 var _header: RBMCreatorUiKit.HeaderBar
+## 上の帯の「ガイド」と、押した時に開くガイド（RBMDemoGuide。最初に押した時に作る）。
+var _guide_button: Button
+var _guide: RBMDemoGuide
+## 「ガイド」の大きさと位置（上の帯の右端から。右の STEP の四角（RBMWorldUI.ProgressStrip、右端から260px）の左に16px空ける）。
+const GUIDE_BUTTON_SIZE := Vector2(96, 36)
+const GUIDE_BUTTON_RIGHT_PX := 276.0
+const GUIDE_BUTTON_TOP_PX := 8.0
 var _steps_root: Control
 ## Creator UI改修（2026-09-05）§4/§13: STEP1〜4共通フレーム一式。STEP5
 ## （最終確認）表示中は_step_nav_column/_boss_profile_panelを非表示にする
@@ -166,6 +173,22 @@ func _build_ui() -> void:
 	_header = RBMCreatorUiKit.HeaderBar.new()
 	_header.name = "CreatorHeaderBar"
 	root_column.add_child(_header)
+	## 「ガイド」（2026-12-09 ユーザー確定: ボス作成の各画面にガイドのボタン。文字は「ガイド」だけ）。上の帯の右、STEP の
+	## 四角の左に置き、押すと今の画面のページでガイドを開く（open_guide()）。
+	_guide_button = Button.new()
+	_guide_button.name = "CreatorGuideButton"
+	_guide_button.text = tr("ガイド")
+	RBMCreatorUiKit.style_secondary_button(_guide_button)
+	_guide_button.custom_minimum_size = GUIDE_BUTTON_SIZE
+	_guide_button.anchor_left = 1.0
+	_guide_button.anchor_right = 1.0
+	_guide_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_guide_button.offset_right = -GUIDE_BUTTON_RIGHT_PX
+	_guide_button.offset_left = -GUIDE_BUTTON_RIGHT_PX - GUIDE_BUTTON_SIZE.x
+	_guide_button.offset_top = GUIDE_BUTTON_TOP_PX
+	_guide_button.offset_bottom = GUIDE_BUTTON_TOP_PX + GUIDE_BUTTON_SIZE.y
+	_guide_button.pressed.connect(open_guide)
+	_header.add_child(_guide_button)
 
 	_status_label = Label.new()
 	_status_label.name = "StatusLabel"
@@ -720,9 +743,30 @@ func press_exit_creator() -> void:
 func request_window_close() -> bool:
 	if not has_unsaved_changes():
 		return false
+	if is_guide_open():
+		_guide.close_guide()  # 確認がガイドの下に隠れないように
 	_exit_confirm_for_window_close = true
 	_exit_confirm_panel.visible = true
 	return true
+
+## 今の画面に合うガイドのページ（RBMDemoGuide の image の名前）。各 STEP の画面の guide_page_id() が決める。
+func guide_page_id() -> String:
+	var view := _current_view()
+	return str(view.call("guide_page_id")) if view != null and view.has_method("guide_page_id") else ""
+
+## 上の帯の「ガイド」（2026-12-09）: 今の画面のページでガイドを開く（前へ・次へで他のページも見られる。Esc・「閉じる」で戻る）。
+## ガイドはホームの「ガイド」と同じ物（RBMDemoGuide）を、ボス作成の画面の一番上に重ねる。
+func open_guide() -> void:
+	if _guide == null:
+		_guide = RBMDemoGuide.new()
+		_guide.set_meta("world_skip", true)  # ボス作成の画面の再配色（RBMWorldUI.walk）を受けない
+		add_child(_guide)
+		_guide.name = "CreatorGuide"  # ホームのガイド（DemoGuide）と名前で取り違えないように
+	move_child(_guide, get_child_count() - 1)
+	_guide.open_guide_at(guide_page_id())
+
+func is_guide_open() -> bool:
+	return _guide != null and _guide.visible
 
 ## §36「保存する」: 通常の保存フロー（STEP7の保存ボタンと同じ画面）へ進む。
 ## 既存stageだからといって自動上書きはしない——ユーザーが上書き/新しい

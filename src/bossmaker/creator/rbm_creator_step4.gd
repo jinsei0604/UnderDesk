@@ -90,6 +90,10 @@ func escape() -> bool:
 	var view := _current_view()
 	return bool(view.call("escape")) if view.has_method("escape") else false
 
+## 画面の上の「ガイド」で開くページ（今出している画面が決める。SIMPLE の覚醒の設定は HARDCORE の画面が出している）。
+func guide_page_id() -> String:
+	return str(_current_view().call("guide_page_id"))
+
 func is_step_valid() -> bool:
 	return _mode_view().is_step_valid()
 

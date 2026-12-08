@@ -352,6 +352,10 @@ func escape() -> bool:
 	_on_cancel_name_pressed()
 	return true
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。
+func guide_page_id() -> String:
+	return "make_step1"
+
 func is_step_valid() -> bool:
 	return draft.step1_is_valid()
 

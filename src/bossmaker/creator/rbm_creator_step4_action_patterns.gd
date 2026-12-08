@@ -1442,6 +1442,22 @@ func _remove_condition(index: int) -> void:
 func escape() -> bool:
 	return not _list_view.visible
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。覚醒（SIMPLE から開いた時も）は
+## 条件の入力欄を開いていれば条件のページ、ターンの始め・終わりの行動はそのページ、新しく作る行動は行動の作り方。
+func guide_page_id() -> String:
+	if _entry_view.visible:
+		match _entry_context:
+			CONTEXT_AWAKENING:
+				return "make_awakening_condition" if _condition_editor.visible else "make_awakening"
+			CONTEXT_EXTRA:
+				return "hard_extra"
+		return "make_action_new" if _entry_is_new_creation else "hard_turn_setting"
+	if _add_choice_view.visible or _pick_existing_view.visible:
+		return "hard_extra" if _add_target_context == CONTEXT_EXTRA else "hard_turn_setting"
+	if _turn_view.visible:
+		return "hard_turn_setting"
+	return "hard_turns"
+
 func is_step_valid() -> bool:
 	return draft.step4_advanced_is_valid()
 

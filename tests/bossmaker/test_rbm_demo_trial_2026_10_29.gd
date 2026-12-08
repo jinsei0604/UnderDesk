@@ -4,7 +4,8 @@ extends GutTest
 ##   待ってから戦闘を始める。挑戦済みは待たない。通信できなければ始めない。ローカルのボス・製品版は関係しない）
 ## - 初めての起動だけの歓迎画面 →「はじめる」→ ガイド（別の画面。同時に出さない。2回目以降は自動で出さない）
 ## - ガイドは実際のゲームの画面（日本語・英語）に番号の枠を重ね、番号の説明を下に並べる（2026-12-08 からボスの作り方の
-##   ページも。体験版は SIMPLE だけの8ページ、製品版は SIMPLE と HARDCORE の11ページ）
+##   ページも。体験版は SIMPLE だけの8ページ、製品版は SIMPLE と HARDCORE の11ページ。2026-12-09 にボス作成の中の画面の
+##   詳しいページを足して、体験版16ページ・製品版20ページ）
 ## 本物の Steam・Supabase には触れない（偽の Steam・偽のサーバー RBMFakeBossApiAdapter）。サーバーの決まりは
 ## supabase/functions/demo-challenge-status の deno テストで試す。
 const TEST_ROOT := "user://test_rbm_demo_trial_2026_10_29"
@@ -361,7 +362,8 @@ func test_every_guide_page_has_a_real_screenshot_numbered_frames_and_fitting_tex
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
 		var count := RBMDemoGuide.pages().size()
-		assert_eq(count, 8 if demo else 11)
+		# 2026-12-09: ボス作成の中の画面の詳しいページ（行動の作り方・指定行動・覚醒2・ステータス編集3・挑戦設定、製品版は HARDCORE の追加の行動も）を足した
+		assert_eq(count, 16 if demo else 20)
 		for locale in ["ja", "en"]:
 			RBMLocale.set_locale(locale)
 			var guide := RBMDemoGuide.new()
@@ -378,7 +380,7 @@ func test_every_guide_page_has_a_real_screenshot_numbered_frames_and_fitting_tex
 				var rect := guide.image_rect()
 				assert_gte(rect.size.x, 760.0, "the screenshot stays large (%s: %d x %d px)" % [label, rect.size.x, rect.size.y])
 				var marks: int = (RBMDemoGuide.pages()[page]["marks"] as Array).size()
-				assert_between(marks, 2, 3, "2-3 numbered frames")
+				assert_between(marks, 2, 4, "2-4 numbered frames (4 on the detailed creator pages, 2026-12-09)")
 				assert_eq((RBMDemoGuide.pages()[page]["lines"] as Array).size(), marks, "one numbered line per frame")
 				for i in range(marks):
 					var frame := guide.find_child("DemoGuideMark%d" % (i + 1), true, false) as Control
@@ -437,7 +439,7 @@ func test_the_trial_guide_explains_only_simple_creation_and_the_full_guide_adds_
 	assert_false(demo_titles.any(func(t): return t.begins_with("HARDCORE")), "trial: no HARDCORE pages")
 	RBMEdition.set_demo_for_testing(false)
 	var full_titles: Array = RBMDemoGuide.pages().map(func(p): return str(p["title"]))
-	for step in ["STEP1", "STEP2", "STEP3", "STEP4", "STEP5", "HARDCORE ①", "HARDCORE ②", "HARDCORE ③"]:
+	for step in ["STEP1", "STEP2", "STEP3", "STEP4", "STEP5", "HARDCORE ①", "HARDCORE ②", "HARDCORE ③", "HARDCORE ④"]:
 		assert_true(full_titles.any(func(t): return t.begins_with(step)), "full: " + step)
 	assert_false(full_titles.has("体験版でできること"), "full: no trial page")
 	var text := ""

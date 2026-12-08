@@ -360,6 +360,10 @@ func refresh() -> void:
 	_sync_stat_controls()
 	_sync_attribute_buttons()
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。
+func guide_page_id() -> String:
+	return "make_step2"
+
 func is_step_valid() -> bool:
 	return draft.step2_is_valid()
 

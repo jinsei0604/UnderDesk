@@ -889,6 +889,13 @@ func escape() -> bool:
 		return true
 	return false
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。「ステータス編集」を開いていれば、
+## 今のタブのページ（性能調整は能力のページから。スキルの性能は次のページ）。
+func guide_page_id() -> String:
+	if _status_sheet_open:
+		return "make_status_stats" if _selected_tab == TAB_PERFORMANCE else "make_status_skills"
+	return "make_step4"
+
 func is_step_valid() -> bool:
 	return draft.step5_is_valid()
 

@@ -972,6 +972,13 @@ func escape() -> bool:
 		_show_only(_list_view)
 	return true
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。設定の画面を開いていれば
+## 通常行動なら行動の作り方、指定行動なら指定行動のページ。
+func guide_page_id() -> String:
+	if _editor_view.visible or _add_choice_view.visible or _pick_existing_view.visible:
+		return "make_scripted" if _kind == KIND_SCRIPTED else "make_action_new"
+	return "make_step3"
+
 func is_step_valid() -> bool:
 	return draft.step4_is_valid()
 

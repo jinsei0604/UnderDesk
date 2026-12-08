@@ -1148,7 +1148,7 @@ HARDCORE ② ターンの決め方,HARDCORE ② Setting a Turn
 決め方を選ぼう：確定（いつも同じ技）・使用率で抽選・条件で分岐,"Pick how the turn decides: Fixed (always the same move), Draw by Usage Rate, or Branch by Condition"
 条件で分岐：条件を満たした時の技とそれ以外の時の技を決めるよ,Branch by Condition: set one move for when the condition is met and another for all other times
 条件はボスのHP・ターン数・生き残っている味方の数・特定の味方の状態から選べるよ,"Conditions can use the boss's HP, the turn number, how many allies are left, or a specific ally's state"
-HARDCORE ③ 勝利条件,HARDCORE ③ Win Condition
+HARDCORE ④ 勝利条件,HARDCORE ④ Win Condition
 ボスを撃破する：ボスのHPを0にすれば勝ち,Defeat the Boss: win by bringing the boss's HP to 0
 指定ターンを生き残る：決めたターンの終わりまで味方が1人でも残れば勝ち,Survive Set Turns: win if at least one ally is still standing at the end of the set turn
 生き残るターン数を決めよう（1〜99ターン）,Set the turns to survive (1–99 turns)
@@ -1160,3 +1160,47 @@ HARDCORE ③ 勝利条件,HARDCORE ③ Win Condition
 ボスの作り方,Making Bosses
 SIMPLE の作り方,Making SIMPLE
 HARDCORE の作り方,Making HARDCORE
+STEP3 行動の作り方,STEP3 Making an Action
+行動名：技の名前をつけよう（空のままなら「無名」になるよ）,"Action Name: name the move (if left blank, it becomes Nameless)"
+種類：攻撃・自己回復・ATK自己強化から選ぼう,"Type: choose Attack, Self Heal, or Self ATK Buff"
+攻撃なら対象（単体・全体）・属性・ATK倍率（威力）を決めるよ。基準ダメージで強さを確かめよう,"For attacks, set the target (Single Target or All), attribute, and ATK multiplier (power). Check its strength with Base Damage"
+使用率：その行動を使う割合だよ。0%の行動は使われないよ,Usage Rate: how often the action is used. Actions at 0% are never used
+「行動を追加」で一覧に入るよ。後から行動のカードを押すと、変えたり削除したりできるよ,Press Add Action to put it in the list. Press its card later to change or delete it
+STEP3 指定行動,STEP3 Scripted Actions
+発動ターン：何ターン目に使うかを決めよう。そのターンに1回だけ使うよ,"Trigger Turn: choose which turn to use it on. It's used once, on that turn"
+発動タイミング：通常行動の代わりに使う・ターン開始時に追加で使う・ターン終了時に追加で使うから選べるよ,"Trigger Timing: choose Use instead of a normal action, Use additionally at turn start, or Use additionally at turn end"
+「性能を編集」で技の名前・威力・属性・対象を変えられるよ,"Press Edit Stats to change the move's name, power, attribute, and target"
+「追加で使う」は、そのターンの通常行動とは別にもう1回行動するよ,"With Use additionally, the boss acts once more on top of that turn's normal action"
+STEP3 覚醒① 覚醒した時の効果,STEP3 Awakening ① Effects
+自己強化：覚醒した時にATKを上げるよ。強化倍率と持続ターンを決めよう,Self-buff: raises ATK when the boss awakens. Set the buff multiplier and duration
+HP回復：覚醒した時にHPを回復するよ。固定値か最大HP割合で決めよう,HP Heal: restores HP when the boss awakens. Use a fixed value or a percent of max HP
+STEP3の「＋ 覚醒を追加する」から開くよ。効果は「＋ 自己強化を追加する」「＋ HP回復を追加する」で付けよう,Open this with + Add Awakening in STEP3. Add effects with + Add Self-buff and + Add HP Heal
+覚醒できるのは、覚醒に対応した外見のボスだけだよ,Only bosses with an appearance that supports awakening can awaken
+STEP3 覚醒② 覚醒する条件,STEP3 Awakening ② Conditions
+付けた条件の一覧だよ。条件を満たすとボスが覚醒するよ,Your conditions are listed here. The boss awakens when they're met
+「＋ 条件をつける」で条件を増やそう。2つ以上の時は「すべて満たす」か「いずれかを満たす」を選べるよ,"Press + Add Condition to add more. With two or more, choose Meet All or Meet Any"
+条件はボスHP・ターン・攻略側生存人数・特定キャラクターの状態から選んで、比較方法と数値を決めるよ,"Pick Boss HP, Turn, Surviving Allies, or Character Status, then set the comparison and value"
+例：ボスHPが50%以下になったら覚醒,Example: awaken when the boss's HP is 50% or less
+STEP4 ステータス編集① 使えるスキル,STEP4 Edit Status ① Available Skills
+「使用可能スキル」と「性能調整」をタブで切り替えるよ,Switch between Available Skills and Stat Tuning with the tabs
+「すべてON」「すべてOFF」でまとめて切り替えられるよ,All ON and All OFF switch every skill at once
+チェックを外したスキルは、この戦闘で挑戦する人が使えなくなるよ,Challengers can't use unchecked skills in this battle
+「決定」で確定しよう,Press Confirm to apply
+STEP4で編成に入れた味方を選んで「ステータス編集」を押すと開くよ。スキルの一覧の「編集」でこの画面になるよ,Select an ally in your party in STEP4 and press Edit Status to open it. Press Edit under the skill list to get this screen
+STEP4 ステータス編集② 能力,STEP4 Edit Status ② Stats
+「性能調整」のタブを開こう,Open the Stat Tuning tab
+味方のHP・ATK・SPD・Max SPを変えられるよ,"Change the ally's HP, ATK, SPD, and Max SP"
+「キャラクターステータスを標準値へ戻す」で元の値に戻せるよ,Reset Character Stats to Default restores the original values
+STEP4の「全員を標準に戻す」で、全員の変更をまとめて元に戻せるよ,Reset All to Default in STEP4 undoes everyone's changes at once
+STEP4 ステータス編集③ スキルの性能,STEP4 Edit Status ③ Skill Stats
+下へ進むとスキルごとの性能が並ぶよ。基礎ダメージなど今の値を確かめよう,Scroll down to see each skill's stats. Check current values such as Base Damage
+倍率・SP消費・効果時間など、スキルに合わせた項目を変えられるよ,"Change each skill's own settings, such as Multiplier, SP Cost, and Duration"
+「このスキルを標準値へ戻す」で元の値に戻せるよ,Reset This Skill to Default restores its original values
+STEP5 挑戦設定,STEP5 Challenge Settings
+作者メッセージ：挑戦する人に見せるメッセージを書こう（200文字まで）,Author's Message: write a message for challengers (up to 200 characters)
+情報公開設定：HP・弱点・ボスの技などを、挑戦する前に見せるかを選べるよ,"Visibility Settings: choose whether challengers see HP, weaknesses, boss skills, and more before they start"
+「編集」でその STEP に戻って直せるよ,Press Edit to go back to that STEP and fix it
+HARDCORE ③ ターンの始め・終わりの行動,HARDCORE ③ Turn Start and End Actions
+発動ターン：何ターン目に使うかを決めよう,Trigger Turn: choose which turn to use it on
+発動タイミング：ターン開始時かターン終了時に、そのターンの行動とは別に追加で使うよ,"Trigger Timing: the boss uses it at the start or end of the turn, on top of that turn's action"
+STEP3の「ターン開始・終了時に追加する行動」の「＋ 追加する」から作るよ,Create one with + Add under Extra Actions at Turn Start/End in STEP3

@@ -126,6 +126,10 @@ func refresh() -> void:
 			(b as Button).add_theme_stylebox_override("pressed", selected_box)
 			(b as Button).add_theme_stylebox_override("hover_pressed", selected_box)
 
+## 画面の上の「ガイド」で開くページ（RBMDemoGuide の image の名前、2026-12-09）。
+func guide_page_id() -> String:
+	return "hard_victory"
+
 func is_step_valid() -> bool:
 	if not draft.is_survival_victory():
 		return true
