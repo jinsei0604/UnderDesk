@@ -156,6 +156,34 @@ func test_step1_appearance_card_reflects_the_current_selection() -> void:
 	assert_not_null(step1._appearance_preview_swatch.texture, "Selected appearance has real sprite artwork")
 	assert_eq(step1._appearance_preview_swatch.texture.resource_path, RBMVisualAssets.frame_path("dragon", 0))
 
+## 2026-12-08: 英語では見本（400）と「Change Appearance」・名前の入力中の行（360 の欄）が中央の枠より広く、カードが約77ドット
+## 右へ出て BOSS PROFILE に重なっていた。日本語は今までの見た目（見本 400×300・カードの右端）のまま、英語も同じ右端に収まり、
+## 名前の入力中もカードが広がらない（日本語も前は入力中に約57ドット広がっていた）。
+func test_step1_cards_keep_clear_of_the_boss_profile_in_both_languages() -> void:
+	var rights := {}
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var main := await _new_creator_main()
+		var step1: RBMCreatorStep1Basic = main._step_views[0]
+		for i in range(3):
+			await get_tree().process_frame
+		var name_card := step1.find_child("NameCard", true, false) as Control
+		var profile_left := main._boss_profile_panel.get_global_rect().position.x
+		var right := name_card.get_global_rect().end.x
+		assert_eq(step1._appearance_card.get_global_rect().end.x, right, "%s: both cards share the right edge" % locale)
+		assert_lt(right, profile_left - 40.0, "%s: the cards keep a gap before BOSS PROFILE" % locale)
+		assert_gte(step1._appearance_preview_aspect.custom_minimum_size.y, 240.0, "%s: the preview stays tall enough for the art" % locale)
+		_btn(step1, "EditNameButton").pressed.emit()
+		for i in range(3):
+			await get_tree().process_frame
+		assert_eq(name_card.get_global_rect().end.x, right, "%s: typing a name does not widen the card" % locale)
+		assert_gte(step1._name_edit.size.x, 240.0, "%s: the name field keeps a usable width" % locale)
+		rights[locale] = right
+		if locale == "ja":
+			assert_eq(step1._appearance_preview_aspect.custom_minimum_size, Vector2(400, 300), "ja: the preview keeps its size")
+	assert_eq(rights["en"], rights["ja"], "English uses the same right edge as Japanese")
+	TranslationServer.set_locale("ja")
+
 func test_step1_appearance_change_button_opens_the_existing_picker() -> void:
 	var main := await _new_creator_main()
 	var step1: RBMCreatorStep1Basic = main._step_views[0]

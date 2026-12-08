@@ -22,6 +22,8 @@ var _char_count_label: Label
 var _appearance_button: Button
 var _appearance_preview_label: Label
 var _appearance_preview_aspect: AspectRatioContainer
+var _appearance_card: PanelContainer
+var _appearance_info_column: VBoxContainer
 var _appearance_preview_surface: Control
 
 var _name_display_label: Label
@@ -51,10 +53,21 @@ const CONTENT_TOP_MARGIN_PX := 0.0
 ## なく、既存のLineEdit横スクロール挙動（最大文字数超の入力自体は
 ## max_lengthが引き続き防ぐ）と組み合わせる。
 const BOSS_NAME_EDIT_MIN_SIZE := Vector2(360.0, 32.0)
+## 2026-12-08: 360 の固定幅だと、入力中の行（欄＋文字数＋決定＋キャンセル）が中央の枠より広く、カードが右へ広がっていた
+## （日本語で約57・英語で約77ドット。英語は BOSS PROFILE に重なった）。欄を残りの幅いっぱいに広げ、最小はこの幅にする
+## （中央の枠の中で、日本語なら全角20文字＝約320ドットが入る幅になる）。
+const BOSS_NAME_EDIT_FLOOR_SIZE := Vector2(240.0, 32.0)
 
 ## 実機確認後の最終UI修正: 将来TextureRectへ差し替えてもカード全体を
 ## 作り直さずに済む、4:3の大きなプレビュー領域を最初から確保する。
 const APPEARANCE_PREVIEW_MIN_SIZE := Vector2(400.0, 300.0)
+## 2026-12-08: 英語では右のボタン（Change Appearance）が長く、400 の見本と並べると中央の枠から約77ドットはみ出して
+## BOSS PROFILE に重なっていた。入りきらない時だけ、見本を4:3のまま小さくする（下限は幅320＝高さ240。日本語は 400×300 のまま）。
+const APPEARANCE_PREVIEW_FLOOR_WIDTH := 320.0
+const APPEARANCE_PREVIEW_ROW_SEPARATION := 24
+## 日本語の画面は前から、カードが中央の枠の右の余白へ16ドット出ていた（BOSS PROFILE までは約68ドット空く）。この見た目を変えないよう、
+## 見本の大きさを決める時は、この右端までを使ってよいとする。
+const CONTENT_RIGHT_ALLOWANCE_PX := 16.0
 ## Creator本体UI刷新（2026-09-04）§2/§8: 旧値（暖色の茶灰色）は新しい
 ## 濃紺/青灰色パレットから明確に浮いていたため、RBMCreatorUiKit.
 ## AppearancePreviewFrame（プレビュー領域自体の暗い紺の地）と調和する、
@@ -82,10 +95,25 @@ func _build_ui() -> void:
 
 	_build_name_card(column)
 	_build_appearance_card(column)
+	resized.connect(_fit_appearance_preview)
+	_fit_appearance_preview.call_deferred()
 	# 名前が空の時の一言は、この画面を離れたら消す（次に新しいボスを作る時に残らないように）
 	visibility_changed.connect(func():
 		if not is_visible_in_tree():
 			_name_required_label.visible = false)
+
+## 外見の見本の大きさを、中央の枠に入る大きさにする（入る時は 400×300 のまま。入らない時だけ4:3のまま小さく）。
+## 中央の枠の幅＝この画面の幅から左右の余白を引いたもの（右は CONTENT_RIGHT_ALLOWANCE_PX まで使ってよい）。カードの内側の余白・見本と右の列の間・右の列の最小の幅を引いて決める。
+func _fit_appearance_preview() -> void:
+	if _appearance_preview_aspect == null or _appearance_card == null or size.x <= 0.0:
+		return
+	var panel := _appearance_card.get_theme_stylebox("panel")
+	var padding := panel.get_minimum_size().x if panel != null else 0.0
+	var available := size.x - CONTENT_SIDE_MARGIN_PX * 2.0 + CONTENT_RIGHT_ALLOWANCE_PX - padding - APPEARANCE_PREVIEW_ROW_SEPARATION - _appearance_info_column.get_combined_minimum_size().x
+	var width := clampf(floorf(available), APPEARANCE_PREVIEW_FLOOR_WIDTH, APPEARANCE_PREVIEW_MIN_SIZE.x)
+	var fitted := Vector2(width, roundf(width * APPEARANCE_PREVIEW_MIN_SIZE.y / APPEARANCE_PREVIEW_MIN_SIZE.x))
+	if _appearance_preview_aspect.custom_minimum_size != fitted:
+		_appearance_preview_aspect.custom_minimum_size = fitted
 
 func _build_name_card(parent: Control) -> void:
 	var card := PanelContainer.new()
@@ -123,7 +151,8 @@ func _build_name_card(parent: Control) -> void:
 	card_column.add_child(_name_edit_row)
 	_name_edit = LineEdit.new()
 	_name_edit.name = "BossNameEdit"
-	_name_edit.custom_minimum_size = BOSS_NAME_EDIT_MIN_SIZE
+	_name_edit.custom_minimum_size = BOSS_NAME_EDIT_FLOOR_SIZE
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_edit.max_length = RBMCreatorDraft.MAX_BOSS_NAME_LENGTH
 	_name_edit.text_changed.connect(_on_name_edit_text_changed)
 	# Enter で決定、Esc でキャンセル（PX-08、2026-10-18）
@@ -164,6 +193,7 @@ func _build_name_card(parent: Control) -> void:
 func _build_appearance_card(parent: Control) -> void:
 	var card := PanelContainer.new()
 	card.name = "AppearanceCard"
+	_appearance_card = card
 	parent.add_child(card)
 	var card_column := VBoxContainer.new()
 	card_column.add_theme_constant_override("separation", 12)
@@ -173,7 +203,7 @@ func _build_appearance_card(parent: Control) -> void:
 
 	var preview_row := HBoxContainer.new()
 	preview_row.name = "AppearancePreviewRow"
-	preview_row.add_theme_constant_override("separation", 24)
+	preview_row.add_theme_constant_override("separation", APPEARANCE_PREVIEW_ROW_SEPARATION)
 	card_column.add_child(preview_row)
 
 	_appearance_preview_aspect = AspectRatioContainer.new()
@@ -210,6 +240,7 @@ func _build_appearance_card(parent: Control) -> void:
 
 	var info_column := VBoxContainer.new()
 	info_column.name = "AppearanceInfoColumn"
+	_appearance_info_column = info_column
 	info_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	## UI再配色パス: 左右STEPナビ/BOSS PROFILE幅の底上げで中央エリアが
 	## 少し狭くなった分、外見名が長い場合にカード外へはみ出さないよう、

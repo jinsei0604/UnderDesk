@@ -145,8 +145,9 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	if entry.main._save_view.visible or not entry.main._steps_root.visible:
 		_fail("保存→新規作成で保存完了画面が残留した")
-	if entry.main.current_step != 1 or not entry.main.draft.boss_name.is_empty():
-		_fail("新規作成がSTEP1からの空のdraftで始まっていない")
+	# 2026-12-08 から新しいボスは最初から「無名」（前のボスの名前は引き継がない）
+	if entry.main.current_step != 1 or entry.main.draft.boss_name != RBMCreatorDraft.default_name():
+		_fail("新規作成がSTEP1からの新しいdraft（名前は「無名」）で始まっていない")
 	var shot5 := root.get_texture().get_image()
 	if shot5 == null: _fail("null capture: 05_new_creation_after_save")
 	else:

@@ -51,7 +51,7 @@ const PAGE_MAKE_MODE := {"section": "make", "title": "ボスを作ろう：SIMPL
 	"notes": ["ホームの「ボス作成」→「新しいボス戦を作る」で選ぶよ。STEP の順に作ろう。画面の下の「次へ」で次の STEP へ進むよ"]}
 const PAGE_STEP1 := {"section": "make", "title": "STEP1 外見と基本情報", "image": "make_step1",
 	"marks": [Rect2(794, 75, 72, 47), Rect2(746, 385, 120, 47), Rect2(29, 13, 195, 276)],
-	"marks_en": [Rect2(871, 75, 70, 47), Rect2(746, 385, 195, 47), Rect2(29, 13, 195, 276)],
+	"marks_en": [Rect2(796, 75, 70, 47), Rect2(671, 357, 195, 47), Rect2(29, 13, 195, 276)],
 	"lines": ["「編集」でボスの名前を決めよう", "「外見を変更」でボスの姿を選ぼう", "左の一覧で STEP を行き来できるよ"],
 	"notes": []}
 const PAGE_STEP2 := {"section": "make", "title": "STEP2 能力", "image": "make_step2",
