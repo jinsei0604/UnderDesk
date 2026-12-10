@@ -491,8 +491,12 @@ func _refresh_profile() -> void:
 	_selected_label.text = tr("選択中：%s") % name
 
 ## 「戻る」は選択内容を変えない——開いた時のボスへ選び直してから閉じる。
+## 開いた時のボスが一覧に無い時（外見をまだ決めていない新しいボスは空）は、直前に見ていたボスを選んだままにする
+## （2026-12-09。以前は空を選び直していたので、開き直すと一覧はどれも光らず、プロフィールだけ前のボスのまま残り、
+## 「このボスにする」を押しても何も起きなかった）。
 func _on_back_pressed() -> void:
-	select(_opened_with_id)
+	if _entries.has(_opened_with_id):
+		select(_opened_with_id)
 	cancelled.emit()
 
 func _toggle_preview_pause() -> void:

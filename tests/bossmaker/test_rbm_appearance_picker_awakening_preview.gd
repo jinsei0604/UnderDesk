@@ -112,6 +112,37 @@ func test_back_button_returns_to_the_boss_it_was_opened_with() -> void:
 	_find(picker, "BackButton").pressed.emit()
 	assert_eq(picker._selected_id, "appearance_dragon", "戻るはboss idを変更しない")
 
+## 2026-12-09: 外見をまだ決めていない新しいボス（開いた時の id が空）で「戻る」→ 開き直すと、一覧はどれも光らず、
+## プロフィールだけ前のボスのまま、「このボスにする」を押しても何も起きなかった。直前に見ていたボスを選んだままにする。
+func test_back_on_a_new_boss_keeps_the_last_viewed_boss_selected() -> void:
+	var picker := _new_picker()
+	var confirmed_ids: Array = []
+	picker.confirmed.connect(func(id): confirmed_ids.append(id))
+	picker.open("")
+	_find(picker, "Appearance_appearance_wolf").pressed.emit()
+	_find(picker, "BackButton").pressed.emit()
+	assert_eq(picker.selected_appearance_id(), "appearance_wolf", "the last viewed boss stays selected")
+	picker.open("")
+	assert_eq(picker.selected_appearance_id(), "appearance_wolf")
+	assert_true((_find(picker, "Appearance_appearance_wolf") as Button).button_pressed, "its card stays highlighted")
+	assert_eq((_find(picker, "ProfileBossName") as Label).text, tr("狼"))
+	assert_eq((_find(picker, "SelectedBossLabel") as Label).text, tr("選択中：%s") % tr("狼"))
+	(_find(picker, "ConfirmAppearanceButton") as Button).pressed.emit()
+	assert_eq(confirmed_ids, ["appearance_wolf"], "このボスにする confirms the boss the profile shows")
+
+## 開いた時のボスが一覧に無い（消えた・体験版で選べない）時も、「戻る」で選択を消さない。
+func test_back_after_opening_with_a_boss_not_in_the_list_keeps_a_selection() -> void:
+	var picker := _new_picker()
+	picker.open("appearance_test_not_in_list")
+	_find(picker, "Appearance_appearance_knight").pressed.emit()
+	_find(picker, "BackButton").pressed.emit()
+	assert_eq(picker.selected_appearance_id(), "appearance_knight")
+	var lit := 0
+	for entry in RBMCreatorAppearanceCatalog.all():
+		if (_find(picker, "Appearance_%s" % entry["id"]) as Button).button_pressed:
+			lit += 1
+	assert_eq(lit, 1, "exactly one card stays highlighted")
+
 # ---------------------------------------------------------------------------
 # 覚醒: 一覧の札・プロフィールの切り替え（覚醒できるボスだけ）
 # ---------------------------------------------------------------------------
