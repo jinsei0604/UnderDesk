@@ -10,6 +10,8 @@ extends Panel
 ## 2026-10-28: 表示の時は2ページ（1=今までの基本情報、2=詳細情報）。右端の中央の右向き矢印で2ページ目、
 ## 2ページ目の左端の中央の左向き矢印で戻る。別のボスを選んだら1ページ目に戻す。2ページ目は STEP5 の情報公開設定
 ## （draft.is_challenge_info_visible、挑戦確認画面と同じ判定）どおりに、非公開の項目は値を作らず「？？？」／「非公開」だけを出す。
+## 2026-12-10: 作者メッセージを折り返して全文を出す。長い時は枠を全文の高さまで伸ばし、下の攻略パーティ・操作をその分下げて、
+## 詳細の欄（DetailScroll）を縦に送れるようにする。短い時（2行まで）は今までと同じ配置で、送る必要も無い。
 
 signal challenge_pressed()
 
@@ -27,6 +29,10 @@ const PAGE_ARROW_SIZE := Vector2(30, 60)
 const PAGE_ARROW_GAP := 34.0
 ## 2ページ目の中身の左右（左の矢印の分を空ける）。
 const PAGE2_LEFT := 56.0
+## 作者メッセージの枠の高さ（2行まで）と、枠の中の文の上下の余白。
+const MESSAGE_BOX_MIN_HEIGHT := 56.0
+const MESSAGE_PADDING_Y := 4.0
+const MESSAGE_FONT_SIZE := 15
 ## 攻略パーティの枠に出す短い呼び名(正式名は長くて枠に収まらないため。仮の呼び名、2026-10)。
 const PARTY_SHORT_NAMES := {
 	"hero": "勇者", "butler": "老執事", "healer": "少女", "samurai": "侍", "tank": "ハンマー使い",
@@ -38,6 +44,10 @@ var boss_backgrounds: Dictionary = RBMBattleBackgrounds.BOSS_BACKGROUNDS
 var background_convention: String = RBMBattleBackgrounds.CONVENTION
 
 var _content: Control
+## 詳細の欄を縦に送る入れ物（中身が欄より高い時だけ送れる・送りの棒が出る）。
+var _scroll: ScrollContainer
+## 作者メッセージが長くて枠を伸ばした分。下の攻略パーティ・操作をこの分だけ下げる。
+var _extra_y := 0.0
 ## 表示中のボス（ページを切り替えて描き直すため）と、今のページ（1 か 2）。
 var _summary: Dictionary = {}
 var _draft: RBMCreatorDraft
@@ -53,17 +63,45 @@ func _ready() -> void:
 func _ensure_content() -> void:
 	if _content != null:
 		return
+	_scroll = ScrollContainer.new()
+	_scroll.name = "DetailScroll"
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	S.style_scrollbar(_scroll.get_v_scroll_bar())
+	add_child(_scroll)
 	_content = Control.new()
 	_content.name = "DetailContent"
-	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_content)
+	_scroll.add_child(_content)
 
 func _clear() -> void:
 	_ensure_content()
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
+	_extra_y = 0.0
+	_content.custom_minimum_size = Vector2.ZERO
+
+## 欄の一番上へ戻す（別のボス・別のページ・読み込み中・空・失敗の時）。
+func _scroll_to_top() -> void:
+	_ensure_content()
+	_scroll.scroll_vertical = 0
+
+## 中身の高さ（欄の高さ＋作者メッセージで伸ばした分）。欄より高い時だけ縦に送れる。
+func _finish_content_height() -> void:
+	_content.custom_minimum_size = Vector2(0, _height() + _extra_y)
+
+## 中身が欄より高い（縦の送りの棒が出る）か。
+func needs_scroll() -> bool:
+	return _extra_y > 0.0
+
+## 送りの棒の幅（棒が出る時に、右端の矢印が棒に重ならないよう左へずらす分）。
+func _scrollbar_width() -> float:
+	_ensure_content()
+	return _scroll.get_v_scroll_bar().get_combined_minimum_size().x
 
 func _width() -> float:
 	return size.x if size.x > 0 else 772.0
@@ -74,6 +112,7 @@ func _height() -> float:
 ## まだ何も選んでいない。with_hint=falseは一覧が無い時(取得中・空・失敗)で、選べるボスが無いので案内も出さない。
 func show_empty(with_hint: bool) -> void:
 	_clear()
+	_scroll_to_top()
 	S.rect(_content, Rect2(1, 1, _width() - 2, STAGE_HEIGHT), S.INSET)
 	S.corner_marks(_content, Rect2(14, 14, _width() - 28, STAGE_HEIGHT - 32), Color(S.SILVER, 0.35))
 	if with_hint:
@@ -84,6 +123,7 @@ func show_empty(with_hint: bool) -> void:
 func show_loading(summary: Dictionary) -> void:
 	_page = 1
 	_clear()
+	_scroll_to_top()
 	S.rect(_content, Rect2(1, 1, _width() - 2, STAGE_HEIGHT), S.INSET)
 	var waiting := S.label(_content, tr("読み込み中..."), Rect2(0, 130, 430, 30), 15, S.MUTED, "DetailLoading")
 	waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -113,6 +153,7 @@ func show_loading(summary: Dictionary) -> void:
 ## 詳細を取得できなかった。もう一度同じカードを押せば取り直せる。
 func show_error(summary: Dictionary, message: String) -> void:
 	_clear()
+	_scroll_to_top()
 	S.rect(_content, Rect2(1, 1, _width() - 2, STAGE_HEIGHT), S.INSET)
 	S.corner_marks(_content, Rect2(14, 14, 412, STAGE_HEIGHT - 32), Color(S.SILVER, 0.35))
 	# 折り返しを有効にしてから文を入れる（先に文を入れると幅が1行の長さまで広がり、後から戻せない。
@@ -127,6 +168,7 @@ func show_boss(summary: Dictionary, draft: RBMCreatorDraft) -> void:
 	# 別のボスになったら基本情報（1ページ目）へ戻す。同じボスの描き直しならページはそのまま。
 	if _draft == null or str(summary.get("id", "")) != str(_summary.get("id", "")) or summary.get("id", null) == null:
 		_page = 1
+		_scroll_to_top()
 	_summary = summary
 	_draft = draft
 	if _page == 2 and _detail_page_enabled():
@@ -151,21 +193,34 @@ func show_boss(summary: Dictionary, draft: RBMCreatorDraft) -> void:
 	S.label(_content, status[0], Rect2(INFO_X, y + 6, _width() - INFO_X - 20 - arrow_room, 24), 13, status[1], "DetailClearCheck")
 
 	S.section_title(_content, tr("作者メッセージ"), Vector2(16, 310))
-	var message_box := _message_box()
-	var message := S.label(message_box, draft.author_notes if not draft.author_notes.is_empty() else tr("（なし）"), Rect2(16, 4, message_box.size.x - 32, 48), 15, S.TEXT if not draft.author_notes.is_empty() else S.MUTED, "DetailMessage")
-	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	message.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_build_message(draft.author_notes)
 
 	_build_party_title()
 	var x := 16.0
 	for character_id in draft.party_character_ids:
-		_party_chip(str(character_id), draft, Vector2(x, 440))
+		_party_chip(str(character_id), draft, Vector2(x, 440 + _extra_y))
 		x += PARTY_CHIP_STEP
 	if draft.party_character_ids.is_empty():
 		_build_empty_party()
 	_build_actions()
 	if _detail_page_enabled():
-		_page_arrow("right", "DetailNextPageButton", tr("次へ"), _width() - PAGE_ARROW_SIZE.x - 6.0, 2)
+		var bar_room := _scrollbar_width() if needs_scroll() else 0.0
+		_page_arrow("right", "DetailNextPageButton", tr("次へ"), _width() - PAGE_ARROW_SIZE.x - 6.0 - bar_room, 2)
+	_finish_content_height()
+
+## 作者メッセージ（全文を折り返して出す）。2行に収まらない時は枠を全文の高さまで伸ばし、伸ばした分を _extra_y に入れる。
+## 折り返しを有効にしてから文を入れる（先に文を入れると幅が1行の長さまで広がり、枠の外へはみ出して見切れる）。
+func _build_message(notes: String) -> void:
+	var has_notes := not notes.is_empty()
+	var message_box := _message_box()
+	var message := S.label(message_box, "", Rect2(16, MESSAGE_PADDING_Y, message_box.size.x - 32, MESSAGE_BOX_MIN_HEIGHT - MESSAGE_PADDING_Y * 2.0), MESSAGE_FONT_SIZE, S.TEXT if has_notes else S.MUTED, "DetailMessage")
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.text = notes if has_notes else tr("（なし）")
+	var text_height := message.get_combined_minimum_size().y
+	var box_height := maxf(MESSAGE_BOX_MIN_HEIGHT, ceilf(text_height) + MESSAGE_PADDING_Y * 2.0)
+	_extra_y = box_height - MESSAGE_BOX_MIN_HEIGHT
+	message_box.size.y = box_height
+	message.size.y = box_height - MESSAGE_PADDING_Y * 2.0
 
 # ---------------------------------------------------------------------------
 # 保存したボス戦の一覧（RBMSavedBossDetailPanel、2026-10）が同じ詳細の形のまま差し替える部分。
@@ -300,8 +355,8 @@ func _message_box() -> Panel:
 	return message_box
 
 func _build_party_title() -> void:
-	S.section_title(_content, tr("攻略パーティ"), Vector2(16, 408))
-	S.label(_content, _party_note_text(), Rect2(150, 408, _width() - 166, 28), 12, _caption_color(), "DetailPartyNote")
+	S.section_title(_content, tr("攻略パーティ"), Vector2(16, 408 + _extra_y))
+	S.label(_content, _party_note_text(), Rect2(150, 408 + _extra_y, _width() - 166, 28), 12, _caption_color(), "DetailPartyNote")
 
 func _party_chip(character_id: String, draft: RBMCreatorDraft, at: Vector2) -> void:
 	var chip := Panel.new()
@@ -331,14 +386,14 @@ func _build_challenge_button() -> Button:
 
 ## 下の中央の主な行動のボタン（区切り線の下、青い枠）。
 func _build_primary_button(text: String, node_name: String, on_pressed: Callable) -> Button:
-	S.rect(_content, Rect2(16, 536, _width() - 32, 1), S.PANEL_EDGE)
+	S.rect(_content, Rect2(16, 536 + _extra_y, _width() - 32, 1), S.PANEL_EDGE)
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
 	button.icon = preload("res://src/bossmaker/rbm_world_ui.gd").new().icon("right", S.ACCENT)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	button.size = CTA_SIZE
-	button.position = Vector2((_width() - CTA_SIZE.x) / 2.0, _height() - 66)
+	button.position = Vector2((_width() - CTA_SIZE.x) / 2.0, _height() - 66 + _extra_y)
 	button.add_theme_font_size_override("font_size", 20)
 	S.button_style(button, true)
 	button.pressed.connect(on_pressed)
@@ -360,6 +415,7 @@ func show_page(page: int) -> void:
 	if _draft == null or not _detail_page_enabled():
 		return
 	_page = clampi(page, 1, 2)
+	_scroll_to_top()
 	if _page == 2:
 		_show_detail_page(_summary, _draft)
 	else:

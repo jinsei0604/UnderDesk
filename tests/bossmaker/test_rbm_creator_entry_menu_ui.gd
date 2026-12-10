@@ -325,6 +325,27 @@ func test_card_press_shows_detail_and_edit_opens_the_creator() -> void:
 	assert_eq(entry.main.current_stage_id, ids["awakening"])
 	assert_eq(entry.main.draft.boss_name, "覚醒する竜")
 
+## 2026-12-10: 保存したボス戦の詳細も同じ作りなので、長い作者メッセージで「編集する」「削除」・パーティの欄が下がる。
+func test_a_long_author_message_moves_the_saved_detail_actions_down() -> void:
+	var panel := RBMSavedBossDetailPanel.new()
+	panel.size = RBMOnlineBossListView.DETAIL_RECT.size
+	add_child_autofree(panel)
+	var draft := _valid_draft("長い説明のボス")
+	draft.set_author_notes("このボスは毎ターン回復するので、侍の構えで反撃してください。".repeat(6).left(RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH))
+	panel.show_boss({"boss_name": "長い説明のボス", "stage_id": "1"}, draft)
+	await get_tree().process_frame
+	var box := panel.find_child("DetailMessageBox", true, false) as Control
+	var message := panel.find_child("DetailMessage", true, false) as Label
+	assert_eq(message.text, draft.author_notes, "the whole message")
+	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "every line fits")
+	var edit := panel.find_child("DetailEditButton", true, false) as Control
+	var delete := panel.find_child("DetailDeleteButton", true, false) as Control
+	assert_gt(edit.position.y, panel._height() - 66.0, "編集する moves down with the message")
+	assert_almost_eq(delete.position.y + delete.size.y / 2.0, edit.position.y + edit.size.y / 2.0, 1.0, "削除 stays beside 編集する")
+	assert_gt(edit.position.y, box.position.y + box.size.y)
+	assert_true(panel.needs_scroll())
+	assert_gte((panel.find_child("DetailContent", true, false) as Control).custom_minimum_size.y, edit.position.y + edit.size.y)
+
 func test_opening_a_stage_that_disappeared_shows_the_reason_and_stays_on_the_list() -> void:
 	var stage_id := _save(_valid_draft("消えるボス"))
 	var entry := await _new_entry()

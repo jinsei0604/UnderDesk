@@ -67,7 +67,7 @@ func _party_note_text() -> String:
 	return tr("挑戦する人が使う固定メンバー")
 
 func _build_empty_party() -> void:
-	S.label(_content, tr("（まだ選ばれていません）"), Rect2(16, 446, 400, 28), 14, S.MUTED, "DetailPartyEmpty")
+	S.label(_content, tr("（まだ選ばれていません）"), Rect2(16, 446 + _extra_y, 400, 28), 14, S.MUTED, "DetailPartyEmpty")
 
 func _build_actions() -> void:
 	var edit := _build_primary_button(tr("編集する"), "DetailEditButton", func(): edit_pressed.emit())

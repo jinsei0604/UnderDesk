@@ -988,6 +988,73 @@ func test_the_author_message_shows_the_draft_notes_or_none() -> void:
 	view._detail.show_boss({"boss_name": "メッセージ確認"}, draft)
 	assert_eq(_detail_text(view, "DetailMessage"), "居合の構えに注意。")
 
+# 2026-12-10: 作者メッセージを折り返して全文を出す。長い時は枠を伸ばし、詳細の欄を縦に送れる（見切れの修正）
+
+func _long_message() -> String:
+	return "少女が倒れると、亡霊は祈りを喰らって力を取り戻します。かばって、守って。3ターンごとの嘆きの声にも気をつけて。".repeat(4).left(RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH)
+
+func _message_draft(boss_name: String, notes: String) -> RBMCreatorDraft:
+	var draft := RBMCreatorDraft.new()
+	draft.boss_name = boss_name
+	draft.add_party_character("hero")
+	draft.add_party_character("healer")
+	draft.set_author_notes(notes)
+	return draft
+
+func test_a_long_author_message_wraps_and_the_details_scroll_to_show_all_of_it() -> void:
+	var view := _view_with(_fake_api())
+	view._detail.show_boss({"boss_name": "長いメッセージ", "id": "long"}, _message_draft("長いメッセージ", _long_message()))
+	await get_tree().process_frame
+	var box := _detail_node(view, "DetailMessageBox") as Control
+	var message := _detail_node(view, "DetailMessage") as Label
+	assert_eq(message.text, _long_message(), "the whole message, nothing cut")
+	assert_eq(message.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	assert_eq(message.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "no … at the end")
+	assert_lte(message.position.x + message.size.x, box.size.x, "wraps inside the box instead of running past its right edge")
+	assert_gt(message.get_line_count(), 2, "wrapped onto several lines")
+	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "every line fits in the box")
+	assert_lte(message.position.y + message.size.y, box.size.y, "the lines stay inside the box")
+	assert_gt(box.size.y, RBMOnlineBossDetailPanel.MESSAGE_BOX_MIN_HEIGHT, "the box grows to the whole message")
+	var title := _detail_node(view, "DetailPartyNote") as Control
+	assert_gt(title.position.y, box.position.y + box.size.y, "the party title moves below the message")
+	var chip := _detail_node(view, "DetailPartyChip_hero") as Control
+	assert_gt(chip.position.y, title.position.y, "the party chips stay below their title")
+	var go := _detail_node(view, "DetailChallengeButton") as Control
+	assert_gt(go.position.y, chip.position.y + chip.size.y, "the challenge button stays below the party")
+	assert_true(view._detail.needs_scroll())
+	var content := _detail_node(view, "DetailContent") as Control
+	assert_gte(content.custom_minimum_size.y, go.position.y + go.size.y + 8.0, "scrolling reaches the challenge button")
+	var scroll := _detail_node(view, "DetailScroll") as ScrollContainer
+	scroll.scroll_vertical = 100000
+	await get_tree().process_frame
+	assert_gt(scroll.scroll_vertical, 0, "the details scroll down")
+	var next := _detail_node(view, "DetailNextPageButton") as Control
+	assert_lte(next.position.x + next.size.x, view._detail._width() - view._detail._scrollbar_width(), "the page arrow stays clear of the scrollbar")
+	view._detail.show_boss({"boss_name": "短い", "id": "short"}, _message_draft("短い", "居合の構えに注意。"))
+	await get_tree().process_frame
+	assert_eq(scroll.scroll_vertical, 0, "another boss starts at the top")
+
+func test_a_message_with_line_breaks_shows_every_line() -> void:
+	var view := _view_with(_fake_api())
+	var notes := "1行目\n2行目\n3行目\n4行目\n5行目"
+	view._detail.show_boss({"boss_name": "改行", "id": "lines"}, _message_draft("改行", notes))
+	await get_tree().process_frame
+	var message := _detail_node(view, "DetailMessage") as Label
+	assert_eq(message.text, notes)
+	assert_eq(message.get_line_count(), 5)
+	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "all five lines fit")
+
+func test_a_short_author_message_keeps_the_layout_and_needs_no_scroll() -> void:
+	var view := _view_with(_fake_api())
+	view._detail.show_boss({"boss_name": "短い", "id": "short"}, _message_draft("短い", "居合の構えに注意。"))
+	await get_tree().process_frame
+	assert_eq((_detail_node(view, "DetailMessageBox") as Control).size.y, RBMOnlineBossDetailPanel.MESSAGE_BOX_MIN_HEIGHT)
+	assert_eq((_detail_node(view, "DetailPartyChip_hero") as Control).position.y, 440.0, "the party stays where it was")
+	assert_eq((_detail_node(view, "DetailChallengeButton") as Control).position.y, view._detail._height() - 66.0, "the challenge button stays where it was")
+	assert_false(view._detail.needs_scroll())
+	assert_eq((_detail_node(view, "DetailContent") as Control).custom_minimum_size.y, view._detail._height(), "nothing to scroll")
+	assert_false((_detail_node(view, "DetailScroll") as ScrollContainer).get_v_scroll_bar().visible, "no scrollbar")
+
 func test_while_the_details_load_the_card_info_shows_and_the_challenge_button_waits() -> void:
 	RBMLoadingState.reset_for_testing()
 	var api := _api_with_two_bosses()
