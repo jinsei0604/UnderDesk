@@ -71,6 +71,8 @@ var _command_area: VBoxContainer
 var _main_command_row: VBoxContainer
 var _skill_list_panel: VBoxContainer
 var _skill_detail_label: Label
+## 技の一覧を次のコマで作る予約（RBMBattleUiKit.queue_skill_list、2026-12-11）
+var _skill_list_pending := false
 var _target_picker: VBoxContainer
 var _target_picker_unit_id: int = -1
 var _target_picker_skill_id: String = ""
@@ -656,6 +658,7 @@ func act_skill_with_target(unit_id: int, skill_id: String, target_id: int) -> vo
 func _open_skill_list() -> void:
 	if _is_busy():
 		return
+	RBMBattleUiKit.ensure_skill_list(self)
 	_main_command_row.visible = false
 	_skill_list_panel.visible = true
 
@@ -872,6 +875,8 @@ func refresh() -> void:
 func _refresh_command_area() -> void:
 	RBMBattleUiKit.clear_children_safely(_main_command_row)
 	RBMBattleUiKit.clear_children_safely(_skill_list_panel)
+	_skill_detail_label = null
+	_skill_list_pending = false
 	_main_command_row.visible = true
 	_skill_list_panel.visible = false
 	if session.battle.battle_over or not session.is_waiting_for_ally_action():
@@ -901,7 +906,11 @@ func _refresh_command_area() -> void:
 	defend_button.pressed.connect(act_defend.bind(unit.id))
 	_main_command_row.add_child(defend_button)
 
-	_build_skill_list(unit)
+	# 技の一覧は隠れているので、次のコマで作る（操作が戻るコマを軽くする。RBMBattleUiKit.queue_skill_list）
+	RBMBattleUiKit.queue_skill_list(self)
+
+func _build_pending_skill_list() -> void:
+	RBMBattleUiKit.ensure_skill_list(self)
 
 func _build_skill_list(unit: RBMUnit) -> void:
 	var back_button := Button.new()

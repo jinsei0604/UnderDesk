@@ -57,6 +57,43 @@ static func clear_children_safely(parent: Node) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 
+## 技の一覧（「スキル」を押すまで隠れている）は、行動の演出が終わって操作が戻るコマでは作らず、次のコマで作る
+## （2026-12-11。操作が戻るコマの約4ms＝技のボタン約6個と説明の文字の組み立て。見た目は同じ。行動順・HUD は
+## 16ca4c6 で軽くしたので、残りの大きな物がこれだった）。次のコマより先に要る時（「スキル」が押された）は ensure_skill_list() で
+## その場で作る。3つの戦闘画面（TEST BATTLE・クリアチェック・挑戦）が持つ _skill_list_pending・_build_skill_list(unit)・
+## _unit_by_id(id)・_is_presenting()・_set_presentation_input_locked(bool)・_build_pending_skill_list() を使う。
+static func queue_skill_list(view: Control) -> void:
+	view.set("_skill_list_pending", true)
+	var tree := view.get_tree()
+	if tree == null:
+		ensure_skill_list(view)
+		return
+	var build := Callable(view, "_build_pending_skill_list")
+	if not tree.process_frame.is_connected(build):
+		tree.process_frame.connect(build, CONNECT_ONE_SHOT)
+
+## 技の一覧がまだなら今作る。見た目（walk と案C）は、一覧が見えた時の HUD の更新（visibility_changed → update、
+## rbm_fullscreen_battle_ui.gd）が付ける（前から開くたびに付け直していた）。ここで HUD 全体を付け直すと、味方のカードの名前の
+## 大きさが変わってしまう（名前の大きさ合わせが今の幅で測り直すため。見た目を変えないよう付け直さない）。
+static func ensure_skill_list(view: Control) -> void:
+	if not is_instance_valid(view) or not bool(view.get("_skill_list_pending")):
+		return
+	# 行動の演出の途中（操作が戻った直後に別の行動を選んだ時）は作らない。演出の後の refresh() で作り直す。
+	if bool(view.call("_is_presenting")):
+		return
+	view.set("_skill_list_pending", false)
+	var session = view.get("session")
+	if session == null or session.battle == null or session.battle.battle_over or not session.is_waiting_for_ally_action():
+		return
+	var unit: RBMUnit = view.call("_unit_by_id", session.pending_ally_id())
+	if unit == null:
+		return
+	view.call("_build_skill_list", unit)
+	# 登場・勝利演出の間は、ほかのコマンドと同じく押せないようにする（refresh() の終わりと同じ）
+	var encounter = view.get("_encounter")
+	if is_instance_valid(encounter) and encounter.is_playing():
+		view.call("_set_presentation_input_locked", true)
+
 ## Phase 3.5 タイトル画面UI新設 §9/§10: 各戦闘View（TEST/Clear Check/
 ## CHALLENGE）自身のルートはbareなControlで、元々自前の背景を一切持たない
 ## （StyleBoxを描くPanel/PanelContainerではないため）。Theme適用だけでは
@@ -585,9 +622,12 @@ static func skill_detail_text(skill: Dictionary) -> String:
 
 ## 一覧が枠に収まるかを見て、収まらなければ短い項目を2つずつ1行にまとめる。一覧を開いた時（枠の大きさが
 ## 決まった後）にも呼ばれる（rbm_fullscreen_battle_ui.gd）。
-static func fit_skill_detail(label: Label) -> void:
-	if not is_instance_valid(label) or not label.has_meta("skill_detail"):
+## 引数は型を付けない: 後回しの呼び出し（call_deferred）の前に文字が消えた時、Label の型では呼ぶ前の変換で失敗し、下の
+## is_instance_valid まで届かない（2026-12-11。技の一覧を次のコマで作るようにして、作った直後に画面ごと消える場合が出た）。
+static func fit_skill_detail(target) -> void:
+	if not is_instance_valid(target) or not (target is Label) or not target.has_meta("skill_detail"):
 		return
+	var label := target as Label
 	var skill: Dictionary = label.get_meta("skill_detail")
 	label.text = skill_detail_text(skill)
 	var panel := label.get_parent() as Control
