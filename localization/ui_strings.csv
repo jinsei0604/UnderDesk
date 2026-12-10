@@ -687,6 +687,8 @@ SP支援,SP support
 味方全員の被ダメージ-%d%%（%dターン）,Party takes %d%% less (%d turn)
 パーティ編成,Formation
 空き,Empty
+＋ 押して入れる,+ Press to add
+移したい位置を押してください,Press where to move them
 得意技,Signature
 ほかの技：%s,Also: %s
 ・,", "
@@ -1130,8 +1132,8 @@ STEP3 行動,STEP3 Actions
 覚醒：条件を満たすとボスが覚醒して姿と力が変わるよ,"Awakening: when the condition is met, the boss awakens and its look and power change"
 行動のカードを押すと技の名前・威力・属性・対象を変えられるよ,"Press an action card to change the move's name, power, attribute, and target"
 STEP4 攻略パーティ,STEP4 Party
-味方を押して「編成に入れる」で挑戦する人が使うパーティを決めよう,"Press an ally, then Add to Party, to choose the party challengers will use"
-パーティは4人まで,Up to 4 allies in a party
+味方を選んで「空き」か「編成に入れる」を押すと、挑戦する人が使うパーティに入るよ,"Select an ally, then press an Empty slot or Add to Party to put them in the party challengers will use"
+パーティは4人まで。並んだ味方を押してから別の位置を押すと、順番を入れ替えられるよ,"Up to 4 allies in a party. Press a party member, then another position, to change the order"
 「ステータス編集」で味方の能力・技・覚醒も調整できるよ,"Use Edit Status to adjust allies' stats, skills, and awakening"
 挑戦する人はここで決めたパーティで戦うよ,Challengers fight with the party you choose here
 STEP5 最終確認,STEP5 Final Review

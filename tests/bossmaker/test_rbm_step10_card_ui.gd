@@ -481,6 +481,139 @@ func test_step4_opens_on_the_first_party_member_with_the_status_edit_closed() ->
 	assert_eq(step4.selected_character_id(), "samurai", "編成に入っていない人を見ていた時は編成の1人目に戻すこと")
 	assert_eq(main.draft.party_character_ids, ["samurai"], "見る人を変えるだけで編成は変えないこと")
 
+## 2026-12-10 ユーザーの依頼: 「編成に入れる」を押さなくても、選んだ味方は「空き」を押せば入る。
+func test_step4_pressing_an_empty_slot_adds_the_selected_character() -> void:
+	var main := await _new_creator_main()
+	main.go_to_step(main.party_step())
+	await get_tree().process_frame
+	var step4: RBMCreatorStep5Party = main._step_views[3]
+	step4.toggle_character("hero")
+	step4.toggle_character("butler")
+	await get_tree().process_frame
+	_btn(step4, "SelectCharacterButton_tank").pressed.emit()
+	await get_tree().process_frame
+	assert_true(_label(step4, "EmptySlotAddHint_2").is_visible_in_tree(), "編成に入っていない人を選んでいる時は、空きに「押して入れる」を出すこと")
+	assert_eq(_label(step4, "EmptySlotAddHint_2").text, "＋ 押して入れる")
+	assert_null(step4.find_child("PartyMoveHint", true, false), "入っていない人では「移したい位置」の案内を出さないこと")
+	_btn(step4, "EmptySlotButton_3").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["hero", "butler", "tank"], "空きを押すとその場で入ること（前から詰めて並ぶ）")
+	assert_eq(step4.selected_character_id(), "tank", "入れた人を選んだままにすること")
+	assert_false(_btn(step4, "StatusEditButton").disabled, "入れた人はすぐステータス編集できること")
+	assert_not_null(step4.find_child("RemoveCharacterButton_tank", true, false))
+	assert_null(step4.find_child("EmptySlotAddHint_3", true, false), "入れた後（編成の人を選んでいる時）は「押して入れる」を出さないこと")
+	assert_false(step4.is_move_armed(), "入れた直後は移す状態にしないこと")
+	assert_eq(_label(step4, "PartyCountLabel").text, "3 / 4人")
+	# 4人そろうと空きの枠（押す所）は無くなる
+	_btn(step4, "SelectCharacterButton_healer").pressed.emit()
+	await get_tree().process_frame
+	_btn(step4, "EmptySlotButton_3").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["hero", "butler", "tank", "healer"])
+	assert_null(step4.find_child("EmptySlotButton_3", true, false), "4人そろったら空きの枠は無いこと")
+	_btn(step4, "SelectCharacterButton_samurai").pressed.emit()
+	await get_tree().process_frame
+	step4._on_empty_slot_pressed(0)
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids.size(), RBMDefinitionLoader.MAX_PARTY_SIZE, "4人そろっていれば5人目は入らないこと（防御的ガード）")
+	assert_false(main.draft.party_character_ids.has("samurai"))
+
+## 2026-12-10 ユーザーの依頼: 編成の人を選んでから別の位置を押すと、その位置へ移る（並んだ人とは入れ替え）。
+func test_step4_select_a_member_then_press_another_position_to_swap() -> void:
+	var main := await _new_creator_main()
+	main.go_to_step(main.party_step())
+	await get_tree().process_frame
+	var step4: RBMCreatorStep5Party = main._step_views[3]
+	for id in ["hero", "butler", "healer"]:
+		step4.toggle_character(id)
+	await get_tree().process_frame
+	# 仲間の札で選んだ編成の人 → 並んだ別の人を押す → 入れ替え
+	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	await get_tree().process_frame
+	assert_true(step4.is_move_armed(), "編成の人を選ぶと、次に押した位置へ移せること")
+	assert_eq(_label(step4, "PartyMoveHint").text, "移したい位置を押してください", "移す時は見出しで次に押す所を示すこと")
+	assert_eq(_btn(step4, "FormationSlot_0").self_modulate.a, 1.0, "移す人の枠ははっきり出すこと")
+	_btn(step4, "FormationSlot_2").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "butler", "hero"], "選んだ人と押した位置の人が入れ替わること")
+	assert_eq(step4.selected_character_id(), "hero", "移した人を選んだままにすること")
+	assert_false(step4.is_move_armed(), "入れ替えた後は移す状態をやめること（続けて押しても入れ替わらない）")
+	assert_null(step4.find_child("PartyMoveHint", true, false))
+	# 並んだ別の人を押す → その人を選ぶだけ（入れ替えない）
+	_btn(step4, "FormationSlot_1").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "butler", "hero"], "移す状態でない時は押した人を選ぶだけ")
+	assert_eq(step4.selected_character_id(), "butler")
+	assert_true(step4.is_move_armed(), "並んだ人を押して選ぶと、次に押した位置へ移せること")
+	# 選んだ人をもう一度押す → 移すのをやめる
+	_btn(step4, "FormationSlot_1").pressed.emit()
+	await get_tree().process_frame
+	assert_false(step4.is_move_armed(), "選んだ人をもう一度押すと移すのをやめること")
+	_btn(step4, "FormationSlot_0").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "butler", "hero"], "やめた後は押した人を選ぶだけ")
+	assert_eq(step4.selected_character_id(), "healer")
+	# 選んで（押して）から別の位置 → 入れ替え
+	_btn(step4, "FormationSlot_1").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["butler", "healer", "hero"], "並んだ人を押して選び、別の位置を押すと入れ替わること")
+	# 編成の人を選んで空きを押す → 最後へ移る
+	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
+	await get_tree().process_frame
+	_btn(step4, "EmptySlotButton_3").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "hero", "butler"], "編成の人を選んで空きを押すと最後へ移ること")
+	assert_eq(main.draft.party_character_ids.size(), 3, "移しても顔ぶれ・人数は変わらないこと")
+	assert_false(step4.is_move_armed())
+
+## STEP4 を開いた時は編成の1人目を自動で見せるが、その状態で並んだ人を押しても入れ替えない（押した人を見るだけ）。
+## 「編成から外す」「ステータス編集」の後も移す状態は残さない。
+func test_step4_auto_selection_and_other_actions_do_not_move_anyone() -> void:
+	var main := await _new_creator_main()
+	var step4: RBMCreatorStep5Party = main._step_views[3]
+	main.draft.add_party_character("healer")
+	main.draft.add_party_character("tank")
+	main.draft.add_party_character("samurai")
+	main.go_to_step(4)
+	await get_tree().process_frame
+	assert_eq(step4.selected_character_id(), "healer")
+	assert_false(step4.is_move_armed(), "開いた時の自動の選択では移す状態にしないこと")
+	assert_null(step4.find_child("PartyMoveHint", true, false))
+	_btn(step4, "FormationSlot_2").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "tank", "samurai"], "開いてすぐ並んだ人を押しても入れ替えないこと")
+	assert_eq(step4.selected_character_id(), "samurai")
+	_btn(step4, "StatusEditButton").pressed.emit()
+	await get_tree().process_frame
+	assert_false(step4.is_move_armed(), "ステータス編集を開いたら移す状態をやめること")
+	_btn(step4, "StatusEditCloseButton").pressed.emit()
+	await get_tree().process_frame
+	_btn(step4, "FormationSlot_0").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["healer", "tank", "samurai"])
+	assert_true(step4.is_move_armed())
+	_btn(step4, "RemoveCharacterButton_healer").pressed.emit()
+	await get_tree().process_frame
+	assert_false(step4.is_move_armed(), "外した人は移せないこと")
+	assert_eq(main.draft.party_character_ids, ["tank", "samurai"])
+
+## 並べ替えた順は Draft の party_character_ids の順そのもの（保存の形は変えない）。下書きの入れ替え・最後へ移すは、
+## 編成に入っていない人・同じ人・最後の人では何もしない。
+func test_draft_swap_and_move_to_end_only_reorder_existing_members() -> void:
+	var d := RBMCreatorDraft.new()
+	for id in ["hero", "butler", "healer"]:
+		d.add_party_character(id)
+	assert_true(d.swap_party_characters("hero", "healer"))
+	assert_eq(d.party_character_ids, ["healer", "butler", "hero"])
+	assert_false(d.swap_party_characters("hero", "tank"), "編成に入っていない人とは入れ替えないこと")
+	assert_false(d.swap_party_characters("hero", "hero"))
+	assert_eq(d.party_character_ids, ["healer", "butler", "hero"])
+	assert_true(d.move_party_character_to_end("healer"))
+	assert_eq(d.party_character_ids, ["butler", "hero", "healer"])
+	assert_false(d.move_party_character_to_end("healer"), "最後の人は動かさないこと")
+	assert_false(d.move_party_character_to_end("tank"), "編成に入っていない人は動かさないこと")
+	assert_eq(d.party_character_ids, ["butler", "hero", "healer"])
+
 ## Creator UI改修（STEP4統合、2026-09-05）: 旧「性能を見る」ボタン
 ## （ViewPerformanceButton_%s、全画面差し替えの_info_panel）は廃止され、
 ## カード自体をクリックして選択→下部「選択キャラクター設定」の[性能調整]

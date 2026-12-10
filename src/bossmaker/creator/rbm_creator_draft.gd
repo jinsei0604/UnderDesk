@@ -1325,6 +1325,25 @@ func add_party_character(character_id: String) -> bool:
 func remove_party_character(character_id: String) -> void:
 	party_character_ids.erase(character_id)
 
+## 編成の中の2人の位置を入れ替える（2026-12-10、STEP4 で選んだ人→押した位置）。顔ぶれ・人数は変えない。
+func swap_party_characters(character_id: String, other_id: String) -> bool:
+	var i := party_character_ids.find(character_id)
+	var j := party_character_ids.find(other_id)
+	if i < 0 or j < 0 or i == j:
+		return false
+	party_character_ids[i] = other_id
+	party_character_ids[j] = character_id
+	return true
+
+## 編成の中の1人を最後へ移す（2026-12-10、STEP4 で選んだ人→「空き」の枠。編成は前から詰めて並ぶので、空きの位置＝最後）。
+func move_party_character_to_end(character_id: String) -> bool:
+	var i := party_character_ids.find(character_id)
+	if i < 0 or i == party_character_ids.size() - 1:
+		return false
+	party_character_ids.remove_at(i)
+	party_character_ids.append(character_id)
+	return true
+
 func all_master_skill_ids(character_id: String) -> Array[String]:
 	var out: Array[String] = []
 	if not RBMDefinitionLoader.KNOWN_ALLY_PATHS.has(character_id):

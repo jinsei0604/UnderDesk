@@ -5,6 +5,9 @@ extends Control
 ##
 ## 2026-10-17 UI 刷新（ユーザーが案C「RPG風の編成」を採用。プレビュー prototypes/step4_party_2026-10-17）:
 ##   上   = 戦場の床に並ぶパーティ（最大 MAX_PARTY_SIZE=4 の枠。空きは影の枠）。並んだキャラクターを押すと選べる。
+##          2026-12-10 ユーザーの依頼: 編成に入っていない人を選んで「空き」を押すと編成に入る。編成の人を選んで
+##          （仲間の札か並んだ人を押して）から別の位置を押すと、その位置へ移る（並んだ人とは入れ替え、空きなら最後へ）。
+##          選んだ人をもう一度押すと移すのをやめる。STEP4 を開いた時の自動の選択では移さない（押して見るだけになる）。
 ##   中   = 5人の仲間の札（ドット絵・名前・役割。編成中は ✓、CUSTOM の印）。押すと下の人物の札が変わる。
 ##   下   = 人物の札（名前・属性・役割・説明・能力のバー・得意技・ほかの技）と「編成に入れる／編成から外す」
 ##          「ステータス編集」。
@@ -74,6 +77,8 @@ var _status_button: Button
 
 ## 見ているキャラクター（5人のだれでも）。ステータス編集の対象は、この人が編成に入っている時だけ。
 var _selected_character_id: String = ""
+## 選んだ編成の人を、次に押した位置へ移す状態（2026-12-10）。仲間の札・並んだ人を押して選んだ時だけ入る。
+var _move_armed := false
 var _selected_tab: String = TAB_SKILLS
 ## ステータス編集を開いているか。
 var _status_sheet_open := false
@@ -130,6 +135,7 @@ func _on_visibility_changed() -> void:
 	_status_sheet_open = false
 	_skills_editing = false
 	_staged_allowed.clear()
+	_move_armed = false
 	if not draft.party_character_ids.is_empty() and not draft.party_character_ids.has(_selected_character_id):
 		_selected_character_id = draft.party_character_ids[0]
 
@@ -260,6 +266,7 @@ func open_status_sheet() -> void:
 	if not draft.party_character_ids.has(_selected_character_id):
 		return
 	_status_sheet_open = true
+	_move_armed = false
 	refresh()
 
 func close_status_sheet() -> void:
@@ -282,6 +289,7 @@ func toggle_character(character_id: String) -> void:
 		draft.remove_party_character(character_id)
 	else:
 		draft.add_party_character(character_id)
+	_move_armed = false
 	refresh()
 	main.on_party_changed()
 
@@ -293,6 +301,55 @@ func _on_add_pressed() -> void:
 
 func _on_remove_pressed(character_id: String) -> void:
 	toggle_character(character_id)
+
+# ---------------------------------------------------------------------------
+# 並んだ位置を押す（2026-12-10）: 空きに入れる・選んだ人を移す
+# ---------------------------------------------------------------------------
+
+## 並んだ人を押した。選んでいる編成の人を移す状態なら入れ替え、そうでなければその人を選ぶ（次に押した位置へ移せる）。
+## 選んでいる人をもう一度押すと、移す状態を切り替える。
+func _on_formation_slot_pressed(index: int) -> void:
+	if index < 0 or index >= draft.party_character_ids.size():
+		return
+	var id: String = draft.party_character_ids[index]
+	if id == _selected_character_id:
+		_move_armed = not _move_armed
+		refresh()
+		return
+	if _move_armed and draft.party_character_ids.has(_selected_character_id):
+		draft.swap_party_characters(_selected_character_id, id)
+		_move_armed = false
+		refresh()
+		main.on_party_changed()
+		return
+	_move_armed = true
+	select_character(id)
+
+## 「空き」を押した。選んでいる人が編成に入っていなければ入れる（4人そろっていれば何もしない）。
+## 編成の人なら最後へ移す（編成は前から詰めて並ぶので、空きの位置＝最後）。
+func _on_empty_slot_pressed(_index: int) -> void:
+	var id := _selected_character_id
+	if not draft.party_character_ids.has(id):
+		if draft.party_character_ids.size() >= RBMDefinitionLoader.MAX_PARTY_SIZE or not draft.add_party_character(id):
+			return
+	else:
+		draft.move_party_character_to_end(id)
+	_move_armed = false
+	refresh()
+	main.on_party_changed()
+
+## 仲間の札を押した。編成の人なら、次に押した位置へ移せる。
+func _on_bench_pressed(character_id: String) -> void:
+	var armed := draft.party_character_ids.has(character_id)
+	if character_id != _selected_character_id:
+		_move_armed = armed
+		select_character(character_id)
+	elif _move_armed != armed:
+		_move_armed = armed
+		refresh()
+
+func is_move_armed() -> bool:
+	return _move_armed
 
 # ---------------------------------------------------------------------------
 # キャラクターを選ぶ（仲間の札・並んだキャラクター）
@@ -348,8 +405,9 @@ func _style_tab(button: Button, selected: bool) -> void:
 func refresh() -> void:
 	if not K.IDS.has(_selected_character_id):
 		_selected_character_id = draft.party_character_ids[0] if not draft.party_character_ids.is_empty() else str(K.IDS[0])
-	# 編成から外れた人のステータス編集は閉じる。
+	# 編成から外れた人のステータス編集は閉じる（移す状態もやめる）。
 	if not draft.party_character_ids.has(_selected_character_id):
+		_move_armed = false
 		_status_sheet_open = false
 		_skills_editing = false
 		_staged_allowed.clear()
@@ -397,7 +455,7 @@ func _build_stage(rect: Rect2) -> void:
 	S.gradient_rect(stage, Rect2(0, 0, rect.size.x, rect.size.y), Color(S.BG, 0.55), Color(S.BG, 0.15))
 	# 見出し（絵の上なので暗い帯を敷く）
 	K.panel(stage, Rect2(0, 0, rect.size.x, 34), Color(S.BG, 0.82), Color(0, 0, 0, 0))
-	K.label(stage, tr("パーティ編成"), Rect2(14, 3, 220, 28), 17, S.TEXT, "PartyStageTitle")
+	var title := K.label(stage, tr("パーティ編成"), Rect2(14, 3, 220, 28), 17, S.TEXT, "PartyStageTitle")
 	_count_label = K.label(stage, tr("%d / %d人") % [draft.party_character_ids.size(), RBMDefinitionLoader.MAX_PARTY_SIZE], Rect2(rect.size.x - 120, 3, 106, 28), 18, S.TEXT, "PartyCountLabel")
 	_count_label.add_theme_font_override("font", S.number_font())
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -412,8 +470,11 @@ func _build_stage(rect: Rect2) -> void:
 		if i < draft.party_character_ids.size():
 			var id: String = draft.party_character_ids[i]
 			var focused := id == _selected_character_id
-			var hit := K.card_button(stage, Rect2(sx + 8, 42, slot_w - 16, rect.size.y - 48), focused, "FormationSlot_%d" % i, select_character.bind(id))
-			hit.self_modulate = Color(1, 1, 1, 0.55 if focused else 0.0)
+			var hit := K.card_button(stage, Rect2(sx + 8, 42, slot_w - 16, rect.size.y - 48), focused, "FormationSlot_%d" % i, _on_formation_slot_pressed.bind(i))
+			# 移す人（選んで移す状態）ははっきり、選んでいるだけは薄く、ほかは指を乗せた時だけ枠を出す。
+			var rest_alpha := (1.0 if _move_armed else 0.55) if focused else 0.0
+			hit.self_modulate = Color(1, 1, 1, rest_alpha)
+			_show_frame_on_hover(hit, rest_alpha, 0.85 if _move_armed else 0.45)
 			RBMMenuUi.accessible_name(hit, K.name_of(id))
 			var ring := K.Ring.new()
 			ring.color = K.attribute_color(str(draft.master_character_def(id).get("attribute", "NEUTRAL")))
@@ -430,9 +491,45 @@ func _build_stage(rect: Rect2) -> void:
 			plate.add_child(icon)
 			K.label(plate, K.name_of(id), Rect2(28, 3, slot_w - 56, 26), 14, S.TEXT)
 		else:
-			var empty := K.panel(stage, Rect2(sx + 18, 52, slot_w - 36, rect.size.y - 62), Color(S.BG, 0.35), Color(S.SILVER, 0.28), "EmptySlot_%d" % i)
-			var t := K.label(empty, tr("空き"), Rect2(0, 0, empty.size.x, empty.size.y), 14, S.MUTED)
+			var can_add := not draft.party_character_ids.has(_selected_character_id)
+			var empty := K.panel(stage, Rect2(sx + 18, 52, slot_w - 36, rect.size.y - 62), Color(S.BG, 0.35), Color(S.ACCENT, 0.45) if can_add else Color(S.SILVER, 0.28), "EmptySlot_%d" % i)
+			var t := K.label(empty, tr("空き"), Rect2(0, 0, empty.size.x, empty.size.y - (24.0 if can_add else 0.0)), 14, S.MUTED)
 			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if can_add:
+				# 選んでいる人（編成に入っていない人）は、ここを押すと入る
+				var add_hint := K.label(empty, tr("＋ 押して入れる"), Rect2(4, empty.size.y * 0.5 + 2, empty.size.x - 8, 22), 12, S.ACCENT, "EmptySlotAddHint_%d" % i)
+				add_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var press := Button.new()
+			press.name = "EmptySlotButton_%d" % i
+			press.position = empty.position
+			press.size = empty.size
+			press.focus_mode = Control.FOCUS_ALL
+			press.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+			press.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+			var hover := S.box(Color(S.ACCENT, 0.08), Color(S.ACCENT, 0.8))
+			press.add_theme_stylebox_override("hover", hover)
+			press.add_theme_stylebox_override("hover_pressed", hover)
+			press.add_theme_stylebox_override("focus", S.focus_ring())
+			press.pressed.connect(_on_empty_slot_pressed.bind(i))
+			RBMMenuUi.accessible_name(press, tr("空き"))
+			stage.add_child(press)
+	# 編成の人を選んで移す状態の時は、次に押す場所を見出しで示す
+	if _move_armed:
+		var hint_x := 14.0 + title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0
+		var hint := K.label(stage, tr("移したい位置を押してください"), Rect2(hint_x, 3, _reset_all_button.position.x - 12 - hint_x, 28), 13, S.ACCENT, "PartyMoveHint")
+		hint.clip_text = true
+		hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+## 並んだ人の枠: ふだんは rest_alpha、指を乗せた時・選んで動かす時（キーボード・パッド）は hover_alpha。
+func _show_frame_on_hover(hit: Button, rest_alpha: float, hover_alpha: float) -> void:
+	if hover_alpha <= rest_alpha:
+		return
+	var show := func(): hit.self_modulate.a = hover_alpha
+	var hide := func(): hit.self_modulate.a = rest_alpha
+	hit.mouse_entered.connect(show)
+	hit.focus_entered.connect(show)
+	hit.mouse_exited.connect(hide)
+	hit.focus_exited.connect(hide)
 
 ## 5人の仲間の札（押すと下の人物の札が変わる）。縦に「絵・名前・役割」。編成中は ✓、調整済みは CUSTOM。
 func _build_bench(rect: Rect2) -> void:
@@ -442,7 +539,7 @@ func _build_bench(rect: Rect2) -> void:
 		var focused := id == _selected_character_id
 		var joined := draft.party_character_ids.has(id)
 		var r := Rect2(rect.position.x + i * (tile_w + GAP), rect.position.y, tile_w, rect.size.y)
-		var b := K.card_button(_canvas, r, focused, "SelectCharacterButton_%s" % id, select_character.bind(id))
+		var b := K.card_button(_canvas, r, focused, "SelectCharacterButton_%s" % id, _on_bench_pressed.bind(id))
 		RBMMenuUi.accessible_name(b, K.name_of(id))
 		K.sprite(b, id, Rect2(tile_w * 0.5 - 26, 4, 52, 44), not joined and not focused, "Sprite")
 		var name_label := K.label(b, K.name_of(id), Rect2(4, 49, tile_w - 8, 20), 14, S.TEXT, "Name")
