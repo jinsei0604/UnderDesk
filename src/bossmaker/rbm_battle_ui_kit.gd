@@ -237,9 +237,9 @@ static func _describe_skill_entry(entry: Dictionary, actor_name: String, battle:
 		if target_unit != null and unit_label_raw == "ダメージ":
 			_append_weak_resist_line(result_lines, skill, target_unit)
 		if entry.has("target"):
-			result_lines.append(TranslationServer.translate("%s に %d %s") % [actor_display_name(entry["target"], battle), int(entry["amount"]), unit_label])
+			result_lines.append(_amount_line(actor_display_name(entry["target"], battle), int(entry["amount"]), unit_label_raw, unit_label))
 		else:
-			result_lines.append("%d %s" % [int(entry["amount"]), unit_label])
+			result_lines.append(_amount_line("", int(entry["amount"]), unit_label_raw, unit_label))
 	elif entry.has("protecting"):
 		result_lines.append(TranslationServer.translate("%s をかばう") % actor_display_name(entry["protecting"], battle))
 	elif entry.has("awakening_multiplier"):
@@ -262,6 +262,23 @@ static func _headline_line(described: Dictionary) -> String:
 	if str(described.get("actor_name", "")).is_empty():
 		return str(described.get("headline", ""))
 	return TranslationServer.translate("%s：%s") % [described["actor_name"], described["headline"]]
+
+## 技の命中・回復の1行。日本語は「%s に %d %s」と同じ文字（「勇者 に 120 回復」）。
+## 英語は「ダメージ」「回復」「SP回復」ごとの文（"%s takes %d damage" など、通常攻撃・全体攻撃と同じ表）を使う
+## （2026-12-11。以前は「%s: %d %s」に単位の日本語がそのまま入り、英語の画面で「Test Boss: 422 ダメージ」と出ていた）。
+## 対象の無い行（ボスの自己回復など。target_name が空）は「%d 回復」（日本語は前の「%d %s」と同じ文字）。
+static func _amount_line(target_name: String, amount: int, unit_raw: String, unit_label: String) -> String:
+	if target_name.is_empty():
+		var short_key := "%d " + unit_raw
+		var short_sentence := TranslationServer.translate(short_key)
+		if short_sentence != short_key or TranslationServer.get_locale().begins_with("ja"):
+			return short_sentence % amount
+		return "%d %s" % [amount, unit_label]
+	var key := "%s に %d " + unit_raw
+	var sentence := TranslationServer.translate(key)
+	if sentence != key or TranslationServer.get_locale().begins_with("ja"):
+		return sentence % [target_name, amount]
+	return TranslationServer.translate("%s に %d %s") % [target_name, amount, unit_label]
 
 static func _append_weak_resist_line(result_lines: Array, skill: Dictionary, target: RBMUnit) -> void:
 	match attribute_hit_kind(skill, target):

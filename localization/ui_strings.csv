@@ -14,6 +14,8 @@ keys,en,?context
 %s に %d SP回復,%s recovers %d SP
 %s に %d ダメージ,%s takes %d damage
 %s に %d 回復,%s heals %d
+%d ダメージ,%d damage
+%d 回復,Recovers %d HP
 %s にかばわれている,Protected by %s
 %s の攻撃を防いだ！,Blocked %s's attack!
 %s をかばう,Protecting %s

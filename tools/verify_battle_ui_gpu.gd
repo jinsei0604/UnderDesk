@@ -2,8 +2,22 @@ extends "res://tools/verify_real_skills_gpu.gd"
 
 var ui_checks: Array = []
 var long_message_captured := false
+## 画面の言語（--locale ja|en、既定 ja）。前は保存してある言語のまま動き、英語の時に日本語の文字を探す2件が
+## 落ちていた（2026-11-19・12-02。2026-12-11 に原因が分かった）。TranslationServer だけを変え、保存はしない。
+var locale := "ja"
+
+## 勇者の長い技の名前（日本語は翻訳の元の文字、英語はその訳）
+func _long_skill_name() -> String:
+	return TranslationServer.translate("炎属性高威力単体攻撃")
 
 func _run() -> void:
+	var user_args := OS.get_cmdline_user_args()
+	for i in range(user_args.size()):
+		if user_args[i] == "--locale" and i + 1 < user_args.size():
+			locale = user_args[i + 1]
+		elif user_args[i].begins_with("--locale="):
+			locale = user_args[i].trim_prefix("--locale=")
+	TranslationServer.set_locale(locale)
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = Vector2i(1280, 720)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -54,7 +68,11 @@ func _run() -> void:
 			_ui_check("long actual skill captured at impact", long_message_captured)
 			_layout_checks("long skill")
 			await _click(view.find_child("LogButton", true, false))
-			_ui_check("populated log retains skill history", view._log_window_body_label.text.contains("炎属性高威力単体攻撃"))
+			_ui_check("populated log retains skill history", view._log_window_body_label.text.contains(_long_skill_name()))
+			if locale.begins_with("en"):
+				# 英語のログに日本語の単位（ダメージ・回復）が残らない（2026-12-11 に直した「Test Boss: 422 ダメージ」）
+				var body: String = view._log_window_body_label.text
+				_ui_check("english log has no Japanese damage or heal word", not body.contains("ダメージ") and not body.contains("回復"))
 			await _capture("populated_log.png")
 			await _click(view._log_window_overlay["close_button"])
 			_ui_check("populated log closes", not view._log_window_overlay["overlay"].visible)
@@ -80,7 +98,7 @@ func _run() -> void:
 	await _capture("all_five_healer_standard.png")
 	_ui_check("gallery does not change party limit", view.session.battle.party.size() == 4)
 	await _close_view()
-	var result := {"passed": report["errors"].is_empty(), "errors": report["errors"], "checks": ui_checks, "viewport": [1280,720], "adapter": RenderingServer.get_video_adapter_name(), "five_visuals_only": true}
+	var result := {"passed": report["errors"].is_empty(), "errors": report["errors"], "checks": ui_checks, "viewport": [1280,720], "locale": locale, "adapter": RenderingServer.get_video_adapter_name(), "five_visuals_only": true}
 	FileAccess.open(output_dir.path_join("ui-gpu-report.json"), FileAccess.WRITE).store_string(JSON.stringify(result, "\t"))
 	print("UI_GPU_DONE passed=%s checks=%d" % [result["passed"], ui_checks.size()])
 	quit(0 if result["passed"] else 1)
@@ -97,7 +115,7 @@ func _long_message(entry: Dictionary) -> void:
 	if str(entry.get("skill_id", "")) != "hero_burst_slash": return
 	await process_frame
 	await _capture("hero_long_skill_message.png")
-	_ui_check("actual long skill headline displayed", view._log_label.text.contains("炎属性高威力単体攻撃"))
+	_ui_check("actual long skill headline displayed", view._log_label.text.contains(_long_skill_name()))
 	_ui_check("multiline message fits without clipping", view._log_label.get_minimum_size().y <= view._log_label.get_parent().size.y)
 	long_message_captured = true
 

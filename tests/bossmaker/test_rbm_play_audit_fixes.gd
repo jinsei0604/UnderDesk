@@ -416,6 +416,47 @@ func test_english_damage_lines_and_defeat_record_are_translated() -> void:
 	assert_eq(TranslationServer.translate("あなたの討伐記録"), "Clear Record")
 	assert_eq(TranslationServer.translate("難関ボス討伐"), "Rare Clears")
 
+## 2026-12-11: 技の命中・回復の行は「%s に %d %s」に単位（ダメージ・回復）を入れて作っていたため、英語の画面で
+## 「Test Boss: 422 ダメージ」と日本語の単位が残っていた。英語は通常攻撃と同じ文、日本語は前と同じ文字であること。
+func test_skill_damage_and_heal_lines_use_the_english_sentences() -> void:
+	var hero_def: Dictionary = RBMDataLoader.load_dict("res://data_bossmaker/allies/hero.json")
+	var healer_def: Dictionary = RBMDataLoader.load_dict("res://data_bossmaker/allies/healer.json")
+	var boss_def := {"id": "neutral_boss", "display_name": "テスト用ボス", "hp": 100000, "atk": 1, "spd": 1, "skills": [], "normal_action_candidates": []}
+	var expected := {}
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var party: Array[Dictionary] = [hero_def, healer_def]
+		var battle := RBMBattle.new(party, boss_def, 1)
+		battle.party[0].hp = 10
+		var result := battle.resolve_turn({"0": {"type": "skill", "skill_id": "hero_slash"}, "1": {"type": "skill", "skill_id": "healer_heal_single", "target_id": 0}})
+		var lines: Array = []
+		for entry in result["log"]:
+			if str(entry.get("actor", "")) in ["0", "1"] and entry.has("amount"):
+				lines.append_array(RBMBattleUiKit.describe_entry(entry, battle)["result_lines"])
+		var joined := "\n".join(lines)
+		expected[locale] = joined
+		assert_false(joined.contains("ダメージ") and locale == "en", "英語に「ダメージ」が残らない: %s" % joined)
+		assert_false(joined.contains("回復") and locale == "en", "英語に「回復」が残らない: %s" % joined)
+	var hero_name_en := TranslationServer.translate(str(hero_def.get("display_name", "")))
+	assert_true(str(expected["en"]).contains("テスト用ボス takes "), "技の命中は通常攻撃と同じ英語の文: %s" % expected["en"])
+	assert_true(str(expected["en"]).contains(" damage"), str(expected["en"]))
+	assert_true(str(expected["en"]).contains(" heals "), "回復も英語の文: %s" % expected["en"])
+	assert_false(hero_name_en.is_empty())
+	# 日本語の表示は前と同じ文字（「%s に %d %s」に単位を入れた形）
+	assert_true(str(expected["ja"]).contains("テスト用ボス に "), str(expected["ja"]))
+	assert_true(str(expected["ja"]).contains(" ダメージ"), str(expected["ja"]))
+	assert_true(str(expected["ja"]).contains(" 回復"), str(expected["ja"]))
+	RBMLocale.set_locale("ja")
+	assert_eq(RBMBattleUiKit._amount_line("勇者", 120, "回復", "回復"), "%s に %d %s" % ["勇者", 120, "回復"], "日本語は前と1文字も変わらない")
+	assert_eq(RBMBattleUiKit._amount_line("ボス", 422, "ダメージ", "ダメージ"), "ボス に 422 ダメージ")
+	assert_eq(RBMBattleUiKit._amount_line("", 1000, "回復", "回復"), "%d %s" % [1000, "回復"], "対象の無い行（ボスの自己回復）も日本語は前と同じ")
+	RBMLocale.set_locale("en")
+	assert_eq(RBMBattleUiKit._amount_line("Boss", 422, "ダメージ", TranslationServer.translate("ダメージ")), "Boss takes 422 damage")
+	assert_eq(RBMBattleUiKit._amount_line("Fire Hero", 120, "回復", TranslationServer.translate("回復")), "Fire Hero heals 120")
+	assert_eq(RBMBattleUiKit._amount_line("Ice Butler", 30, "SP回復", TranslationServer.translate("SP回復")), "Ice Butler recovers 30 SP")
+	assert_eq(RBMBattleUiKit._amount_line("", 1000, "回復", TranslationServer.translate("回復")), "Recovers 1000 HP", "ボスの自己回復の行も英語")
+	assert_eq(RBMBattleUiKit._amount_line("", 50, "ダメージ", TranslationServer.translate("ダメージ")), "50 damage")
+
 func test_rare_clears_shows_the_5_percent_threshold_only_in_english() -> void:
 	RBMLocale.set_locale("en")
 	var hub_en := RBMChallengeHubView.new()
