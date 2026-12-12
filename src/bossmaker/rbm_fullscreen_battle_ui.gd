@@ -239,6 +239,10 @@ func build() -> void:
 	if view is RBMCreatorTestBattleView or view is RBMCreatorClearCheckView:
 		var rewind_scroll: Control = view._rewind_list.get_parent()
 		rewind_scroll.custom_minimum_size = Vector2(240,SESSION_BUTTONS.size.y)
+		# 2ターン目からは REWIND が下に増えて、ボタン1つ分の高さの外に隠れる。続きがあると分かるよう、見えるバーにする
+		# （2026-12-11。前はバーの幅が0で見えなかった）
+		if rewind_scroll is ScrollContainer:
+			RBMChallengeListStyle.style_scrollbar((rewind_scroll as ScrollContainer).get_v_scroll_bar())
 		place(rewind_scroll,hud,Rect2(SESSION_BUTTONS.position.x,session_y,SESSION_BUTTONS.size.x,SESSION_BUTTONS.size.y))
 	if view is RBMCreatorTestBattleView or view is RBMChallengeBattleView:
 		modal(view._quit_confirm,hud,Rect2(190,260,900,180),"QuitDialog")
@@ -351,7 +355,8 @@ func _apply_style() -> void:
 		if b is Button: _command_button(b)
 	for c in view._skill_list_panel.get_children():
 		if c is Button:
-			HudStyle.button(c,15,Vector4(14,6,12,6))
+			# 右に SP の文字がある技の行は、その幅だけ右の余白を空ける（長い名前は SP に重ならずに折り返す。2026-12-11 案C）
+			HudStyle.button(c,15,Vector4(14,6,72 if c.has_node(RBMBattleUiKit.SKILL_SP_LABEL) else 12,6))
 			c.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			if str(c.name) == "SkillListBackButton": _back_button(c)
 		elif c is Label and not c.has_meta("hud_c"):
@@ -389,8 +394,9 @@ func _apply_active() -> void:
 	for card in view._party_rows.get_children():
 		if not card.has_meta("hud_c"): continue
 		var name_label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label
-		# 幅はカードの幅からの計算と今の幅の小さい方（並べ直す前の古い幅で大きく見積もらない）
-		if name_label != null: _fit_text(name_label,minf(name_width,name_label.size.x) if name_label.size.x > 1.0 else name_width,15,12)
+		# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
+		# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
+		if name_label != null: _fit_text(name_label,name_width,15,12)
 		var active := int(card.get_meta("unit_id")) == _active_unit
 		if card.has_meta("hud_active") and bool(card.get_meta("hud_active")) == active: continue
 		card.set_meta("hud_active",active)

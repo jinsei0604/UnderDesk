@@ -657,12 +657,20 @@ class BossProfilePanel:
 	var _preview_surface: Control
 	var _preview_swatch: TextureRect
 	var _name_label: Label
+	## 2026-12-11 ユーザーが案Cを採用: HP・ATK・SPD は3つの小さな枠（見出しの上に大きな数字、3桁区切り）、
+	## 覚醒・弱点・耐性は「見出し｜値」の2列。前は「HP：12000」の1行ずつで、縦が長く下の行が見切れていた。
+	const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+	const KEY_COLOR := Color(0.62, 0.68, 0.76)
+	const VALUE_COLOR := Color(0.93, 0.95, 0.98)
 	var _awakening_label: Label
 	var _hp_label: Label
 	var _atk_label: Label
 	var _spd_label: Label
 	var _weak_label: Label
 	var _resist_label: Label
+	var _stat_tiles: HBoxContainer
+	var _info_grid: GridContainer
+	var _info_keys: Dictionary = {}
 	var _skills_label: Label
 	var _actions_label: Label
 	var _party_label: Label
@@ -674,6 +682,9 @@ class BossProfilePanel:
 		scroll.name = "BossProfileScroll"
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+		# 下に続き（技・行動・パーティ）がある時に分かるよう、見えるバーにする（2026-12-11。前は幅0で見えず、
+		# 下が切れて見えた）。STEP4 のタブ・ボス選択の一覧と同じ見た目。
+		RBMChallengeListStyle.style_scrollbar(scroll.get_v_scroll_bar())
 		add_child(scroll)
 		var column := VBoxContainer.new()
 		column.name = "BossProfileColumn"
@@ -715,13 +726,26 @@ class BossProfilePanel:
 		## 追加しない」を厳守)。「AWAKENING」はdraft.awakeningという実
 		## フィールドが既にあるため、その有無だけを表示する——将来awakeningが
 		## 実仕様化された際に内容表示へ拡張できる余地として、この1行だけ残す。
-		_awakening_label = _stat_label(column, "BossProfileAwakeningLabel")
-
-		_hp_label = _stat_label(column, "BossProfileHpLabel")
-		_atk_label = _stat_label(column, "BossProfileAtkLabel")
-		_spd_label = _stat_label(column, "BossProfileSpdLabel")
-		_weak_label = _stat_label(column, "BossProfileWeakLabel")
-		_resist_label = _stat_label(column, "BossProfileResistLabel")
+		var stats := VBoxContainer.new()
+		stats.name = "BossProfileStats"
+		stats.add_theme_constant_override("separation", 10)
+		column.add_child(stats)
+		_stat_tiles = HBoxContainer.new()
+		_stat_tiles.name = "BossProfileStatTiles"
+		_stat_tiles.add_theme_constant_override("separation", 8)
+		stats.add_child(_stat_tiles)
+		_hp_label = _stat_tile("HP", "BossProfileHpLabel")
+		_atk_label = _stat_tile("ATK", "BossProfileAtkLabel")
+		_spd_label = _stat_tile("SPD", "BossProfileSpdLabel")
+		_info_grid = GridContainer.new()
+		_info_grid.name = "BossProfileInfoGrid"
+		_info_grid.columns = 2
+		_info_grid.add_theme_constant_override("h_separation", 18)
+		_info_grid.add_theme_constant_override("v_separation", 6)
+		stats.add_child(_info_grid)
+		_awakening_label = _info_row("覚醒：%s", "BossProfileAwakeningLabel")
+		_weak_label = _info_row("弱点：%s", "BossProfileWeakLabel")
+		_resist_label = _info_row("耐性：%s", "BossProfileResistLabel")
 
 		column.add_child(HSeparator.new())
 		column.add_child(_sub_heading("SKILLS"))
@@ -766,6 +790,63 @@ class BossProfilePanel:
 		label.theme_type_variation = RBMCreatorUiKit.VARIATION_SMALL_LABEL
 		return label
 
+	## HP・ATK・SPD の枠（オンラインの一覧の「挑戦者」「クリア率」と同じ形。見出し12px・数字20px）。数字の Label を返す。
+	func _stat_tile(caption: String, node_name: String) -> Label:
+		var tile := PanelContainer.new()
+		tile.name = node_name.replace("Label", "Tile")
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.07, 0.1, 0.13, 0.9)
+		box.border_color = Color(0.25, 0.4, 0.45, 0.7)
+		box.set_border_width_all(1)
+		box.content_margin_left = 10
+		box.content_margin_right = 10
+		box.content_margin_top = 6
+		box.content_margin_bottom = 6
+		tile.add_theme_stylebox_override("panel", box)
+		tile.set_meta("world_styles", true)  # 作成画面の枠の差し替え（rbm_world_ui.gd の walk）を受けない
+		_stat_tiles.add_child(tile)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(v)
+		var head := _plain_label(v, caption, 12, KEY_COLOR)
+		head.name = node_name.replace("Label", "Caption")
+		var value := _plain_label(v, "", 20, VALUE_COLOR)
+		value.name = node_name
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		return value
+
+	## 「見出し｜値」の1行（見出しは翻訳した「覚醒：%s」の区切りの前、英語なら「Awakening」）。値の Label を返す。
+	func _info_row(format: String, node_name: String) -> Label:
+		var key := _plain_label(_info_grid, "", 15, KEY_COLOR)
+		key.name = node_name.replace("Label", "Key")
+		key.set_meta("format", format)
+		var value := _plain_label(_info_grid, "", 18, VALUE_COLOR)
+		value.name = node_name
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_info_keys[value] = key
+		return value
+
+	func _plain_label(parent: Control, text: String, font_size: int, color: Color) -> Label:
+		var label := Label.new()
+		label.text = text
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_size_override("font_size", font_size)
+		label.add_theme_color_override("font_color", color)
+		parent.add_child(label)
+		return label
+
+	## 翻訳した「覚醒：%s」などの見出しの部分（「覚醒」・「Awakening」）。
+	static func info_key_text(format: String) -> String:
+		var line := TranslationServer.translate(format).replace("%s", "")
+		for sep in ["：", ": ", ":"]:
+			if line.ends_with(sep):
+				return line.substr(0, line.length() - sep.length()).strip_edges()
+		return line.strip_edges()
+
 	func _stat_label(parent: Control, node_name: String) -> Label:
 		var label := Label.new()
 		label.name = node_name
@@ -785,14 +866,22 @@ class BossProfilePanel:
 		else:
 			_preview_swatch.texture = VisualAssets.texture(VisualAssets.boss_asset(draft.appearance_id), 0)
 		_name_label.text = draft.boss_name if not draft.boss_name.is_empty() else tr("（未設定）")
-		_awakening_label.text = tr("覚醒：%s") % (tr("設定済み") if not draft.awakening.is_empty() else tr("未設定"))
-		_hp_label.text = tr("HP：%d") % draft.hp
-		_atk_label.text = tr("ATK：%d") % draft.atk
-		_spd_label.text = tr("SPD：%d") % draft.spd
-		_weak_label.text = tr("弱点：%s") % (", ".join(_attribute_labels(draft.weak_attributes)) if not draft.weak_attributes.is_empty() else tr("なし"))
-		_resist_label.text = tr("耐性：%s") % (", ".join(_attribute_labels(draft.resist_attributes)) if not draft.resist_attributes.is_empty() else tr("なし"))
-		for stat_label in [_hp_label, _atk_label, _spd_label, _weak_label, _resist_label]:
-			stat_label.visible = not hide_core_stats
+		_awakening_label.text = tr("設定済み") if not draft.awakening.is_empty() else tr("未設定")
+		_hp_label.text = HudStyle.commas(draft.hp)
+		_atk_label.text = HudStyle.commas(draft.atk)
+		_spd_label.text = HudStyle.commas(draft.spd)
+		_weak_label.text = ", ".join(_attribute_labels(draft.weak_attributes)) if not draft.weak_attributes.is_empty() else tr("なし")
+		_resist_label.text = ", ".join(_attribute_labels(draft.resist_attributes)) if not draft.resist_attributes.is_empty() else tr("なし")
+		# 見出しの列は日本語64px・英語96px から（長い見出しの時は列が広がる）
+		var key_width := 64.0 if TranslationServer.get_locale().begins_with("ja") else 96.0
+		for value in _info_keys:
+			var key: Label = _info_keys[value]
+			key.text = info_key_text(str(key.get_meta("format")))
+			key.custom_minimum_size.x = key_width
+		_stat_tiles.visible = not hide_core_stats
+		for value in [_weak_label, _resist_label]:
+			value.visible = not hide_core_stats
+			(_info_keys[value] as Label).visible = not hide_core_stats
 
 		if draft.skills.is_empty():
 			_skills_label.text = tr("（未設定）")

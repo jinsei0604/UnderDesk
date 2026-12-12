@@ -137,7 +137,55 @@ static func wrap_label(parent: Node, text: String, rect: Rect2, size: int, color
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	l.text = text
+	avoid_orphan(l)
 	return l
+
+## 名前の途中で折り返さない（文字の間に U+2060 WORD JOINER を入れる。見えず、幅も0）。「・」で並べた技の名前の一覧に使う
+## （2026-12-11。前は「…炎属性高威力単｜体攻撃」と名前の途中で折り返していた）。空白の所では今までどおり折り返す。
+static func no_break(text: String) -> String:
+	var out := ""
+	for i in text.length():
+		out += text[i]
+		if i < text.length() - 1 and text[i] != " " and text[i + 1] != " ":
+			out += "\u2060"
+	return out
+
+## 折り返した最後の行が1〜2文字だけになる時（「…攻め続け｜る。」）、折り返す幅を少し狭めて行の長さをそろえる
+## （行の数は同じ。文字は変えない。2026-12-11）。幅は文字の部品の右の余白で狭める。
+static func avoid_orphan(l: Label) -> void:
+	if not l.is_inside_tree():
+		l.tree_entered.connect(func(): avoid_orphan(l), CONNECT_ONE_SHOT)
+		return
+	var font := l.get_theme_font("font")
+	var font_size := l.get_theme_font_size("font_size")
+	var width := l.size.x
+	var lines := _wrapped_lines(l.text, font, font_size, width)
+	if lines.size() < 2 or lines[lines.size() - 1].strip_edges().length() > 2:
+		return
+	var lo := width * 0.5
+	var hi := width
+	for i in 12:
+		var mid := (lo + hi) * 0.5
+		if _wrapped_lines(l.text, font, font_size, mid).size() > lines.size():
+			lo = mid
+		else:
+			hi = mid
+	var margin := StyleBoxEmpty.new()
+	margin.content_margin_right = floorf(width - hi)
+	l.add_theme_stylebox_override("normal", margin)
+
+## Label（AUTOWRAP_WORD_SMART）と同じ折り返し方で組んだ各行
+static func _wrapped_lines(text: String, font: Font, font_size: int, width: float) -> PackedStringArray:
+	var out := PackedStringArray()
+	for para in text.split("\n"):
+		var p := TextParagraph.new()
+		p.add_string(para, font, font_size)
+		p.width = width
+		p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		for i in p.get_line_count():
+			var r := p.get_line_range(i)
+			out.append(para.substr(r.x, r.y - r.x))
+	return out
 
 static func panel(parent: Node, rect: Rect2, fill: Color, edge: Color, node_name: String = "") -> Panel:
 	var p := Panel.new()

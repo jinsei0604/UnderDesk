@@ -174,6 +174,8 @@ func _build_ui() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# 下の段が2段になった時など、下が切れる時に分かるよう、見えるバーにする（2026-12-11。前は幅0で見えなかった）
+	RBMChallengeListStyle.style_scrollbar(scroll.get_v_scroll_bar())
 	outer.add_child(scroll)
 	_content = VBoxContainer.new()
 	_content.name = "SummaryContent"

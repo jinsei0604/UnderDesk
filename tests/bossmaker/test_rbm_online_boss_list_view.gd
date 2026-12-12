@@ -128,16 +128,17 @@ func test_selecting_a_row_emits_boss_selected_with_a_battle_ready_draft() -> voi
 	api.configure_list_response({"ok": true, "bosses": [{"id": "b1", "boss_name": "選択テストボス", "author_name": ""}]})
 	api.configure_get_response({"ok": true, "boss": {"id": "b1", "boss_name": "選択テストボス", "author_name": "", "revision": 1, "payload": payload}})
 	var view := _view_with(api)
-	await view.refresh()
-
 	var received: Array = []
 	view.boss_selected.connect(func(boss_id, draft, boss_name, author_name): received.append([boss_id, draft, boss_name, author_name]))
+	# 一覧を開くと一番上のボスを選んだ状態になる（2026-12-11 案B）。選ぶ処理は行を押した時と同じ。
+	await view.refresh()
+	await wait_process_frames(1)
 
 	var row: Button = view._rows_container.get_child(0)
 	row.pressed.emit()
 	await wait_process_frames(1)
 
-	assert_eq(received.size(), 1)
+	assert_eq(received.size(), 1, "selected once; pressing the selected row again does not fetch again")
 	assert_eq(received[0][0], "b1")
 	assert_true(received[0][1] is RBMCreatorDraft)
 	assert_eq(received[0][2], "選択テストボス")
@@ -908,37 +909,45 @@ func _detail_text(view: RBMOnlineBossListView, node_name: String) -> String:
 func _card(view: RBMOnlineBossListView, boss_id: String) -> RBMOnlineBossCard:
 	return view._rows_container.get_node_or_null("OnlineBossRow_%s" % boss_id) as RBMOnlineBossCard
 
-func test_no_boss_is_selected_automatically_and_the_right_side_asks_to_pick_one() -> void:
+## 2026-12-11 ユーザーが案Bを採用: 一覧を開いた時は一番上のボスを選んだ状態で、右に詳細を出す（前は右半分が空）。戦闘は始めない。
+func test_the_first_boss_is_selected_automatically_and_its_details_show() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
+	var requested := []
+	view.challenge_requested.connect(func(boss_id, draft): requested.append([boss_id, draft]))
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	await get_tree().process_frame
 
-	assert_eq(view.selected_boss_id(), "")
-	assert_eq(api.get_calls.size(), 0, "nothing is fetched until a card is picked")
-	assert_eq(_detail_text(view, "DetailHint"), TranslationServer.translate("左の一覧からボスを選択してください"))
-	assert_null(_detail_node(view, "DetailChallengeButton"), "no challenge button before a boss is picked")
-	assert_false(_card(view, "a").is_selected())
+	assert_eq(view.selected_boss_id(), "a")
+	assert_eq(api.get_calls, ["a"], "only the first boss is fetched")
+	assert_null(_detail_node(view, "DetailHint"), "the right side is not empty")
+	assert_eq(_detail_text(view, "DetailBossName"), "ボスA")
+	assert_not_null(_detail_node(view, "DetailChallengeButton"))
+	assert_true(_card(view, "a").is_selected())
+	assert_false(_card(view, "b").is_selected())
+	assert_eq(requested.size(), 0, "opening the list does not start a battle")
 	assert_eq(view._count_label.text, TranslationServer.translate("%d件表示中") % 2)
 
 func test_picking_a_card_shows_its_details_and_selects_only_that_card() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	await get_tree().process_frame  # 一番上（A）が自動で選ばれた後に、もう1枚（B）を選ぶ
 	var received := []
 	view.boss_selected.connect(func(boss_id, draft, boss_name, author_name): received.append([boss_id, draft, boss_name, author_name]))
 
-	_card(view, "a").pressed.emit()
+	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 
-	assert_eq(api.get_calls, ["a"])
-	assert_eq(view.selected_boss_id(), "a")
-	assert_true(_card(view, "a").is_selected())
-	assert_false(_card(view, "b").is_selected())
-	assert_eq(_detail_text(view, "DetailBossName"), "ボスA", "the name of the picked card")
-	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("by %s") % "AAA")
-	assert_eq(_detail_text(view, "DetailPublishedValue"), RBMOnlineBossListView._published_date_text("2026-09-30T03:00:00+00:00", int(Time.get_time_zone_from_system().get("bias", 0))))
+	assert_eq(api.get_calls, ["a", "b"])
+	assert_eq(view.selected_boss_id(), "b")
+	assert_true(_card(view, "b").is_selected())
+	assert_false(_card(view, "a").is_selected())
+	assert_eq(_detail_text(view, "DetailBossName"), "ボスB", "the name of the picked card")
+	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("by %s") % "BBB")
+	assert_eq(_detail_text(view, "DetailPublishedValue"), RBMOnlineBossListView._published_date_text("2026-09-29T03:00:00+00:00", int(Time.get_time_zone_from_system().get("bias", 0))))
 	assert_eq(_detail_text(view, "DetailWinConditionValue"), TranslationServer.translate("ボスのHPを0にする"))
-	assert_eq(_detail_text(view, "DetailBossHpValue"), "4800")
+	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
 	assert_eq(_detail_text(view, "DetailClearCheck"), TranslationServer.translate("✓ クリアチェック済み"))
 	assert_not_null(_detail_node(view, "DetailPartyChip_hero"))
@@ -948,7 +957,7 @@ func test_picking_a_card_shows_its_details_and_selects_only_that_card() -> void:
 	assert_not_null(go)
 	assert_false(go.disabled)
 	assert_eq(received.size(), 1)
-	assert_eq(received[0][0], "a")
+	assert_eq(received[0][0], "b")
 	assert_true(received[0][1] is RBMCreatorDraft)
 
 func test_the_stage_uses_the_same_battle_background_as_the_challenge() -> void:
@@ -1102,9 +1111,9 @@ func test_a_failed_detail_fetch_shows_the_error_and_picking_again_retries() -> v
 	api.configure_get_response({"ok": false, "error_kind": "not_found", "message": "gone"})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	await get_tree().process_frame  # 一番上（A）を自動で選んで取りに行き、失敗する
 
-	_card(view, "a").pressed.emit()
-	await get_tree().process_frame
+	assert_eq(view.selected_boss_id(), "a")
 	assert_true(_detail_text(view, "DetailError").contains("not_found"))
 	assert_null(_detail_node(view, "DetailChallengeButton"), "nothing to challenge")
 
@@ -1129,18 +1138,21 @@ func test_the_challenge_button_asks_to_start_the_picked_boss() -> void:
 	assert_true(requested[0][1] is RBMCreatorDraft)
 	assert_eq((requested[0][1] as RBMCreatorDraft).boss_name, "詳細ボス", "the downloaded draft, ready for battle")
 
-func test_refreshing_clears_the_selection() -> void:
+func test_refreshing_drops_the_selection_and_picks_the_first_boss_again() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
-	assert_eq(view.selected_boss_id(), "a")
+	_card(view, "b").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(view.selected_boss_id(), "b")
 
 	await view.refresh()
-	assert_eq(view.selected_boss_id(), "")
-	assert_not_null(_detail_node(view, "DetailHint"))
-	assert_false(_card(view, "a").is_selected())
+	await get_tree().process_frame
+	assert_eq(view.selected_boss_id(), "a", "the old pick is dropped; the new list opens on its first boss")
+	assert_null(_detail_node(view, "DetailHint"))
+	assert_true(_card(view, "a").is_selected())
+	assert_false(_card(view, "b").is_selected())
 
 func test_the_mode_switch_refetches_from_the_top_in_the_same_category() -> void:
 	var api := _fake_api()
@@ -1173,7 +1185,8 @@ func test_while_the_list_loads_placeholder_cards_show_and_the_right_side_has_no_
 	assert_null(_detail_node(view, "DetailHint"), "nothing to pick yet")
 	await _wait_until_idle(view)
 	assert_false(view._skeleton_container.visible)
-	assert_not_null(_detail_node(view, "DetailHint"))
+	assert_eq(view.selected_boss_id(), "b-00", "after loading, the first boss is picked (2026-12-11 案B)")
+	assert_null(_detail_node(view, "DetailHint"))
 
 func test_an_empty_list_shows_the_message_without_retry_or_hint() -> void:
 	var api := _fake_api()
@@ -1213,7 +1226,7 @@ func test_show_more_waits_for_a_detail_fetch_instead_of_being_dropped() -> void:
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	api.get_delay_frames = 3
 
-	_card(view, "b-00").pressed.emit()
+	_card(view, "b-01").pressed.emit()  # 自動で選んだ一番上（b-00）とは別のボスを選び、その詳細を取りに行っている間
 	view.load_more()
 	assert_true(_load_more_button(view).disabled, "show more already shows that it is loading")
 	assert_eq(_cursors(api), [""], "but it waits for the detail request in flight")
@@ -1223,8 +1236,8 @@ func test_show_more_waits_for_a_detail_fetch_instead_of_being_dropped() -> void:
 		await get_tree().process_frame
 	assert_eq(_cursors(api), ["", "c1"])
 	assert_eq(_row_ids(view), _ids("b", 0, 40))
-	assert_eq(view.selected_boss_id(), "b-00", "the selection survives show more")
-	assert_true(_card(view, "b-00").is_selected())
+	assert_eq(view.selected_boss_id(), "b-01", "the selection survives show more")
+	assert_true(_card(view, "b-01").is_selected())
 
 func test_cards_show_the_boss_thumbnail_from_the_appearance() -> void:
 	var api := _api_with_two_bosses()
@@ -1323,7 +1336,7 @@ func test_the_detail_page_shows_every_public_item_and_comes_back() -> void:
 	assert_eq(view._detail.current_page(), 2)
 	assert_null(_detail_node(view, "DetailNextPageButton"))
 	assert_null(_detail_node(view, "DetailMessage"), "page 1 contents are gone")
-	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4800")
+	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4,800")
 	assert_eq(_detail_text(view, "DetailStatValue_atk"), "100")
 	assert_eq(_detail_text(view, "DetailStatValue_spd"), "50")
 	assert_eq(_detail_text(view, "DetailPage2Weak"), TranslationServer.translate("氷"))
@@ -1337,7 +1350,7 @@ func test_the_detail_page_shows_every_public_item_and_comes_back() -> void:
 	assert_lt(back.position.x, 20.0)
 	back.pressed.emit()
 	assert_eq(view._detail.current_page(), 1)
-	assert_eq(_detail_text(view, "DetailBossHpValue"), "4800")
+	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 
 func test_hidden_items_never_appear_on_the_detail_page() -> void:
 	var payload := _published_payload("秘密のボス")
@@ -1373,7 +1386,7 @@ func test_some_public_items_only_still_lays_out_and_mixes_correctly() -> void:
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
 	view._detail.show_page(2)
-	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4800")
+	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4,800")
 	assert_eq(_detail_text(view, "DetailStatValue_atk"), TranslationServer.translate("？？？"))
 	assert_eq(_detail_text(view, "DetailPage2Resist"), TranslationServer.translate("？？？"))
 	assert_eq(_skills_text(view), TranslationServer.translate("非公開"))

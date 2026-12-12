@@ -699,7 +699,7 @@ func _build_skill_list(unit: RBMUnit) -> void:
 		# Phase 3.5 Step 3 §1: SP不足でも押せてしまい、Battle側で
 		# insufficient_sp判定を受けるまでボタン自体は選択可能だった問題の
 		# 修正——判定条件はRBMBattleUiKit.skill_is_disabled()へ一本化。
-		skill_button.text = RBMBattleUiKit.skill_row_text(skill, unit)
+		RBMBattleUiKit.decorate_skill_button(skill_button, skill, unit)  # 名前は左・SP は右・属性の印（2026-12-11 案C）
 		skill_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		skill_button.disabled = RBMBattleUiKit.skill_is_disabled(skill, unit)
 		skill_button.pressed.connect(act_skill.bind(unit.id, skill_id))

@@ -309,7 +309,7 @@ func test_card_press_shows_detail_and_edit_opens_the_creator() -> void:
 	assert_true(card.is_selected())
 	assert_eq((detail.find_child("DetailBossName", true, false) as Label).text, "公開したボス")
 	assert_eq((detail.find_child("DetailStageIdValue", true, false) as Label).text, ids["published"])
-	assert_eq((detail.find_child("DetailBossHpValue", true, false) as Label).text, "1000")
+	assert_eq((detail.find_child("DetailBossHpValue", true, false) as Label).text, "1,000")
 	assert_eq((detail.find_child("DetailPublishStateValue", true, false) as Label).text, "公開中")
 	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "✓ クリアチェック済み")
 	assert_not_null(detail.find_child("DetailPartyChip_hero", true, false))

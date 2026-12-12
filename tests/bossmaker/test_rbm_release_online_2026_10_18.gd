@@ -70,8 +70,9 @@ func test_a_detail_that_fits_keeps_one_item_per_line() -> void:
 	var skill := _tank_skill("tank_smash")
 	RBMBattleUiKit.show_skill_detail(ui.label, skill)
 	await _settle()
-	assert_eq(ui.label.text, RBMBattleUiKit.skill_detail_text(skill), "収まる時は今までどおり（名前＋1項目1行）")
-	assert_eq(ui.label.text.split("\n").size(), 1 + RBMBattleUiKit.skill_detail_lines(skill, true).size())
+	var shown := RBMBattleUiKit.skill_detail_shown_text(ui.label)
+	assert_eq(shown, RBMBattleUiKit.skill_detail_text(skill), "収まる時は今までどおり（名前＋1項目1行）")
+	assert_eq(shown.split("\n").size(), 1 + RBMBattleUiKit.skill_detail_lines(skill, true).size())
 
 func test_a_detail_that_does_not_fit_is_packed_and_back_stays_visible() -> void:
 	var ui := await _skill_list(378.0, 5)
@@ -79,8 +80,9 @@ func test_a_detail_that_does_not_fit_is_packed_and_back_stays_visible() -> void:
 	RBMBattleUiKit.show_skill_detail(ui.label, skill)
 	await _settle()
 	var full_lines := 1 + RBMBattleUiKit.skill_detail_lines(skill, true).size()
-	assert_lt(ui.label.text.split("\n").size(), full_lines, "短い項目を2つずつ1行にまとめた")
-	assert_true(ui.label.text.contains(TranslationServer.translate("消費SP：%d") % int(skill.sp_cost)), "まとめても項目は消さない")
+	var shown := RBMBattleUiKit.skill_detail_shown_text(ui.label)
+	assert_lt(shown.split("\n").size(), full_lines, "短い項目を2つずつ1行にまとめた")
+	assert_true(shown.contains(TranslationServer.translate("消費SP：%d") % int(skill.sp_cost)), "まとめても項目は消さない")
 	assert_lte((ui.panel as Control).get_combined_minimum_size().y, (ui.scroll as Control).size.y, "一覧が枠に収まる")
 	assert_true((ui.scroll as Control).get_global_rect().encloses((ui.back as Control).get_global_rect()), "「戻る」が枠の中に見える")
 
@@ -91,7 +93,7 @@ func test_a_long_effect_drops_the_repeated_name_only_when_needed() -> void:
 	await _settle()
 	assert_lte((ui.panel as Control).get_combined_minimum_size().y, (ui.scroll as Control).size.y, "長い効果の技でも一覧が枠に収まる")
 	assert_true((ui.scroll as Control).get_global_rect().encloses((ui.back as Control).get_global_rect()), "「戻る」が枠の中に見える")
-	assert_true(ui.label.text.contains(TranslationServer.translate("効果時間：%dターン") % int(skill.duration_turns)), "効果時間は残す")
+	assert_true(RBMBattleUiKit.skill_detail_shown_text(ui.label).contains(TranslationServer.translate("効果時間：%dターン") % int(skill.duration_turns)), "効果時間は残す")
 
 func test_reopening_with_room_restores_the_full_detail() -> void:
 	var ui := await _skill_list(378.0, 5)
@@ -100,7 +102,7 @@ func test_reopening_with_room_restores_the_full_detail() -> void:
 	await _settle()
 	(ui.scroll as Control).size.y = 1000.0
 	RBMBattleUiKit.fit_skill_detail(ui.label)
-	assert_eq(ui.label.text, RBMBattleUiKit.skill_detail_text(skill), "枠が広ければ、いつも元の1項目1行に戻す")
+	assert_eq(RBMBattleUiKit.skill_detail_shown_text(ui.label), RBMBattleUiKit.skill_detail_text(skill), "枠が広ければ、いつも元の1項目1行に戻す")
 
 # =============================================================================
 # Steam Cloud

@@ -24,6 +24,8 @@ extends Control
 
 signal challenge_requested(definition: Dictionary)
 
+## 数字の3桁区切り（戦闘の画面と同じ。2026-12-11）
+const HudStyle := preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 const STATUS_LABELS := {
 	"draft": "下書き",
 	"playable": "挑戦可能",
@@ -283,9 +285,9 @@ func _win_condition_text() -> String:
 
 ## §14/§18: HP/ATK/SPD/弱点/耐性を、公開設定に応じて実値か「？？？」で表示。
 func _refresh_stat_lines() -> void:
-	var hp_text := str(_draft.hp) if _draft.is_challenge_info_visible("hp") else tr("？？？")
-	var atk_text := str(_draft.atk) if _draft.is_challenge_info_visible("atk") else tr("？？？")
-	var spd_text := str(_draft.spd) if _draft.is_challenge_info_visible("spd") else tr("？？？")
+	var hp_text := HudStyle.commas(_draft.hp) if _draft.is_challenge_info_visible("hp") else tr("？？？")
+	var atk_text := HudStyle.commas(_draft.atk) if _draft.is_challenge_info_visible("atk") else tr("？？？")
+	var spd_text := HudStyle.commas(_draft.spd) if _draft.is_challenge_info_visible("spd") else tr("？？？")
 	_stats_label.text = tr("HP %s / ATK %s / SPD %s") % [hp_text, atk_text, spd_text]
 
 	# 実機プレイ改善③ item8/11: 属性名はRBMDefinitionLoader.ATTRIBUTE_LABELS

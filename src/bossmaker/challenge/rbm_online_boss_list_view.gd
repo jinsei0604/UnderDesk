@@ -600,7 +600,20 @@ func refresh(force: bool = false) -> void:
 		if not _random_shown_id.is_empty():
 			_on_card_pressed(_random_shown_id)
 		return
-	_detail.show_empty(true)
+	# 一覧の一番上のボスを選んだ状態で開く（右に詳細を最初から出す。前は右半分が「左の一覧からボスを選択してください」
+	# だけだった。2026-12-11 ユーザーが案Bを採用）。戦闘は始めない。
+	var first_id := _first_row_id()
+	if first_id.is_empty():
+		_detail.show_empty(true)
+		return
+	_on_card_pressed(first_id)
+
+## 一覧の一番上のカードのボス（無ければ空）。
+func _first_row_id() -> String:
+	for card in _rows_container.get_children():
+		if card is RBMOnlineBossCard and not (card as RBMOnlineBossCard).is_queued_for_deletion():
+			return (card as RBMOnlineBossCard).boss_id
+	return ""
 
 ## 覚えている人気・高難度の結果（LIST_CACHE_SECONDS 秒以内に取ったもの）。無ければ空。
 func _cached_list(key: String) -> Dictionary:

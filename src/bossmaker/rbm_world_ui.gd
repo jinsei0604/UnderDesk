@@ -406,7 +406,8 @@ class ProgressStrip:
 	var creator: RBMCreatorMain
 	func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		draw_rect(Rect2(0,size.y-2,size.x,2),Color("1c3236"))
+		# 線は左端の小さな菱形（HeaderBar が描く）の右から引く。前は菱形の真ん中を横切り、上下の三角「⬍」に見えていた（2026-12-11）
+		draw_rect(Rect2(10,size.y-2,size.x-10,2),Color("1c3236"))
 		for i in range(creator.step_count()):
 			var at := Vector2(size.x-260+i*20,12)
 			draw_rect(Rect2(at,Vector2(12,12)),Color("43efff") if i+1 == creator.current_step else Color("2f5b61"))

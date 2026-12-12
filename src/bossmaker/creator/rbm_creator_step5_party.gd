@@ -590,7 +590,7 @@ func _build_character_sheet(rect: Rect2) -> void:
 	var others: Array[String] = []
 	for skill in def.get("skills", []):
 		if skill is Dictionary and str((skill as Dictionary).get("id", "")) != str(K.SIGNATURE.get(id, "")):
-			others.append(_skill_label(id, skill))
+			others.append(K.no_break(_skill_label(id, skill)))  # 名前の途中で折り返さない（2026-12-11）
 	K.wrap_label(p, tr("ほかの技：%s") % tr("・").join(others), Rect2(rx, 88, rw, 40), 13, S.MUTED, "OtherSkills")
 	# 操作: 編成に入れる／外す（左）、ステータス編集（右）
 	var by := rect.size.y - 44

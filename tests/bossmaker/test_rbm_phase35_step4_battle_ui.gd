@@ -382,7 +382,13 @@ func test_skill_list_opens_shows_rows_with_sp_and_returns_via_back_button() -> v
 	assert_false(view._main_command_row.visible, "opening the skill list must hide the main command row")
 	assert_true(view._skill_list_panel.visible)
 	var skill_button := _btn(view, "SkillButton_butler_ice_bolt")
-	assert_true(skill_button.text.contains("SP 15"), "skill row must show its SP cost: %s" % skill_button.text)
+	# 2026-12-11 案C: 名前は左、SP は右に揃えた別の文字、左に属性の印
+	var sp_label := skill_button.get_node_or_null(RBMBattleUiKit.SKILL_SP_LABEL) as Label
+	assert_not_null(sp_label, "skill row must show its SP cost on the right")
+	assert_eq(sp_label.text, "SP 15", "skill row must show its SP cost")
+	assert_true(skill_button.text.contains("氷属性単体魔法"), "skill row shows the skill name: %s" % skill_button.text)
+	assert_false(skill_button.text.contains("SP 15"), "the SP cost is not repeated in the name: %s" % skill_button.text)
+	assert_not_null(skill_button.icon, "skill row has the attribute mark")
 
 	_btn(view, "SkillListBackButton").pressed.emit()
 	assert_true(view._main_command_row.visible, "戻る must return to the main command row")
@@ -397,7 +403,7 @@ func test_skill_detail_shows_real_master_data_and_updates_on_hover() -> void:
 
 	var bolt_button := _btn(view, "SkillButton_butler_ice_bolt")
 	bolt_button.mouse_entered.emit()
-	var detail_text: String = view._skill_detail_label.text
+	var detail_text: String = RBMBattleUiKit.skill_detail_shown_text(view._skill_detail_label)
 	assert_true(detail_text.contains("氷属性単体魔法"), detail_text)
 	assert_true(detail_text.contains("消費SP：15"), detail_text)
 	assert_true(detail_text.contains("威力："), detail_text)
@@ -405,7 +411,7 @@ func test_skill_detail_shows_real_master_data_and_updates_on_hover() -> void:
 
 	var storm_button := _btn(view, "SkillButton_butler_ice_storm")
 	storm_button.mouse_entered.emit()
-	assert_true(view._skill_detail_label.text.contains("氷属性全体魔法"), "hovering a different skill must update the detail panel")
+	assert_true(RBMBattleUiKit.skill_detail_shown_text(view._skill_detail_label).contains("氷属性全体魔法"), "hovering a different skill must update the detail panel")
 
 ## §17: 対象選択のキャンセルは自然にスキル選択へ戻る（メインコマンド行では
 ## なく）。

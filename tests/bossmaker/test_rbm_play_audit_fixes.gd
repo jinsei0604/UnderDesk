@@ -734,14 +734,18 @@ func test_boss_profile_awakening_line_is_translated() -> void:
 	await get_tree().process_frame
 	var draft := RBMCreatorDraft.new()
 	panel.update(draft)
+	# 2026-12-11 案C: 見出し（BossProfileAwakeningKey）と値（BossProfileAwakeningLabel）の2列
+	var key := panel.find_child("BossProfileAwakeningKey", true, false) as Label
 	var line := panel.find_child("BossProfileAwakeningLabel", true, false) as Label
-	assert_eq(line.text, "Awakening: Not Set")
+	assert_eq(key.text, "Awakening")
+	assert_eq(line.text, "Not Set")
 	draft.awakening = {"trigger": "hp_below"}
 	panel.update(draft)
-	assert_eq(line.text, "Awakening: Set", "覚醒を設定した時も英語")
+	assert_eq(line.text, "Set", "覚醒を設定した時も英語")
 	RBMLocale.set_locale("ja")
 	panel.update(draft)
-	assert_eq(line.text, "覚醒：設定済み", "日本語は今までどおり")
+	assert_eq(key.text, "覚醒", "日本語は今までどおり")
+	assert_eq(line.text, "設定済み", "日本語は今までどおり")
 
 func _parse_csv(text: String) -> Array:
 	var rows: Array = []

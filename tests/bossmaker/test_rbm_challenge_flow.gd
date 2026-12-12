@@ -302,7 +302,7 @@ func test_confirm_screen_shows_real_stats_when_visible() -> void:
 	var result := RBMLocalStageRepository.save_new(draft)
 	var entry := _new_entry()
 	_open_confirm(entry, str(result.get("stage_id", "")))
-	assert_true(entry._confirm_view._stats_label.text.contains("4242"))
+	assert_true(entry._confirm_view._stats_label.text.contains("4,242"), "3桁区切り（2026-12-11）")
 
 func test_confirm_screen_masks_hp_atk_spd_individually() -> void:
 	var draft := _basic_playable_draft("HP非公開ボス")
@@ -312,6 +312,7 @@ func test_confirm_screen_masks_hp_atk_spd_individually() -> void:
 	var entry := _new_entry()
 	_open_confirm(entry, str(result.get("stage_id", "")))
 	assert_false(entry._confirm_view._stats_label.text.contains("4242"), "hidden HP must not leak the real value")
+	assert_false(entry._confirm_view._stats_label.text.contains("4,242"), "hidden HP must not leak the real value (with the thousands separator either)")
 	assert_true(entry._confirm_view._stats_label.text.contains("？？？"))
 	assert_true(entry._confirm_view._stats_label.text.contains(str(draft.atk)), "hiding hp alone must not also hide atk")
 
@@ -682,7 +683,7 @@ func test_confirm_screen_reflects_a_real_step7_hide_all_then_show_all_button_pre
 	show_all_button.pressed.emit()
 	confirm_view.open("0000000000", creator.draft)
 
-	assert_true(confirm_view._stats_label.text.contains("HP 4242"), "show all must restore the real HP")
+	assert_true(confirm_view._stats_label.text.contains("HP 4,242"), "show all must restore the real HP")
 	assert_true(confirm_view._stats_label.text.contains("ATK 313"), "show all must restore the real ATK")
 	assert_true(confirm_view._stats_label.text.contains("SPD 271"), "show all must restore the real SPD")
 	assert_eq(confirm_view._weak_label.text, "弱点: 炎", "show all must restore the real weakness")

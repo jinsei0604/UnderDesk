@@ -16,6 +16,8 @@ extends Panel
 signal challenge_pressed()
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
+## 数字の3桁区切り（戦闘の画面と同じ。2026-12-11 ユーザーが採用）
+const HudStyle := preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 const STAGE_HEIGHT := 300.0
 const INFO_X := 452.0
 const BOSS_FIT := Vector2(330, 236)
@@ -239,7 +241,7 @@ func _detail_rows(summary: Dictionary, draft: RBMCreatorDraft) -> Array:
 	return [
 		{"caption": captions[0], "value": S.local_published_date_text(str(summary.get("published_at", ""))), "name": "DetailPublishedValue"},
 		{"caption": captions[1], "value": draft.win_condition_text() if draft.is_challenge_info_visible("win_condition") else tr("非公開"), "name": "DetailWinConditionValue"},
-		{"caption": captions[2], "value": str(draft.hp) if draft.is_challenge_info_visible("hp") else tr("？？？"), "name": "DetailBossHpValue"},
+		{"caption": captions[2], "value": HudStyle.commas(draft.hp) if draft.is_challenge_info_visible("hp") else tr("？？？"), "name": "DetailBossHpValue"},
 		{"caption": captions[3], "value": _weak_text(draft), "name": "DetailWeakValue"},
 	]
 
@@ -471,7 +473,7 @@ func _show_detail_page(summary: Dictionary, draft: RBMCreatorDraft) -> void:
 		_content.add_child(box)
 		S.label(box, str(stats[i][0]), Rect2(14, 0, 60, 58), 14, S.DIM).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var shown := draft.is_challenge_info_visible(key)
-		var value := S.label(box, str(stats[i][2]) if shown else tr("？？？"), Rect2(70, 0, stat_w - 84, 58), 24, S.TEXT if shown else S.MUTED, "DetailStatValue_%s" % key)
+		var value := S.label(box, HudStyle.commas(int(stats[i][2])) if shown else tr("？？？"), Rect2(70, 0, stat_w - 84, 58), 24, S.TEXT if shown else S.MUTED, "DetailStatValue_%s" % key)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		value.clip_text = true

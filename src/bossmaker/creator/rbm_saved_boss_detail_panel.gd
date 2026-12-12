@@ -43,7 +43,7 @@ func _detail_rows(summary: Dictionary, draft: RBMCreatorDraft) -> Array:
 	return [
 		{"caption": captions[0], "value": str(summary.get("stage_id", "")), "name": "DetailStageIdValue", "latin": true},
 		{"caption": captions[1], "value": RBMSavedBossCard.full_date_text(int(summary.get("updated_unix_time", 0))), "name": "DetailUpdatedValue", "latin": true},
-		{"caption": captions[2], "value": str(draft.hp), "name": "DetailBossHpValue"},
+		{"caption": captions[2], "value": HudStyle.commas(draft.hp), "name": "DetailBossHpValue"},
 		{"caption": captions[3], "value": tr("公開中") if published else tr("非公開"), "name": "DetailPublishStateValue", "color": S.EMPHASIS if published else S.SILVER},
 	]
 

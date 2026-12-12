@@ -1,6 +1,8 @@
 class_name RBMBattleUiKit
 extends RefCounted
 
+const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+
 ## Phase 3.5 Step 4 — 戦闘UI・情報表示 第一次完成。
 ##
 ## TEST BATTLE / Clear Check / CHALLENGEの3画面が共有する「戦闘UIの語彙」
@@ -605,14 +607,15 @@ static func awakening_detail_lines(skill: Dictionary) -> Array[String]:
 	lines.append(TranslationServer.translate("効果時間：%dターン（次の自分の行動から）") % int(skill.get("awakening_turns", 0)))
 	return lines
 
-## 技の一覧の下の説明（3つの戦闘画面で共通）。まず今までどおり1項目1行で出し、技の一覧が見える範囲
-## （戦闘画面の右下の枠）に収まらない時だけ、1行に収まる短い項目を2つずつ並べる（2026-10-18。技が5つの
-## ハンマー使い・説明の長い侍の技で、一覧の一番下の「戻る」が枠の外に隠れていた）。収まる時の見た目は変えない。
+## 技の一覧の下の説明（3つの戦闘画面で共通）。2026-12-11 ユーザーが案Cを採用: 技の名前の下に「見出し｜値」の表
+## （見出しは薄い13px、値は15px）。label の文字は技の名前だけにして、表は label の子（SkillDetailTable）として名前の下に置き、
+## label の高さに表の分を足す。技の一覧が見える範囲（戦闘画面の右下の枠）に収まらない時だけ、短い項目を2つずつ1行に
+## 並べる（2026-10-18。技が5つのハンマー使い・説明の長い侍の技で、一覧の一番下の「戻る」が枠の外に隠れていた）。
 static func show_skill_detail(label: Label, skill: Dictionary) -> void:
 	if label == null:
 		return
 	label.set_meta("skill_detail", skill)
-	label.text = skill_detail_text(skill)
+	_layout_skill_detail(label, skill, skill_detail_lines(skill, true), false, true)
 	fit_skill_detail.call_deferred(label)
 
 static func skill_detail_text(skill: Dictionary) -> String:
@@ -629,15 +632,15 @@ static func fit_skill_detail(target) -> void:
 		return
 	var label := target as Label
 	var skill: Dictionary = label.get_meta("skill_detail")
-	label.text = skill_detail_text(skill)
+	var details := skill_detail_lines(skill, true)
+	_layout_skill_detail(label, skill, details, false, true)
 	var panel := label.get_parent() as Control
 	var scroll := _enclosing_scroll(panel)
 	if panel == null or scroll == null or not panel.is_visible_in_tree() or label.size.x <= 0.0:
 		return
 	if panel.get_combined_minimum_size().y <= scroll.size.y:
 		return
-	var details := skill_detail_lines(skill, true)
-	label.text = _paired_detail_text(label, skill, details)
+	_layout_skill_detail(label, skill, details, true, true)
 	if panel.get_combined_minimum_size().y <= scroll.size.y:
 		return
 	# まだ収まらなければ、効果の説明の最後の括弧書き（「（鉄壁）」など、すぐ上の行の技の名前と同じことが多い）を省く
@@ -648,31 +651,135 @@ static func fit_skill_detail(target) -> void:
 			if open_at > 0 and last.ends_with(pair[1]):
 				details[details.size() - 1] = last.substr(0, open_at)
 				break
-		label.text = _paired_detail_text(label, skill, details)
+		_layout_skill_detail(label, skill, details, true, true)
 	if panel.get_combined_minimum_size().y <= scroll.size.y:
 		return
 	# それでも収まらなければ、一番上の技の名前の行を省く（選んでいるボタンと同じ文字。英語の長い説明の時）
-	var text_lines := label.text.split("\n")
-	if text_lines.size() > 1:
-		text_lines.remove_at(0)
-		label.text = "\n".join(text_lines)
+	_layout_skill_detail(label, skill, details, true, false)
 
-## 名前の行＋項目。1行に収まる短い項目を2つずつ並べる。
-static func _paired_detail_text(label: Label, skill: Dictionary, details: Array[String]) -> String:
+const SKILL_DETAIL_TABLE := "SkillDetailTable"
+const _DETAIL_KEY_SIZE := 13
+const _DETAIL_VALUE_SIZE := 15
+const _DETAIL_KEY_GAP := 18.0
+const _DETAIL_PAIR_GAP := 24.0
+const _DETAIL_ROW_GAP := 2.0
+const _DETAIL_INSET := 4.0
+
+## 説明の1項目を「見出し・区切り・値」に分ける（「消費SP：15」→ 消費SP／：／15。英語は「SP Cost: 15」）。区切りが無ければ値だけ。
+static func split_detail_line(line: String) -> PackedStringArray:
+	for sep in ["：", ": "]:
+		var at := line.find(sep)
+		if at > 0:
+			return PackedStringArray([line.substr(0, at), sep, line.substr(at + sep.length())])
+	return PackedStringArray(["", "", line])
+
+## 今見えている説明（名前の行＋表の各行。項目は「見出し＋区切り＋値」、2つ並んだ行は全角の空白でつなぐ）。テストと確認用。
+static func skill_detail_shown_text(label: Label) -> String:
+	var lines: Array[String] = []
+	if not label.text.is_empty():
+		lines.append(label.text)
+	var table := label.get_node_or_null(SKILL_DETAIL_TABLE)
+	if table != null:
+		for row in table.get_meta("rows", []):
+			var items: Array[String] = []
+			for item in row:
+				items.append(str(item))
+			lines.append("　".join(items))
+	return "\n".join(lines)
+
+## 名前（show_name の時）と表を置き、label の高さを表の分だけ伸ばす。pack の時は1行に収まる短い項目を2つずつ並べる。
+static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array[String], pack: bool, show_name: bool) -> void:
+	label.text = TranslationServer.translate(str(skill.get("display_name", skill.get("id", "")))) if show_name else ""
 	var font := label.get_theme_font("font")
-	var font_size := label.get_theme_font_size("font_size")
-	var lines: Array[String] = [TranslationServer.translate(str(skill.get("display_name", skill.get("id", ""))))]
+	var box := label.get_theme_stylebox("normal")
+	var left := (box.content_margin_left if box != null and box.content_margin_left >= 0.0 else 0.0) + _DETAIL_INSET
+	var right := box.content_margin_right if box != null and box.content_margin_right >= 0.0 else 0.0
+	var top := box.content_margin_top if box != null and box.content_margin_top >= 0.0 else 0.0
+	var bottom := box.content_margin_bottom if box != null and box.content_margin_bottom >= 0.0 else 0.0
+	var width := maxf(120.0, label.size.x - left - right)
+	var table := label.get_node_or_null(SKILL_DETAIL_TABLE) as Control
+	# 同じ技・同じ項目・同じ形・同じ幅と余白・同じ文字の大きさなら作り直さない（出した直後の「収まるか」の確認で、同じ表を
+	# もう1回作っていた。文字の部品を作るたびに日本語の文字の組み立てがかかる。2026-12-11）
+	var layout_key := [str(skill.get("id", "")), details, pack, show_name, width, left, top, bottom, label.get_theme_font_size("font_size"), font]
+	if table != null and table.get_meta("layout_key", []) == layout_key:
+		return
+	if table == null:
+		table = Control.new()
+		table.name = SKILL_DETAIL_TABLE
+		table.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_child(table)
+	for child in table.get_children():
+		table.remove_child(child)
+		child.queue_free()
+	table.set_meta("layout_key", layout_key)
+	var items: Array = []
+	var key_width := 0.0
+	for line in details:
+		var parts := split_detail_line(line)
+		items.append(parts)
+		if not parts[0].is_empty():
+			key_width = maxf(key_width, font.get_string_size(parts[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_KEY_SIZE).x)
+	key_width = ceilf(key_width)
+	# 行に分ける（pack の時は、見出し＋値の2つ分が表の幅に1行で収まる時だけ並べる）
+	var rows: Array = []
 	var i := 0
-	while i < details.size():
-		if i + 1 < details.size():
-			var joined := details[i] + "　" + details[i + 1]
-			if font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= label.size.x:
-				lines.append(joined)
+	while i < items.size():
+		if pack and i + 1 < items.size():
+			var w0 := _detail_item_width(font, items[i], key_width)
+			var w1 := _detail_item_width(font, items[i + 1], key_width)
+			if w0 + _DETAIL_PAIR_GAP + w1 <= width:
+				rows.append([items[i], items[i + 1]])
 				i += 2
 				continue
-		lines.append(details[i])
+		rows.append([items[i]])
 		i += 1
-	return "\n".join(lines)
+	var y := 0.0
+	var shown_rows: Array = []
+	for row in rows:
+		var x := 0.0
+		var row_height := 0.0
+		var shown: Array[String] = []
+		for n in row.size():
+			var parts: PackedStringArray = row[n]
+			var value_x := x
+			if not parts[0].is_empty():
+				var key := _detail_label(table, parts[0], _DETAIL_KEY_SIZE, Color(HudStyle.MUTED, 0.95))
+				key.position = Vector2(x, y + 2.0)
+				key.size = Vector2(key_width, key.get_minimum_size().y)
+				row_height = maxf(row_height, key.size.y + 2.0)
+				value_x = x + key_width + _DETAIL_KEY_GAP
+			var value := _detail_label(table, parts[2], _DETAIL_VALUE_SIZE, HudStyle.TEXT)
+			var last_in_row: bool = n == row.size() - 1
+			var value_width: float = width - value_x if last_in_row else ceilf(font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_VALUE_SIZE).x)
+			value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if last_in_row else TextServer.AUTOWRAP_OFF
+			value.position = Vector2(value_x, y)
+			value.size = Vector2(maxf(1.0, value_width), 0.0)
+			value.size.y = value.get_minimum_size().y
+			row_height = maxf(row_height, value.size.y)
+			x = value_x + value_width + _DETAIL_PAIR_GAP
+			shown.append(parts[0] + parts[1] + parts[2])
+		shown_rows.append(shown)
+		y += row_height + _DETAIL_ROW_GAP
+	var table_height := maxf(0.0, y - _DETAIL_ROW_GAP)
+	var name_height := label.get_line_height() + 4.0 if show_name else 0.0
+	table.position = Vector2(left, top + name_height)
+	table.size = Vector2(width, table_height)
+	table.set_meta("rows", shown_rows)
+	label.custom_minimum_size.y = top + name_height + table_height + bottom
+
+static func _detail_item_width(font: Font, parts: PackedStringArray, key_width: float) -> float:
+	var w := font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_VALUE_SIZE).x
+	return (key_width + _DETAIL_KEY_GAP if not parts[0].is_empty() else 0.0) + w
+
+static func _detail_label(parent: Control, text: String, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	parent.add_child(l)
+	return l
 
 static func _enclosing_scroll(node: Node) -> ScrollContainer:
 	var n := node
@@ -711,6 +818,48 @@ static func skill_row_text(skill: Dictionary, unit: RBMUnit) -> String:
 	elif skill_is_disabled(skill, unit):
 		suffix = TranslationServer.translate("（SP不足）")
 	return TranslationServer.translate("%s　SP %d%s") % [display_name, sp_cost, suffix]
+
+## 技の一覧の1行（3つの戦闘画面で共通。2026-12-11 ユーザーが案Cを採用）: 技の名前（と「（SP不足）」「（覚醒中）」）は左、
+## SP は右に揃えた別の文字（SkillSpLabel）、左に属性の色の小さな印（パーティ編成の属性の色と同じ。属性の無い技は灰色）。
+## 属性は下の説明の表にも文字で出る（色だけに頼らない）。右の余白は rbm_fullscreen_battle_ui.gd が SP の幅だけ空ける。
+const SKILL_SP_LABEL := "SkillSpLabel"
+const _SKILL_MARK_SIZE := 10
+static var _skill_marks: Dictionary = {}
+
+static func skill_row_name_text(skill: Dictionary, unit: RBMUnit) -> String:
+	var display_name := TranslationServer.translate(str(skill.get("display_name", skill.get("id", ""))))
+	if _awakening_blocked(skill, unit):
+		return display_name + TranslationServer.translate("（覚醒中）")
+	if skill_is_disabled(skill, unit):
+		return display_name + TranslationServer.translate("（SP不足）")
+	return display_name
+
+static func decorate_skill_button(button: Button, skill: Dictionary, unit: RBMUnit) -> void:
+	button.text = skill_row_name_text(skill, unit)
+	var sp := button.get_node_or_null(SKILL_SP_LABEL) as Label
+	if sp == null:
+		sp = Label.new()
+		sp.name = SKILL_SP_LABEL
+		sp.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sp.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		sp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sp.offset_right = -14
+		button.add_child(sp)
+	sp.text = "SP %d" % int(skill.get("sp_cost", 0))
+	HudStyle.label(sp, 14, Color(HudStyle.MUTED, 0.5) if skill_is_disabled(skill, unit) else Color(HudStyle.CYAN, 0.85))
+	button.icon = skill_attribute_mark(str(skill.get("attribute", "")))
+
+## 属性の小さな四角（同じ色は使い回す）。
+static func skill_attribute_mark(attribute: String) -> Texture2D:
+	var color: Color = RBMPartyRosterKit.attribute_color(attribute) if not attribute.is_empty() else Color(HudStyle.MUTED, 0.8)
+	var key := color.to_html()
+	if not _skill_marks.has(key):
+		var img := Image.create(_SKILL_MARK_SIZE, _SKILL_MARK_SIZE, false, Image.FORMAT_RGBA8)
+		img.fill(color)
+		_skill_marks[key] = ImageTexture.create_from_image(img)
+	return _skill_marks[key]
 
 # =============================================================================
 # 再利用可能なControl生成ヘルパー (§21: 「可能な範囲で共通Battle UI
