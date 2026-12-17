@@ -4,7 +4,10 @@ extends RefCounted
 ## 色はメニューと同じ紺＋水色。
 ## 耐久勝利（p.survival、2026-10-29）: 「耐久成功！」（英語は SURVIVED!）→「〇〇の猛攻を耐え抜いた！」→「クリアターン N ｜ クリアタイム」。
 ## 必要だったターン数は書かない（勝利条件が非公開のボスでも明かさない）。
+## 挑戦の戦闘（p.tv）では「テレビのエンディング」の飾り字で VICTORY!（耐久勝利は SURVIVED!）だけを出す（2026-12-17。ターンとタイムは
+## テレビの窓に出る。rbm_tv_ending.gd）。
 const S = preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
+const TvEnding = preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gd")
 const LATIN := preload("res://assets_bossmaker/fonts/Oxanium-SemiBold.ttf")
 
 var p
@@ -25,6 +28,9 @@ func draw(ci: CanvasItem) -> void:
 	if p.allies == null:
 		return
 	var lt: float = t - float(p.allies.t0)
+	if p.tv:
+		TvEnding.draw_victory(ci, lt, p.survival)
+		return
 	var a := 1.0 - out
 	if a <= 0.0 or lt < 0.0:
 		return

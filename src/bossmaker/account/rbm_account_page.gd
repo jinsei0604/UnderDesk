@@ -184,6 +184,14 @@ func _build_main() -> void:
 	if not demo:
 		_stat(card, Rect2(text_x + w + 14, sy, w, 70), "HARDCORE", str(int(counts.get("hardcore", 0))), S.HARD, S.HARD_EDGE, true, false, "StatHardcore")
 	_stat(card, Rect2(text_x + (w + 14) * (boxes - 1), sy, w, 70), tr("難関ボス討伐"), str(int(counts.get("hard", 0))), S.GOLD, S.GOLD_EDGE, false, true, "StatHard")
+	# 英語の「Rare Clears」だけでは基準が分からないので、クリア率5%以下の意味を小さく添える（2026-10-17 ユーザー指定。
+	# 2026-12-15 に挑戦トップから討伐記録を外したので、ここへ移した）。日本語の表記は変えない。
+	if not TranslationServer.get_locale().begins_with("ja"):
+		var hard_box := card.get_node("StatHard") as Control
+		var caption := hard_box.get_node("CaptionLabel") as Label
+		var note := S.label(hard_box, "≤5%", Rect2(16 + caption.get_combined_minimum_size().x + 8, 0, 60, hard_box.size.y), 12, Color(S.GOLD, 0.75), "RareClearThreshold")
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		note.add_theme_font_override("font", S.number_font())
 	# 入口
 	var made: Array = values.get("made", [])
 	var published := made.filter(func(r): return bool(r.get("online_published", false))).size()

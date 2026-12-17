@@ -142,11 +142,25 @@ func _ui_check() -> void:
 	if not await _press(game, "ChallengeHomeMonitor"):
 		return
 	var ce: Node = game.get("challenge_entry")
-	await _until(func(): return _vis(ce, "FeaturedCategoryButton") and not _vis(game, "ChallengeHomeMonitor"), 8.0)
+	await _until(func(): return _vis(ce, "SimpleCategoryButton") and not _vis(game, "ChallengeHomeMonitor"), 8.0)
 	await _wait(0.8)
 	await _shot("x01_challenge_hub")
 	for cat in [["FeaturedCategoryButton", "x02_online"], ["NewCategoryButton", "x03_new"], ["PopularCategoryButton", "x04_popular"], ["UnchallengedCategoryButton", "x05_unchallenged"], ["RandomChallengeButton", "x06_random"]]:
-		if not await _press(ce, cat[0]):
+		if cat[0] != "RandomChallengeButton":
+			# 2026-12-15: 挑戦トップの下のページで項目を選び（上位3体を撮る）、「一覧を見る」で開く
+			var hub: RBMChallengeHubView = ce.get("_hub_view")
+			if not hub.is_lower_page():
+				await _press(ce, "PageBarButton")
+				await _wait(0.6)
+			if not await _press(ce, cat[0]):
+				continue
+			await _until(func(): return hub.find_child("PreviewSkeleton1", true, false) == null, 15.0)
+			await _wait(0.6)
+			await _shot(cat[1] + "_hub_top3")
+			report.notes.append({"screen": cat[1] + "_hub_top3", "bosses": hub.preview_boss_ids().size()})
+			if not await _press(ce, "OpenListButton"):
+				continue
+		elif not await _press(ce, cat[0]):
 			continue
 		await _wait(0.5)
 		await _until(func(): return not _vis(ce, "OnlineListSkeleton"), 15.0)
@@ -164,7 +178,7 @@ func _ui_check() -> void:
 		for n in ["OnlineListBackButton", "BackToHubButton"]:
 			if _vis(ce, n):
 				await _press(ce, n)
-				await _until(func(): return _vis(ce, "FeaturedCategoryButton"), 5.0)
+				await _until(func(): return _vis(ce, "SimpleCategoryButton"), 5.0)
 				await _wait(0.4)
 				break
 

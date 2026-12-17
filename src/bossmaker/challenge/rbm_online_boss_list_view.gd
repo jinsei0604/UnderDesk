@@ -62,6 +62,8 @@ const LOADING_OP_LIST := "online_boss_list"
 const LOADING_OP_DETAIL := "online_boss_detail"
 ## 「オンライン」の「さらに表示」(続きのページの取得)。
 const LOADING_OP_MORE := "online_boss_list_more"
+## 挑戦トップの下のページ（上位3体）の取得。
+const LOADING_OP_PREVIEW := "online_boss_hub_preview"
 
 ## 1回に取得する件数(新着/未挑戦/人気/高難度の件数、オンラインの1ページの件数)。
 const PAGE_SIZE := 20
@@ -490,7 +492,8 @@ func _skeleton_card() -> Control:
 ## refresh()する——「モードを切り替えたら現在のカテゴリを維持したまま
 ## 再取得」は、呼び出し側(RBMChallengeEntry)が現在のcategoryをそのまま
 ## 渡し直すことで実現する。
-func refresh_with(mode: String, category: String, title_text: String) -> void:
+## select_id: 開いた時に選んでおくボス（挑戦トップの下のページでボスを押した時。2026-12-15）。一覧に無ければ一番上。
+func refresh_with(mode: String, category: String, title_text: String, select_id: String = "") -> void:
 	_current_mode = mode
 	_current_category = category
 	_title_label.text = title_text
@@ -503,7 +506,36 @@ func refresh_with(mode: String, category: String, title_text: String) -> void:
 	_random_exclude_id = ""
 	if category == CATEGORY_SEARCH and is_inside_tree():
 		_search_edit.grab_focus.call_deferred()
-	await refresh()
+	await refresh(false, select_id)
+
+## 挑戦トップの検索の欄で Enter した語で探す（検索の画面を開いた後に呼ぶ）。空なら探し方の案内のまま。
+func search_for(text: String) -> void:
+	_search_edit.text = text.strip_edges().substr(0, SEARCH_MAX_LENGTH)
+	_search_edit.caret_column = _search_edit.text.length()
+	submit_search(_search_edit.text)
+
+## 挑戦トップの下のページ（上位3体）のための取得（2026-12-15）。一覧と同じ通信を使い、人気・高難度は一覧と同じ覚え
+## （_list_cache）を使う・覚える（挑戦トップで見た後に同じ一覧を開いても取り直さない）。一覧の表示は変えない。
+func fetch_preview(category: String, mode: String) -> Dictionary:
+	var key := "%s|%s" % [category, mode]
+	var cached := _cached_list(key)
+	if not cached.is_empty():
+		return cached
+	var response: Dictionary
+	RBMLoadingState.begin(LOADING_OP_PREVIEW)
+	match category:
+		CATEGORY_UNCHALLENGED:
+			response = await _recorder.list_unchallenged_bosses(mode, PAGE_SIZE)
+		CATEGORY_POPULAR:
+			response = await _api_adapter.list_popular_bosses(PAGE_SIZE, mode)
+			_remember_list(key, response)
+		CATEGORY_HIGH_DIFFICULTY:
+			response = await _api_adapter.list_hard_bosses(PAGE_SIZE, mode)
+			_remember_list(key, response)
+		_:
+			response = await _api_adapter.list_bosses(PAGE_SIZE, mode)
+	RBMLoadingState.end(LOADING_OP_PREVIEW)
+	return response
 
 ## 右上のモード切替(すべて/SIMPLE/HARDCORE)。カテゴリはそのままで、一覧を先頭から取り直す
 ## (検索は同じ検索語で探し直し、ランダムはそのモードの中から引き直す)。
@@ -520,7 +552,7 @@ func _update_mode_buttons() -> void:
 ## 一覧を最初から取り直す(カテゴリ/モードの切り替え・「更新」・「もう一度読み込む」)。表示中の行、
 ## 「オンライン」の続きの位置(cursor)、選択中のボスは捨てる。force=true（「更新」「もう一度読み込む」）は
 ## 覚えている人気・高難度の結果を使わず、必ず取り直す。
-func refresh(force: bool = false) -> void:
+func refresh(force: bool = false, select_id: String = "") -> void:
 	_list_token += 1
 	var token := _list_token
 	_next_cursor = ""
@@ -602,10 +634,15 @@ func refresh(force: bool = false) -> void:
 		return
 	# 一覧の一番上のボスを選んだ状態で開く（右に詳細を最初から出す。前は右半分が「左の一覧からボスを選択してください」
 	# だけだった。2026-12-11 ユーザーが案Bを採用）。戦闘は始めない。
-	var first_id := _first_row_id()
+	var first_id := select_id if _shown_ids.has(select_id) else _first_row_id()
 	if first_id.is_empty():
 		_detail.show_empty(true)
 		return
+	if first_id == select_id:
+		# 挑戦トップで押したボスが一覧の下の方にある時は、そのカードまで送る
+		var picked := _rows_container.get_node_or_null("OnlineBossRow_%s" % select_id) as Control
+		if picked != null:
+			_scroll.ensure_control_visible.call_deferred(picked)
 	_on_card_pressed(first_id)
 
 ## 一覧の一番上のカードのボス（無ければ空）。

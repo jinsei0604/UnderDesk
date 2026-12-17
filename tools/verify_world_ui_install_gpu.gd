@@ -40,10 +40,20 @@ func settle() -> void:
 func within(c: Control, name_text: String) -> void:
 	check(c.is_visible_in_tree() and Rect2(0,0,1280,720).encloses(c.get_global_rect()), name_text+" visible and within viewport")
 
+## やめるは、右上のメニューの中（2026-12-14 ユーザーが採用した 04C）。メニューのボタンがいつも見えていて、押すとやめるが画面の中に出る。
+func exit_reachable(name_text: String) -> void:
+	var menu_button: Control = view.find_child("BattleMenuButton",true,false)
+	within(menu_button,name_text+" menu button")
+	view._world_battle.toggle_menu()
+	await settle()
+	within(view._quit_button,name_text)
+	view._world_battle.close_menu()
+	await settle()
+
 func verify_mode(mode: String) -> void:
 	await settle()
 	stage = view._battlefield_ally_row.get_meta("visual_stage")
-	within(view._quit_button,mode+" exit")
+	await exit_reachable(mode+" exit")
 	check(view._world_battle.current_background == ("day" if mode == "test" else "night"),mode+" selected day-night background displayed")
 	check(stage.get_global_rect() == Rect2(0,0,1280,720),mode+" fullscreen stage")
 	var feet: Array = []
@@ -53,10 +63,10 @@ func verify_mode(mode: String) -> void:
 	var before: Dictionary = view.session.battle.snapshot().duplicate(true)
 	view._open_skill_list()
 	await settle()
-	within(view._quit_button,mode+" exit during skills")
+	await exit_reachable(mode+" exit during skills")
 	var scroll: ScrollContainer = view._world_battle.command_scroll
 	within(scroll,mode+" skill scroll")
-	check(not scroll.get_global_rect().intersects(view._quit_button.get_global_rect()),mode+" exit does not overlap skills")
+	check(not scroll.get_global_rect().intersects(view.find_child("BattleMenuButton",true,false).get_global_rect()),mode+" exit does not overlap skills")
 	await shot(mode+"-skills",view)
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 	await settle()
@@ -73,7 +83,7 @@ func verify_mode(mode: String) -> void:
 		if view._skill_needs_target(skill):
 			view.act_skill(unit.id,skill.id)
 			await settle()
-			within(view._quit_button,mode+" exit during target selection")
+			await exit_reachable(mode+" exit during target selection")
 			await shot(mode+"-target",view)
 			view._close_target_picker()
 			break
@@ -86,7 +96,7 @@ func verify_mode(mode: String) -> void:
 		view.rewind_to(1)
 		await settle()
 		check(stage._homes == homes,mode+" REWIND preserves formation")
-		within(view._quit_button,mode+" exit after REWIND")
+		await exit_reachable(mode+" exit after REWIND")
 	if mode != "test":
 		view._restart_button.pressed.emit()
 		await settle()

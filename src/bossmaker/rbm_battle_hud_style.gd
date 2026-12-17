@@ -216,7 +216,7 @@ static func bar_fill(top: Color, bottom: Color) -> StyleBoxTexture:
 static func bar_track() -> StyleBoxFlat:
 	return _box(INK, Color(CYAN, 0.45), 1, -1, Vector4(0, 0, 0, 0), 0)
 
-## コマンドの小さなアイコン（剣・本・盾・戻る）。白で作り、ボタンの色の設定で色を付ける。
+## コマンドの小さなアイコン（剣・本・盾・戻る・やり直す）。白で作り、ボタンの色の設定で色を付ける。
 static func icon(kind: String) -> ImageTexture:
 	if _icons.has(kind):
 		return _icons[kind]
@@ -241,6 +241,13 @@ static func icon(kind: String) -> ImageTexture:
 			for y in range(18):
 				var half := 8 if y < 10 else maxi(1, 8 - (y - 10))
 				image.fill_rect(Rect2i(11 - half, 2 + y, half * 2, 1), w)
+		"restart":
+			# 右上が開いた輪と、その先の矢じり（やり直す）
+			for step in range(0, 290, 3):
+				var a := deg_to_rad(-20.0 + step)
+				image.fill_rect(Rect2i(roundi(10.0 + cos(a) * 7.0), roundi(11.0 + sin(a) * 7.0), 2, 2), w)
+			for i in range(5):
+				image.fill_rect(Rect2i(12 + i, 3 + i, 1, 9 - i * 2), w)
 		"back":
 			for i in range(6):
 				image.fill_rect(Rect2i(5 + i, 10 - i, 2, 2), w)

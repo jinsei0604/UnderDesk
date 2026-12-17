@@ -2,6 +2,8 @@ extends Node2D
 ## Plays resolved entries only. Combat still owns hits, guarding, counters and RNG.
 const Timeline = preload("res://src/bossmaker/visuals/rbm_astronaut_timeline.gd")
 const PixelLayer = preload("res://src/bossmaker/visuals/rbm_astronaut_pixel_layer.gd")
+## 揺れ（最大18画素、rbm_astronaut_timeline.gd の shake）でずれても、エフェクトの絵の端がのぞかない余白（画素、偶数）
+const EDGE_MARGIN := 22
 const Gravity = preload("res://src/bossmaker/visuals/rbm_astronaut_gravity.gdshader")
 const Audio = preload("res://src/bossmaker/rbm_audio_catalog.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
@@ -75,7 +77,7 @@ func play(stage: Control) -> Tween:
 	_layer = PixelLayer.new()
 	_layer.z_index = 17
 	add_child(_layer)
-	_layer.configure(stage.size)
+	_layer.configure(stage.size,EDGE_MARGIN)
 	_vfx = _layer.effects
 	_vfx.kind = action_kind
 	_vfx.attack_attribute = str(stage._skill.get("attribute",stage._entry.get("attribute","NEUTRAL")))
@@ -124,11 +126,11 @@ func _advance(t: float) -> void:
 	var jolt := Timeline.shake(action_kind,t)
 	_stage._visuals["boss"].position = _stage._homes["boss"]
 	if action_kind != "blackhole": _stage._visuals["boss"].position -= (jolt*_layer.unit).round()
-	_layer.picture.position = (-jolt*_layer.unit).round()
+	_layer.place((-jolt*_layer.unit).round())
 	_layer.advance(4.75 if action_kind=="blackhole" and 4.75<=t and t<4.86 else t)
 	if action_kind == "awakening":
 		_layer.cosmos.visible = true
-		_layer.cosmos.material.set_shader_parameter("center",_vfx.boss-Vector2(0,75))
+		_layer.set_cosmos_center(_vfx.boss-Vector2(0,75))
 		_layer.cosmos.material.set_shader_parameter("reach",430.0)
 		_layer.cosmos.material.set_shader_parameter("strength",smoothstep(1.5,5.7,t)*(1-smoothstep(6.6,10.7,t)))
 	var mat := _post.material as ShaderMaterial

@@ -13,6 +13,8 @@ const DARK_END := 2.68
 const ROAR_STREAM := preload("res://assets_bossmaker/audio/encounter/dragon_roar.wav")
 const ROAR_TIME := REVEAL_TIME
 const ROAR_GAIN_DB := 2.0
+## 画面全体の幕（暗転・閃光）の余白。揺れ（最大46px）でずれても端がのぞかない大きさ
+const VEIL_MARGIN := 64.0
 var age := -1.0
 var canvas_size := Vector2(1280, 720)
 var home := Vector2.ZERO
@@ -153,7 +155,7 @@ func _draw() -> void:
 	if age<0 or age>5.4: return
 	# Opaque blackout leaves only the eye visible.
 	if age>=2.32 and age<2.68:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size),Color.BLACK)
+		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color.BLACK)
 		_draw_eye(1.0)
 		return
 	var gather=smoothstep(.08,.55,age)*(1-smoothstep(.60,.80,age))
@@ -203,11 +205,11 @@ func _draw() -> void:
 			var p=home+Vector2(sin(i*8.53)*(140+scatter*240),-q*(220+80*escalation)-scatter*30)
 			draw_rect(Rect2(p.snapped(Vector2(3,3)),Vector2(3,6)),Color(.93,.035,.07,sin(q*PI)*fade))
 	if age>=2.16 and age<2.32:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size),Color(0,0,0,smoothstep(2.16,2.32,age)))
+		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,smoothstep(2.16,2.32,age)))
 		_draw_eye(smoothstep(2.16,2.32,age))
 	elif age>=2.68 and age<2.87:
 		var fade=1-smoothstep(2.68,2.87,age)
-		draw_rect(Rect2(Vector2.ZERO,canvas_size),Color(0,0,0,fade))
+		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,fade))
 		_draw_eye(fade)
 
 func circle(center: Vector2,radius: float,c: Color,width: float) -> void:

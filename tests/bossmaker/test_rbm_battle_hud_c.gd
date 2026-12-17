@@ -1,7 +1,9 @@
 extends GutTest
 ## 戦闘画面の HUD（案C、2026-10-23 ユーザーが採用。rbm_fullscreen_battle_ui.gd・rbm_battle_hud_style.gd）。
-## 行動順のボスの顔の写真が顔を切り出していること、行動順の下に LOG・やめる、味方のカードの文字（HP・SP の数値）は
-## 今までどおり、行動中の味方の札、最新の行動の欄の位置と高さ。表示専用で、戦闘の状態を変えないことも確かめる。
+## 行動順のボスの顔の写真が顔を切り出していること、味方のカードの文字（HP・SP の数値）は今までどおり、行動中の味方の札。
+## 2026-12-14 にユーザーが選んだ配置（01C・02C・03B・05B）: 上の段は ボスの欄（右上に TURN の札）・行動順の顔の横の並び・
+## 右の列（戦闘の速さ、その下に LOG とメニュー）の3つ。最新の行動の欄は出さず、技の名前の帯（test_rbm_battle_ui_2026_12_14.gd）に
+## した。表示専用で、戦闘の状態を変えないことも確かめる。
 
 func _definition(party: Array = ["hero", "butler", "healer", "samurai"]) -> Dictionary:
 	var draft := RBMCreatorDraft.new()
@@ -69,28 +71,38 @@ func test_every_boss_face_is_inside_its_picture() -> void:
 		assert_almost_eq(region.size.x, region.size.y, 1.0, "%s face is square (not stretched in the 22px frame)" % asset_id)
 	assert_eq(RBMVisualAssets.face_region("hero", Vector2(512, 512)), Rect2(), "allies keep the usual portrait cut")
 
-## 2026-10-23 ユーザーの指定「行動順の下に LOG とやめるボタンを設置する」。
-func test_log_and_quit_sit_under_the_turn_order() -> void:
+## 2026-12-14 ユーザーの決定（01C・05B と「倍速のボタンを画面に合った大きさに」）: 右上の列は、戦闘の速さが列の幅いっぱい、その下に
+## LOG とメニュー。3つの欄（ボス・行動順・右の列）の高さはそろえる。やり直す・やめるはメニューの中。
+func test_the_top_row_is_boss_turn_order_and_side_column() -> void:
 	var view := await _view()
-	var order := view.find_child("TurnOrderBackdrop", true, false) as Control
-	var log_button := view.find_child("LogButton", true, false) as Control
-	var quit := view._quit_button
 	var screen := Rect2(0, 0, 1280, 720)
-	assert_true(screen.encloses(_rect(order)))
-	assert_true(_rect(order).encloses(_rect(view._turn_order_panel)), "the rows are inside the turn order panel")
-	for b in [log_button, quit]:
-		assert_true(screen.encloses(_rect(b)), "%s on screen" % b.name)
-		assert_between(_rect(b).position.y - _rect(order).end.y, 0.0, 16.0, "%s right under the turn order" % b.name)
-		assert_true(_rect(b).position.x >= _rect(order).position.x - 0.5 and _rect(b).end.x <= _rect(order).end.x + 0.5, "%s within the turn order's width" % b.name)
-	assert_lt(_rect(log_button).end.x, _rect(quit).position.x, "LOG on the left, quit on the right")
-	assert_eq(_rect(log_button).position.y, _rect(quit).position.y, "one row")
-	# 技の一覧を開いても、コマンドの欄は LOG・やめるの下
+	var boss := _rect(view.find_child("BossPanel", true, false))
+	var order := _rect(view.find_child("TurnOrderBackdrop", true, false))
+	var speed := _rect(view.find_child("BattleSpeedButton", true, false))
+	var log_button := _rect(view.find_child("LogButton", true, false))
+	var menu := _rect(view.find_child("BattleMenuButton", true, false))
+	for r in [boss, order, speed, log_button, menu]:
+		assert_true(screen.encloses(r), "on screen: %s" % r)
+	assert_true(order.encloses(_rect(view._turn_order_panel)), "the faces are inside the turn order panel")
+	assert_lte(boss.end.x, order.position.x, "boss, then turn order")
+	assert_lte(order.end.x, speed.position.x, "then the side column")
+	assert_eq(speed.position.x, log_button.position.x, "the side column starts at one edge")
+	assert_eq(speed.end.x, menu.end.x, "and ends at one edge: the speed button fills the column")
+	assert_lte(speed.end.y, log_button.position.y, "LOG under the speed button")
+	assert_lte(log_button.end.x, menu.position.x, "LOG on the left, the menu on the right")
+	assert_eq(log_button.position.y, menu.position.y, "one row")
+	assert_eq(log_button.size.y, menu.size.y)
+	assert_almost_eq(speed.size.y, log_button.size.y, 1.0, "the speed button is as tall as the others")
+	for r in [order, Rect2(speed.position, Vector2(speed.size.x, menu.end.y - speed.position.y))]:
+		assert_almost_eq(r.position.y, boss.position.y, 1.0, "the three blocks share one top")
+		assert_almost_eq(r.end.y, boss.end.y, 1.0, "and one bottom")
+	# 技の一覧を開いても、コマンドの欄は右の列の下
 	view._open_skill_list()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var command := view.find_child("CommandBackdrop", true, false) as Control
-	assert_gt(_rect(command).position.y, _rect(quit).end.y, "the skill list stays below LOG and quit")
-	assert_false(_rect(view._world_battle.command_scroll).intersects(_rect(quit)))
+	assert_gt(_rect(command).position.y, menu.end.y, "the skill list stays below LOG and the menu")
+	assert_false(_rect(view._world_battle.command_scroll).intersects(menu))
 
 func test_party_cards_keep_their_texts_and_mark_the_active_ally() -> void:
 	var view := await _view()
@@ -102,7 +114,7 @@ func test_party_cards_keep_their_texts_and_mark_the_active_ally() -> void:
 		assert_not_null(card)
 		assert_eq((card.find_child("PartyRowHP_%d" % unit.id, true, false) as Label).text, "HP %d / %d" % [unit.hp, unit.max_hp], "the HP text is unchanged")
 		assert_eq((card.find_child("PartyRowSP_%d" % unit.id, true, false) as Label).text, "SP %d / %d" % [unit.sp, unit.max_sp])
-		assert_true((card.find_child("PartyRowName_%d" % unit.id, true, false) as Label).text.contains(tr(unit.display_name)))
+		assert_true((card.find_child("PartyRowName_%d" % unit.id, true, false) as Label).text.contains(RBMPartyRosterKit.card_name(unit.character_id, unit.display_name)), "the short name (03B); the attribute is the mark beside it")
 		var chip := card.find_child("PartyRowActive_%d" % unit.id, true, false) as Control
 		assert_not_null(chip, "each card has an ACTIVE tag")
 		assert_eq(chip.visible, unit.id == pending, "only the ally choosing a command is ACTIVE")
@@ -118,26 +130,14 @@ func test_party_cards_keep_their_texts_and_mark_the_active_ally() -> void:
 		assert_true(view._party_rows.find_child("PartyRowActive_%d" % next, true, false).visible)
 		assert_false(view._party_rows.find_child("PartyRowActive_%d" % pending, true, false).visible)
 
-## 最新の行動と結果の欄: ボスの欄のすぐ下、戦場（ステージの絵）の上。高さ 112px のスクロール（UI_UX §5.2）。
-func test_the_latest_info_sits_under_the_boss_panel() -> void:
+## 最新の行動と結果の欄は出さない（2026-12-14 ユーザーの決定 02C）。文字は今までどおり入る（中身の記録）ので、結果は帯・数字・ログで読む。
+func test_the_latest_info_is_kept_but_not_shown() -> void:
 	var view := await _view()
-	var message := view.find_child("LatestInfoPanel", true, false) as Control
-	var boss_panel := view.find_child("BossPanel", true, false) as Control
-	assert_gte(_rect(message).position.y, _rect(boss_panel).end.y, "below the boss panel")
-	assert_lte(_rect(message).end.y, _rect(view._battlefield).position.y, "above the battlefield")
-	assert_eq(message.size.y, 112.0, "the 112px scroll for every result of an all-target attack")
-	assert_gte(message.size.x, 600.0)
-	for name in ["TurnOrderBackdrop", "LogButton", "QuitChallengeButton", "RestartButton"]:
-		assert_false(_rect(message).intersects(_rect(view.find_child(name, true, false))), "clear of %s" % name)
-	var backdrop := view.find_child("LatestInfoBackdrop", true, false) as Control
-	view._log_label.text = ""
-	await get_tree().process_frame
-	assert_false(backdrop.visible, "no empty frame without a message")
+	assert_null(view.find_child("LatestInfoBackdrop", true, false), "no frame over the battlefield")
 	view._log_label.text = "竜：炎のブレス\n炎属性・勇者 に 28 ダメージ"
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_true(backdrop.visible)
-	assert_between(backdrop.size.y, 40.0, 112.0)
+	assert_false(view._log_label.is_visible_in_tree(), "the old message area is never shown")
 
 func test_the_hud_is_display_only() -> void:
 	var view := await _view()

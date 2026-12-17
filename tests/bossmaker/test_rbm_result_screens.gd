@@ -1,8 +1,9 @@
 extends GutTest
 
 ## 戦闘の結果・クリアチェックの開始・保存の画面（2026-10-18 ユーザーの決定: 戦闘の結果は案C「シネマティック」、
+## 挑戦の戦闘の結果は 2026-12-17 から「テレビのエンディング」で、test_rbm_tv_ending.gd が確かめる。
 ## クリアチェックと保存は案A「王道RPG」）の回帰テスト。
-## - 挑戦・TEST BATTLE: 見出しは CLEAR / DEFEAT（VICTORY ではない）、「○○を倒した！」・数字の行、ボタンは下の帯の右に
+## - TEST BATTLE: 見出しは CLEAR / DEFEAT（VICTORY ではない）、「○○を倒した！」・数字の行、ボタンは下の帯の右に
 ##   枠付きで（試作の文字だけのボタンは薄くて見づらかった）
 ## - クリアチェック: 見出し CLEAR! / FAILED…、成功の一言は「クリアチェックが完了しました。」、成功の時は「もう一度挑戦」を出さない
 ## - 開始の画面: ボスの肖像・会話の窓・「▶」のメニュー（開始するが上）、公開の条件の文は事実どおり
@@ -110,71 +111,6 @@ func _assert_bar_button(b: Button, primary: bool, what: String) -> void:
 	assert_eq(b.get_theme_color("font_color"), RBMChallengeListStyle.TEXT, what + ": 明るい文字")
 
 # =============================================================================
-# 挑戦（案C）
-# =============================================================================
-
-func test_challenge_victory_shows_clear_headline_stats_and_bar_buttons() -> void:
-	var view := RBMChallengeBattleView.new()
-	add_child_autofree(view)
-	await get_tree().process_frame
-	view.result_mode = RBMCreatorDraft.CREATOR_MODE_SIMPLE
-	view.result_author = "テスト作者"
-	view.start_battle(_draft("一撃のボス", false).to_definition())
-	_fight_until_over(view)
-	await _settle()
-	assert_true(view.session.battle.battle_over and view.session.battle.winner == "ally", "sanity: 一撃で勝つ")
-	assert_true(view._outcome_area.visible)
-	assert_eq(view._outcome_label.text, "CLEAR", "見出しは CLEAR（VICTORY ではない）")
-	assert_eq(view._outcome_label.get_theme_font_size("font_size"), 76, "大きな見出し")
-	var deco := _deco(view)
-	assert_not_null(deco, "結果の画面の飾りが出る")
-	assert_eq(_text_of(deco, "ResultSubtitle"), "一撃のボス を倒した！")
-	var stats := _text_of(deco, "ResultStats")
-	assert_true(stats.contains("撃破ターン") and stats.contains("1"), "撃破ターンの数字: " + stats)
-	assert_true(stats.contains("SIMPLE"), "挑戦モード: " + stats)
-	assert_false(stats.contains("クリアタイム"), "勝利演出が無い時はクリアタイムを作らない")
-	assert_eq(_text_of(deco, "ResultAuthor"), "制作  テスト作者")
-	assert_not_null(deco.find_child("BottomBar", true, false), "下の黒い帯")
-	_assert_bar_button(view._retry_button, true, "もう一度挑戦")
-	_assert_bar_button(view._return_button, false, "挑戦一覧へ")
-	assert_lt(view._retry_button.position.x, view._return_button.position.x, "主の操作（もう一度挑戦）が左、挑戦一覧へが右")
-	assert_eq(view._retry_button.text, "もう一度挑戦")
-	assert_eq(view._return_button.text, "挑戦一覧へ")
-
-func test_challenge_defeat_shows_defeat_and_fallen_turn() -> void:
-	var view := RBMChallengeBattleView.new()
-	add_child_autofree(view)
-	await get_tree().process_frame
-	view.start_battle(_draft("強いボス", true).to_definition())
-	_fight_until_over(view)
-	await _settle()
-	assert_true(view.session.battle.battle_over and view.session.battle.winner == "boss", "sanity: 負ける")
-	assert_eq(view._outcome_label.text, "DEFEAT")
-	var deco := _deco(view)
-	assert_eq(_text_of(deco, "ResultSubtitle"), "全滅してしまった……")
-	assert_true(_text_of(deco, "ResultStats").contains("倒れたターン"))
-	assert_null(deco.find_child("ResultAuthor", true, false), "制作者が分からない時は行を作らない")
-	_assert_bar_button(view._retry_button, true, "もう一度挑戦（負け）")
-
-func test_result_decoration_is_rebuilt_once_and_removed_when_hidden() -> void:
-	var view := RBMChallengeBattleView.new()
-	add_child_autofree(view)
-	await get_tree().process_frame
-	view.start_battle(_draft("一撃のボス", false).to_definition())
-	_fight_until_over(view)
-	await _settle()
-	view.refresh()
-	view.refresh()
-	await _frames()
-	var decos := view._outcome_area.find_children("ResultDecoration", "", false, false)
-	assert_eq(decos.size(), 1, "何度 refresh しても飾りは1つ")
-	view._do_restart()
-	await _frames()
-	assert_false(view._outcome_area.visible)
-	assert_null(_deco(view), "結果を閉じたら飾りは残らない")
-	assert_eq(view._outcome_area.modulate.a, 1.0)
-
-# =============================================================================
 # TEST BATTLE（案C）
 # =============================================================================
 
@@ -194,6 +130,23 @@ func test_test_battle_victory_uses_clear_and_back_to_creator() -> void:
 	assert_null(deco.find_child("ResultAuthor", true, false), "TEST BATTLE は制作者の行を出さない")
 	_assert_bar_button(view._retry_button, true, "もう一度テスト")
 	_assert_bar_button(view._return_button, false, "作成画面へ戻る")
+
+func test_result_decoration_is_rebuilt_once_and_removed_when_hidden() -> void:
+	var main := await _new_main()
+	_fill(main, false)
+	var view := main._test_battle_view
+	assert_true(bool(main.press_test_battle().get("ok", false)), "sanity")
+	await _frames()
+	_fight_until_over(view)
+	await _settle()
+	view.refresh()
+	view.refresh()
+	await _frames()
+	assert_eq(view._outcome_area.find_children("ResultDecoration", "", false, false).size(), 1, "何度 refresh しても飾りは1つ")
+	view._outcome_area.visible = false
+	await _frames()
+	assert_null(_deco(view), "結果を閉じたら飾りは残らない")
+	assert_eq(view._outcome_area.modulate.a, 1.0)
 
 # =============================================================================
 # クリアチェック（案A）

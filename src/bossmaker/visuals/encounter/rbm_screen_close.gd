@@ -1,6 +1,7 @@
 extends CanvasLayer
-## 登場演出の入り（表示専用）: 戦闘を始める操作（「挑戦する」・クリアチェックの「開始」・「もう一度挑戦」・
-## 「最初からやり直す」）の直後、前の画面を残したまま、その上で古いモニターの電源を切るように閉じる（0.30秒）。
+## 登場演出の入り（表示専用）: 戦闘を始める操作（クリアチェックの「開始」・「もう一度挑戦」・「最初からやり直す」）の直後、
+## （「挑戦する」は、この閉じ方にテレビと題の画面が続く rbm_tv_entry.gd。2026-12-16）
+## 前の画面を残したまま、その上で古いモニターの電源を切るように閉じる（0.30秒）。
 ## 閉じ終わったら on_closed を呼んで戦闘を始め、登場演出が始まるまで黒のまま待つ（release() で外す）。
 ## 前の画面は GPU の中の画面のテクスチャとして読むだけで、CPU へ読み出さない（rbm_screen_close.gdshader）。
 ## 閉じている間はクリック・キー入力を下の画面へ届けない（二重に押されない）。
@@ -35,11 +36,31 @@ static func start(host: Node, on_closed: Callable) -> CanvasLayer:
 	return layer
 
 ## 登場演出が始まった時に呼ぶ（黒い幕を外す）。tree の中のすべての閉じる層を外す。
+## 挑戦の入り（rbm_tv_entry.gd）は、ここで看板が開き始め、開き終わったら自分で外れる。
 static func release_all(tree: SceneTree) -> void:
 	if tree == null:
 		return
 	for n in tree.get_nodes_in_group(GROUP):
-		(n as Node).queue_free()
+		if n.has_method("release"):
+			n.call("release")
+		else:
+			(n as Node).queue_free()
+
+## 登場をまだ始めないでほしい層があるか（rbm_tv_entry.gd。看板が押し終わるまで）。
+static func intro_held(tree: SceneTree) -> bool:
+	if tree != null:
+		for n in tree.get_nodes_in_group(GROUP):
+			if n.has_method("holds_intro") and bool(n.call("holds_intro")):
+				return true
+	return false
+
+## 登場の始まりの黒い幕を出さないでほしい層があるか（看板が開いて、その中に登場が見えるため）。
+static func intro_shown_behind(tree: SceneTree) -> bool:
+	if tree != null:
+		for n in tree.get_nodes_in_group(GROUP):
+			if n.has_method("release"):
+				return true
+	return false
 
 ## 黒い幕を出している層があるか（テスト・検証用）。
 static func active_count(tree: SceneTree) -> int:

@@ -39,6 +39,11 @@ static var _stat_max: Dictionary = {}
 static func name_of(id: String) -> String:
 	return TranslationServer.translate(str(SHORT_NAMES.get(id, id)))
 
+## 戦闘の味方のカード・技の名前の帯に出す短い名前（「勇者」。属性は色の印で見せる。2026-12-14 ユーザーが採用した 03 の B）。
+## 5人以外（知らない id）は、渡された表示名をそのまま翻訳する。
+static func card_name(id: String, display_name: String) -> String:
+	return name_of(id) if SHORT_NAMES.has(id) else TranslationServer.translate(display_name)
+
 static func role_kind(id: String) -> String:
 	return str(ROLE_KIND.get(id, "attack"))
 

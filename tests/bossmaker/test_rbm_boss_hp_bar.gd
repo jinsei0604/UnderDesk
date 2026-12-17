@@ -59,8 +59,8 @@ func test_the_battle_screen_places_the_bar_under_the_boss_name() -> void:
 	var bar := view.find_child("BossHpBar", true, false) as BossHpBar
 	assert_not_null(bar, "the fullscreen battle HUD has a boss HP bar")
 	assert_eq(bar.get_parent().name, "BattleHUD")
-	# 案C（2026-10-23）: 左上のボスの欄の中。上に「BOSS」、名前と同じ行の右に数値、下に細いバー。
-	assert_eq(Rect2(bar.position, bar.size), Rect2(32, 18, 608, 58), "inside the boss panel; clear of the boss, its attacks and the turn order")
+	# ドット絵の窓（2026-12-16）: 左上のボスの欄の中、顔の右。名前と同じ行の右に数値、下に区切りのあるバー。
+	assert_eq(Rect2(bar.position, bar.size), Rect2(88, 34, 558, 36), "inside the boss panel; clear of the boss, its attacks and the turn order")
 	var panel := view.find_child("BossPanel", true, false) as Control
 	assert_true(Rect2(panel.position, panel.size).encloses(Rect2(bar.position, bar.size)), "the bar sits inside the boss panel")
 	var boss: RBMUnit = view.session.battle.boss
@@ -71,7 +71,10 @@ func test_the_battle_screen_places_the_bar_under_the_boss_name() -> void:
 	bar_rect.position += bar.position
 	assert_false(name_rect.intersects(bar_rect), "the name and the bar do not overlap")
 	assert_lte(name_rect.end.x, bar.position.x + bar.text_left(), "the name stops before the HP numbers")
-	assert_gte(name_rect.position.y, bar.position.y + 14.0, "the name is below the BOSS caption")
+	var face := view.find_child("BossFace", true, false) as Control
+	assert_not_null(face, "the boss panel shows the boss's face")
+	assert_gte(name_rect.position.x, face.position.x + face.size.x, "the name is right of the boss's face")
+	assert_true(Rect2(panel.position, panel.size).encloses(Rect2(face.position, face.size)), "the face sits inside the boss panel")
 	var hidden := RBMBattleUiKit.ALL_VISIBLE.duplicate()
 	hidden["hp"] = false
 	view.start_battle(_definition(), hidden, "appearance_dragon")

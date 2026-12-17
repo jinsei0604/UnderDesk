@@ -50,12 +50,14 @@ extends Control
 ## ケースと判断し、無人作業時ルールに従い保留してこの画面の他の確定済み
 ## 部分を完成させた）。
 signal exit_requested
+## 挑戦トップの下のページが空の時の「ボス戦を作成」（ボス作成の画面を開く。RBMGameRoot が受ける、2026-12-15）。
+signal create_requested
 
 ## 実機プレイ改善①§12: RBMCreatorStep1Basicと同じ理由・同じ技法。
 const CONTENT_SIDE_MARGIN_PX := 80.0
 const CONTENT_TOP_MARGIN_PX := 40.0
 ## 登場演出の入り（前の画面が閉じる）。
-const ScreenClose = preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
+const TvEntry = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
 
 ## Phase 3.5 UI統一§33バグ修正: 既存のLineEdit（RBMCreatorStep1Basic.
@@ -141,7 +143,8 @@ func _ready() -> void:
 	# 討伐記録は、挑戦トップが実際に画面に出た時だけ読む（起動時・タイトル画面では Steam に触れない）
 	visibility_changed.connect(func():
 		if is_visible_in_tree() and _hub_view.visible:
-			_refresh_defeat_record())
+			_refresh_defeat_record()
+			_hub_view.refresh_preview())
 
 func _build_ui() -> void:
 	# Phase 3.5 UI統一§0/§5/§11: RBMCreatorEntryと同じ理由・同じ1行——
@@ -198,6 +201,9 @@ func _build_hub_view() -> void:
 	_hub_view.random_requested.connect(_on_hub_random_requested)
 	_hub_view.search_requested.connect(_on_hub_search_requested)
 	_hub_view.back_to_root_requested.connect(_on_back_to_root_pressed)
+	_hub_view.list_requested.connect(_on_hub_list_requested)
+	_hub_view.create_requested.connect(func() -> void: create_requested.emit())
+	_hub_view.set_preview_fetcher(_fetch_hub_preview)
 	add_child(_hub_view)
 
 ## テスト専用: _build_online_list_view()より前に呼ぶこと
@@ -253,6 +259,7 @@ func _on_online_boss_selected(boss_id: String, draft: RBMCreatorDraft, _boss_nam
 ## 載せてから、ローカルの「このボスに挑戦」と同じ_on_challenge_requested()で戦闘を始める——挑戦回数の
 ## 記録・戦闘背景の受け渡しなど、戦闘開始の処理は1つの経路のまま。
 func _on_online_challenge_requested(boss_id: String, draft: RBMCreatorDraft) -> void:
+	_hub_view.forget_preview() # 挑戦者数・クリア率が変わるので、挑戦トップの下のページも取り直す（一覧の覚えと同じ）
 	_on_online_boss_selected(boss_id, draft, draft.boss_name, draft.author_name)
 	_on_challenge_requested(draft.to_definition())
 
@@ -399,10 +406,10 @@ func _on_hub_category_selected(category: String) -> void:
 			return
 
 ## 見出しはカテゴリ名(ハブのSIMPLE/HARDCOREから開いた時も。モードは一覧画面の右上の切替で示す、2026-10)。
-func _open_online_category(mode: String, online_category: String, _hub_category: String) -> void:
+func _open_online_category(mode: String, online_category: String, _hub_category: String, select_id: String = "") -> void:
 	_confirm_view.clear_selection()
 	_show_online_browse()
-	_online_list_view.refresh_with(mode, online_category, RBMOnlineBossListView.category_title(online_category))
+	_online_list_view.refresh_with(mode, online_category, RBMOnlineBossListView.category_title(online_category), select_id)
 	_warm_online_recorder_soon()
 	_refresh_demo_challenge_status()
 
@@ -428,8 +435,38 @@ func _on_online_recorder_warm_timeout(timer: Timer) -> void:
 
 ## 挑戦トップの「ボスを検索」（2026-10-17 プレイ体験監査 PX-03、ユーザー確定仕様）: オンライン公開ボスを、ボス名・
 ## 作者名・公開IDで探す（オンライン一覧の「検索」。サーバー側で探す、search-bosses）。モードは一覧で今選んでいるもの。
-func _on_hub_search_requested() -> void:
+## 2026-12-15 から挑戦トップの見出しの段の検索の欄で Enter した語で、すぐ探す（空なら探し方の案内だけ）。
+func _on_hub_search_requested(query: String = "") -> void:
 	_open_online_category(_online_list_view.current_mode(), RBMOnlineBossListView.CATEGORY_SEARCH, "")
+	if not query.strip_edges().is_empty():
+		_online_list_view.search_for(query)
+
+## 挑戦トップの下のページの項目 → 一覧のカテゴリ。
+const HUB_TO_ONLINE_CATEGORY := {
+	RBMChallengeHubView.CATEGORY_FEATURED: RBMOnlineBossListView.CATEGORY_ONLINE,
+	RBMChallengeHubView.CATEGORY_NEW: RBMOnlineBossListView.CATEGORY_NEW,
+	RBMChallengeHubView.CATEGORY_POPULAR: RBMOnlineBossListView.CATEGORY_POPULAR,
+	RBMChallengeHubView.CATEGORY_UNCHALLENGED: RBMOnlineBossListView.CATEGORY_UNCHALLENGED,
+	RBMChallengeHubView.CATEGORY_HIGH_DIFFICULTY: RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY,
+}
+
+## 挑戦トップの下のページ（2026-12-15）: 上位3体はモードを絞らずに（すべて）見せるので、そこから開く一覧も「すべて」で開く
+## （見せたボスが一覧にいるように）。ボスのカードから開いた時はそのボスを選んだ状態で開く。
+func _on_hub_list_requested(category: String, boss_id: String) -> void:
+	if not HUB_TO_ONLINE_CATEGORY.has(category):
+		return
+	_open_online_category("", HUB_TO_ONLINE_CATEGORY[category], category, boss_id)
+
+## 挑戦トップの下のページの取得（一覧と同じ通信・同じ覚え）。モードは絞らない。
+## ヘッドレスのテストでは、偽の通信係を渡されていない時は本物のサーバーへ通信しない（討伐記録の _uses_real_steam_records と同じ考え）。
+func _fetch_hub_preview(category: String) -> Dictionary:
+	if not HUB_TO_ONLINE_CATEGORY.has(category):
+		return {"ok": false}
+	if DisplayServer.get_name() == "headless":
+		var fake: Variant = _injected_online_recorder_for_testing if category == RBMChallengeHubView.CATEGORY_UNCHALLENGED else _injected_online_api_adapter_for_testing
+		if fake == null:
+			return {"ok": false}
+	return await _online_list_view.fetch_preview(HUB_TO_ONLINE_CATEGORY[category], "")
 
 ## 挑戦トップの「ランダムで挑戦」（PX-03、ユーザー確定仕様）: 選択中のモード（オンライン一覧の右上の切替。
 ## すべて/SIMPLE/HARDCORE）の公開ボス全体から1件引き（未挑戦に限らない。サーバー側で抽選、random-boss）、
@@ -478,7 +515,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _hub_view.visible:
 		Escape.consume(self)
-		_on_back_to_root_pressed()
+		# 挑戦トップの下のページでは、まず上のページへ戻る（2026-12-15）
+		if _hub_view.is_lower_page():
+			_hub_view.show_upper_page()
+		else:
+			_on_back_to_root_pressed()
 	elif _online_list_view.visible or _list_panel.visible:
 		Escape.consume(self)
 		_on_back_to_hub_pressed()
@@ -600,11 +641,12 @@ func _on_challenge_requested(definition: Dictionary) -> void:
 		if not allowed:
 			return
 	# 戦闘開始前の登場演出（2026-10-16）: 実際の画面（演出を見せる窓）では、前の画面（ボスの確認）が古いモニターの電源を
-	# 切るように閉じてから、今までと同じ手順で戦闘を始め、登場演出を頼む（rbm_screen_close.gd → RBMEncounterDirector）。
+	# 切るように閉じ、暗い部屋にテレビが落ちてきて題の画面の「GAME START」が押されてから戦闘が見える（2026-12-16、
+	# rbm_tv_entry.gd）。戦闘を始める手順は今までと同じで、登場演出を頼む（RBMEncounterDirector）。
 	if _battle_view.presentation_enabled and is_visible_in_tree():
 		var info := {"boss_name": _confirm_view._draft.boss_name if _confirm_view._draft != null else "",
 			"author": _confirm_view._draft.author_name if _confirm_view._draft != null else ""}
-		ScreenClose.start(self, _start_challenge.bind(definition, info))
+		TvEntry.start(self, _start_challenge.bind(definition, info))
 		return
 	_start_challenge(definition, {})
 
@@ -899,11 +941,10 @@ func _count_account(kind: String) -> void:
 func set_defeat_record_for_testing(record: RBMDefeatRecord) -> void:
 	_defeat_record_for_testing = record
 
-## 挑戦トップに今のアカウントの討伐記録を出す。
+## 挑戦トップが出た時に、今のアカウントの討伐記録を読む（2026-12-15 から挑戦トップには数を出さない。アカウントページで見られる）。
 func _refresh_defeat_record() -> void:
 	var book := _defeat_book()
 	book.load_records()
-	_hub_view.set_defeat_counts(book.counts())
 	# 届かなかった戦闘の結果があれば送り直す（間隔を空ける。2026-10-23）。応答で討伐記録が増えたら数を出し直す
 	_result_reporter.flush_if_due()
 	_maybe_sync_hard_awards(book)
@@ -947,8 +988,7 @@ func _sync_hard_awards(book: RBMDefeatRecord) -> void:
 	_hard_award_sync_running = false
 	if not bool(response.get("ok", false)) or not (response.get("boss_ids", null) is Array):
 		return
-	if book.mark_hard(response["boss_ids"]) > 0 and is_inside_tree() and _hub_view.visible:
-		_hub_view.set_defeat_counts(book.counts())
+	book.mark_hard(response["boss_ids"])
 
 ## 討伐記録に本物の Steam（アカウント・Steam Cloud）を使うか: ゲームとして動いている時（窓があり、保存先をテスト用に差し替えていない）。
 func _uses_real_steam_records() -> bool:
@@ -976,6 +1016,8 @@ func _on_back_to_root_pressed() -> void:
 ## CHALLENGE UI再設計 §2: 「挑戦」を押すといきなり一覧/検索画面へ遷移させず、
 ## 挑戦ハブを必ず表示する。
 func enter_challenge() -> void:
+	# ホームから入った時は、いつも上のページ（SIMPLE／HARDCORE）から。一覧から戻った時は離れた時のページのまま。
+	_hub_view.show_upper_page(false)
 	_show_hub()
 
 # ---------------------------------------------------------------------------
@@ -989,6 +1031,7 @@ func _show_hub() -> void:
 	_update_battle_preparation()
 	if is_visible_in_tree():
 		_refresh_defeat_record()
+		_hub_view.refresh_preview()
 
 ## §7〜§17: 一覧と詳細は常に同時に表示される（旧_show_list/_show_confirmの
 ## 統合）——選択の有無はConfirmViewの空状態/詳細表示の切り替えでのみ表現し、

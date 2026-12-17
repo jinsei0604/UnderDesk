@@ -34,5 +34,5 @@ func _process(delta: float) -> void:
 	_layer.visible = not transforming
 	_layer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if transforming else SubViewport.UPDATE_ALWAYS
 	_layer.effects.boss = _stage._foot("boss")/_layer.unit
-	_layer.cosmos.material.set_shader_parameter("center",_layer.effects.boss-Vector2(0,45))
+	_layer.set_cosmos_center(_layer.effects.boss-Vector2(0,45))
 	_layer.advance(age)

@@ -457,17 +457,30 @@ func test_skill_damage_and_heal_lines_use_the_english_sentences() -> void:
 	assert_eq(RBMBattleUiKit._amount_line("", 1000, "回復", TranslationServer.translate("回復")), "Recovers 1000 HP", "ボスの自己回復の行も英語")
 	assert_eq(RBMBattleUiKit._amount_line("", 50, "ダメージ", TranslationServer.translate("ダメージ")), "50 damage")
 
+## 2026-12-15 に挑戦トップから討伐記録を外したので、基準の添え書きはアカウントページの「Rare Clears」で確かめる。
 func test_rare_clears_shows_the_5_percent_threshold_only_in_english() -> void:
+	var values := {"name": "n", "since_unix": 1764900000, "counts": {"simple": 1, "hardcore": 1, "hard": 1}, "challenges": 1, "wins": 1, "defeated": [], "made": []}
 	RBMLocale.set_locale("en")
-	var hub_en := RBMChallengeHubView.new()
-	add_child_autofree(hub_en)
-	var threshold := hub_en.find_child("RareClearThreshold", true, false) as Label
+	var page_en := RBMAccountPage.new()
+	page_en.data_source = func(): return values
+	add_child_autofree(page_en)
+	page_en.open()
+	await get_tree().process_frame
+	var hard_en := page_en.find_child("StatHard", true, false) as Control
+	var threshold := hard_en.find_child("RareClearThreshold", true, false) as Label
 	assert_not_null(threshold, "英語では Rare Clears に基準を添える")
 	assert_eq(threshold.text, "≤5%")
+	var caption := hard_en.find_child("CaptionLabel", true, false) as Label
+	assert_gt(threshold.position.x, caption.position.x + caption.get_combined_minimum_size().x, "the note sits right of the caption")
+	assert_lt(threshold.position.x + threshold.get_combined_minimum_size().x, (hard_en.find_child("ValueLabel", true, false) as Label).position.x + (hard_en.find_child("ValueLabel", true, false) as Label).size.x - 40.0, "the note does not run into the number")
+	assert_null(autofree(RBMChallengeHubView.new()).find_child("RareClearThreshold", true, false), "the hub no longer shows the record")
 	RBMLocale.set_locale("ja")
-	var hub_ja := RBMChallengeHubView.new()
-	add_child_autofree(hub_ja)
-	assert_null(hub_ja.find_child("RareClearThreshold", true, false), "日本語の表記は変えない")
+	var page_ja := RBMAccountPage.new()
+	page_ja.data_source = func(): return values
+	add_child_autofree(page_ja)
+	page_ja.open()
+	await get_tree().process_frame
+	assert_null(page_ja.find_child("RareClearThreshold", true, false), "日本語の表記は変えない")
 
 # =============================================================================
 # PX-03 検索・ランダム（オンライン公開ボス、サーバー側で探す・抽選する）
@@ -532,7 +545,8 @@ func _frames(count: int) -> void:
 func test_hub_search_opens_the_online_search_and_waits_for_a_query() -> void:
 	var api := _search_api()
 	var entry := _entry(api)
-	_btn(entry._hub_view, "SearchBossButton").pressed.emit()
+	# 2026-12-15: 挑戦トップの見出しの段の検索の欄で、何も入れずに Enter
+	(entry._hub_view.find_child("SearchBossField", true, false) as LineEdit).text_submitted.emit("")
 	await _frames(2)
 	var view := entry._online_list_view
 	assert_true(view.visible, "オンライン一覧の「検索」を開く")
@@ -569,6 +583,16 @@ func test_search_sends_the_query_and_mode_and_reads_more_pages() -> void:
 	await _frames(3)
 	assert_eq(api.search_calls[2]["query"], "竜")
 	assert_eq(api.search_calls[2]["mode"], RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	# 2026-12-15: 挑戦トップの検索の欄に語を入れて Enter → その語ですぐ探した一覧が開く（モードは一覧で選んでいるもの）
+	entry._on_back_to_hub_pressed()
+	(entry._hub_view.find_child("SearchBossField", true, false) as LineEdit).text_submitted.emit("  竜  ")
+	await _frames(3)
+	assert_true(view.visible)
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_SEARCH)
+	assert_eq(api.search_calls.size(), 4, "the hub's query is searched at once")
+	assert_eq(api.search_calls[3]["query"], "竜")
+	assert_eq(api.search_calls[3]["mode"], RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	assert_eq(view._search_edit.text, "竜", "the list's own search field shows the query")
 
 func test_search_with_no_match_says_so() -> void:
 	var api := _search_api()

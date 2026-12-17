@@ -2,6 +2,7 @@ class_name RBMBattleUiKit
 extends RefCounted
 
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+const BattleLogView = preload("res://src/bossmaker/rbm_battle_log_view.gd")
 
 ## Phase 3.5 Step 4 — 戦闘UI・情報表示 第一次完成。
 ##
@@ -421,6 +422,40 @@ static func format_log_window_text(history: Array[Dictionary], battle: RBMBattle
 		blocks.append("TURN %d\n\n%s" % [current_turn, "\n".join(current_lines)])
 	return "\n\n".join(blocks)
 
+## 戦闘ログの窓の行（2026-12-14 ユーザーが採用した 04 の C。rbm_battle_log_view.gd が描く）。文の中身は
+## format_log_window_text() と同じ describe_entry() から作る。
+##   {"type": "turn", "turn": n} / {"type": "action", "actor", "is_boss", "text"} / {"type": "result", "text", "tag": "" | "weak" | "resist"}
+static func log_window_rows(history: Array[Dictionary], battle: RBMBattle) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var turn := -1
+	var weak := TranslationServer.translate("弱点！")
+	var resist := TranslationServer.translate("耐性！")
+	for entry in history:
+		var entry_turn := int(entry.get("turn", 1))
+		if entry_turn != turn:
+			turn = entry_turn
+			rows.append({"type": "turn", "turn": turn})
+		var described := describe_entry(entry, battle)
+		rows.append({"type": "action", "actor": str(described["actor_name"]), "is_boss": str(entry.get("actor", "")) == "boss", "text": str(described["headline"])})
+		for line in described["result_lines"]:
+			rows.append({"type": "result", "text": str(line), "tag": "weak" if str(line) == weak else ("resist" if str(line) == resist else "")})
+	return rows
+
+## 戦闘ログの窓に、列をそろえて描く部品（BattleLogView）を入れる。文字だけの Label は中身の記録として残し、見せない。
+static func attach_log_view(scroll: ScrollContainer, body_label: Label) -> void:
+	var log_view := BattleLogView.new()
+	log_view.name = "LogWindowRows"
+	scroll.add_child(log_view)
+	body_label.visible = false
+	body_label.set_meta("log_view", log_view)
+
+## 戦闘ログの窓の中身を入れ直す。to_end: 窓を開いた時（一番新しい行から見せる）。
+static func show_log_window(body_label: Label, history: Array[Dictionary], battle: RBMBattle, to_end := false) -> void:
+	body_label.text = format_log_window_text(history, battle)
+	var log_view = body_label.get_meta("log_view", null)
+	if is_instance_valid(log_view):
+		log_view.set_rows(log_window_rows(history, battle), body_label.text, to_end)
+
 ## REWINDで戻った先(target_turn)より後のターンのログ行を除去した、新しい
 ## history配列を返す（§18「巻き戻した未来側のログが残らないようにする」の
 ## 直接実装）。target_turn自体は「まだ何も処理されていない、そのTurnの
@@ -698,9 +733,13 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 	var bottom := box.content_margin_bottom if box != null and box.content_margin_bottom >= 0.0 else 0.0
 	var width := maxf(120.0, label.size.x - left - right)
 	var table := label.get_node_or_null(SKILL_DETAIL_TABLE) as Control
+	# ドット絵の窓の戦闘画面（rbm_battle_hud_pixel.gd）では、見出しも値も PixelMplus10 の 20px（字のドットの2倍）。
+	var px: bool = label.get_meta("px_hud", false)
+	var key_size := RBMBattleHudPixel.SMALL_SIZE if px else _DETAIL_KEY_SIZE
+	var value_size := RBMBattleHudPixel.SMALL_SIZE if px else _DETAIL_VALUE_SIZE
 	# 同じ技・同じ項目・同じ形・同じ幅と余白・同じ文字の大きさなら作り直さない（出した直後の「収まるか」の確認で、同じ表を
 	# もう1回作っていた。文字の部品を作るたびに日本語の文字の組み立てがかかる。2026-12-11）
-	var layout_key := [str(skill.get("id", "")), details, pack, show_name, width, left, top, bottom, label.get_theme_font_size("font_size"), font]
+	var layout_key := [str(skill.get("id", "")), details, pack, show_name, width, left, top, bottom, label.get_theme_font_size("font_size"), font, px]
 	if table != null and table.get_meta("layout_key", []) == layout_key:
 		return
 	if table == null:
@@ -718,15 +757,15 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 		var parts := split_detail_line(line)
 		items.append(parts)
 		if not parts[0].is_empty():
-			key_width = maxf(key_width, font.get_string_size(parts[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_KEY_SIZE).x)
+			key_width = maxf(key_width, font.get_string_size(parts[0], HORIZONTAL_ALIGNMENT_LEFT, -1, key_size).x)
 	key_width = ceilf(key_width)
 	# 行に分ける（pack の時は、見出し＋値の2つ分が表の幅に1行で収まる時だけ並べる）
 	var rows: Array = []
 	var i := 0
 	while i < items.size():
 		if pack and i + 1 < items.size():
-			var w0 := _detail_item_width(font, items[i], key_width)
-			var w1 := _detail_item_width(font, items[i + 1], key_width)
+			var w0 := _detail_item_width(font, items[i], key_width, value_size)
+			var w1 := _detail_item_width(font, items[i + 1], key_width, value_size)
 			if w0 + _DETAIL_PAIR_GAP + w1 <= width:
 				rows.append([items[i], items[i + 1]])
 				i += 2
@@ -743,14 +782,14 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 			var parts: PackedStringArray = row[n]
 			var value_x := x
 			if not parts[0].is_empty():
-				var key := _detail_label(table, parts[0], _DETAIL_KEY_SIZE, Color(HudStyle.MUTED, 0.95))
+				var key := _detail_label(table, parts[0], key_size, RBMBattleHudPixel.LIGHT if px else Color(HudStyle.MUTED, 0.95), px)
 				key.position = Vector2(x, y + 2.0)
 				key.size = Vector2(key_width, key.get_minimum_size().y)
 				row_height = maxf(row_height, key.size.y + 2.0)
 				value_x = x + key_width + _DETAIL_KEY_GAP
-			var value := _detail_label(table, parts[2], _DETAIL_VALUE_SIZE, HudStyle.TEXT)
+			var value := _detail_label(table, parts[2], value_size, RBMBattleHudPixel.WHITE if px else HudStyle.TEXT, px)
 			var last_in_row: bool = n == row.size() - 1
-			var value_width: float = width - value_x if last_in_row else ceilf(font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_VALUE_SIZE).x)
+			var value_width: float = width - value_x if last_in_row else ceilf(font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, value_size).x)
 			value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if last_in_row else TextServer.AUTOWRAP_OFF
 			value.position = Vector2(value_x, y)
 			value.size = Vector2(maxf(1.0, value_width), 0.0)
@@ -767,17 +806,20 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 	table.set_meta("rows", shown_rows)
 	label.custom_minimum_size.y = top + name_height + table_height + bottom
 
-static func _detail_item_width(font: Font, parts: PackedStringArray, key_width: float) -> float:
-	var w := font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, _DETAIL_VALUE_SIZE).x
+static func _detail_item_width(font: Font, parts: PackedStringArray, key_width: float, value_size := _DETAIL_VALUE_SIZE) -> float:
+	var w := font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, value_size).x
 	return (key_width + _DETAIL_KEY_GAP if not parts[0].is_empty() else 0.0) + w
 
-static func _detail_label(parent: Control, text: String, font_size: int, color: Color) -> Label:
+static func _detail_label(parent: Control, text: String, font_size: int, color: Color, px := false) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
+	if px:
+		RBMBattleHudPixel.label(l, RBMBattleHudPixel.small(), font_size, color)
+	else:
+		l.add_theme_font_size_override("font_size", font_size)
+		l.add_theme_color_override("font_color", color)
 	parent.add_child(l)
 	return l
 
@@ -915,7 +957,7 @@ static func build_party_card(unit: RBMUnit, on_click: Callable) -> Control:
 
 	var name_label := Label.new()
 	name_label.name = "PartyRowName_%d" % unit.id
-	name_label.text = "%s%s" % [TranslationServer.translate(unit.display_name), TranslationServer.translate("（戦闘不能）") if unit.is_downed() else ""]
+	name_label.text = party_card_name(unit.character_id, unit.display_name, unit.is_downed())
 	name_label.theme_type_variation = RBMUiTheme.VARIATION_SMALL_LABEL
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -966,6 +1008,10 @@ static func build_party_card(unit: RBMUnit, on_click: Callable) -> Control:
 		body.add_child(sp_label)
 
 	return card
+
+## 味方のカードの名前（短い名前＋戦闘不能）。作る時（上）と値だけの更新（RBMBattlePresenter.apply_status_snapshot）で同じ物を使う。
+static func party_card_name(character_id: String, display_name: String, downed: bool) -> String:
+	return "%s%s" % [RBMPartyRosterKit.card_name(character_id, display_name), TranslationServer.translate("（戦闘不能）") if downed else ""]
 
 ## パーティカード・戦場のプレースホルダー枠等、コンパクトな要素向けの軽量
 ## Panel StyleBox——形（角丸・枠線色）は共有Panelと同じまま、余白だけ
@@ -1157,7 +1203,7 @@ static func refresh_battlefield_ally_row(ally_row: Control, battle: RBMBattle, o
 		ally_row.add_child(build_battlefield_ally_presence(unit, on_click))
 
 ## §7/§8: 行動順パネルの外枠だけを1回生成する。中身はrefresh_turn_order_panel()
-## が毎refresh()呼び出しで作り直す。横並びにはしない（VBoxContainerのみ）。
+## が毎refresh()呼び出しで作り直す。
 static func build_turn_order_panel() -> VBoxContainer:
 	var panel := VBoxContainer.new()
 	panel.name = "TurnOrderPanel"
@@ -1167,7 +1213,8 @@ static func build_turn_order_panel() -> VBoxContainer:
 	title.text = TranslationServer.translate("行動順")
 	title.theme_type_variation = RBMUiTheme.VARIATION_SECTION_LABEL
 	panel.add_child(title)
-	var list := VBoxContainer.new()
+	# 2026-12-14 ユーザーが採用した 05 の B: 上の中央に横に並べる（前は縦の並び）
+	var list := HBoxContainer.new()
 	list.name = "TurnOrderList"
 	panel.add_child(list)
 	return panel

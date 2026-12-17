@@ -6,6 +6,8 @@ extends Node2D
 ## 黒い芯に紅い光（RBMDragonFxBase.black_bolt）。雷が落ちるたびに画面が一瞬暗く紅く沈む。
 
 const REVEAL := 3.04
+## 画面全体の仕上げ（色・暗さ）の余白。覚醒の揺れ（最大46px、rbm_dragon_awakening.gd）でずれても端がのぞかない大きさ
+const POST_MARGIN := 64.0
 ## 落ちる雷: [時刻, 落ちる先（"cocoon"=殻 / "ground"=地面）, 太さ, 大きさ（0=普通 1=大 2=巨大）]
 const STRIKES := [
 	[0.62, "cocoon", 1.8, 0], [0.86, "ground", 1.6, 0], [1.08, "cocoon", 2.0, 0], [1.30, "cocoon", 2.6, 1], [1.31, "ground", 1.8, 1],
@@ -34,8 +36,8 @@ func setup(stage: Control) -> void:
 	b_add = fx.batch(_world)
 	_post = ColorRect.new()
 	_post.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_post.position = Vector2(-32, -32)
-	_post.size = stage.size + Vector2(64, 64)
+	_post.position = Vector2(-POST_MARGIN, -POST_MARGIN)
+	_post.size = stage.size + Vector2(POST_MARGIN, POST_MARGIN) * 2.0
 	var pm := ShaderMaterial.new()
 	pm.shader = RBMHeroFx.shader("post")
 	_post.material = pm

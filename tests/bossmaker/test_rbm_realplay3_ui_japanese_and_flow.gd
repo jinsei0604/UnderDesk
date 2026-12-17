@@ -425,8 +425,9 @@ func test_test_battle_mode_label_and_turn_label_are_japanese() -> void:
 	await get_tree().process_frame
 	var view := main._test_battle_view
 	assert_eq(view._mode_label.text, "テストバトル")
-	assert_true(view._boss_label.text.contains("ターン"), "the boss status line must show ターン, not the raw English Turn")
-	assert_false(view._boss_label.text.contains("Turn"), "no raw English 'Turn' token should remain")
+	# 2026-12-14（ユーザーの決定 01C）: ボスの行は名前だけ。ターン数は右上の札（BOSS・TURN ORDER と同じ、英字の小さな見出しの仲間）
+	assert_eq(view._boss_label.text, "テストバトル日本語テストボス", "the boss line is only the name")
+	assert_eq((view.find_child("BossTurnChip", true, false) as Label).text, "TURN 1")
 
 func test_clear_check_mode_and_outcome_labels_are_japanese() -> void:
 	var main := await _new_creator_main()

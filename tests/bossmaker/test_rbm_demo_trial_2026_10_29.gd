@@ -498,21 +498,22 @@ func test_the_trial_hub_shows_only_simple_and_the_full_version_keeps_both() -> v
 			var label := "%s demo=%s" % [locale, demo]
 			assert_not_null(simple, label)
 			assert_eq(hub.find_child("HardcoreCategoryButton", true, false) == null, demo, "HARDCORE category card " + label)
-			assert_eq(hub.find_child("DefeatRecordHardcore", true, false) == null, demo, "HARDCORE defeat count " + label)
-			var record := hub.find_child("DefeatRecordSimple", true, false) as Control
+			# 2026-12-15: 討伐記録は挑戦トップに出さない（アカウントページで見る。体験版の HARDCORE の数はそこでも出さない）
+			assert_null(hub.find_child("DefeatRecordSimple", true, false), label)
+			var bar := hub.find_child("PageBarButton", true, false) as Control
 			if demo:
-				# SIMPLE が空いた所まで広がる（右端は製品版の HARDCORE のカードの右端と同じ）
-				assert_eq(simple.size.x, RBMChallengeHubView.MODE_CARD_STEP + RBMChallengeHubView.MODE_CARD_SIZE.x, label)
-				assert_eq(record.size.x, RBMChallengeHubView.RECORD_WIDTH, label)
-				var open := simple.find_child("OpenListLabel", true, false) as Control
-				assert_true(open.get_rect().end.x <= simple.size.x, "the open-list label stays inside the wide card " + label)
+				# SIMPLE が横いっぱいに広がる（右端は帯の右端と同じ）
+				assert_almost_eq(simple.position.x, bar.position.x, 0.5, label)
+				assert_almost_eq(simple.get_rect().end.x, bar.get_rect().end.x, 0.5, label)
+				var arrow := simple.find_child("Arrow", true, false) as Control
+				assert_true(arrow.get_rect().end.x <= simple.size.x, "the arrow stays inside the wide card " + label)
 			else:
-				assert_eq(simple.size, RBMChallengeHubView.MODE_CARD_SIZE, label)
-			# 数の表示は今までどおり（体験版は HARDCORE の数を出さないだけ）
-			hub.set_defeat_counts({"simple": 4, "hardcore": 2, "hard": 1})
-			var shown := hub.defeat_counts_shown()
-			assert_eq(shown.get("simple"), 4, label)
-			assert_eq(shown.has("hardcore"), not demo, label)
+				var hardcore := hub.find_child("HardcoreCategoryButton", true, false) as Control
+				assert_eq(simple.size, hardcore.size, label)
+				assert_almost_eq(hardcore.get_rect().end.x, bar.get_rect().end.x, 0.5, label)
+			# 帯の「戻る」の言葉: 体験版は SIMPLE だけ
+			hub.show_lower_page(false)
+			assert_eq((bar as Button).text, str(TranslationServer.translate("SIMPLE に戻る") if demo else TranslationServer.translate("SIMPLE／HARDCORE に戻る")), label)
 
 func test_the_trial_online_list_has_no_hardcore_switch_and_the_full_version_keeps_it() -> void:
 	for locale in ["ja", "en"]:

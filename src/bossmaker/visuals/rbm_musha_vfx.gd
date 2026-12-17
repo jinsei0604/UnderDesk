@@ -90,7 +90,7 @@ func finale(p: Vector2, t: float, c: Color) -> void:
 			var side := -1 if j % 2 != 0 else 1
 			poly([Vector2(p.x + side * 22, y), Vector2(p.x + side * 135, y - 60), Vector2(p.x + side * 64, y + 8), Vector2(p.x + side * 170, y + 65)], Color(c, fade * .8))
 	if t < .09 and screen.has_area():
-		draw_rect(screen, Color(1, 1, 1, (1.0 - t / .09) * .9))
+		draw_rect(screen.grow(96.0), Color(1, 1, 1, (1.0 - t / .09) * .9))
 	for i in range(3):
 		var dt := t - i * .08
 		if dt < 0.0:

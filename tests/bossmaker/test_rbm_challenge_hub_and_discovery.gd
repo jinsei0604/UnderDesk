@@ -80,21 +80,24 @@ func _save_unpublished(boss_name: String) -> String:
 # ■ 挑戦ハブ
 # ---------------------------------------------------------------------------
 
+## 2026-12-15 の挑戦トップ: SIMPLE／HARDCORE のカードはボスの絵（ユーザーが案Bで承認）、検索は見出しの段の欄、
+## 下のページに5つの項目・上位3体・「一覧を見る」、ページを切り替える帯。項目は今までどおり文字だけ（絵のアイコンは無い）。
 func test_hub_shows_all_9_navigation_entries_and_no_icons() -> void:
 	var entry := _new_entry()
 	entry.enter_challenge()
 	assert_true(entry._hub_view.visible, "sanity: enter_challenge() must show the hub, not the list")
 
-	for button_name in ["SimpleCategoryButton", "HardcoreCategoryButton", "FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton", "RandomChallengeButton", "SearchBossButton"]:
+	for button_name in ["SimpleCategoryButton", "HardcoreCategoryButton", "FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton", "RandomChallengeButton", "SearchBossField", "PageBarButton", "OpenListButton"]:
 		var found: Control = entry._hub_view.find_child(button_name, true, false)
 		assert_not_null(found, "hub must contain %s" % button_name)
 
-	# §3: 今回はアイコンを一切表示しない——ボタン自体は文字のみ
-	# （TextureRect/TextureButton/絵文字混じりのtextを一切持たない）。
-	var buttons: Array = entry._hub_view.find_children("*", "Button", true, false)
-	for button in buttons:
-		assert_eq(button.find_children("*", "TextureRect", true, false).size(), 0, "%s must not contain a TextureRect icon yet" % button.name)
+	for button_name in ["FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton", "RandomChallengeButton", "OpenListButton"]:
+		var button: Button = entry._hub_view.find_child(button_name, true, false)
+		assert_eq(button.find_children("*", "TextureRect", true, false).size(), 0, "%s must not contain a TextureRect icon" % button.name)
 		assert_false(str(button.text).is_empty(), "%s must be text-based" % button.name)
+	for button_name in ["SimpleCategoryButton", "HardcoreCategoryButton"]:
+		var card: Button = entry._hub_view.find_child(button_name, true, false)
+		assert_not_null(card.find_child("Sprite", true, false), "%s shows its boss (approved design B)" % button_name)
 
 	# Phase 4D-1: 「注目」はランキングアルゴリズム(Phase 5)未確定のままだが、
 	# オンライン公開ボス一覧の入口として有効化された——もはや無効状態の
@@ -103,7 +106,6 @@ func test_hub_shows_all_9_navigation_entries_and_no_icons() -> void:
 	var featured_button: Button = entry._hub_view.find_child("FeaturedCategoryButton", true, false)
 	assert_false(featured_button.disabled, "オンライン一覧の入口として有効化された「注目」ボタンは無効化されていてはいけない")
 	assert_eq(featured_button.text, "オンライン")
-	assert_eq(featured_button.find_children("*", "TextureRect", true, false).size(), 0, "「注目」も他ボタンと同じ文字のみ、アイコンは追加しない")
 
 	var new_button: Button = entry._hub_view.find_child("NewCategoryButton", true, false)
 	assert_false(new_button.disabled, "「新着」はオンライン一覧へ接続済みのため無効化されていてはいけない")
@@ -127,6 +129,15 @@ func test_hub_back_to_root_returns_to_common_route() -> void:
 var _exit_requested_fired := false
 func _notify_exit_requested() -> void:
 	_exit_requested_fired = true
+
+## 挑戦トップを開く。2026-12-15 から挑戦トップの下のページ（上位3体）が出た時に一覧の通信をするので、その分の記録は
+## 消してから、各テストが一覧を開いた時の通信だけを数える（偽の通信係はその場で答えるので、ここで読み終わっている）。
+func _enter_hub_and_forget_its_preview_calls(entry: RBMChallengeEntry, api: RBMFakeBossApiAdapter) -> void:
+	entry.enter_challenge()
+	assert_eq(api.list_popular_calls.size(), 1, "sanity: the hub read its lower page (人気 first)")
+	api.list_calls.clear()
+	api.list_popular_calls.clear()
+	api.list_hard_calls.clear()
 
 # ---------------------------------------------------------------------------
 # ■ 公開状態
@@ -260,7 +271,7 @@ func test_online_category_requests_no_mode_filter() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
-	entry.enter_challenge()
+	_enter_hub_and_forget_its_preview_calls(entry, api)
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_FEATURED)
 	assert_eq(api.list_calls.size(), 1)
@@ -271,7 +282,7 @@ func test_new_category_requests_no_mode_filter_and_uses_the_new_category() -> vo
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
-	entry.enter_challenge()
+	_enter_hub_and_forget_its_preview_calls(entry, api)
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_NEW)
 	assert_eq(api.list_calls.size(), 1)
@@ -282,7 +293,7 @@ func test_simple_category_requests_the_simple_mode_filter() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
-	entry.enter_challenge()
+	_enter_hub_and_forget_its_preview_calls(entry, api)
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_SIMPLE)
 	assert_eq(api.list_calls.size(), 1)
@@ -293,7 +304,7 @@ func test_hardcore_category_requests_the_advanced_mode_filter() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
-	entry.enter_challenge()
+	_enter_hub_and_forget_its_preview_calls(entry, api)
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HARDCORE)
 	assert_eq(api.list_calls.size(), 1)

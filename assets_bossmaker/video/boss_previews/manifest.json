@@ -3,7 +3,7 @@
   "width": 640,
   "height": 360,
   "audio_tracks": 0,
-  "capture": "Existing production stage at 960x540, logical 1280x720, fixed 30 fps; before/after idle holds",
+  "capture": "Existing production stage at 960x540, logical 1280x720, fixed 30 fps; before/after idle holds; battlefield bleed as in the game; encode trims 8px left/right and 4-5px top/bottom (crop 944x531+8+4) before scaling to 640x360",
   "clips": [
     {
       "fps": 30,
@@ -13,8 +13,8 @@
       "simulation_unchanged": true,
       "file": "slime_all.ogv",
       "seconds": 3.567,
-      "bytes": 717704,
-      "sha256": "68071d3cc0d810b1e56faaeca0e872d488978f8751d7ec23118f97213beb04d9"
+      "bytes": 728259,
+      "sha256": "840e39517fdffac17ee31e25089f6b41138c0951a42ac38060f8508a8374de34"
     },
     {
       "fps": 30,
@@ -24,19 +24,19 @@
       "simulation_unchanged": true,
       "file": "slime_single.ogv",
       "seconds": 4.067,
-      "bytes": 770035,
-      "sha256": "84db18cfc54db37f168b5cf8b8cf6f133260e040416773131382269667d788b5"
+      "bytes": 779642,
+      "sha256": "ba06f3ac9c183d7cc0765646176545c6d667c1c7d04b2e9531082bbbd238d328"
     },
     {
       "fps": 30,
-      "frames": 122,
+      "frames": 108,
       "id": "wolf_all",
       "ok": true,
       "simulation_unchanged": true,
       "file": "wolf_all.ogv",
-      "seconds": 4.067,
-      "bytes": 898095,
-      "sha256": "8c40387f33db402f4a8a7f7587183b3d0733d5b55798fabcc71e9bad190f69df"
+      "seconds": 3.6,
+      "bytes": 678505,
+      "sha256": "ea3359be487b0320e93ca2f147593623372a503ff5d4d04e0671154ff388a4d5"
     },
     {
       "fps": 30,
@@ -46,8 +46,8 @@
       "simulation_unchanged": true,
       "file": "wolf_single.ogv",
       "seconds": 3.067,
-      "bytes": 470197,
-      "sha256": "be034abc7dacf62d9d978cdfac1211bc1a68de34508d94cb043dc400c1c2b760"
+      "bytes": 456449,
+      "sha256": "a13e9ed999246c9452c34dd0d8588a5c41cf4a5002324fdc8dc44a1216bf92fb"
     },
     {
       "fps": 30,
@@ -57,8 +57,8 @@
       "simulation_unchanged": true,
       "file": "knight_all.ogv",
       "seconds": 3.3,
-      "bytes": 610627,
-      "sha256": "a3751af53a297350c74f8cff4dfec4462a321e03a625a88471027784ad9e36b2"
+      "bytes": 724968,
+      "sha256": "804459f3833178e29231d7645bed8c88f6b503d615709f2dfb2ead116c84fc95"
     },
     {
       "fps": 30,
@@ -68,8 +68,8 @@
       "simulation_unchanged": true,
       "file": "knight_single.ogv",
       "seconds": 3.6,
-      "bytes": 594203,
-      "sha256": "42e2fac2330c5a32a5ccafd62a8c2d6578e90e197e9c9d14de22f6062c36f632"
+      "bytes": 595717,
+      "sha256": "060ad228665e8c08128535856d8716d463943a5a10b0e32455cc1b8b6d81760e"
     },
     {
       "fps": 30,
@@ -79,8 +79,8 @@
       "simulation_unchanged": true,
       "file": "dragon_all.ogv",
       "seconds": 5.467,
-      "bytes": 1877602,
-      "sha256": "603ac771cdcacc2596ae8f9a2e4985ce34bdc9d243285e7e835e751a1c7f0c8d"
+      "bytes": 1929649,
+      "sha256": "6d56dba4c44eb2c4a9534db4f2f9a7e2cd38a39391f51986520cc44cca694577"
     },
     {
       "fps": 30,
@@ -90,8 +90,8 @@
       "simulation_unchanged": true,
       "file": "dragon_awakened_all.ogv",
       "seconds": 8.067,
-      "bytes": 3422360,
-      "sha256": "49878d416cfbfd57f4f36ce35debcb9c920bf3012c83f3fd0ef2fc95502a3c1f"
+      "bytes": 3408460,
+      "sha256": "2e9ff70481915bfb353b53e69eb0481bec2d28056e230f8418494f244e952ced"
     },
     {
       "fps": 30,
@@ -101,8 +101,8 @@
       "simulation_unchanged": true,
       "file": "dragon_awakened_single.ogv",
       "seconds": 5.867,
-      "bytes": 1852617,
-      "sha256": "7354b362d59a44a0bf810b963fff71b990bb0d126f94608443d3cf52b31d37b9"
+      "bytes": 1897214,
+      "sha256": "da23e1f53248e955d4d46e7ea66adbacfb8674ef686e6d8e35c32a3c167a4573"
     },
     {
       "fps": 30,
@@ -112,8 +112,8 @@
       "simulation_unchanged": true,
       "file": "dragon_single.ogv",
       "seconds": 4.933,
-      "bytes": 2184576,
-      "sha256": "575352f83f8730945bd3e852c43de37c39f24ba20832031c13222adbb7a13654"
+      "bytes": 2225621,
+      "sha256": "4e371d79c471b4f18716dbdd609a4395487a684c7abddf563abd9cf0ef434d32"
     },
     {
       "fps": 30,
@@ -123,8 +123,8 @@
       "simulation_unchanged": true,
       "file": "ghost_all.ogv",
       "seconds": 5.033,
-      "bytes": 615626,
-      "sha256": "c2998b54bdccdd26cc164d3f58cadf3fe0dc99adf03f1ebcfb4be4432966a1d2"
+      "bytes": 624536,
+      "sha256": "66356cd8324db8f5fbf2af1b8224343d03a288ce7228b0ca17dd2b81370b14a9"
     },
     {
       "fps": 30,
@@ -134,8 +134,8 @@
       "simulation_unchanged": true,
       "file": "ghost_single.ogv",
       "seconds": 5.067,
-      "bytes": 511580,
-      "sha256": "46819016f98131d634583871e942c270228fe0426691987e8e669e1518b8153d"
+      "bytes": 515596,
+      "sha256": "89db3b69a517c930de1f70a368401699a961c7768e0f1609a2f22eda27184a3d"
     },
     {
       "fps": 30,
@@ -145,8 +145,8 @@
       "simulation_unchanged": true,
       "file": "golem_all.ogv",
       "seconds": 5,
-      "bytes": 1020763,
-      "sha256": "f7ae5c85f851a21a124db9e0ed48f2495d2361c4f5cacb92c68d402f6ad0fb26"
+      "bytes": 1132419,
+      "sha256": "3f9c3baa09c0789b76b13658ffeeb0aa1221a9640aeb46e9fc444ed0ccf89aa7"
     },
     {
       "fps": 30,
@@ -156,8 +156,8 @@
       "simulation_unchanged": true,
       "file": "golem_single.ogv",
       "seconds": 3.133,
-      "bytes": 656802,
-      "sha256": "a2d5cd70db7c85c769fcfc0ba96def18e2351078cec0f5b698e2eaf64c2b75af"
+      "bytes": 694676,
+      "sha256": "91b75620daaf4f4348dd86994191a6cd05d53c8be3ffbe0ce3570df962d77e8e"
     },
     {
       "fps": 30,
@@ -167,8 +167,8 @@
       "simulation_unchanged": true,
       "file": "musha_all.ogv",
       "seconds": 7.667,
-      "bytes": 1880971,
-      "sha256": "8766690369f6f009a63281d0d7db54591a3f51de0df391bde2b916b26c13b23d"
+      "bytes": 1900931,
+      "sha256": "2e0cd5797cd4eb9ebe74d67fc43973e0ddd8053c6460beb09dbaaba342a82822"
     },
     {
       "fps": 30,
@@ -178,8 +178,8 @@
       "simulation_unchanged": true,
       "file": "musha_awakened_all.ogv",
       "seconds": 12,
-      "bytes": 2457947,
-      "sha256": "8940870a6345c5e6ff2b77db5bd61441f3ce52acbace337af374e03523be5b7e"
+      "bytes": 2461926,
+      "sha256": "841787f0f120ac69ec5ae86ca68992d01849079d37cf7ac719ac4e9c1c90e90b"
     },
     {
       "fps": 30,
@@ -189,8 +189,8 @@
       "simulation_unchanged": true,
       "file": "musha_awakened_single.ogv",
       "seconds": 8.333,
-      "bytes": 1847666,
-      "sha256": "dc21c0c1231a62015024709964e9bc1018fd4d90d3a000c6c148760927954d53"
+      "bytes": 1860210,
+      "sha256": "53330d5d8f30785136e1edf2fe358ed69d42292245c31b294a7ebcc2075fc9aa"
     },
     {
       "fps": 30,
@@ -200,8 +200,8 @@
       "simulation_unchanged": true,
       "file": "musha_single.ogv",
       "seconds": 5.833,
-      "bytes": 1447203,
-      "sha256": "ff0c5f7deb834416bfd3a28a7a1cbd655c5bf6c78e0b3fb3cc86dc559a8581da"
+      "bytes": 1438753,
+      "sha256": "ef56576951901b1d6c7f0a55d204c7698928c5d341edddbb964ed714342ab952"
     },
     {
       "fps": 30,
@@ -211,8 +211,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_all.ogv",
       "seconds": 7.533,
-      "bytes": 2002246,
-      "sha256": "25a54983163a4dbd09a151108a89a498a1e02ab56feef95557119314f639d187"
+      "bytes": 2025825,
+      "sha256": "5aad42936e69f2ebfbab4e6db800a5ebb888bab2856e65a6ba9681d707a3e7e1"
     },
     {
       "fps": 30,
@@ -222,8 +222,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_awakened_all.ogv",
       "seconds": 8.033,
-      "bytes": 2521538,
-      "sha256": "bc248cab1948c17e2a79a506d85f2f2e1e689a6c077c9e92f64c49991b22aa6f"
+      "bytes": 2560851,
+      "sha256": "d723a00db84016795d01f940938a738462ccab73b665d54d34c4d7cf9c46f957"
     },
     {
       "fps": 30,
@@ -233,8 +233,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_awakened_single.ogv",
       "seconds": 8.033,
-      "bytes": 3334767,
-      "sha256": "33e8bf1ab7f6e6fb6a34845e9accbb5eebf32ab89fb623b7ee93a35bd4e9c1f4"
+      "bytes": 3343385,
+      "sha256": "1e47c04d335ea56b13399af55b010961562e8f241c7c5ff558d42e01ccc6fe6f"
     },
     {
       "fps": 30,
@@ -244,30 +244,30 @@
       "simulation_unchanged": true,
       "file": "astronaut_single.ogv",
       "seconds": 7.833,
-      "bytes": 1432765,
-      "sha256": "20865f3be313ddb865733c90cb4160184d50afd64b81d20e7c2d270b08d9f4b0"
+      "bytes": 1451148,
+      "sha256": "5bb12279fa2f99c6c43b0a45dcfb7d605d103b2a729b091e1a3e50ecdff8d1fb"
     },
     {
       "fps": 30,
-      "frames": 289,
+      "frames": 151,
       "id": "gentleman_all",
       "ok": true,
       "simulation_unchanged": true,
       "file": "gentleman_all.ogv",
-      "seconds": 9.633,
-      "bytes": 1548324,
-      "sha256": "7b0c423e94b48ba94061c94e69f3d9cb8243104caa932e5338ad04c46e8139f0"
+      "seconds": 5.033,
+      "bytes": 1021234,
+      "sha256": "e0992f1069f24ec468b08c86b6bcfe3a308716ebafd0057d0b0b8107598b64f1"
     },
     {
       "fps": 30,
-      "frames": 422,
+      "frames": 226,
       "id": "gentleman_awakened_all",
       "ok": true,
       "simulation_unchanged": true,
       "file": "gentleman_awakened_all.ogv",
-      "seconds": 14.067,
-      "bytes": 2417351,
-      "sha256": "cec6e3025b3e151bd933cd6ff5d4b81e319cd1b37888497441c505e96ef4abb3"
+      "seconds": 7.533,
+      "bytes": 1744144,
+      "sha256": "91ac365e97021819ff0ce33d40f3d37f07c96ef43264b18e47fba144e00b45d9"
     },
     {
       "fps": 30,
@@ -277,8 +277,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_awakened_single.ogv",
       "seconds": 6.633,
-      "bytes": 1024289,
-      "sha256": "2f0c36e717a383133a43d19471cfdca1896f23cd530ec049d43755d03f9a0084"
+      "bytes": 1214588,
+      "sha256": "ce87598da42ae461fc17267d028174ed5af9b146fbfec4f649b64d9b58b38208"
     },
     {
       "fps": 30,
@@ -288,8 +288,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_single.ogv",
       "seconds": 6,
-      "bytes": 832773,
-      "sha256": "a92e3d3b826d9b6c52c37eb2cb9084de40cdd3ae4b046810304a051aa145aa6a"
+      "bytes": 993724,
+      "sha256": "f2a94692a18434e95f0139176c7169c4d137638f43adb7067f86430e85e34a63"
     },
     {
       "fps": 30,
@@ -299,8 +299,8 @@
       "simulation_unchanged": true,
       "file": "plush_all.ogv",
       "seconds": 4.733,
-      "bytes": 792623,
-      "sha256": "04a65cd7745d5d39f89798ea7b07c4d89c5e5499b728571fb1761e00efb7fce3"
+      "bytes": 801867,
+      "sha256": "b48aa11231cb2ce1688e16354f755f5d17879db318d7933c2a333020dfb6fef7"
     },
     {
       "fps": 30,
@@ -310,8 +310,8 @@
       "simulation_unchanged": true,
       "file": "plush_awakened_all.ogv",
       "seconds": 8.033,
-      "bytes": 745581,
-      "sha256": "0195082bbce4f41393396442976ac29bce9a4a17dfecafadd49792262b15a620"
+      "bytes": 752083,
+      "sha256": "fe6e91e82d3c37f9ada0c9a7eaab85dd3181df094d2ac5d20ab4c4dd46a6aa69"
     },
     {
       "fps": 30,
@@ -321,8 +321,8 @@
       "simulation_unchanged": true,
       "file": "plush_awakened_single.ogv",
       "seconds": 5.667,
-      "bytes": 1056026,
-      "sha256": "df1dfc6f3c8c4983dc7b3d29a18c3d0178d4edcc7c200b257b7434efd952ee7b"
+      "bytes": 1070971,
+      "sha256": "55b65d2e181d25bfbb9a271747be4180471bb8236d4a275e052f54dab732e800"
     },
     {
       "fps": 30,
@@ -332,8 +332,8 @@
       "simulation_unchanged": true,
       "file": "plush_single.ogv",
       "seconds": 4.167,
-      "bytes": 668505,
-      "sha256": "b8727158ec68a5dfacac1490996d2bf2c3898e8ec10fa0f2a12deee240603a8c"
+      "bytes": 676887,
+      "sha256": "b6152879ce1e2640316a15d00850541bb0f4a0e2ddedd0641dbfb1aa62692286"
     },
     {
       "fps": 30,
@@ -343,8 +343,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_all.ogv",
       "seconds": 7.333,
-      "bytes": 3393752,
-      "sha256": "f2015e2411505b8b9bebd201f801fb25e0152751ecc0742f98a125baac3128a0"
+      "bytes": 3559997,
+      "sha256": "073ab9486c29b5e6579f6739e3b1898dc8ced52e345538941e758d8f8c5023c2"
     },
     {
       "fps": 30,
@@ -354,8 +354,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_awakened_all.ogv",
       "seconds": 7.9,
-      "bytes": 3319499,
-      "sha256": "185d8d45095f3014aa8fa0a9ab6e18e5ddfd8c339e67225d83ca7aae0894a9be"
+      "bytes": 3458651,
+      "sha256": "54c31b273d013f68f8383c916643b863b02002268160f1e61fbbcf4c983a6cc5"
     },
     {
       "fps": 30,
@@ -365,8 +365,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_awakened_single.ogv",
       "seconds": 5.433,
-      "bytes": 2327873,
-      "sha256": "8afdc6b52cab1858ad9797ec53a74b0276b881176fa74698182736c68358c577"
+      "bytes": 2372728,
+      "sha256": "f234653c12f86d3aebe3cd39dd39c93a24ebb3dbf672f237e87868a2eacb4e29"
     },
     {
       "fps": 30,
@@ -376,8 +376,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_single.ogv",
       "seconds": 5.133,
-      "bytes": 1452301,
-      "sha256": "7e9083046e27043464607b327a8c09e8e3f335287757b6955370a7264ca5c4bc"
+      "bytes": 1480182,
+      "sha256": "8372d3113f12577304227992052e844c066bd7e22abac0da660716991d2fa6ac"
     },
     {
       "fps": 30,
@@ -387,8 +387,8 @@
       "simulation_unchanged": true,
       "file": "lion_all.ogv",
       "seconds": 5.233,
-      "bytes": 2451651,
-      "sha256": "c954ee5cd591141ea025d1d881bce9e6c165526f77b83bd5fbe1909bda79771d"
+      "bytes": 2509391,
+      "sha256": "672d688fb719ad4e0c114a4a46b26f81430b986557e5aadda892e25ab7e599b8"
     },
     {
       "fps": 30,
@@ -398,8 +398,8 @@
       "simulation_unchanged": true,
       "file": "lion_awakened_all.ogv",
       "seconds": 7.267,
-      "bytes": 3360780,
-      "sha256": "c0ba02a71699a51ac987bd52724f6f2842f7a86a2bba72cd0fb8d3ee9249aaae"
+      "bytes": 3449000,
+      "sha256": "0d368885d54597ef16d6fb494eb665c9c305d3f6b079c1d1ba717d9954bc6ef0"
     },
     {
       "fps": 30,
@@ -409,8 +409,8 @@
       "simulation_unchanged": true,
       "file": "lion_awakened_single.ogv",
       "seconds": 4.067,
-      "bytes": 1533335,
-      "sha256": "5406795bc1a2af46092f1d728e55198d353b62cfc4728b51c97866a0e4768520"
+      "bytes": 1563214,
+      "sha256": "6ebd82e9008fcfc64308acfcaffbbb37fa306a7a47eb6abdfd05a40e71bad993"
     },
     {
       "fps": 30,
@@ -420,8 +420,8 @@
       "simulation_unchanged": true,
       "file": "lion_single.ogv",
       "seconds": 3.367,
-      "bytes": 807212,
-      "sha256": "f6aa5ec9f767ff736460ed7500cdf3907dc3c2149ff6cba46a14198d58fafc5b"
+      "bytes": 812781,
+      "sha256": "8eee1b6eb46148ad4af1f9286dafbba4f9d11b0dbf33175861d158972e739063"
     },
     {
       "fps": 30,
@@ -431,8 +431,8 @@
       "simulation_unchanged": true,
       "file": "flower_all.ogv",
       "seconds": 5.9,
-      "bytes": 1853091,
-      "sha256": "43931199e351609395f3ac7f0ee637c38cc503c451d558888438dcfba2d23da7"
+      "bytes": 1881840,
+      "sha256": "5f795473c6fa112bdff66f631cdd2c3334a54baff0ef6c000e8224ce34bf81ab"
     },
     {
       "fps": 30,
@@ -442,8 +442,8 @@
       "simulation_unchanged": true,
       "file": "flower_awakened_all.ogv",
       "seconds": 7.167,
-      "bytes": 2886355,
-      "sha256": "c6ce8f458743105307912a1d3d42e22bfe97836eb532b8f79991cc579769b798"
+      "bytes": 2929542,
+      "sha256": "a9a02724722ab2878571efb6ecd6860b07732cd091b3af1831d31215fe2aa1b4"
     },
     {
       "fps": 30,
@@ -453,8 +453,8 @@
       "simulation_unchanged": true,
       "file": "flower_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 1388198,
-      "sha256": "baf0c548d4440d1269c79526d6d58dbffc483a397dd5eb800af64b8b4e1c687e"
+      "bytes": 1388038,
+      "sha256": "63a740d03261a1e9200d418bfd590316af6d11de72c5ebc2533fc3d77088bd2c"
     },
     {
       "fps": 30,
@@ -464,8 +464,8 @@
       "simulation_unchanged": true,
       "file": "flower_single.ogv",
       "seconds": 3.5,
-      "bytes": 678594,
-      "sha256": "30588ceebfad5a7e23c107ef3ff42a93311ed9e0efb844d9ca000a76f75c84f4"
+      "bytes": 684097,
+      "sha256": "b4d86f0f0ef0bd9d636bf6a445f8bce9e86ba1496f3f0f3d980d04718320e009"
     },
     {
       "fps": 30,
@@ -475,8 +475,8 @@
       "simulation_unchanged": true,
       "file": "lava_all.ogv",
       "seconds": 6.333,
-      "bytes": 2343290,
-      "sha256": "8f76ce41602b76267bd2e39c2f0f3865f581a9609274c4236a69be9bf238fd44"
+      "bytes": 2387558,
+      "sha256": "63a7202008d653ec09bf9e2829a1d74e25734bac591cd90113b0eda49dd5a408"
     },
     {
       "fps": 30,
@@ -486,8 +486,8 @@
       "simulation_unchanged": true,
       "file": "lava_awakened_all.ogv",
       "seconds": 7.867,
-      "bytes": 3859197,
-      "sha256": "b163dd8e7af96178f602a18748dc76725fc00220218cb881804c68a18ae2d1bb"
+      "bytes": 3979167,
+      "sha256": "8d26ab921bf7c056672b378d1dbbaa49628837f9e88f3c94ec64432e478aaf7d"
     },
     {
       "fps": 30,
@@ -497,8 +497,8 @@
       "simulation_unchanged": true,
       "file": "lava_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 1982778,
-      "sha256": "90d10fb372e08a5b1d839256a64060691eb6ce80c35c0dfc0088d246d941b591"
+      "bytes": 2048521,
+      "sha256": "581269bedbd468f8e50bc7c4dc88873a9817eded8a8d74fb813dd983d9f6e239"
     },
     {
       "fps": 30,
@@ -508,8 +508,8 @@
       "simulation_unchanged": true,
       "file": "lava_single.ogv",
       "seconds": 4.233,
-      "bytes": 1494530,
-      "sha256": "5cba585da63e4c54fe7eb2154e81a5a08b085afed429928814c7cd1401bd32d0"
+      "bytes": 1456673,
+      "sha256": "4877e4b0eb5eebfbcb308d7c89182510574d5d968e96516fd00f62bfd91b80b1"
     },
     {
       "fps": 30,
@@ -519,8 +519,8 @@
       "simulation_unchanged": true,
       "file": "clock_all.ogv",
       "seconds": 5.5,
-      "bytes": 1538862,
-      "sha256": "7664c1c46a891094f6b6073408643c91e1836233003bb65b16b58024b81e1502"
+      "bytes": 1621882,
+      "sha256": "22aae3f6caac53f522af4b11f56db662cb249640e84479d69413566717f23e9e"
     },
     {
       "fps": 30,
@@ -530,8 +530,8 @@
       "simulation_unchanged": true,
       "file": "clock_awakened_all.ogv",
       "seconds": 7.367,
-      "bytes": 1948593,
-      "sha256": "b6dfed68627cd330a31df505a3732e1bf1203029a9d7d4c8afb27daff0b2ce3f"
+      "bytes": 1987242,
+      "sha256": "b032003bdd283baa65377039d8813107ef9e91690a3d0fb33a42e9708d093643"
     },
     {
       "fps": 30,
@@ -541,8 +541,8 @@
       "simulation_unchanged": true,
       "file": "clock_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 1149523,
-      "sha256": "93c3f253019604269d473277c3783d6471e79f25b29d3142780c45dff7bffe42"
+      "bytes": 1210943,
+      "sha256": "2cae4ea80375ed085e80212849fce46261140b154deb2b50ada3ac5288c2caa7"
     },
     {
       "fps": 30,
@@ -552,33 +552,33 @@
       "simulation_unchanged": true,
       "file": "clock_single.ogv",
       "seconds": 4.067,
-      "bytes": 770811,
-      "sha256": "13f78d0833580a1ceda35a22e43cc725d4cf8edabe5e9ce6cead65e16bb84d99"
+      "bytes": 782590,
+      "sha256": "0ab3886cbdff7af7fb1f3cdac2db5033594be43813004e674f1eac961a4ab6c3"
     }
   ],
   "presentation_source_sha256": {
     "src/bossmaker/visuals/dragon/rbm_dragon_attack_host.gd": "c7e46247809128eb560c41b2b5006aebd3ed3cb71525ef67eacbbe602b576a4c",
-    "src/bossmaker/visuals/dragon/rbm_dragon_awaken_bolts.gd": "b4cf11fca47a4117ab67154c6ea33dbb5a1e09f305afc6b8449cf4cecb853339",
+    "src/bossmaker/visuals/dragon/rbm_dragon_awaken_bolts.gd": "c0e57ab37b9df7b759e4afc217c349e8bd0f015c09bc688d0813edf35da34b44",
     "src/bossmaker/visuals/dragon/rbm_dragon_fx_base.gd": "ea1043f59d2ea08f60462a2219f4849a25313162a73f7dc7274a63dfff84a363",
     "src/bossmaker/visuals/dragon/rbm_dragon_fx_breath.gd": "de985c9301cbf065f989a82a9b7e4ffc0bc6e063f89c7ce15a4ad9fed4a67367",
     "src/bossmaker/visuals/dragon/rbm_dragon_fx_dive.gd": "b829131cea00bc5e84528cc17a644380ae8d228f1585f4090d2ddba2b5f08d4d",
     "src/bossmaker/visuals/dragon/rbm_dragon_fx_meteors.gd": "8fc0576093a63c8625df4dd21ad252a8db69404c9dadb48a66b94230ab6ea9f4",
     "src/bossmaker/visuals/dragon/shaders/dragon_breath.gdshader": "6817c2f11e8015aa94b66fc2386504d1a0f12c3c4ee3a4452bc4ba8eacc7f2d5",
     "src/bossmaker/visuals/rbm_astronaut_all.gd": "8a5b14720d340e377e5183430661734d1c9d81ddad9ca841235a35f7b0eb1af5",
-    "src/bossmaker/visuals/rbm_astronaut_aura.gd": "387ac6f36b9dfdf234af6778c5d932c5b46112f0384be77e459c4677745fee84",
+    "src/bossmaker/visuals/rbm_astronaut_aura.gd": "e82f99b4012f394c7f1fa326d7ee473ed0193e35d78790bd8035ae5805c5a932",
     "src/bossmaker/visuals/rbm_astronaut_awakening.gd": "2003972dc3d95e126ed48b437ae608cf755b1ae150faae253fedcc70c416a773",
-    "src/bossmaker/visuals/rbm_astronaut_pixel_layer.gd": "1d89dba0f9fd8b44145d674bba1e608cbc186a40df5c96053b976789b016b62e",
-    "src/bossmaker/visuals/rbm_astronaut_presentation.gd": "9bd44760d37c8879036f8f92e45e2fd58382ba9d7db6f029c9053e8cb000884f",
+    "src/bossmaker/visuals/rbm_astronaut_pixel_layer.gd": "af4ee8d615aed54dd2ebf2af8875200630cba82855353e53aa73ec772f12902d",
+    "src/bossmaker/visuals/rbm_astronaut_presentation.gd": "88682de1b8b49a7acae30e798d747fec629815b4f9eb3d9da5eec34fe54bbfd6",
     "src/bossmaker/visuals/rbm_astronaut_single.gd": "e20c945e415226f9b5771c4c96f40e8b157522fece87d4d4d3894d77999659c4",
     "src/bossmaker/visuals/rbm_astronaut_support.gd": "81016996cf126ebb95716237e2546d93170b23f745e072f3f1fa827d50c71685",
     "src/bossmaker/visuals/rbm_astronaut_timeline.gd": "c88c646dede71f82a04218f8dccf1133d119e2c25cd0f2d004a6b89634525b96",
-    "src/bossmaker/visuals/rbm_astronaut_vfx.gd": "c65a39544c0e52c34159955d3ee5bc8b12cba026b6e181370aa884aa11e2fca7",
-    "src/bossmaker/visuals/rbm_battle_backgrounds.gd": "7271fce140092aece0a95afd75a1e533d670eb50c3b98aa3101f748274e0c303",
-    "src/bossmaker/visuals/rbm_battle_stage.gd": "eb12e1ac3e375fb05bd76cdea397f4990154f7bb0bf66171bb6f73243e204921",
+    "src/bossmaker/visuals/rbm_astronaut_vfx.gd": "5ff7ad1d2e67c952d77e7882709720feacb9a9f77ffbde287d3a4a4a68f2f2b3",
+    "src/bossmaker/visuals/rbm_battle_backgrounds.gd": "463fac47a78c9003419fad664a6a4c1210f5f4fe6f43f91629ff19a8ac1416d4",
+    "src/bossmaker/visuals/rbm_battle_stage.gd": "9b49ebad5802c57f636378c2e5d11e856eb6011f2bd045cc177460a6272914a3",
     "src/bossmaker/visuals/rbm_dragon_all.gd": "27c5e59021556e2514a0c9560a16273d408d9e141c5218caaacfb39c112c1ca7",
     "src/bossmaker/visuals/rbm_dragon_aura.gd": "0b6a4c1f19e549f7e7b1bb8c3b0f5d40e86c603649ad08326a67ab0b8fcf4879",
     "src/bossmaker/visuals/rbm_dragon_awakened_single.gd": "f0c3450de4694b73d97e2abef208183a031cd37f19baae2ef0e6cbe072041944",
-    "src/bossmaker/visuals/rbm_dragon_awakening.gd": "892dd319381fe4a35410261770ba258f82a81514b051c76ee86c25bf55e4dea6",
+    "src/bossmaker/visuals/rbm_dragon_awakening.gd": "2a4fba3ab55ecfbbcfb0f617dce8f23831a579fa8da8f8555976e19ade487814",
     "src/bossmaker/visuals/rbm_dragon_body.gd": "ddfc36c6580abd788b0c882fea463ddcc4f9418822afcdd1c6b16294b1ba4a05",
     "src/bossmaker/visuals/rbm_dragon_motion.gd": "11d4bfbd10847a551caeb421dfc779f02f15ae5bde4b88b1c9f07920a31459ab",
     "src/bossmaker/visuals/rbm_dragon_presentation.gd": "1f397552a4c75fe57b95716a27ef26ee7c6f4a0a3d8f6ae826b6888634bc6c3f",
@@ -602,7 +602,7 @@
     "src/bossmaker/visuals/rbm_musha_awakened_motion.gd": "cff77786578d8d00a6719e3cfc149968413a140a73c6e3cb55b19627c816ac15",
     "src/bossmaker/visuals/rbm_musha_awakened_presentation.gd": "48a617b21a53f3f9cd8e4e80e356063411e27d94f617d7781f577fb63e0878a6",
     "src/bossmaker/visuals/rbm_musha_awakened_single.gd": "260fe9e61ef98377a7ca563d75c74d71a94ba2a2679d99e839f5296600aed8a6",
-    "src/bossmaker/visuals/rbm_musha_awakened_vfx.gd": "8373e650404e0d4cd891d22ee91721f2f7f543923d5f28b0873ebdda7e8324f1",
+    "src/bossmaker/visuals/rbm_musha_awakened_vfx.gd": "ec946dcb7c35889d5961c8b56fdebeeb2c1a1dfd565b38a520cc49d76c1296bc",
     "src/bossmaker/visuals/rbm_musha_awakening.gd": "eb59d212fc0286a785194248c820775334c137a00ae72be74272309579c4c768",
     "src/bossmaker/visuals/rbm_musha_body.gd": "1731860ca604d80852aa51b995ba879c2f3c1d8fe2bc9035706b871237aaa7e3",
     "src/bossmaker/visuals/rbm_musha_brush.gd": "8cefa06ae255c449aba31d5cbc16250fc8d48f98f3ad5e8872f24a1ae3710dd5",
@@ -617,7 +617,7 @@
     "src/bossmaker/visuals/rbm_musha_presentation.gd": "f1c6c55c0f986e66cfd78ca5f5b96d7fbdac5388a20ea0edf5b74084b67e5a29",
     "src/bossmaker/visuals/rbm_musha_single.gd": "01866986aa3a4ea337fe9f70c3645123f0fed54c44779f38654898169c5b7aab",
     "src/bossmaker/visuals/rbm_musha_support.gd": "9aa5f38129a42e1e5e291ffaf048ff0c6cf0118d58f77a05bcab941261f54d8c",
-    "src/bossmaker/visuals/rbm_musha_vfx.gd": "16bd9cd954f1d58b7a26bf4f883f23c74ac720c578cb36fc94ff99c5697cd5d5",
+    "src/bossmaker/visuals/rbm_musha_vfx.gd": "a7034009bf58cdaa133fc74a680030f7bcee9a80eda44d0ceb9e1e9ac50c6557",
     "src/bossmaker/visuals/rbm_slime_motion.gd": "cee524ec3b7bbe7e3b8cbdeafbcb8aa72c917cdafd259f9d0ac74fc1930a6c23",
     "src/bossmaker/visuals/rbm_slime_presentation.gd": "6236e11d222d63fe82126aa8a78d951130d83d14eb61806308595a014a3120a3",
     "src/bossmaker/visuals/rbm_slime_punch_timing.gd": "95d7ddef9f8e3d1902cfb0ece511286f0d4cd8799ea048431b3701447b38433b",
@@ -628,5 +628,5 @@
     "src/bossmaker/visuals/rbm_slime_vfx.gd": "9d0f85a17b536fb89a697ddcad5652b5a0e2f6a5dd3280acef4eb962cf6bbfe8",
     "src/bossmaker/visuals/rbm_tempo_map.gd": "958b719cb50d2617037f678590ac44a437df99efdec799f5c2c4c3e4065565b6"
   },
-  "updated": "2026-11-16: 全15体（覚醒のあるボスは覚醒後も）の50本。スライム・幽霊は新しい専用背景で撮り直し"
+  "updated": "2026-12-16: 50本を全部撮り直し（竜の黒い線・揺れの端の帯の修正の後。狼の全体・紳士の全体・紳士の覚醒後の全体は、作り直した今の技になった）。撮る時も本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小"
 }

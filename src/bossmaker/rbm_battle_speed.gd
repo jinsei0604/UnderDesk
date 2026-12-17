@@ -60,7 +60,12 @@ func _refresh_button() -> void:
 	button.text = "▶▶ 2x" if fast else "▶ 1x"
 	button.tooltip_text = tr("戦闘の速さ（演出を2倍の速さで見る）")
 	button.set_meta("speed_fast", fast)
-	button.add_theme_color_override("font_color", Color("ffd27a") if fast else Color("c3ccd3"))
+	# ドット絵の窓の戦闘画面（rbm_battle_hud_pixel.gd）は字を自分で描くので、色は meta で渡す（Button の字の色は透明のまま）
+	if button.has_meta("px_text"):
+		button.set_meta("px_text_color", Color("ffe25a") if fast else Color("f4f6ff"))
+		button.queue_redraw()
+	else:
+		button.add_theme_color_override("font_color", Color("ffd27a") if fast else Color("c3ccd3"))
 
 ## 2倍を選んでいても1倍で流す出来事か（戦闘の行動ではない演出）。ボスの覚醒と味方の覚醒。
 ## 味方の覚醒は、覚醒のスキルの結果（awakening_multiplier）を持つ出来事（RBMBattleStage が専用の演出を選ぶ条件と同じ）。

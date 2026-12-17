@@ -293,6 +293,24 @@ func _check_result(tag: String, headline: String, buttons: Array) -> void:
 			break
 	_check("%s 最初のフォーカスが主の操作" % tag, first != null and first.has_focus(), str(tree.root.gui_get_focus_owner()))
 
+## 挑戦の結果（テレビのエンディング。2026-12-17）: メニューが出るまで待ち、勝敗・ボタンの文・フォーカスを確かめる。
+## 出る順・音・大きさなどの細かい確認は verify_tv_ending_gpu.gd。
+func _check_tv_ending(tag: String, win: bool) -> void:
+	var outcome: Control = view.get("_outcome_area")
+	var ending := outcome.get("_tv") as Control
+	_check("%s テレビのエンディングが始まる" % tag, ending != null and bool(ending.call("is_on")) and bool(ending.get("won")) == win)
+	if ending == null:
+		return
+	var t := 0.0
+	while t < 20.0 and not bool(ending.call("is_menu_ready")):
+		await _step_frame()
+		t += tree.root.get_process_delta_time()
+	await _hold(0.8)
+	_check("%s ボタン" % tag, _button_texts(outcome) == [tr("もう一度挑戦"), tr("挑戦一覧へ")], str(_button_texts(outcome)))
+	var dialog := outcome.get_parent() as Control
+	_check("%s 結果の画面が薄いまま残らない" % tag, is_equal_approx(dialog.modulate.a, 1.0) and is_equal_approx(outcome.modulate.a, 1.0), "%s/%s" % [dialog.modulate.a, outcome.modulate.a])
+	_check("%s 最初のフォーカスが主の操作" % tag, (view.get("_retry_button") as Button).has_focus(), str(tree.root.gui_get_focus_owner()))
+
 # ---------------------------------------------------------------------------
 # 場面
 
@@ -300,7 +318,7 @@ func _scene_challenge(win: bool) -> void:
 	_strong = not win
 	var tag := "challenge_" + ("win" if win else "lose")
 	_mark(tag)
-	_say("挑戦の勝利：勝利演出 → 結果（案C・CLEAR）→「挑戦一覧へ」" if win else "挑戦の敗北：結果（案C・DEFEAT）→「もう一度挑戦」で登場から")
+	_say("挑戦の勝利：勝利演出 → テレビのエンディング（CLEAR）→「挑戦一覧へ」" if win else "挑戦の敗北：テレビのエンディング（GAME OVER）→「もう一度挑戦」で登場から")
 	await _boot_challenge("musha", 1500)
 	if view == null:
 		_check("挑戦の画面", false)
@@ -312,8 +330,7 @@ func _scene_challenge(win: bool) -> void:
 	var won := await _fight_until_result()
 	_check("%s の決着" % tag, won == win)
 	await _watch_reveal(tag, 1.0)
-	await _hold(2.4)
-	_check_result(tag, "CLEAR" if win else "DEFEAT", [tr("もう一度挑戦"), tr("挑戦一覧へ")])
+	await _check_tv_ending(tag, win)
 	await _shot_named("battle_" + ("victory" if win else "defeat"), view.get("_outcome_area"))
 	if win:
 		await _press(view.get("_return_button"), tag + " 挑戦一覧へ")

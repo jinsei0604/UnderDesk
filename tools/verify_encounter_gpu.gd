@@ -4,6 +4,8 @@ extends RefCounted
 ## 保存先は出力フォルダの中の一時フォルダだけ）。
 ##   挑戦: オンライン一覧 → 行を選ぶ → 「挑戦する」 / クリアチェック: 保存したボス戦を開く → 「クリアチェック」 → 「開始」
 ## 確かめること（ボスごと）:
+##   挑戦の入り（2026-12-16、rbm_tv_entry.gd）: 閉じる → テレビが落ちてくる → 題の画面 → テレビの中で看板が自動で押される → 画面の中へ → 看板が開いて登場
+##         （操作なしで進む・テレビの前で止まってから戦闘が始まる・看板が押されるまでテレビの枠が見えている・その間はマウスの矢印を隠し、終わると戻る）
 ##   登場: 前の画面が閉じる層 → 戦闘が始まり登場が始まる / 登場の間はコマンド・HUD が出ない / 戦闘の状態が変わらない / 長さ /
 ##         終わると元の見た目（HUD・ボス・戦場の位置と大きさ・層の後片付け）でコマンドを押せる
 ##   勝利: 決着の命中で始まる / とどめのスローは戦場の動きだけ（Engine.time_scale は 1 のまま）/ クリアの記録は1回で、最後の行動の
@@ -13,6 +15,7 @@ extends RefCounted
 ## 引数: --bosses=slime,wolf,...（省略時は9体）--routes=challenge,clear_check（省略時は両方）--shots=1（要所の画面を保存）
 ##       --perf=1（実時間のフレーム時間を測る。録画しない時だけ意味がある）
 const ScreenClose = preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
+const TvEntry = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
 
 var _gpu_verification_completed := false
 var tree: SceneTree
@@ -144,7 +147,8 @@ func _boot_challenge(boss: String, hp: int) -> void:
 		"payload": RBMOnlineBossPayload.build_for_publish(draft)["payload"]}})
 	var online: Control = challenge.get("_online_list_view")
 	online.call("set_api_adapter_for_testing", api)
-	(challenge.find_child("FeaturedCategoryButton", true, false) as Button).pressed.emit()
+	# 2026-12-15: 挑戦トップの下のページの「オンライン」→「一覧を見る」と同じ経路
+	challenge.call("_on_hub_list_requested", RBMChallengeHubView.CATEGORY_FEATURED, "")
 	var rows: Control = online.get("_rows_container")
 	for i in range(240):
 		await tree.process_frame
@@ -269,6 +273,12 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 	director.connect("intro_finished", func():
 		intro.ended = intro.t
 		intro.state_end = _state_json())
+	var tv: CanvasLayer = null
+	for n in tree.get_nodes_in_group(ScreenClose.GROUP):
+		if n.has_method("holds_intro"):
+			tv = n
+	_check(tag + " テレビと題の画面の入りは挑戦だけ", (tv != null) == (route == "challenge"))
+	var entry := {"shown_before_title": false, "frame_until_press": true, "hidden": false, "shots": {}}
 	await _perf_start()
 	var cancelled := false
 	while intro.ended < 0.0 and intro.t < 12.0:
@@ -276,6 +286,21 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 		var dt := tree.root.get_process_delta_time()
 		intro.t += dt
 		_perf_sample()
+		if is_instance_valid(tv):
+			var at := float(tv.get("_age"))
+			if at < TvEntry.T_HOLD - 0.03 and view.visible:
+				entry.shown_before_title = true
+			if at >= TvEntry.T_LAND and at < TvEntry.T_PRESS + 0.2 and not (tv.get("_tv") as Control).visible:
+				entry.frame_until_press = false
+			if at > 0.5 and at < TvEntry.T_HOLD:
+				entry.hidden = entry.hidden or Input.mouse_mode == Input.MOUSE_MODE_HIDDEN
+			for q in [["tv_fall", TvEntry.T_LAND - 0.08], ["tv_title", TvEntry.T_NEAR - 0.06], ["title", TvEntry.T_PRESS - 0.06], ["press", TvEntry.T_PRESS + 0.05], ["inside", TvEntry.T_READY + 0.03]]:
+				if at >= q[1] and not entry.shots.has(q[0]):
+					entry.shots[q[0]] = true
+					await _shot(tag + "_" + q[0])
+			if float(tv.get("_open")) >= TvEntry.OPEN_WAIT + TvEntry.OPEN_TIME * 0.5 and not entry.shots.has("open"):
+				entry.shots["open"] = true
+				await _shot(tag + "_open")
 		var p = director.get("_intro")
 		if intro.started < 0.0 and is_instance_valid(p):
 			intro.started = intro.t
@@ -296,7 +321,11 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 	var intro_perf := _perf_result()
 	perf_results.append({"tag": tag + "_intro", "perf": intro_perf, "intro_started_s": snappedf(intro.started, 0.01)})
 	var since_click: float = (int(intro.started_ms) - click_ms) / 1000.0
-	_check(tag + " 登場が始まる（前の画面が閉じた後）", intro.started >= 0.0 and since_click > 0.25 and since_click < 3.0, "押してから %.2f 秒" % since_click)
+	_check(tag + " 登場が始まる（前の画面が閉じた後）", intro.started >= 0.0 and since_click > (TvEntry.T_READY - 0.1 if route == "challenge" else 0.25) and since_click < (4.5 if route == "challenge" else 3.0), "押してから %.2f 秒" % since_click)
+	if route == "challenge":
+		_check(tag + " テレビの前で止まるまで戦闘の画面は出ない", not entry.shown_before_title)
+		_check(tag + " 看板が押されるまでテレビの枠が見えている", entry.frame_until_press)
+		_check(tag + " 入りの間はマウスの矢印を隠し、終わると戻す", entry.hidden and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
 	_check(tag + " 登場の間はコマンドを押せない", intro.locked)
 	_check(tag + " 登場の間は HUD が隠れる", intro.hud_hidden)
 	_check(tag + " 登場の前後で戦闘の状態が変わらない", intro.state_start != "" and intro.state_start == intro.state_end)
@@ -428,6 +457,12 @@ func _check_retry(tag: String, route: String) -> void:
 			_check(tag + " もう一度挑戦のボタン", false)
 			return
 	else:
+		# 挑戦の終わり（テレビのエンディング、2026-12-17）は、メニューが出てから押せる
+		var ending = (view.get("_outcome_area") as Control).get("_tv")
+		var wait := 0.0
+		while is_instance_valid(ending) and not bool(ending.call("is_menu_ready")) and wait < 20.0:
+			await tree.process_frame
+			wait += tree.root.get_process_delta_time()
 		_click_now(retry.get_global_rect().get_center())
 	await _frames(2)
 	var closing := ScreenClose.active_count(tree) > 0

@@ -325,9 +325,10 @@ func _build_log_window() -> void:
 	_log_window_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_log_window_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_window_body_label)
+	RBMBattleUiKit.attach_log_view(scroll, _log_window_body_label)
 
 func open_log_window() -> void:
-	_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+	RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle, true)
 	(_log_window_overlay["overlay"] as Control).visible = true
 
 # ---------------------------------------------------------------------------
@@ -414,7 +415,9 @@ func _on_quit_pressed() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not Escape.pressed(self, event):
 		return
-	if _any_overlay_open():
+	if _world_battle.close_menu():
+		pass
+	elif _any_overlay_open():
 		_close_all_overlays()
 	elif _is_presenting() or _outcome_area.visible:
 		return
@@ -599,7 +602,8 @@ func refresh() -> void:
 	if session == null or session.battle == null:
 		return
 	var battle := session.battle
-	_boss_label.text = tr("%s　（ターン%d）") % [battle.boss.display_name, battle.current_turn]
+	_boss_label.text = battle.boss.display_name
+	RBMBattlePresenter.apply_turn_chip(self, battle.current_turn)
 
 	# 同じ戦闘・同じ顔ぶれなら作り直さず値だけ更新する（操作が戻る瞬間に止まらないように。戦闘テンポ 2026-10-16）
 	RBMBattleUiKit.sync_party_cards(_party_rows, battle, open_ally_detail)
@@ -807,7 +811,7 @@ func _on_presentation_impact(entry: Dictionary) -> void:
 	if str(entry.get("action", "none")) != "none" or _log_label.text.is_empty():
 		_log_label.text = RBMBattleUiKit.format_latest_info([entry], session.battle)
 	if is_instance_valid(_log_window_body_label):
-		_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+		RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle)
 
 func _on_presentation_finished() -> void:
 	_set_presentation_input_locked(false)

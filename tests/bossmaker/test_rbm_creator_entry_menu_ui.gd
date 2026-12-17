@@ -419,62 +419,105 @@ func _new_hub() -> RBMChallengeHubView:
 	await get_tree().process_frame
 	return hub
 
+## 2026-12-15 の挑戦トップ（案B を開いた画面・案D を下のページに。ユーザーが承認した形）。
 func test_hub_layout_follows_the_approved_design() -> void:
 	var hub := await _new_hub()
 	assert_true(hub.has_meta("world_skip"))
 	assert_true(hub.find_child("HubBackground", true, false) is RBMMenuUi.Backdrop)
+	# 見出しの段（ページを切り替えても動かない）: 戻る・検索の欄・ランダム。ページの窓の外（hub の直下）で、見出しの線より上。
+	for key in ["BackToRootButton", "SearchBossField", "RandomChallengeButton"]:
+		var c: Control = hub.find_child(key, true, false)
+		assert_not_null(c, key)
+		assert_eq(c.get_parent(), hub, "%s is in the fixed header, not in a page" % key)
+		assert_lt(c.get_rect().end.y, 76.0, "%s sits above the header line" % key)
+	var search: LineEdit = hub.find_child("SearchBossField", true, false)
+	var random: Button = hub.find_child("RandomChallengeButton", true, false)
+	assert_gt(random.position.x, search.get_rect().end.x, "random sits right of the search field")
+	assert_lte(random.get_rect().end.x, 1256.5)
+	# 上のページ: SIMPLE／HARDCORE が画面のほとんどを占める（同じ大きさ・同じ高さ・ボスの絵つき）
 	var simple: Button = hub.find_child("SimpleCategoryButton", true, false)
 	var hardcore: Button = hub.find_child("HardcoreCategoryButton", true, false)
-	assert_eq(simple.text, "SIMPLE")
-	assert_eq(hardcore.text, "HARDCORE")
+	assert_eq((simple.find_child("ModeNameLabel", true, false) as Label).text, "SIMPLE")
+	assert_eq((hardcore.find_child("ModeNameLabel", true, false) as Label).text, "HARDCORE")
 	assert_eq(simple.size, hardcore.size)
-	assert_almost_eq(simple.position.y, hardcore.position.y, 0.5)
-	var tiles := ["FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton"]
+	assert_almost_eq(simple.global_position.y, hardcore.global_position.y, 0.5)
+	assert_gt(simple.global_position.x + simple.size.x, 500.0)
+	assert_gte(simple.size.y, 480.0, "the mode cards fill most of the first page")
+	for card in [simple, hardcore]:
+		assert_not_null(card.find_child("Sprite", true, false), "%s shows its boss" % card.name)
+	# 下の端の帯と、その下に下のページのカードの上端だけが見える
+	var bar: Button = hub.find_child("PageBarButton", true, false)
+	assert_gt(bar.global_position.y, simple.get_global_rect().end.y, "the bar sits below the mode cards")
+	assert_lt(bar.get_global_rect().end.y, 720.0, "the bar is fully visible on the first page")
+	assert_gt(bar.get_global_rect().end.y, 640.0, "the bar is at the bottom of the first page")
+	assert_gte(bar.size.x, 1180.0, "the bar spans the screen")
+	var first_card := hub.find_child("PreviewSkeleton1", true, false) as Control
+	assert_lt(first_card.global_position.y, 720.0, "the top edge of the lower page peeks in")
+	assert_gt(first_card.global_position.y, 680.0, "only the top edge peeks in")
+	_assert_inside_screen(hub, [simple, hardcore, bar, random, hub.find_child("BackToRootButton", true, false)])
+	# 下のページ: 左に項目を縦に（オンライン・新着・人気・未挑戦・高難度）、右に上位3体、右下に「一覧を見る」
+	hub.show_lower_page(false)
 	var previous: Button = null
-	for key in tiles:
-		var tile: Button = hub.find_child(key, true, false)
-		assert_gt(tile.position.y, simple.get_rect().end.y, "%s sits below the mode cards" % key)
+	var items: Array = []
+	for key in ["FeaturedCategoryButton", "NewCategoryButton", "PopularCategoryButton", "UnchallengedCategoryButton", "HighDifficultyCategoryButton"]:
+		var item: Button = hub.find_child(key, true, false)
 		if previous != null:
-			assert_gt(tile.position.x, previous.get_rect().end.x, "tiles are in one row, left to right")
-		previous = tile
-	assert_lte(previous.get_rect().end.x, 1280.0 - 24.0)
-	var search: Button = hub.find_child("SearchBossButton", true, false)
-	var random: Button = hub.find_child("RandomChallengeButton", true, false)
-	assert_gt(search.position.y, previous.get_rect().end.y)
-	assert_gt(random.position.x, search.get_rect().end.x)
-	for button_variant in hub.find_children("*", "Button", true, false):
-		var button := button_variant as Button
-		assert_true(Rect2(0, 0, 1280, 720).encloses(button.get_rect()), "%s must be within the screen" % button.name)
-		for label_variant in button.find_children("*", "Label", true, false):
+			assert_gt(item.global_position.y, previous.get_global_rect().end.y, "%s is below the previous item" % key)
+			assert_almost_eq(item.global_position.x, previous.global_position.x, 0.5)
+		previous = item
+		items.append(item)
+	assert_gt(bar.global_position.y, 79.0, "the bar moved to the top of the lower page")
+	assert_lt(bar.global_position.y, 81.0)
+	var area := hub.find_child("HubPreviewArea", true, false) as Control
+	assert_gt(area.global_position.x, previous.get_global_rect().end.x, "the boss cards are right of the items")
+	assert_lte(area.get_global_rect().end.y, 720.0)
+	_assert_inside_screen(hub, items + [bar, hub.find_child("OpenListButton", true, false)])
+
+func _assert_inside_screen(_hub: Control, controls: Array) -> void:
+	for c_variant in controls:
+		var c := c_variant as Control
+		assert_true(Rect2(0, 0, 1280, 720).encloses(c.get_global_rect()), "%s must be within the screen" % c.name)
+		for label_variant in c.find_children("*", "Label", true, false):
 			var label := label_variant as Label
-			assert_true(Rect2(Vector2.ZERO, button.size).grow(0.5).encloses(Rect2(label.position, label.size)), "%s/%s must stay inside its button" % [button.name, label.name])
-			assert_lte(label.get_minimum_size().x, label.size.x + 0.5, "%s/%s text must not be clipped" % [button.name, label.name])
+			if label.clip_text:
+				continue
+			assert_true(Rect2(Vector2.ZERO, c.size).grow(0.5).encloses(Rect2(label.position, label.size)), "%s/%s must stay inside" % [c.name, label.name])
+			assert_lte(label.get_minimum_size().x, label.size.x + 0.5, "%s/%s text must not be clipped" % [c.name, label.name])
 
 func test_hub_buttons_emit_their_categories() -> void:
 	var hub := await _new_hub()
 	var seen: Array[String] = []
 	hub.category_selected.connect(func(category: String): seen.append(category))
-	for key in ["SimpleCategoryButton", "HardcoreCategoryButton", "FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton"]:
+	for key in ["SimpleCategoryButton", "HardcoreCategoryButton"]:
 		(hub.find_child(key, true, false) as Button).pressed.emit()
-	assert_eq(seen, [RBMChallengeHubView.CATEGORY_SIMPLE, RBMChallengeHubView.CATEGORY_HARDCORE, RBMChallengeHubView.CATEGORY_FEATURED, RBMChallengeHubView.CATEGORY_NEW, RBMChallengeHubView.CATEGORY_UNCHALLENGED, RBMChallengeHubView.CATEGORY_POPULAR, RBMChallengeHubView.CATEGORY_HIGH_DIFFICULTY])
+	assert_eq(seen, [RBMChallengeHubView.CATEGORY_SIMPLE, RBMChallengeHubView.CATEGORY_HARDCORE])
+	# 下のページの項目は一覧を開かず、右の上位3体を切り替える（2026-12-15）
+	hub.show_lower_page(false)
+	(hub.find_child("HighDifficultyCategoryButton", true, false) as Button).pressed.emit()
+	assert_eq(seen.size(), 2, "the lower items do not open a list")
+	assert_eq(hub.selected_category(), RBMChallengeHubView.CATEGORY_HIGH_DIFFICULTY)
+	var opened: Array = []
+	hub.list_requested.connect(func(category: String, boss_id: String): opened.append([category, boss_id]))
+	(hub.find_child("OpenListButton", true, false) as Button).pressed.emit()
+	assert_eq(opened, [[RBMChallengeHubView.CATEGORY_HIGH_DIFFICULTY, ""]])
 	watch_signals(hub)
-	(hub.find_child("SearchBossButton", true, false) as Button).pressed.emit()
+	(hub.find_child("SearchBossField", true, false) as LineEdit).text_submitted.emit("  竜  ")
 	(hub.find_child("RandomChallengeButton", true, false) as Button).pressed.emit()
 	(hub.find_child("BackToRootButton", true, false) as Button).pressed.emit()
-	assert_signal_emitted(hub, "search_requested")
+	assert_signal_emitted_with_parameters(hub, "search_requested", ["竜"])
 	assert_signal_emitted(hub, "random_requested")
 	assert_signal_emitted(hub, "back_to_root_requested")
 
 func test_hub_cards_highlight_their_open_hint_on_hover_and_focus() -> void:
 	var hub := await _new_hub()
 	var simple: Button = hub.find_child("SimpleCategoryButton", true, false)
-	var open: Label = simple.find_child("OpenListLabel", true, false)
-	assert_eq(open.get_theme_color("font_color"), RBMChallengeListStyle.SILVER)
+	var arrow := simple.find_child("Arrow", true, false) as RBMMenuUi.Arrow
+	var idle := arrow.color
 	simple.mouse_entered.emit()
-	assert_eq(open.get_theme_color("font_color"), RBMChallengeListStyle.TEXT)
+	assert_eq(arrow.color, RBMChallengeListStyle.ACCENT)
 	simple.mouse_exited.emit()
-	assert_eq(open.get_theme_color("font_color"), RBMChallengeListStyle.SILVER)
+	assert_eq(arrow.color, idle)
 	simple.grab_focus()
-	assert_eq(open.get_theme_color("font_color"), RBMChallengeListStyle.TEXT)
+	assert_eq(arrow.color, RBMChallengeListStyle.ACCENT)
 	simple.release_focus()
-	assert_eq(open.get_theme_color("font_color"), RBMChallengeListStyle.SILVER)
+	assert_eq(arrow.color, idle)

@@ -237,7 +237,7 @@ static func apply_status_snapshot(view: Control, state: Dictionary, animate := f
 		var max_sp := int(unit.get("max_sp", RBMConstants.NO_SP))
 		var name_label := view.find_child("PartyRowName_%d" % unit_id, true, false) as Label
 		if name_label != null:
-			name_label.text = "%s%s" % [TranslationServer.translate(str(unit.get("display_name", ""))), TranslationServer.translate("（戦闘不能）") if hp <= 0 else ""]
+			name_label.text = RBMBattleUiKit.party_card_name(str(unit.get("character_id", "")), str(unit.get("display_name", "")), hp <= 0)
 		var hp_label := view.find_child("PartyRowHP_%d" % unit_id, true, false) as Label
 		if hp_label != null:
 			hp_label.text = "HP %d / %d" % [hp, max_hp]
@@ -257,8 +257,19 @@ static func apply_status_snapshot(view: Control, state: Dictionary, animate := f
 	var boss_label := view.find_child("BossLabel", true, false) as Label
 	if boss_label != null:
 		var boss: Dictionary = state.get("boss", {})
-		boss_label.text = TranslationServer.translate("%s　（ターン%d）") % [str(boss.get("display_name", "")), int(state.get("turn", 1))]
+		boss_label.text = str(boss.get("display_name", ""))
+	apply_turn_chip(view, int(state.get("turn", 1)))
 	apply_boss_bar(view, state, animate)
+
+## ボスの欄の右上の「TURN n」の札（rbm_fullscreen_battle_ui.gd が作る。2026-12-14 ユーザーが採用した 01 の C。前はボスの名前の
+## 後ろの「（ターンn）」）。
+static func apply_turn_chip(view: Control, turn: int) -> void:
+	var chip := view.find_child("BossTurnChip", true, false) as Label
+	if chip != null:
+		chip.text = "TURN %d" % maxi(1, turn)
+		# 字の幅に合わせて札の大きさを決め直す画面（ドット絵の窓）は、同じコマですぐ決め直す
+		if chip.has_meta("refit"):
+			(chip.get_meta("refit") as Callable).call()
 
 ## 味方のカードの「覚醒 残りN」の札（rbm_fullscreen_battle_ui.gd が作る。無いカードでは何もしない）。
 ## 残りは「あと何回の自分の行動で解けるか」（発動した行動の間は設定した回数のまま）。

@@ -28,6 +28,8 @@ void fragment() {
 	vec2 source = center + warped*unit + jolt*side;
 	// Nearest pixel grid and a strict boss-side boundary, including camera jolt.
 	source = mix(local, floor(source/unit+.5)*unit, side);
+	// 画面の外へ出た分は、端の1列を引き伸ばさずに折り返す（2026-12-14。揺れの時に端へ出る筋を防ぐ）
+	source = stage_size - abs(stage_size - abs(source));
 	source = clamp(source, vec2(.5), stage_size-vec2(.5));
 	COLOR = texture(screen_tex, (source+stage_origin)*SCREEN_PIXEL_SIZE);
 }

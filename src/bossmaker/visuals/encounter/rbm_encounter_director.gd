@@ -17,6 +17,7 @@ const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory
 const ScreenClose = preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 const EncounterAssets = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_assets.gd")
 const Audio = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audio.gd")
+const FallenAllies = preload("res://src/bossmaker/visuals/encounter/rbm_fallen_allies.gd")
 ## 登場の素材が揃うまで待つ上限（秒）。超えたら登場を出さずに戦闘を始める（黒い画面のまま止まらないように）。
 const INTRO_WAIT_LIMIT := 6.0
 ## 勝利の素材が揃うまで待つ上限（秒）。超えたら揃っている物だけで始める。
@@ -44,6 +45,8 @@ var _victory_state := "none"  # none / final / waiting / playing / shown
 ## 耐久勝利（HARDCORE の勝利条件「指定ターンを生き残る」、2026-10-29）の演出を出しているか。
 var _victory_survival := false
 var _victory_wait := 0.0
+## 挑戦で全滅した時に、その場に倒れている味方（rbm_fallen_allies.gd）。
+var _fallen: Node2D
 var _clock_start_ms := -1
 var clear_seconds := 0.0
 var final_turn := 0
@@ -105,6 +108,10 @@ func party_assets() -> Array:
 ## 登場か勝利（結果パネルを出すまで）を再生している・待っているか。この間は行動を受け付けない。
 func is_playing() -> bool:
 	return _intro_wait >= 0.0 or is_instance_valid(_intro) or _victory_state in ["final", "waiting", "playing"]
+
+## 登場が終わるまで（最初の行動をまだ見せていない間）か。
+func is_before_opening() -> bool:
+	return _intro_wait >= 0.0 or is_instance_valid(_intro)
 
 ## 結果パネルを隠しておく間か（勝利の決着が分かってから、勝利演出が結果パネルを出すまで）。
 func holds_outcome() -> bool:
@@ -181,11 +188,12 @@ func _start_intro() -> void:
 	p.boss_name = boss_name
 	p.author = author
 	p.setup(stage(), view, hud(), audio)
+	p.skip_fade_in = ScreenClose.intro_shown_behind(get_tree())
 	_intro = p
 	p.finished.connect(_on_intro_player_finished)
 	p.play()
 	timeline.append(["intro_start", Time.get_ticks_msec()])
-	# 黒い幕（前の画面が閉じた後）を外す。登場は黒から始まる。
+	# 黒い幕（前の画面が閉じた後）を外す。登場は黒から始まる（挑戦の入りでは、看板が開いて見え始める）。
 	ScreenClose.release_all(get_tree())
 
 func _on_intro_player_finished() -> void:
@@ -213,7 +221,10 @@ func on_impact(entry: Dictionary) -> void:
 	if not active or _victory_state != "none":
 		return
 	var vs: Dictionary = entry.get("visual_state", {})
-	if not bool(vs.get("battle_over", false)) or str(vs.get("winner", "")) != "ally":
+	if not bool(vs.get("battle_over", false)):
+		return
+	if str(vs.get("winner", "")) != "ally":
+		_lay_allies_down()
 		return
 	var boss := boss_asset()
 	var survival := str(entry.get("action", "")) == "survived"
@@ -231,11 +242,29 @@ func on_impact(entry: Dictionary) -> void:
 	p.turn = final_turn
 	p.clear_seconds = clear_seconds
 	p.survival = survival
+	p.tv = IntroPlayer.is_pixel_battle(view)
 	p.setup(stage(), view, hud(), audio)
 	p.show_result_fn = _on_victory_show_result
 	_victory = p
 	_victory_state = "final"
 	p.on_final_impact()
+
+## 負け: 決着した命中の瞬間に、味方がその場に倒れる（挑戦だけ。続きは結果の画面のテレビのエンディング）。
+func _lay_allies_down() -> void:
+	if is_instance_valid(_fallen) or not IntroPlayer.is_pixel_battle(view) or not is_instance_valid(stage()):
+		return
+	_fallen = FallenAllies.new()
+	_fallen.call("setup", stage())
+
+## 耐久勝利の演出を出した戦闘か。
+func is_survival_victory() -> bool:
+	return _victory_survival
+
+## 戦場の VICTORY! が出てからの秒（出していなければ -1）。結果の画面が続きを描くのに使う。
+func victory_age() -> float:
+	if not is_instance_valid(_victory) or _victory.get("allies") == null or not str(_victory.get("state")) in ["playing", "result"]:
+		return -1.0
+	return float(_victory.get("age")) - float(_victory.get("allies").get("t0"))
 
 ## presenter の finished で呼ぶ。勝利演出を始めたら true（呼び出し元は結果パネルを出さず、入力も止めたままにする）。
 func on_presentation_finished() -> bool:
@@ -270,7 +299,8 @@ func _on_victory_show_result() -> void:
 func _process(delta: float) -> void:
 	if _intro_wait >= 0.0:
 		_intro_wait += delta
-		if _intro_ready():
+		# 挑戦の入り（rbm_tv_entry.gd）の看板が押し終わるまでは、素材が揃っていても始めない
+		if _intro_ready() and not ScreenClose.intro_held(get_tree()):
 			_start_intro()
 		elif _intro_wait >= INTRO_WAIT_LIMIT:
 			push_warning("encounter intro skipped: assets or screen not ready")
@@ -299,6 +329,9 @@ func cancel() -> void:
 	if is_instance_valid(_victory):
 		_victory.call("cancel")
 	_victory = null
+	if is_instance_valid(_fallen):
+		_fallen.call("restore")
+	_fallen = null
 	_victory_state = "none"
 	_victory_survival = false
 	if is_instance_valid(audio):

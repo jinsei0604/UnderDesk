@@ -9,6 +9,7 @@ extends Control
 ## ボスの名前（BossLabel）はこの部品の外の文字で、左の「BOSS」の下・数値と同じ行に置く（rbm_fullscreen_battle_ui.gd）。
 
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+const P = preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
 
 const BAR_EASE_TIME := 0.2
 const CHIP_HOLD := 0.35
@@ -48,6 +49,17 @@ var _chip_age := -1.0  # 減った分が縮むまでの経過
 var _flash := 0.0
 var _has_state := false
 var _font: Font
+## ドット絵の窓の戦闘画面（挑戦・クリアチェック。rbm_battle_hud_pixel.gd）の形で描く: 右に「HP 6,100/7,000」（ドットの字）、
+## 下に区切りのあるバー（減った分は黄色で少し残る）。覚醒した後は数値の左に「覚醒」の札とバーの色。動き（減り方・時間）は同じ。
+var pixel := false:
+	set(value):
+		pixel = value
+		# ドット絵の窓は数値の行とバーだけ（名前は左の上の行）なので低い
+		custom_minimum_size = Vector2(240, 36) if pixel else Vector2(240, 58)
+		queue_redraw()
+## ドット絵の窓の時のバーの高さと、数値の行の上端（部品の上から）。
+const PX_BAR_HEIGHT := 10.0
+const PX_VALUE_TOP := 4.0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,12 +119,25 @@ func audit() -> Dictionary:
 
 ## バーの矩形（この部品の中の位置）。
 func bar_rect() -> Rect2:
+	if pixel:
+		return Rect2(0, size.y - PX_BAR_HEIGHT, maxf(40.0, size.x), PX_BAR_HEIGHT)
 	return Rect2(1, size.y - BAR_HEIGHT - 1, maxf(40.0, size.x - 2), BAR_HEIGHT)
 
 ## 右の数値の左端（この部品の中の位置）。一番長い数値（HP 最大 / 最大）が入る幅で決める（値が変わっても動かない）。
 ## ボスの名前はここより左に収める。
 func text_left() -> float:
+	if pixel:
+		return size.x - ceilf(maxf(_px_value_width(max_hp, max_hp), _px_value_width(hp, max_hp)))
 	return size.x - ceilf(maxf(_value_width("HP %s / %s" % [HudStyle.commas(max_hp), HudStyle.commas(max_hp)]), _value_width(display_text())))
+
+## ドット絵の窓の時の、右の数値（と覚醒の札）の幅。
+func _px_value_width(now: int, most: int) -> float:
+	var w := 0.0
+	var value := "%s/%s" % [P.commas(now), P.commas(most)] if hp_visible else "???"
+	w = P.text_width(P.digits(), "HP", P.DIGIT_SIZE) + 8.0 + P.text_width(P.digits(), value, P.DIGIT_SIZE)
+	if awakened:
+		w += P.text_width(P.small(), tr("覚醒"), P.SMALL_SIZE) + 12.0
+	return w
 
 func _value_width(text: String) -> float:
 	if hp_visible:
@@ -150,6 +175,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not _has_state:
+		return
+	if pixel:
+		_draw_pixel()
 		return
 	var number_font := HudStyle.number_font()
 	# 左上: 「BOSS」と、覚醒した後は「覚醒」の札
@@ -200,3 +228,28 @@ func _draw() -> void:
 		draw_rect(Rect2(inner.position.x + roundf(inner.size.x * q), inner.position.y, 1, inner.size.y), NOTCH)
 	if _flash > 0.0:
 		draw_rect(inner, Color(1, 1, 1, 0.55 * _flash / FLASH_TIME))
+
+func _draw_pixel() -> void:
+	var digits := P.digits()
+	var right := size.x
+	var top := PX_VALUE_TOP
+	var x := right
+	# 数値（作者が HP を非公開にした挑戦は ???）。右の端をバーの右の端にそろえる（字の送りの最後の1ドットの分を引く）
+	var value := "%s/%s" % [P.commas(hp), P.commas(max_hp)] if hp_visible else "???"
+	x -= P.text_width(digits, value, P.DIGIT_SIZE) - P.U
+	P.draw_text(self, digits, Vector2(x, top + 14.0), value, P.DIGIT_SIZE, P.WHITE)
+	x -= 8.0 + P.text_width(digits, "HP", P.DIGIT_SIZE)
+	P.draw_text(self, digits, Vector2(x, top + 14.0), "HP", P.DIGIT_SIZE, P.YELLOW)
+	if awakened:
+		# 「覚醒」（桃色の字。バーの色だけに頼らない）。数値と同じ行の左。
+		var tag := tr("覚醒")
+		x -= 12.0 + P.text_width(P.small(), tag, P.SMALL_SIZE)
+		P.draw_text(self, P.small(), Vector2(x, top + 16.0), tag, P.SMALL_SIZE, P.AWAKENED_TEXT)
+	var bar := bar_rect()
+	var lo := P.HIDDEN if not hp_visible else (P.AWAKENED if awakened else P.HP)
+	var hi := P.HIDDEN_HI if not hp_visible else (P.AWAKENED_HI if awakened else P.HP_HI)
+	var shown := 1.0 if not hp_visible else _shown
+	var chip_ratio := 1.0 if not hp_visible else _chip
+	P.draw_bar(self, bar, shown, chip_ratio, hi, lo)
+	if _flash > 0.0:
+		draw_rect(P.snap(bar), Color(1, 1, 1, 0.55 * _flash / FLASH_TIME))

@@ -167,7 +167,6 @@ func test_a_victory_holds_only_the_result_and_cancel_restores_everything() -> vo
 	director.on_impact({"visual_state": view.session.battle.presentation_state()})
 	assert_true(director.holds_outcome())
 	assert_true(director.is_playing())
-	view._se_outcome_played = false
 	var audio := view.get_node_or_null("RBMAudio")
 	var before: int = audio.history.size() if audio != null else 0
 	view.refresh()
@@ -229,6 +228,55 @@ func test_the_screen_close_calls_back_once_and_is_released() -> void:
 	ScreenClose.release_all(get_tree())
 	await get_tree().process_frame
 	assert_eq(ScreenClose.active_count(get_tree()), 0)
+
+## 閉じる音は事前読み込みの宣言に入っている（再生中に初めて読まない）。登場は閉じ終わった所から始まる。
+func test_the_screen_close_plays_its_declared_sound_and_the_intro_starts_where_it_ends() -> void:
+	var source := (ScreenClose as GDScript).source_code
+	for sound in IntroPlayer.Choreo.COMMON_SOUNDS:
+		assert_true(ResourceLoader.exists(IntroPlayer.Audio.path_of(sound)), sound)
+	assert_true(source.contains("\"enc:crt_off\""))
+	assert_true(IntroPlayer.Choreo.COMMON_SOUNDS.has("enc:crt_off"), "declared for the warmup")
+	var shader := load("res://src/bossmaker/visuals/encounter/rbm_screen_close.gdshader") as Shader
+	assert_true(shader.code.contains("hint_screen_texture"), "reads the screen on the GPU only")
+	assert_eq(ScreenClose.DURATION, IntroPlayer.START_AGE, "the intros start where the close ends")
+
+## ドット絵の窓は挑戦だけ。クリアチェックは「まだ作っている」場面なので今までの見た目（ユーザーの決定 2026-12-16）。
+func test_only_the_challenge_uses_the_pixel_title() -> void:
+	for mode in ["challenge", "clear_check", "test"]:
+		var view: Control
+		match mode:
+			"test": view = RBMCreatorTestBattleView.new()
+			"clear_check": view = RBMCreatorClearCheckView.new()
+			_: view = RBMChallengeBattleView.new()
+		add_child_autofree(view)
+		view.size = Vector2(1280, 720)
+		if mode != "challenge":
+			view.setup(null)
+		await get_tree().process_frame
+		assert_eq(IntroPlayer.is_pixel_battle(view), mode == "challenge", mode)
+	assert_false(IntroPlayer.is_pixel_battle(null))
+
+## 2026-12-16 ボス名の札も戦闘画面と同じ青い窓とドットの字。一番長い名前・作者名でも、画面と帯の間に収まる。
+func test_the_pixel_title_window_fits_the_longest_names() -> void:
+	var overlay := Overlay.new()
+	add_child_autofree(overlay)
+	for name in ["竜", "あ".repeat(RBMCreatorDraft.MAX_BOSS_NAME_LENGTH), "W".repeat(RBMCreatorDraft.MAX_BOSS_NAME_LENGTH)]:
+		for author in ["", "い".repeat(RBMCreatorDraft.MAX_AUTHOR_NAME_LENGTH)]:
+			var r: Rect2 = overlay.pixel_title_rect(name, author, "BOSS BATTLE")
+			var size := Overlay.pixel_name_size(name)
+			assert_true(Overlay.PX_NAME_SIZES.has(size), "a whole multiple of the 12 dot font")
+			var inner := r.size.x - Overlay.PX_TITLE_PAD * 2.0
+			assert_gte(inner, RBMBattleHudPixel.text_width(RBMBattleHudPixel.jp_regular(), name, size), "the name is inside the window")
+			assert_lte(r.end.x, Overlay.SCREEN.x - 40.0)
+			assert_lt(r.end.y, Overlay.SCREEN.y - Overlay.LETTERBOX_H, "above the bottom bar")
+			assert_gt(r.position.y, Overlay.LETTERBOX_H)
+			assert_eq(Vector2(fmod(r.position.x, 2.0), fmod(r.position.y, 2.0)), Vector2.ZERO, "on the dot grid")
+
+func test_the_title_uses_the_pixel_window_only_in_pixel_battles() -> void:
+	var overlay := Overlay.new()
+	add_child_autofree(overlay)
+	assert_false(overlay.pixel_style, "the victory screen and other users keep their look")
+	assert_true((IntroPlayer as GDScript).source_code.contains("overlay.pixel_style = is_pixel_battle(view)"))
 
 func test_the_stage_motion_speed_changes_only_the_current_motion() -> void:
 	var stage := RBMBattleStage.new()

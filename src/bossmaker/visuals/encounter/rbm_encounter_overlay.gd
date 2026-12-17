@@ -6,6 +6,8 @@ extends CanvasLayer
 ## - 黒い幕・勝利の文字などほかの層が描くもの（extra_draw）
 ## - 入力を止める板: 演出の間、クリックとキー入力を下の戦闘画面へ届けない（演出は飛ばせない。ユーザーの決定 2026-10-16）
 ## 色はメニュー画面と同じ紺＋水色（RBMChallengeListStyle）。
+## ドット絵の窓の戦闘（挑戦）では pixel_style: 題字を戦闘画面と同じ青い窓とドットの字にし、帯の水色の線を描かない
+## （2026-12-16 ユーザー「ボス名の札もドット絵で戦闘画面の世界観に合わせよう」）。
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
 const LATIN := preload("res://assets_bossmaker/fonts/Oxanium-SemiBold.ttf")
@@ -25,6 +27,8 @@ var letterbox := 0.0
 var vignette := 0.0
 var fade := 0.0
 var fade_color := Color.BLACK
+## 題字・帯を「ドット絵の窓」の見た目で描く（RBMBattleHudPixel と同じ窓・字）。
+var pixel_style := false
 # 題字 {name, author, label, t(出てからの秒), out(0〜1 消える), accent}
 var title := {}
 var extra_draw: Array[Callable] = []
@@ -102,7 +106,7 @@ func _draw_upper() -> void:
 		var h := roundf(LETTERBOX_H * letterbox)
 		ci.draw_rect(Rect2(0, 0, SCREEN.x, h), Color(0.0, 0.0, 0.01))
 		ci.draw_rect(Rect2(0, SCREEN.y - h, SCREEN.x, h), Color(0.0, 0.0, 0.01))
-		if h > 4:
+		if h > 4 and not pixel_style:
 			ci.draw_rect(Rect2(0, h - 2, SCREEN.x, 1), Color(S.ACCENT_SOFT, 0.55 * letterbox))
 			ci.draw_rect(Rect2(0, SCREEN.y - h + 1, SCREEN.x, 1), Color(S.ACCENT_SOFT, 0.55 * letterbox))
 	if not title.is_empty():
@@ -121,6 +125,9 @@ func _draw_title(ci: CanvasItem) -> void:
 	var t: float = title.get("t", 0.0)
 	var out: float = title.get("out", 0.0)
 	if t < 0.0:
+		return
+	if pixel_style:
+		_draw_title_pixel(ci, t, out)
 		return
 	var name: String = title.get("name", "")
 	var author: String = title.get("author", "")
@@ -179,6 +186,78 @@ static func fit_size(font: Font, name: String, author: String, credit_label: Str
 	while size > 28 and font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > limit:
 		size -= 2
 	return size
+
+# ---------------------------------------------------------------------------
+# ドット絵の窓の題字
+
+const PX_TITLE_X := 56.0
+const PX_TITLE_PAD := 14.0
+const PX_TITLE_OPEN := 0.16
+const PX_TITLE_CLOSE := 0.16
+const PX_TITLE_STEPS := 4
+const PX_AUTHOR_GAP := 10.0
+## 名前の字の大きさ: PixelMplus12 の字のドットの整数倍だけ（48 = 1ドットが4px、24 = 戦闘画面の字と同じ）。
+## 太字は 48px だと画数の多い漢字（翠鱗など）が埋まって読めないので、普通の太さを使う。
+const PX_NAME_SIZES: Array[int] = [48, 24]
+
+## 名前が窓に入る一番大きな字（ボス名は最大20文字）。
+static func pixel_name_size(name: String) -> int:
+	var limit := SCREEN.x - PX_TITLE_X - 40.0 - PX_TITLE_PAD * 2.0
+	for size in PX_NAME_SIZES:
+		if RBMBattleHudPixel.text_width(RBMBattleHudPixel.jp_regular(), name, size) <= limit:
+			return size
+	return PX_NAME_SIZES[-1]
+
+## 題字の窓の大きさ（左上は帯の上・左下。中身: 見出し BOSS BATTLE・名前・制作 作者名）。
+func pixel_title_rect(name: String, author: String, label: String) -> Rect2:
+	var P := RBMBattleHudPixel
+	var size := pixel_name_size(name)
+	var w := maxf(P.text_width(P.jp_regular(), name, size), P.text_width(P.digits(), label, P.DIGIT_SIZE))
+	var h := PX_TITLE_PAD * 2.0 + 16.0 + 8.0 + float(size)
+	if not author.is_empty():
+		w = maxf(w, P.text_width(P.small(), tr("制作") + "  " + author, P.SMALL_SIZE))
+		h += PX_AUTHOR_GAP + float(P.SMALL_SIZE)
+	w = ceilf((w + PX_TITLE_PAD * 2.0) / P.U) * P.U
+	h = ceilf(h / P.U) * P.U
+	var bottom := SCREEN.y - LETTERBOX_H - 12.0
+	return Rect2(PX_TITLE_X, bottom - h, w, h)
+
+## 昔の RPG の窓: 真ん中の線から段階で開く → 名前を1文字ずつ → 作者名。消える時は中身を消してから段階で閉じる。
+func _draw_title_pixel(ci: CanvasItem, t: float, out: float) -> void:
+	var P := RBMBattleHudPixel
+	var name: String = title.get("name", "")
+	var author: String = title.get("author", "")
+	var label: String = title.get("label", "BOSS BATTLE")
+	var rect := pixel_title_rect(name, author, label)
+	var open_k := clampf(t / PX_TITLE_OPEN, 0.0, 1.0)
+	var close_k := clampf(out * 0.3 / PX_TITLE_CLOSE, 0.0, 1.0)
+	var k := minf(ceilf(open_k * PX_TITLE_STEPS) / PX_TITLE_STEPS, 1.0 - floorf(close_k * PX_TITLE_STEPS) / PX_TITLE_STEPS)
+	if k <= 0.0:
+		return
+	var h := maxf(P.U * 6.0, roundf(rect.size.y * k / (P.U * 2.0)) * P.U * 2.0)
+	var center := rect.position.y + roundf(rect.size.y * 0.5 / P.U) * P.U
+	P.draw_window(ci.get_canvas_item(), Rect2(rect.position.x, center - h * 0.5, rect.size.x, h))
+	if open_k < 1.0 or close_k > 0.0:
+		return
+	var x := rect.position.x + PX_TITLE_PAD
+	var y := rect.position.y + PX_TITLE_PAD
+	ci.draw_string(P.digits(), Vector2(x + P.U, y + 14.0 + P.U), label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.DIGIT_SIZE, P.DARK)
+	ci.draw_string(P.digits(), Vector2(x, y + 14.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, P.DIGIT_SIZE, P.YELLOW)
+	y += 16.0 + 8.0
+	# 名前を1文字ずつ（長い名前でも0.5秒で出しきる）
+	var size := pixel_name_size(name)
+	var per := minf(0.05, 0.5 / maxf(1.0, float(name.length())))
+	var shown := clampi(int(floorf((t - PX_TITLE_OPEN) / per)) + 1, 0, name.length())
+	var font := P.jp_regular()
+	var dot := float(size) / 12.0
+	var base := y + roundf(font.get_ascent(size) / P.U) * P.U
+	ci.draw_string(font, Vector2(x + dot, base + dot), name.substr(0, shown), HORIZONTAL_ALIGNMENT_LEFT, -1, size, P.DARK)
+	ci.draw_string(font, Vector2(x, base), name.substr(0, shown), HORIZONTAL_ALIGNMENT_LEFT, -1, size, P.WHITE)
+	y += float(size) + PX_AUTHOR_GAP
+	var typed_at := PX_TITLE_OPEN + per * name.length()
+	if not author.is_empty() and t >= typed_at + 0.08:
+		var small := P.small()
+		P.draw_text(ci, small, Vector2(x, y + roundf(small.get_ascent(P.SMALL_SIZE) / P.U) * P.U), tr("制作") + "  " + author, P.SMALL_SIZE, P.LIGHT)
 
 ## 文字を左から w までだけ描く（1文字ずつ。はみ出す文字は描かない）。
 func _clip_string(ci: CanvasItem, font: Font, pos: Vector2, text: String, size: int, color: Color, w: float, outline: int) -> void:

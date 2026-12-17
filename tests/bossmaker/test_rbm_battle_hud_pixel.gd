@@ -1,0 +1,225 @@
+extends GutTest
+## 2026-12-16 にユーザーが選んだ戦闘画面の C「ドット絵の窓」（挑戦だけ）。
+## 作る場所（メニュー・テストバトル・クリアチェック）は今の未来的な見た目のまま、挑戦の戦闘に入ると自分の作ったゲームの中に入る。
+## 字は PixelMplus（ぼかさない）、位置は 2px（1ドット）の格子、味方の札は顔だけ。表示専用で戦闘の状態・乱数を変えない。
+
+const Pixel := preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
+const BossHpBar := preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
+const ALLIES := ["hero", "butler", "healer", "samurai", "tank"]
+const FONTS := [
+	"res://assets_bossmaker/fonts/PixelMplus12-Bold.ttf",
+	"res://assets_bossmaker/fonts/PixelMplus12-Regular.ttf",
+	"res://assets_bossmaker/fonts/PixelMplus10-Regular.ttf",
+]
+
+var _locale := ""
+
+func before_each() -> void:
+	_locale = TranslationServer.get_locale()
+
+func after_each() -> void:
+	TranslationServer.set_locale(_locale)
+
+func _definition(party: Array = ["hero", "butler", "healer", "samurai"]) -> Dictionary:
+	var draft := RBMCreatorDraft.new()
+	draft.boss_name = "ドットの確認"
+	draft.hp = 3000
+	draft.atk = 10
+	draft.spd = 1
+	for id in party:
+		draft.add_party_character(id)
+	var skill_id := draft.add_skill({"name": "竜の一撃", "type": "attack", "target": "single", "attribute": "FIRE", "atk_multiplier": 1.0})
+	draft.normal_actions_enabled = true
+	draft.normal_action_percentages[skill_id] = 100.0
+	return draft.to_definition()
+
+## 本物の挑戦／クリアチェック／テストバトルの画面を開く。
+func _open(mode: String, party: Array = ["hero", "butler", "healer", "samurai"]) -> Control:
+	var view: Control
+	match mode:
+		"test": view = RBMCreatorTestBattleView.new()
+		"clear_check": view = RBMCreatorClearCheckView.new()
+		_: view = RBMChallengeBattleView.new()
+	add_child_autofree(view)
+	view.size = Vector2(1280, 720)
+	if mode != "challenge":
+		view.setup(null)
+	await get_tree().process_frame
+	var definition := _definition(party)
+	if mode == "test":
+		view.start(definition, 5)
+	elif mode == "clear_check":
+		view.start_battle(definition, 5)
+	else:
+		view.start_battle(definition, RBMBattleUiKit.ALL_VISIBLE, "appearance_dragon")
+	for i in range(4):
+		await get_tree().process_frame
+	return view
+
+func _font_path(control: Control) -> String:
+	var font := control.get_theme_font("font")
+	return font.resource_path if font != null else ""
+
+# -----------------------------------------------------------------------------
+# どの画面がドット絵の窓か
+
+func test_the_challenge_enters_the_pixel_window() -> void:
+	var view := await _open("challenge")
+	assert_true(view._world_battle.pixel, "the challenge is inside the game the player made")
+	assert_not_null(view.find_child("BossFace", true, false), "it shows the boss's face in its panel")
+	assert_true(_font_path(view._boss_label).contains("PixelMplus12"), "it writes the boss name in PixelMplus")
+
+func test_the_test_battle_and_the_clear_check_keep_the_maker_look() -> void:
+	for mode in ["test", "clear_check"]:
+		var view := await _open(mode)
+		assert_false(view._world_battle.pixel, "%s is part of making the boss, so it keeps the futuristic look" % mode)
+		assert_null(view.find_child("BossFace", true, false), mode)
+		assert_false(_font_path(view._boss_label).contains("PixelMplus"), "%s keeps its own font" % mode)
+		var bar := view.find_child("BossHpBar", true, false) as BossHpBar
+		assert_false(bar.pixel, mode)
+
+# -----------------------------------------------------------------------------
+# 字
+
+func test_the_pixel_fonts_are_never_smoothed() -> void:
+	for path in FONTS:
+		assert_true(ResourceLoader.exists(path), path)
+		var font := load(path) as FontFile
+		assert_not_null(font, path)
+		assert_eq(font.antialiasing, TextServer.FONT_ANTIALIASING_NONE, "%s: no blur on the dots" % path)
+		assert_eq(font.hinting, TextServer.HINTING_NONE, path)
+		assert_eq(font.subpixel_positioning, TextServer.SUBPIXEL_POSITIONING_DISABLED, "%s: letters start on whole pixels" % path)
+	var license := FileAccess.get_file_as_string("res://licenses/LICENSES.txt")
+	assert_true(license.contains("PixelMplus"), "the font is listed with the other licences")
+
+func test_the_command_buttons_use_the_pixel_font() -> void:
+	var view := await _open("challenge")
+	for name in ["AttackButton", "OpenSkillListButton", "DefendButton"]:
+		var button := view.find_child(name, true, false) as Button
+		assert_not_null(button, "%s keeps its name" % name)
+		assert_true(_font_path(button).contains("PixelMplus"), "%s writes in PixelMplus" % name)
+
+# -----------------------------------------------------------------------------
+# 味方の絵は今までと同じ（2026-12-16 ユーザー「顔だけじゃなくて既存の状態と同じにしてほしい」）
+
+func _region(control: Control) -> Rect2:
+	var picture := control as TextureRect
+	if picture == null or not (picture.texture is AtlasTexture):
+		return Rect2()
+	return (picture.texture as AtlasTexture).region
+
+func test_the_cards_show_the_same_picture_as_before_and_keep_their_names() -> void:
+	var view := await _open("challenge", ALLIES.slice(0, 4))
+	for unit in view.session.battle.party:
+		var uid := int(unit.id)
+		var card := view.find_child("PartyRow_%d" % uid, true, false) as Control
+		assert_not_null(card, "PartyRow_%d" % uid)
+		for key in ["PartyRowFace_%d", "PartyRowPortrait_%d", "PartyRowName_%d", "PartyRowHP_%d", "PartyRowSP_%d", "PartyRowHPBar_%d", "PartyRowSPBar_%d", "PartyRowActive_%d", "PartyRowAwakening_%d"]:
+			assert_not_null(card.find_child(key % uid, true, false), key % uid)
+		var face := card.find_child("PartyRowFace_%d" % uid, true, false) as Control
+		var picture := face.find_child("PartyRowPortrait_%d" % uid, true, false) as TextureRect
+		assert_not_null(picture, "the frame holds the card's own picture")
+		var before := RBMBattleUiKit.build_portrait(unit.character_id, 32.0, "Before")
+		assert_eq(_region(picture), _region(before), "%s: the same chest-up picture as the card had before" % unit.character_id)
+		assert_eq(picture.custom_minimum_size, Vector2.ONE * (view._world_battle.PX_CARD_FACE.size.x - 8.0), "fills the frame")
+		before.free()
+
+func test_the_tank_card_shows_the_same_picture_as_before() -> void:
+	var view := await _open("challenge", ["tank", "hero"])
+	var unit: RBMUnit = view.session.battle.party[0]
+	var picture := view.find_child("PartyRowPortrait_%d" % int(unit.id), true, false) as TextureRect
+	var before := RBMBattleUiKit.build_portrait("tank", 32.0, "Before")
+	assert_eq(_region(picture), _region(before))
+	before.free()
+
+func test_the_turn_order_faces_are_the_same_as_before() -> void:
+	var view := await _open("challenge")
+	var list := view._turn_order_panel.get_node("TurnOrderList") as Control
+	var checked := 0
+	for row in list.get_children():
+		var face := row.find_child("TurnOrderFacePortrait", true, false) as Control
+		assert_not_null(face)
+		var frame := face.get_parent()
+		var asset := str(frame.get_meta("face_asset", ""))
+		var before := RBMBattleUiKit.build_face_portrait(asset, 22.0, "Before")
+		assert_eq(_region(face), _region(before), "%s: the same face as before" % asset)
+		before.free()
+		checked += 1
+	assert_gte(checked, 5, "four allies and the boss")
+
+# -----------------------------------------------------------------------------
+# 置き方
+
+func test_the_hud_sits_on_the_two_pixel_grid() -> void:
+	var view := await _open("challenge")
+	var names := ["BossPanel", "BossFace", "BossLabel", "BossHpBar", "BossTurnChip", "TurnOrderBackdrop"]
+	for unit in view.session.battle.party:
+		names.append("PartyRowFace_%d" % int(unit.id))
+	for name in names:
+		var control := view.find_child(name, true, false) as Control
+		assert_not_null(control, name)
+		var p := control.global_position
+		assert_eq(Vector2(fposmod(p.x, 2.0), fposmod(p.y, 2.0)), Vector2.ZERO, "%s at %s is on a whole dot" % [name, p])
+
+func test_the_turn_chip_grows_with_the_turn_and_stays_at_the_right() -> void:
+	var view := await _open("challenge")
+	var chip := view.find_child("BossTurnChip", true, false) as Label
+	var right := chip.position.x + chip.size.x
+	RBMBattlePresenter.apply_turn_chip(view, 999)
+	assert_eq(chip.text, "TURN 999")
+	assert_gte(chip.size.x, chip.get_minimum_size().x, "three digits fit in the same frame")
+	assert_eq(chip.position.x + chip.size.x, right, "the right edge does not move")
+
+func test_the_active_and_awakening_line_stays_inside_its_card_in_english() -> void:
+	TranslationServer.set_locale("en")
+	var view := await _open("challenge")
+	var battle: RBMBattle = view.session.battle
+	var unit: RBMUnit = battle.party[2]
+	unit.awakened = true
+	unit.awakening_turns_left = 2
+	view.refresh()
+	for i in range(3):
+		await get_tree().process_frame
+	var uid := int(unit.id)
+	var card := view.find_child("PartyRow_%d" % uid, true, false) as Control
+	var awakening := card.find_child("PartyRowAwakening_%d" % uid, true, false) as Control
+	assert_true(awakening.visible, "the awakening tag is shown")
+	var card_rect := card.get_global_rect()
+	var tag_rect := awakening.get_global_rect()
+	assert_lte(tag_rect.end.x, card_rect.end.x + 0.5, "the awakening tag does not run into the next card")
+	var active := card.find_child("PartyRowActive_%d" % uid, true, false) as Control
+	if active.visible:
+		assert_lte(active.get_global_rect().end.x, tag_rect.position.x + 0.5, "ACTIVE and the tag do not overlap")
+
+func test_hidden_boss_hp_stays_hidden_in_the_pixel_window() -> void:
+	var view := RBMChallengeBattleView.new()
+	add_child_autofree(view)
+	view.size = Vector2(1280, 720)
+	await get_tree().process_frame
+	var hidden := RBMBattleUiKit.ALL_VISIBLE.duplicate()
+	hidden["hp"] = false
+	view.start_battle(_definition(), hidden, "appearance_dragon")
+	for i in range(3):
+		await get_tree().process_frame
+	var bar := view.find_child("BossHpBar", true, false) as BossHpBar
+	assert_true(bar.pixel)
+	assert_false(bar.audit()["hp_visible"], "a challenge with private HP keeps it private on the pixel bar")
+	assert_lte(view._boss_label.position.x + view._boss_label.size.x, bar.position.x + bar.text_left(), "the name stops before the hidden HP")
+
+func test_window_layers_never_overlap_so_fading_stays_blue() -> void:
+	# 2026-12-17: 決着の瞬間に HUD が薄れる間、窓の下に重ねた白が透けて白っぽく見えた。
+	for rect in [Rect2(16, 22, 946, 80), Rect2(0, 0, 60, 26), Rect2(10, 10, 320, 500), Rect2(0, 0, 24, 14)]:
+		var parts: Array = Pixel.window_parts(rect)
+		var r: Rect2 = Pixel.snap(rect)
+		var covered := 0.0
+		var overlaps := 0
+		for i in parts.size():
+			var a: Rect2 = parts[i][0]
+			covered += a.get_area()
+			assert_almost_eq((parts[i][1] as Color).a, 1.0, 0.001, "every part is opaque by itself")
+			for j in range(i + 1, parts.size()):
+				if a.intersection(parts[j][0]).get_area() > 0.0:
+					overlaps += 1
+		assert_eq(overlaps, 0, "no part is painted over another: %s" % rect)
+		# 外の四角（1ドット外まで）から、欠けた四隅の4ドットを引いた広さを、すき間なく塗っている
+		assert_almost_eq(covered, r.grow(Pixel.U).get_area() - 4.0 * Pixel.U * Pixel.U, 0.01, "no gap is left: %s" % rect)

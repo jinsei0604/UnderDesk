@@ -293,7 +293,9 @@ func test_boss_hp_is_never_shown_in_the_always_visible_battlefield_label() -> vo
 	assert_true(main._test_battle_view.start(definition, 1), "sanity")
 	var boss_label_text := main._test_battle_view._boss_label.text
 	assert_false(boss_label_text.contains("HP"), "the always-visible boss label must not carry a standing HP readout: %s" % boss_label_text)
-	assert_true(boss_label_text.contains("ターン"), "sanity: turn number itself may still be shown constantly")
+	# 2026-12-14（ユーザーの決定 01C）: ターン数は名前の後ろではなく、ボスの欄の右上の札に常に出す
+	await get_tree().process_frame
+	assert_eq((main._test_battle_view.find_child("BossTurnChip", true, false) as Label).text, "TURN 1", "sanity: the turn number itself is still shown constantly")
 
 # =============================================================================
 # D. 行動順

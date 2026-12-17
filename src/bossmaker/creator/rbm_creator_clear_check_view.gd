@@ -271,7 +271,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Escape.consume(self)
 		_on_confirm_back_pressed()
 		return
-	if _any_overlay_open():
+	if _world_battle.close_menu():
+		pass
+	elif _any_overlay_open():
 		_close_all_overlays()
 	elif _is_busy() or _outcome_area.visible:
 		return
@@ -584,9 +586,10 @@ func _build_log_window() -> void:
 	_log_window_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_log_window_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_window_body_label)
+	RBMBattleUiKit.attach_log_view(scroll, _log_window_body_label)
 
 func open_log_window() -> void:
-	_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+	RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle, true)
 	(_log_window_overlay["overlay"] as Control).visible = true
 
 func open_ally_detail(unit_id: int) -> void:
@@ -827,7 +830,8 @@ func refresh() -> void:
 	if session == null or session.battle == null:
 		return
 	var battle := session.battle
-	_boss_label.text = tr("%s　（ターン%d）") % [battle.boss.display_name, battle.current_turn]
+	_boss_label.text = battle.boss.display_name
+	RBMBattlePresenter.apply_turn_chip(self, battle.current_turn)
 
 	if hold_outcome:
 		RBMBattlePresenter.apply_status_snapshot(self, battle.presentation_state())
@@ -1027,7 +1031,7 @@ func _on_presentation_impact(entry: Dictionary) -> void:
 	if str(entry.get("action", "none")) != "none" or _log_label.text.is_empty():
 		_log_label.text = RBMBattleUiKit.format_latest_info([entry], session.battle)
 	if is_instance_valid(_log_window_body_label):
-		_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+		RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle)
 	if is_instance_valid(_encounter):
 		_encounter.on_impact(entry)
 

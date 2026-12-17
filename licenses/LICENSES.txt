@@ -19,8 +19,9 @@ Contents / 目次
   4. GodotSteam (MIT License)
   5. Oxanium (font, SIL Open Font License 1.1)
   6. Rajdhani (font, SIL Open Font License 1.1)
-  7. "Female Scream 1" (sound)
-  8. SIL Open Font License 1.1
+  7. PixelMplus (font, M+ FONT LICENSE)
+  8. "Female Scream 1" (sound)
+  9. SIL Open Font License 1.1
 
 
 --------------------------------------------------------------------------------
@@ -143,7 +144,28 @@ The license text is at the end of this file ("SIL Open Font License 1.1").
 
 
 --------------------------------------------------------------------------------
-7. "Female Scream 1" (sound)
+7. PixelMplus (font, M+ FONT LICENSE)
+--------------------------------------------------------------------------------
+
+Copyright (C) 2013 M+ Font Project
+
+PixelMplus10 / PixelMplus12, based on the M+ bitmap fonts
+http://itouhiro.hatenablog.com/entry/20130602/font
+
+M+ FONTS                                Copyright (C) 2002-2013 M+ FONTS PROJECT
+
+LICENSE_E
+
+These fonts are free software.
+Unlimited permission is granted to use, copy, and distribute them, with
+or without modification, either commercially or noncommercially.
+THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY.
+
+http://mplus-fonts.sourceforge.jp/mplus-outline-fonts/
+
+
+--------------------------------------------------------------------------------
+8. "Female Scream 1" (sound)
 --------------------------------------------------------------------------------
 
 "Female Scream 1" by AuraVoice (Nocturnal_Vanguard)
@@ -155,7 +177,7 @@ The author of the recording does not endorse this game.
 
 
 --------------------------------------------------------------------------------
-8. SIL Open Font License 1.1
+9. SIL Open Font License 1.1
 --------------------------------------------------------------------------------
 
 SIL OPEN FONT LICENSE

@@ -184,15 +184,16 @@ func _boot(root: String, account: String) -> void:
 	(game.find_child("ChallengeModeButton", true, false) as Button).pressed.emit()
 	await _frames(6)
 
+## 今のアカウントの討伐記録（2026-12-15 から挑戦トップには出さない。アカウントページが読むのと同じ記録）。
 func _shown() -> Dictionary:
-	return challenge.get("_hub_view").call("defeat_counts_shown")
+	return (challenge.call("defeat_book") as RBMDefeatRecord).counts()
 
 func _challenge_and_win(index: int) -> void:
 	var b: Dictionary = _bosses[index]
 	var d: RBMCreatorDraft = b.draft
 	api.configure_get_response({"ok": true, "boss": {"id": b.id, "boss_name": d.boss_name, "author_name": d.author_name, "revision": 1,
 		"payload": RBMOnlineBossPayload.build_for_publish(d)["payload"]}})
-	await _click_named("FeaturedCategoryButton")
+	await _open_online_list()
 	var online: Control = challenge.get("_online_list_view")
 	var rows: Control = online.get("_rows_container")
 	for i in range(240):
@@ -245,6 +246,16 @@ func _back_to_hub() -> void:
 	await _pace(0.5)
 	await _click(back.get_global_rect().get_center())
 	await _frames(6)
+
+## 挑戦トップから「オンライン」の一覧を開く（2026-12-15: 帯で下のページへ → 「オンライン」→「一覧を見る」）。
+func _open_online_list() -> void:
+	var hub: RBMChallengeHubView = challenge.get("_hub_view")
+	if not hub.is_lower_page():
+		await _click_named("PageBarButton")
+		await _frames(24)
+	await _click_named("FeaturedCategoryButton")
+	await _frames(4)
+	await _click_named("OpenListButton")
 
 func _click_named(node_name: String) -> void:
 	var b := game.find_child(node_name, true, false) as Button

@@ -53,10 +53,14 @@ func capture_case(boss: String, awakened: bool, kind: String) -> Dictionary:
 	stage.set_meta("fullscreen_formation", true)
 	stage.show_damage_numbers = false
 	tree.root.add_child(stage)
+	# 2026-12-16: 本番の戦闘画面（rbm_fullscreen_battle_ui.gd）と同じ名前・背景の続き（rbm_battlefield_bleed.gd）にする。
+	# 揺れで端に灰色の帯が出ないように（本番の 2026-12-14 の修正を、撮る時も同じに使う）。
 	var bg := TextureRect.new()
+	bg.name = "FullScreenBattleBackground"
 	bg.texture = RBMBattleBackgrounds.texture_for(boss, "night")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	preload("res://src/bossmaker/visuals/rbm_battlefield_bleed.gd").attach(bg)
 	stage.add_child(bg)
 	stage.move_child(bg, 0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

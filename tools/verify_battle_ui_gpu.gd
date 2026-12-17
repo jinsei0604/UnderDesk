@@ -45,6 +45,7 @@ func _run() -> void:
 		_ui_check(mode + " log preserves presentation", state == view.session.battle.presentation_state())
 		_ui_check(mode + " log preserves selection", selected == view._skill_list_panel.visible)
 		await _click(view._skill_list_panel.get_child(0))
+		await _menu_checks(mode)
 		await _click(view.find_child("AttackButton", true, false))
 		await _settle()
 		_ui_check(mode + " attack continues after log", not view._battle_log_history.is_empty() and snapshot != view.session.battle.snapshot())
@@ -63,6 +64,7 @@ func _run() -> void:
 		await _check_skills(id)
 		if id == "hero":
 			view._presenter.entry_impact.connect(_long_message)
+			view._presenter.entry_started.connect(_long_band)
 			await _click(view._skill_list_panel.find_child("SkillButton_hero_burst_slash", true, false))
 			await _settle()
 			_ui_check("long actual skill captured at impact", long_message_captured)
@@ -115,9 +117,18 @@ func _long_message(entry: Dictionary) -> void:
 	if str(entry.get("skill_id", "")) != "hero_burst_slash": return
 	await process_frame
 	await _capture("hero_long_skill_message.png")
-	_ui_check("actual long skill headline displayed", view._log_label.text.contains(_long_skill_name()))
-	_ui_check("multiline message fits without clipping", view._log_label.get_minimum_size().y <= view._log_label.get_parent().size.y)
+	_ui_check("actual long skill in the latest info", view._log_label.text.contains(_long_skill_name()))
 	long_message_captured = true
+
+## 技の名前の帯（02C「属性が走る」）: 長い名前でも省略されず、画面の中に収まる。
+func _long_band(entry: Dictionary) -> void:
+	if str(entry.get("skill_id", "")) != "hero_burst_slash": return
+	var banner: Control = view._world_battle.banner
+	for i in range(18): await process_frame
+	var seen: Dictionary = banner.audit()
+	_ui_check("band shows the real long skill name", str(seen.get("name", "")) == _long_skill_name())
+	_ui_check("band inside the screen", _inside(banner))
+	await _capture("hero_long_skill_band.png")
 
 func _click(button: Control) -> void:
 	if button == null:
@@ -180,17 +191,42 @@ func _visible_clip(node: Node) -> Rect2:
 		n = n.get_parent()
 	return Rect2(Vector2.ZERO, Vector2(1280, 720))
 
+## 2026-12-14 ユーザーが採用した画面（01C・02C・03B・04C・05B）の並び。
 func _layout_checks(label: String) -> void:
-	var message: Control = view.find_child("LatestInfoPanel",true,false)
-	# 案C（2026-10-23 ユーザーが採用）: 最新の行動と結果はボスの欄のすぐ下、戦場（ステージの絵）の上。行動順・LOG・やめると重ならない。
 	var boss_panel: Control = view.find_child("BossPanel",true,false)
-	_ui_check(label + " message between boss panel and battlefield", message.get_global_rect().position.y >= boss_panel.get_global_rect().end.y and message.get_global_rect().end.y <= view._battlefield.get_global_rect().position.y)
-	for other in [view._turn_order_panel, view.find_child("LogButton",true,false), view._quit_button]:
-		_ui_check(label + " message clear of " + str(other.name), not message.get_global_rect().intersects(other.get_global_rect()))
-	_ui_check(label + " message wide", message.size.x >= 600)
+	var order: Control = view.find_child("TurnOrderBackdrop",true,false)
+	var speed: Control = view.find_child("BattleSpeedButton",true,false)
+	var log_button: Control = view.find_child("LogButton",true,false)
+	var menu_button: Control = view.find_child("BattleMenuButton",true,false)
+	var field: Rect2 = view._battlefield.get_global_rect()
+	# 前の「最新の行動と結果」の欄は出さない（技の名前の帯に替わった）。文字は今までどおり作っている
+	_ui_check(label + " latest info hidden", not view.find_child("LatestInfoPanel",true,false).is_visible_in_tree())
+	# 上の段: ボス・行動順・（倍速／LOG・メニュー）の3つが、上端と下端をそろえて横に並び、重ならない
+	_ui_check(label + " top row order", boss_panel.get_global_rect().end.x <= order.get_global_rect().position.x and order.get_global_rect().end.x <= speed.get_global_rect().position.x)
+	_ui_check(label + " top row same top", is_equal_approx(boss_panel.get_global_rect().position.y, order.get_global_rect().position.y) and is_equal_approx(order.get_global_rect().position.y, speed.get_global_rect().position.y))
+	_ui_check(label + " top row same bottom", is_equal_approx(boss_panel.get_global_rect().end.y, order.get_global_rect().end.y) and is_equal_approx(order.get_global_rect().end.y, log_button.get_global_rect().end.y) and is_equal_approx(log_button.get_global_rect().end.y, menu_button.get_global_rect().end.y))
+	# 倍速のボタンは、下の LOG とメニューを合わせた幅（2026-12-14「小さくなっている」への対応）
+	_ui_check(label + " speed button fills its column", is_equal_approx(speed.get_global_rect().position.x, log_button.get_global_rect().position.x) and is_equal_approx(speed.get_global_rect().end.x, menu_button.get_global_rect().end.x) and speed.size.y >= 32)
+	for pair in [[speed, log_button], [speed, menu_button], [log_button, menu_button]]:
+		_ui_check("%s %s clear of %s" % [label, pair[0].name, pair[1].name], not pair[0].get_global_rect().intersects(pair[1].get_global_rect()))
+	for c in [boss_panel, order, speed, log_button, menu_button, view.find_child("BossTurnChip",true,false)]:
+		_ui_check(label + " inside " + str(c.name), _inside(c))
+	_ui_check(label + " top row above battlefield", boss_panel.get_global_rect().end.y <= field.position.y)
 	_ui_check(label + " battlefield height", view._battlefield.size.y >= 260)
 	_ui_check(label + " HP panels inside", _inside(view._party_rows))
-	_ui_check(label + " LOG inside", _inside(view.find_child("LogButton",true,false)))
 	_ui_check(label + " commands below turn order", view._command_area.get_global_rect().position.y >= view._turn_order_panel.get_global_rect().end.y)
-	_ui_check(label + " quit inside", _inside(view._quit_button))
+	# やめるは、メニューの中
+	_ui_check(label + " quit only in menu", not view._quit_button.is_visible_in_tree())
 
+## メニュー: 押すと開き、やめる（と REWIND・やり直す）が中に収まって見え、もう一度押すと閉じる。戦闘は進まない。
+func _menu_checks(label: String) -> void:
+	var button: Control = view.find_child("BattleMenuButton",true,false)
+	var before: Dictionary = view.session.battle.snapshot().duplicate(true)
+	await _click(button)
+	var panel: Control = view.find_child("BattleMenuPanel",true,false)
+	_ui_check(label + " menu opens inside", _inside(panel))
+	_ui_check(label + " quit in menu", _inside(view._quit_button) and panel.get_global_rect().encloses(view._quit_button.get_global_rect()))
+	await _capture(label + "_menu.png")
+	await _click(button)
+	_ui_check(label + " menu closes", not panel.is_visible_in_tree())
+	_ui_check(label + " menu keeps the battle", before == view.session.battle.snapshot())

@@ -1208,3 +1208,14 @@ HARDCORE ③ ターンの始め・終わりの行動,HARDCORE ③ Turn Start and
 発動ターン：何ターン目に使うかを決めよう,Trigger Turn: choose which turn to use it on
 発動タイミング：ターン開始時かターン終了時に、そのターンの行動とは別に追加で使うよ,"Trigger Timing: the boss uses it at the start or end of the turn, on top of that turn's action"
 STEP3の「ターン開始・終了時に追加する行動」の「＋ 追加する」から作るよ,Create one with + Add under Extra Actions at Turn Start/End in STEP3
+メニュー,Menu
+%sのボス,%s Bosses
+SIMPLE／HARDCORE に戻る,Back to SIMPLE / HARDCORE
+SIMPLE に戻る,Back to SIMPLE
+まだボスがいません,No bosses yet
+未挑戦のボスはありません,No unchallenged bosses
+まだ挑戦の記録がありません,No challenge records yet
+%sを たおした！,%s was defeated!
+%sの もうこうを たえぬいた！,You outlasted %s!
+パーティは ぜんめつした……,Your party has fallen...
+クリアターン,Turns

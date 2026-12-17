@@ -15,6 +15,9 @@ extends Node
 const NODE_NAME := "MenuBgm"
 const FADE_OUT := 0.6
 const FADE_IN := 0.8
+## 「挑戦する」を押した時に消す長さ（今の画面が閉じる 0.30秒で消えきる。2026-12-16 ユーザー「挑戦ボタン押したらBGMはなし」）。
+const FADE_OUT_ENTRY := 0.30
+const ScreenClose := preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 ## 小さくし始める・大きくし始める所の音量（0 にすると -inf dB になるので、聞こえない程度の小さな値）。
 const SILENT := 0.0001
 
@@ -61,7 +64,7 @@ func _process(delta: float) -> void:
 	var wanted := wanted_track()
 	if player.playing:
 		if wanted != _track:
-			_gain -= delta / FADE_OUT
+			_gain -= delta / (FADE_OUT_ENTRY if ScreenClose.active_count(get_tree()) > 0 else FADE_OUT)
 			if _gain > 0.0:
 				_apply_gain()
 				return

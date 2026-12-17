@@ -8,6 +8,8 @@ extends RefCounted
 ## 起動（README の GPU runner）:
 ##   Godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_menu_screens_gpu.gd --output=<dir> [--locale=ja|en] [--phase=shots|video_creator|video_list|video_hub|perf]
 ##   動画は --write-movie <file>.ogv --fixed-fps 30 を付けて video_* を、処理時間は録画なしの実時間で perf を使う。
+## 2026-12-15: 挑戦トップの下のページ（上位3体）と一覧は偽の通信係（RBMFakeBossApiAdapter）が見本で答える（本物のサーバーへ
+## 通信しない）。未挑戦は Steam を使わない記録係が「無し」と答える。体験版は --mc-demo。
 
 var _gpu_verification_completed := false
 var tree: SceneTree
@@ -18,6 +20,62 @@ var evidence := {"shots": [], "checks": [], "errors": [], "notes": [], "metrics"
 var cursor: Control
 var layer: CanvasLayer
 var mouse := Vector2(640, 700)
+var menu_fake_api: RBMFakeBossApiAdapter
+
+## Steam を使わない記録係（未挑戦は「無し」と答える。認定の一覧・体験版の数は分からないと答える）。
+class MenuOfflineRecorder:
+	extends RBMOnlineChallengeRecorder
+	func account_id() -> String:
+		return ""
+	func steam_logged_on() -> bool:
+		return false
+	func list_unchallenged_bosses(_mode: String, _limit: int = 20) -> Dictionary:
+		return {"ok": true, "bosses": []}
+	func list_my_hard_awards() -> Dictionary:
+		return {"ok": false, "error_kind": "network", "message": ""}
+	func demo_challenge_status() -> Dictionary:
+		return {"ok": false, "error_kind": "network", "message": ""}
+
+## 挑戦トップの下のページ・一覧の見本: [ボス名, 外見, モード, 作者, 挑戦者, クリアした人, 公開日]
+const ONLINE_SAMPLES := [
+	["祈りを喰らう亡霊", "appearance_ghost", "simple", "あかり", 94, 27, "2026-12-01T09:00:00+00:00"],
+	["無限修復の機械武者", "appearance_musha", "advanced", "鉄くず", 88, 40, "2026-12-03T09:00:00+00:00"],
+	["紅蓮の竜王", "appearance_dragon", "simple", "Mika", 85, 29, "2026-12-08T09:00:00+00:00"],
+	["ぷるぷる大王", "appearance_slime", "simple", "Ren", 77, 11, "2026-12-10T09:00:00+00:00"],
+	["黒炎竜ヴァルグ", "appearance_dragon", "advanced", "しぐれ", 62, 38, "2026-12-12T09:00:00+00:00"],
+	["月面の迷子", "appearance_astronaut", "simple", "Sora", 52, 34, "2026-12-13T09:00:00+00:00"],
+	["墨染めの武者", "appearance_musha", "simple", "Kai", 40, 4, "2026-12-14T09:00:00+00:00"],
+]
+
+func _online_rows() -> Array:
+	var rows: Array = []
+	for i in ONLINE_SAMPLES.size():
+		var s: Array = ONLINE_SAMPLES[i]
+		if not RBMEdition.allows_online_boss(str(s[2]), str(s[1])):
+			continue
+		rows.append({"id": "verify_%02d" % i, "boss_name": s[0], "author_name": s[3], "creator_mode": s[2], "appearance_id": s[1],
+			"unique_challengers": s[4], "unique_clearers": s[5], "published_at": s[6]})
+	return rows
+
+func _install_fake_online() -> void:
+	menu_fake_api = RBMFakeBossApiAdapter.new()
+	game.add_child(menu_fake_api)
+	var rows := _online_rows()
+	var newest := rows.duplicate()
+	newest.sort_custom(func(a, b): return str(a.published_at) > str(b.published_at))
+	var popular := rows.duplicate()
+	popular.sort_custom(func(a, b): return int(a.unique_challengers) > int(b.unique_challengers))
+	var hard := rows.duplicate()
+	hard.sort_custom(func(a, b): return float(a.unique_clearers) / a.unique_challengers < float(b.unique_clearers) / b.unique_challengers)
+	menu_fake_api.configure_list_response({"ok": true, "bosses": newest})
+	menu_fake_api.configure_list_popular_response({"ok": true, "bosses": popular})
+	menu_fake_api.configure_list_hard_response({"ok": true, "bosses": hard})
+	var rec := MenuOfflineRecorder.new()
+	game.challenge_entry.add_child(rec)
+	game.challenge_entry.set("_online_recorder_instance", rec)
+	var olv := game.challenge_entry._online_list_view
+	olv.set_api_adapter_for_testing(menu_fake_api)
+	olv.set_recorder_for_testing(rec)
 
 ## 見本: [ボス名, 外見, モード, HP, 状態(draft/playable/clear_checked), 公開, 作者メッセージ, 覚醒, 最終更新(秒前)]
 const SAMPLES := [
@@ -112,6 +170,10 @@ func _save_samples(dir: String, rows: Array) -> void:
 	var now := int(Time.get_unix_time_from_system())
 	for row in rows:
 		var result := RBMLocalStageRepository.save_new(_sample_draft(row))
+		if str(result.get("stage_id", "")).is_empty():
+			# 体験版（--mc-demo）は製品版だけのボス・HARDCORE の見本を保存できない（作成画面の一覧の数の確認はその分ずれる）
+			_note("sample not saved in this edition: %s" % str(row[0]))
+			continue
 		var path := dir.path_join("%s.json" % str(result.get("stage_id", "")))
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		data["updated_unix_time"] = now - int(row[8])
@@ -259,8 +321,9 @@ func _shot(shot_name: String) -> void:
 func _audit(screen: Control, screen_name: String) -> void:
 	var view := Rect2(0, 0, 1280, 720)
 	var clip_rects: Array = []
-	for node in screen.find_children("*", "ScrollContainer", true, false):
-		if (node as Control).is_visible_in_tree():
+	for node in screen.find_children("*", "Control", true, false):
+		# スクロールの窓・切り抜く部品（挑戦トップのページの窓など）の外に隠れている物は対象外
+		if (node as Control).is_visible_in_tree() and (node is ScrollContainer or (node as Control).clip_contents):
 			clip_rects.append(node)
 	var issues := 0
 	for node in screen.find_children("*", "Control", true, false):
@@ -269,7 +332,9 @@ func _audit(screen: Control, screen_name: String) -> void:
 			continue
 		var hidden_by_scroll := false
 		for scroll in clip_rects:
-			if (scroll as Control).is_ancestor_of(c) and not (scroll as Control).get_global_rect().grow(4).encloses(c.get_global_rect()):
+			# スクロールの窓は4画素の余裕、切り抜く部品（ページの窓の下に覗く次のページ）は端をはみ出たら隠れている扱い
+			var margin := 4.0 if scroll is ScrollContainer else 0.5
+			if (scroll as Control).is_ancestor_of(c) and not (scroll as Control).get_global_rect().grow(margin).encloses(c.get_global_rect()):
 				hidden_by_scroll = true
 		if hidden_by_scroll:
 			continue
@@ -299,6 +364,7 @@ func _audit(screen: Control, screen_name: String) -> void:
 func _boot_game() -> void:
 	game = RBMGameRoot.new()
 	tree.root.add_child(game)
+	_install_fake_online()
 	await _frames(20)
 
 func _open_creator() -> RBMCreatorEntry:
@@ -516,39 +582,135 @@ func _phase_shots() -> void:
 	await _shot("4_list_empty")
 	RBMLocalStageRepository.set_stages_dir_for_testing(out.path_join("sample_stages"))
 
-	# ① 挑戦ハブ
+	# ① 挑戦トップ（2026-12-15: 上のページ = SIMPLE／HARDCORE、下のページ = 項目＋上位3体。切り替えは帯のボタンだけ）
 	await _back_to_title_from_creator(entry)
 	var hub := await _open_hub()
-	_motion(Vector2(640, 715))
-	await _frames(6)
-	_audit(hub, "hub")
+	_motion(Vector2(640, 40))
+	await _hold(0.4)
+	var strip: Control = _find(hub, "HubPageStrip")
+	var bar: Button = _find(hub, "PageBarButton")
+	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: opens on the upper page")
+	_check(hub.preview_boss_ids().size() == 3, "hub: the lower page read the top 3 %s" % [hub.preview_boss_ids()])
+	_note("hub: first category %s, bar '%s'" % [hub.selected_category(), bar.text])
+	_audit(hub, "hub_upper")
 	await _shot("1_hub_none")
 	var hub_simple: Button = _find(hub, "SimpleCategoryButton")
 	await _move(_center(hub_simple), 0.3)
 	await _hold(0.2)
 	_check(hub_simple.is_hovered(), "hub: real mouse hover reaches SIMPLE")
 	await _shot("1_hub_hover_simple")
-	await _move(_center(_find(hub, "PopularCategoryButton")), 0.3)
+	await _move(_center(bar), 0.3)
 	await _hold(0.2)
-	await _shot("1_hub_hover_tile")
+	_check(bar.is_hovered(), "hub: real mouse hover reaches the bar")
+	await _shot("1_hub_hover_bar")
+	# ホイールでは動かない（普通のスクロールはできない）・覗いているカードの上端を押しても動かない
+	await _wheel(Vector2(640, 400), true, 4)
+	await _hold(0.3)
+	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: the wheel does not change the page (upper)")
+	await _click(Vector2(520, 712))
+	await _hold(0.4)
+	_check(hub.visible and not hub.is_lower_page() and strip.position.y == 0.0, "hub: clicking the peeking cards does nothing")
+	# キーボード: SIMPLE から下で帯へ、Enter で下のページへ滑る
+	_motion(Vector2(640, 40))
+	hub_simple.grab_focus()
+	await _key(KEY_DOWN)
+	owner = tree.root.gui_get_focus_owner()
+	_check(owner == bar, "hub: down from SIMPLE focuses the bar (%s)" % (owner.name if owner != null else "<nothing>"))
+	await _hold(0.2)
+	await _shot("1_hub_focus_bar")
+	await _key(KEY_ENTER)
+	await RenderingServer.frame_post_draw
+	tree.root.get_texture().get_image().save_png(out.path_join("1_hub_moving_%s.png" % locale))
+	_note("hub: moving shot at strip y %.1f" % strip.position.y)
+	await _hold(0.5)
+	_check(hub.is_lower_page() and is_equal_approx(strip.position.y, -RBMChallengeHubView.BAR_Y), "hub: Enter on the bar slides to the lower page")
+	owner = tree.root.gui_get_focus_owner()
+	_note("hub: after the slide the focus is on %s" % (owner.name if owner != null else "<nothing>"))
+	_audit(hub, "hub_lower")
+	await _shot("1_hub_lower_" + hub.selected_category())
+	await _key(KEY_DOWN)
+	owner = tree.root.gui_get_focus_owner()
+	_note("hub: down from the bar focuses %s" % (owner.name if owner != null else "<nothing>"))
+	await _key(KEY_RIGHT)
+	owner = tree.root.gui_get_focus_owner()
+	_note("hub: right from there focuses %s" % (owner.name if owner != null else "<nothing>"))
+	await _hold(0.2)
+	await _shot("1_hub_lower_focus")
+	await _wheel(Vector2(640, 400), false, 4)
+	await _hold(0.3)
+	_check(hub.is_lower_page() and is_equal_approx(strip.position.y, -RBMChallengeHubView.BAR_Y), "hub: the wheel does not change the page (lower)")
+	# 項目を本物のクリックで切り替える
+	for pair in [["NewCategoryButton", "new"], ["HighDifficultyCategoryButton", "high_difficulty"], ["FeaturedCategoryButton", "featured"], ["UnchallengedCategoryButton", "unchallenged"], ["PopularCategoryButton", "popular"]]:
+		await _click(_center(_find(hub, pair[0])))
+		await _hold(0.3)
+		_check(hub.selected_category() == pair[1], "hub: clicking %s selects it" % pair[0])
+		_motion(Vector2(640, 40))
+		_audit(hub, "hub_lower_" + pair[1])
+		await _shot("1_hub_lower_" + pair[1])
+		if pair[1] == "unchallenged":
+			var empty := hub.find_child("PreviewMessageLabel", true, false) as Label
+			_check(empty != null and empty.text == tr("未挑戦のボスはありません"), "hub: unchallenged shows its empty state")
+	# 通信の失敗（人気）→ もう一度読み込む
+	hub.forget_preview()
+	game.challenge_entry._online_list_view._list_cache.clear()
+	var popular_ok: Dictionary = menu_fake_api._list_popular_response
+	menu_fake_api.configure_list_popular_response({"ok": false, "error_kind": "network", "message": "timeout"})
+	await _click(_center(_find(hub, "NewCategoryButton")))
+	await _click(_center(_find(hub, "PopularCategoryButton")))
+	await _hold(0.3)
+	_check(hub.find_child("PreviewRetryButton", true, false) != null, "hub: a failure shows try again inside the lower page")
+	_motion(Vector2(640, 40))
+	await _shot("1_hub_lower_error")
+	menu_fake_api.configure_list_popular_response(popular_ok)
+	await _click(_center(_find(hub, "PreviewRetryButton")))
+	await _hold(0.3)
+	_check(hub.preview_boss_ids().size() == 3, "hub: try again reads the bosses")
+	# 上位のボスを押すと、そのボスを選んだ状態で一覧が開く。一覧の「戻る」で下のページへ戻る
+	var second_boss := str(hub.preview_boss_ids()[1])
+	await _click(_center(_find(hub, "PreviewBossCard2")))
+	await _hold(1.2)
+	var olv := game.challenge_entry._online_list_view
+	_check(olv.visible and olv.selected_boss_id() == second_boss, "hub: the pressed boss is selected in the list (%s)" % olv.selected_boss_id())
 	_motion(Vector2(640, 715))
-	await _key(KEY_TAB)
-	owner = tree.root.gui_get_focus_owner()
-	_note("hub: first Tab focuses %s" % (owner.name if owner != null else "<nothing>"))
-	_find(hub, "NewCategoryButton").grab_focus()
-	await _hold(0.2)
-	await _shot("1_hub_focus_tile")
-	await _key(KEY_UP)
-	owner = tree.root.gui_get_focus_owner()
-	_note("hub: up from 新着 focuses %s" % (owner.name if owner != null else "<nothing>"))
+	await _shot("1_hub_opened_list")
+	await _click(_center(_find(olv, "OnlineListBackButton")))
+	await _hold(0.5)
+	_check(hub.visible and hub.is_lower_page(), "hub: back from the list returns to the lower page")
+	# 帯（本物のクリック）で上のページへ。Esc は下のページなら上のページへ
+	await _click(_center(bar))
+	await _hold(0.6)
+	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: the bar slides back to the upper page")
+	hub.show_lower_page(false)
+	await _key(KEY_ESCAPE)
+	await _hold(0.6)
+	_check(hub.visible and not hub.is_lower_page(), "hub: Esc on the lower page returns to the upper page")
+	_motion(Vector2(640, 40))
+	# 1920×1080（実際の大きさ）
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		tree.root.size = Vector2i(1920, 1080)
+		await _frames(10)
+		await _shot("1_hub_1080p")
+		hub.show_lower_page(false)
+		await _shot("1_hub_lower_1080p")
+		hub.show_upper_page(false)
+		tree.root.size = Vector2i(1280, 720)
+		await _frames(6)
 
 	# ほかのウィンドウの大きさ（論理 1280×720 を保ったまま、表示の大きさだけ変える）
+	# project.godot が全画面（mode=3）だと --windowed も効かないので、この確認の間だけウィンドウにする
+	var was_fullscreen := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED
+	if was_fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		await _frames(10)
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		for size in [Vector2i(1600, 900), Vector2i(1366, 768), Vector2i(1024, 768)]:
 			tree.root.size = size
 			await _frames(10)
 			await _shot("1_hub_resized")
 			_check(_find(hub, "BackToRootButton").get_global_rect().position.x > 1.0, "hub: back stays inside at %s" % size)
+			hub.show_lower_page(false)
+			await _shot("1_hub_lower_resized")
+			hub.show_upper_page(false)
 		var hub_back: Button = _find(hub, "BackToRootButton")
 		hub_back.pressed.emit()
 		await _frames(4)
@@ -564,6 +726,9 @@ func _phase_shots() -> void:
 			entry._show_top()
 		tree.root.size = Vector2i(1280, 720)
 		await _frames(6)
+	if was_fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		await _frames(10)
 
 # ---------------------------------------------------------------------------
 # 動画（--write-movie と --fixed-fps 30 で録る）
@@ -686,15 +851,28 @@ func _phase_video_hub() -> void:
 	_cursor_setup()
 	_motion(Vector2(640, 700))
 	await _hold(1.0)
-	for key in ["SimpleCategoryButton", "HardcoreCategoryButton", "FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton", "SearchBossButton", "RandomChallengeButton"]:
+	# 2026-12-15: 上のページ → 帯を押して下のページ → 項目を切り替える → ボスに重ねる → 帯で上へ → キーボードで同じ流れ
+	var keys := ["HardcoreCategoryButton"] if not RBMEdition.is_demo() else []
+	for key in ["SimpleCategoryButton"] + keys + ["PageBarButton"]:
 		await _move(_center(hub.find_child(key, true, false)), 0.45)
 		await _hold(0.5)
-	await _move(Vector2(640, 700), 0.5)
+	await _click()
+	await _hold(1.0)
+	for key in ["NewCategoryButton", "HighDifficultyCategoryButton", "PopularCategoryButton"]:
+		await _move(_center(hub.find_child(key, true, false)), 0.4)
+		await _click()
+		await _hold(0.8)
+	for key in ["PreviewBossCard1", "PreviewBossCard2", "PreviewBossCard3", "OpenListButton", "PageBarButton"]:
+		await _move(_center(hub.find_child(key, true, false)), 0.4)
+		await _hold(0.5)
+	await _click()
+	await _hold(1.0)
+	await _move(Vector2(640, 40), 0.5)
 	(hub.find_child("SimpleCategoryButton", true, false) as Button).grab_focus()
 	await _hold(0.6)
-	for k in [KEY_RIGHT, KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_DOWN]:
+	for k in [KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_DOWN, KEY_ENTER, KEY_RIGHT, KEY_UP, KEY_UP, KEY_ENTER]:
 		await _key(k)
-		await _hold(0.5)
+		await _hold(0.7)
 
 # ---------------------------------------------------------------------------
 # 処理時間（録画なしの実時間で測る。測っている間は画面の読み出し・保存・print をしない）
@@ -788,6 +966,30 @@ func _phase_perf() -> void:
 	m["open_hub_ms_including_6_frames"] = (Time.get_ticks_usec() - t4) / 1000.0
 	m["hub_idle"] = await _frame_stats(2.0)
 	_check(hub.visible, "perf: hub opened")
+	# 2026-12-15: ページの切り替え（帯を押してから0.6秒）・上位3体の作り直し（覚えを捨てて項目を押す。偽の通信はすぐ答える）
+	var bar := hub.find_child("PageBarButton", true, false) as Button
+	for run in range(2):
+		bar.pressed.emit()
+		m["hub_page_down_run%d" % run] = await _frame_stats(0.6)
+		bar.pressed.emit()
+		m["hub_page_up_run%d" % run] = await _frame_stats(0.6)
+	hub.show_lower_page(false)
+	for run in range(2):
+		for key in ["NewCategoryButton", "HighDifficultyCategoryButton", "PopularCategoryButton"]:
+			hub.forget_preview()
+			var item := hub.find_child(key, true, false) as Button
+			# 押したコマ全体（押した処理＋そのコマの描画＋次のコマまで）と、その次のコマ（作った部品を初めて描く）を測る
+			await tree.process_frame
+			var f0 := Time.get_ticks_usec()
+			item.pressed.emit()
+			var f1 := Time.get_ticks_usec()
+			await tree.process_frame
+			var f2 := Time.get_ticks_usec()
+			await tree.process_frame
+			var f3 := Time.get_ticks_usec()
+			m["hub_preview_press_%s_run%d" % [key, run]] = {"press_ms": (f1 - f0) / 1000.0, "press_frame_ms": (f2 - f0) / 1000.0, "next_frame_ms": (f3 - f2) / 1000.0}
+			await _frames(20)
+	m["hub_lower_idle"] = await _frame_stats(2.0)
 	print("PERF ", JSON.stringify(m))
 
 func _drive_switching(choice: RBMCreatorTopChoice, seconds: float) -> void:

@@ -1,6 +1,8 @@
 extends Control
 ## 戦闘の結果の画面（3つの戦闘画面の OutcomeArea。2026-10-18 ユーザーの決定、比較の資料は prototypes/result_screens_2026-10-17/）。
-## - 挑戦・TEST BATTLE は案C「シネマティック」: 上下の黒い帯が入る → 倒したボスが右で暗く沈む（負けた時は立ちはだかる）→
+## - 挑戦は「テレビのエンディング」（rbm_tv_ending.gd、2026-12-17 ユーザーの決定）: 戦闘の画面がテレビの中へ引いていき、昔の RPG の
+##   終わりの絵・CLEAR / GAME OVER・青い窓・メニュー。この部品はボタンと情報を渡すだけ。
+## - TEST BATTLE は案C「シネマティック」: 上下の黒い帯が入る → 倒したボスが右で暗く沈む（負けた時は立ちはだかる）→
 ##   字間の広い大きな見出し（OutcomeLabel の「CLEAR」「DEFEAT」）→「○○を倒した！」→ 数字を1行 → 下の帯の右にボタン
 ##   （試作の文字だけのボタンは薄くて見づらかったため、挑戦トップと同じ枠付きのボタンを大きく明るく）。
 ## - クリアチェックは案A「王道RPG」: 大きな見出し（CLEAR! / FAILED…）が落ちる → 小見出し（OutcomeLabel の「クリアチェック成功／失敗」）
@@ -13,6 +15,8 @@ const S = Kit.S
 
 const STYLE_CINEMATIC := "cinematic"
 const STYLE_RPG := "rpg"
+const STYLE_TV := "tv"
+const TvEnding = preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gd")
 ## 案Cの上下の黒い帯の高さ。
 const BAR := 92.0
 ## 案Cのボスの絵を収める大きさ（右側）。
@@ -32,6 +36,7 @@ var _deco: Control
 var _shown := false
 var _generation := 0
 var _warm_delay := -1
+var _tv: Control
 ## 呼び出し元の文字・ボタン（作り直さない物）に付けた動き。消す時・出し直す時に止める。
 var _tweens: Array[Tween] = []
 
@@ -45,9 +50,11 @@ func _ready() -> void:
 
 ## 結果の画面に出す情報（戦闘画面から読むだけ）。
 ## won: 味方の勝ち / turns: 撃破ターン（負けた時は倒れたターン）/ clear_seconds: クリアタイム（勝利演出が測った時だけ。無ければ -1）/
-## mode: SIMPLE・HARDCORE（分からなければ空）/ author: 制作者（空なら出さない）/ boss_name / boss_asset（今の絵。覚醒後なら覚醒後）/ party
+## mode: SIMPLE・HARDCORE（分からなければ空）/ author: 制作者（空なら出さない）/ boss_name / boss_asset（今の絵。覚醒後なら覚醒後）/ party /
+## survival: 耐久勝利 / victory_age: 戦場の VICTORY! が出てからの秒（出していなければ -1）/ boss_at: ボスの体の真ん中（画面の座標）/ hud
 static func context_for(view: Control, mode: String, author: String) -> Dictionary:
-	var ctx := {"won": false, "turns": 0, "clear_seconds": -1.0, "mode": mode, "author": author, "boss_name": "", "boss_asset": "", "party": []}
+	var ctx := {"won": false, "turns": 0, "clear_seconds": -1.0, "mode": mode, "author": author, "boss_name": "", "boss_asset": "", "party": [],
+		"survival": false, "victory_age": -1.0, "boss_at": Vector2(800, 400), "hud": null}
 	var session = view.get("session")
 	if session == null or session.get("battle") == null:
 		return ctx
@@ -65,7 +72,22 @@ static func context_for(view: Control, mode: String, author: String) -> Dictiona
 	if bool(ctx.won) and is_instance_valid(encounter) and bool(encounter.active) and int(encounter.final_turn) > 0:
 		ctx.turns = int(encounter.final_turn)
 		ctx.clear_seconds = float(encounter.clear_seconds)
+		ctx.survival = bool(encounter.call("is_survival_victory"))
+		ctx.victory_age = float(encounter.call("victory_age"))
+	var stage := _stage_of(view)
+	if stage != null:
+		if stage.has_meta("battle_hud"):
+			ctx.hud = stage.get_meta("battle_hud")
+		if (stage.get("_visuals") as Dictionary).has("boss"):
+			ctx.boss_at = stage.get_global_transform_with_canvas() * (stage.call("_foot", "boss") as Vector2) - Vector2(0, 110)
 	return ctx
+
+static func _stage_of(view: Control) -> Control:
+	var row = view.get("_battlefield_ally_row")
+	if not is_instance_valid(row) or not row.has_meta("visual_stage"):
+		return null
+	var stage = row.get_meta("visual_stage")
+	return stage as Control if is_instance_valid(stage) and stage.get("_visuals") is Dictionary else null
 
 static func _boss_asset(view: Control, battle: RBMBattle) -> String:
 	var row = view.get("_battlefield_ally_row")
@@ -91,6 +113,12 @@ func warm_up(view: Control) -> void:
 	if style == STYLE_RPG:
 		for unit in battle.party:
 			Kit.request_fitted(unit.character_id, ALLY_SIZE)
+	elif style == STYLE_TV:
+		var shown := RBMVisualAssets.boss_asset(str(view.get("_boss_appearance_id")))
+		var bosses: Array = [] if shown.is_empty() else [shown]
+		if not bosses.is_empty() and not battle.awakening.is_empty() and RBMVisualAssets.known(RBMVisualAssets.awakened_asset_id(shown)):
+			bosses.append(RBMVisualAssets.awakened_asset_id(shown))
+		_tv_ending().request(bosses, battle.party.map(func(unit): return unit.character_id))
 	else:
 		var base := RBMVisualAssets.boss_asset(str(view.get("_boss_appearance_id")))
 		if base.is_empty():
@@ -106,8 +134,17 @@ func _process(_delta: float) -> void:
 	if _warm_delay > 0:
 		_warm_delay -= 1
 		return
-	if not Kit.advance_fitted():
+	var left: bool = _tv_ending().advance_warm() if style == STYLE_TV else Kit.advance_fitted()
+	if not left:
 		set_process(false)
+
+## 挑戦の終わり「テレビのエンディング」（1つを使い回す。ボタンより下に置く）。
+func _tv_ending() -> Control:
+	if not is_instance_valid(_tv):
+		_tv = TvEnding.new()
+		add_child(_tv)
+		move_child(_tv, 0)
+	return _tv
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_VISIBILITY_CHANGED:
@@ -128,8 +165,10 @@ func _clear() -> void:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_tweens.clear()
+	if is_instance_valid(_tv):
+		_tv.stop()
 	for c in get_children():
-		if c is Control and c != _deco:
+		if c is Control and c != _deco and c != _tv:
 			(c as Control).modulate.a = 1.0
 			(c as Control).scale = Vector2.ONE
 	var title := _title_label()
@@ -146,6 +185,10 @@ func _present() -> void:
 		return
 	_clear()
 	var ctx: Dictionary = context_fn.call() if context_fn.is_valid() else {}
+	if style == STYLE_TV:
+		_present_tv(ctx)
+		modulate.a = 1.0
+		return
 	_deco = Control.new()
 	_deco.name = "ResultDecoration"
 	_deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -187,7 +230,23 @@ func _focus_when_shown(buttons: Array[Button], delay: float) -> void:
 			buttons[0].grab_focus())
 
 # ---------------------------------------------------------------------------
-# 案C シネマティック（挑戦・TEST BATTLE）
+# テレビのエンディング（挑戦）
+
+func _present_tv(ctx: Dictionary) -> void:
+	# 見出しは終わりの絵の中の CLEAR / GAME OVER（OutcomeLabel の文字は残し、見せない）
+	var title := _title_label()
+	if title != null:
+		title.visible = false
+	# メニューが出るまで、キー操作が消えている戦闘のボタンへ行かないように、この画面が受け取る
+	focus_mode = Control.FOCUS_ALL
+	for side in ["focus_neighbor_top", "focus_neighbor_bottom", "focus_neighbor_left", "focus_neighbor_right", "focus_next", "focus_previous"]:
+		set(side, NodePath("."))
+	if is_visible_in_tree():
+		grab_focus()
+	_tv_ending().start(ctx, visible_buttons())
+
+# ---------------------------------------------------------------------------
+# 案C シネマティック（TEST BATTLE）
 
 func _present_cinematic(ctx: Dictionary) -> void:
 	var won := bool(ctx.get("won", false))

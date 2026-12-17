@@ -82,7 +82,7 @@ var _restart_confirm: HBoxContainer
 var _quit_button: Button
 var _quit_confirm: HBoxContainer
 
-## 戦闘の結果の画面（案C「シネマティック」、rbm_battle_result_panel.gd。2026-10-18）。中のボタンの名前と処理は今までどおり。
+## 戦闘の結果の画面（「テレビのエンディング」、rbm_battle_result_panel.gd・rbm_tv_ending.gd。2026-12-17）。中のボタンの名前と処理は今までどおり。
 const ResultPanel = preload("res://src/bossmaker/rbm_battle_result_panel.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
 var _outcome_area: Control
@@ -151,10 +151,9 @@ func _build_ui() -> void:
 	# 初期値のため通常の戦闘中は高さ0のまま何も見た目を変えない。
 	_outcome_area = ResultPanel.new()
 	_outcome_area.name = "OutcomeArea"
-	_outcome_area.style = ResultPanel.STYLE_CINEMATIC
+	_outcome_area.style = ResultPanel.STYLE_TV
 	_outcome_area.route = "challenge"
 	_outcome_area.context_fn = func(): return ResultPanel.context_for(self, result_mode, result_author)
-	_se_outcome_played = false
 	_outcome_area.visible = false
 	column.add_child(_outcome_area)
 	# Phase 3.5 UI統一§27: RBMCreatorTestBattleViewと同じ理由・同じ処置。
@@ -356,9 +355,10 @@ func _build_log_window() -> void:
 	_log_window_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_log_window_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_window_body_label)
+	RBMBattleUiKit.attach_log_view(scroll, _log_window_body_label)
 
 func open_log_window() -> void:
-	_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+	RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle, true)
 	(_log_window_overlay["overlay"] as Control).visible = true
 
 func open_ally_detail(unit_id: int) -> void:
@@ -405,7 +405,6 @@ func start_battle(definition: Dictionary, visibility: Dictionary = RBMBattleUiKi
 	_close_all_overlays()
 	_restart_confirm.visible = false
 	_quit_confirm.visible = false
-	_se_outcome_played = false
 	_outcome_area.visible = false
 	_outcome_recorded = false
 	refresh()
@@ -427,6 +426,7 @@ func _start_encounter_or_opening() -> void:
 		_present_session_opening()
 		return
 	_encounter.begin_battle(request)
+	_outcome_area.visible = false
 	_encounter.play_intro(_present_session_opening)
 
 ## 演出（行動の演出・登場・勝利）の最中か。この間は行動を受け付けない。
@@ -567,7 +567,6 @@ func _do_restart() -> void:
 	_battle_log_history.clear()
 	_close_target_picker()
 	_close_all_overlays()
-	_se_outcome_played = false
 	_outcome_area.visible = false
 	_restart_confirm.visible = false
 	_quit_confirm.visible = false
@@ -615,8 +614,7 @@ func release_presentations() -> void:
 # ---------------------------------------------------------------------------
 
 func refresh() -> void:
-	# 勝利演出の間（結果パネルを出すまで）は、結果パネルを隠し、決着の音（victory.wav）は鳴らさない（とどめの音→
-	# ファンファーレにする。ユーザーの決定 2026-10-16）。クリアの記録（下の challenge_won）は今までと同じ瞬間に行う。
+	# 勝利演出の間（結果パネルを出すまで）は、結果パネルを隠す。クリアの記録（下の challenge_won）は今までと同じ瞬間に行う。
 	# HUD は薄くしているので、味方のカード・行動順・全画面の配置の作り直し（合わせて約40ms）はせず、値だけを
 	# 更新する（決着の瞬間に倒れ始めるボスの動きを止めないため）。行動順は結果パネルを出す時に更新する。
 	var hold_outcome := is_instance_valid(_encounter) and _encounter.holds_outcome()
@@ -627,7 +625,8 @@ func refresh() -> void:
 	if session == null or session.battle == null:
 		return
 	var battle := session.battle
-	_boss_label.text = tr("%s　（ターン%d）") % [battle.boss.display_name, battle.current_turn]
+	_boss_label.text = battle.boss.display_name
+	RBMBattlePresenter.apply_turn_chip(self, battle.current_turn)
 
 	if hold_outcome:
 		RBMBattlePresenter.apply_status_snapshot(self, battle.presentation_state())
@@ -641,13 +640,10 @@ func refresh() -> void:
 		RBMBattleUiKit.refresh_turn_order_panel(_turn_order_panel, battle)
 	_refresh_command_area()
 
-	if battle.battle_over and not _se_outcome_played and is_visible_in_tree():
-		if not hold_outcome:
-			preload("res://src/bossmaker/rbm_audio.gd").cue(self, "victory" if battle.winner == "ally" else "defeat")
-		_se_outcome_played = true
-	elif not battle.battle_over:
-		_se_outcome_played = false
-	_outcome_area.visible = battle.battle_over and not hold_outcome
+	# 決着の音は、結果の画面（テレビのエンディング）が自分で鳴らす（2026-12-17）
+	# ボスの最初の一手で決着した戦闘: 登場と、その一手の演出を見せ終わるまで結果を出さない
+	var before_opening := is_instance_valid(_encounter) and _encounter.is_before_opening()
+	_outcome_area.visible = battle.battle_over and not hold_outcome and not before_opening
 	if _outcome_area.visible:
 		# 結果パネルを出す時は、開いている「挑戦をやめる」「最初からやり直す」の確認を閉じる（重なりを防ぐ。PX-01）
 		_quit_confirm.visible = false
@@ -806,7 +802,6 @@ func _present_batch(log: Array, before: Dictionary) -> void:
 		return
 	_close_all_overlays()
 	_set_presentation_input_locked(true)
-	_se_outcome_played = false
 	_outcome_area.visible = false
 	RBMBattlePresenter.apply_status_snapshot(self, before)
 	_presenter.play(log, session.battle, before)
@@ -818,6 +813,8 @@ func _present_session_opening() -> void:
 	# Real windows replay every opening or rewind interrupt from its pre-action state.
 	if not log.is_empty() and is_instance_valid(_presenter) and _presenter.can_animate():
 		_present_batch(log, session.presentation_initial_state)
+	elif session.battle.battle_over:
+		refresh()
 
 ## 侍のカウンターの前に、ボスの攻撃が当たった仲間の HP と左下の文字を、ダメージの数字と同じ瞬間に出す
 ## (記録・ログ窓・勝敗は反撃の瞬間の _on_presentation_impact のまま)。
@@ -836,7 +833,7 @@ func _on_presentation_impact(entry: Dictionary) -> void:
 	if str(entry.get("action", "none")) != "none" or _log_label.text.is_empty():
 		_log_label.text = RBMBattleUiKit.format_latest_info([entry], session.battle)
 	if is_instance_valid(_log_window_body_label):
-		_log_window_body_label.text = RBMBattleUiKit.format_log_window_text(_battle_log_history, session.battle)
+		RBMBattleUiKit.show_log_window(_log_window_body_label, _battle_log_history, session.battle)
 	if is_instance_valid(_encounter):
 		_encounter.on_impact(entry)
 
@@ -891,7 +888,9 @@ func _exit_tree() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not Escape.pressed(self, event):
 		return
-	if _any_overlay_open():
+	if _world_battle.close_menu():
+		pass
+	elif _any_overlay_open():
 		_close_all_overlays()
 	elif _is_busy() or _outcome_area.visible:
 		return
@@ -913,4 +912,3 @@ func _any_overlay_open() -> bool:
 			return true
 	return false
 
-var _se_outcome_played := false

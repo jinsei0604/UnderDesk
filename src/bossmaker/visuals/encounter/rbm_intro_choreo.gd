@@ -54,9 +54,11 @@ func advance(_t: float, _dt: float) -> void:
 func open_from_list(_t: float) -> void:
 	pass
 
-## 黒から絵が出る（at〜at+len）。
+## 黒から絵が出る（at〜at+len）。挑戦の入り（看板が開く）では、黒い幕を出さない。
 func fade_in(t: float, at: float, length: float = 0.25) -> void:
-	if t < at:
+	if p.skip_fade_in:
+		p.overlay.fade = 0.0
+	elif t < at:
 		p.overlay.fade = 1.0
 	else:
 		p.overlay.fade = 1.0 - smoothstep(at, at + length, t)

@@ -4,6 +4,16 @@ extends "res://src/bossmaker/rbm_world_ui.gd"
 ## 見た目は案C（2026-10-23 ユーザーが採用。ダークネイビー＋水色、行動順は案Aの形＝右上に顔と名前の縦の並び、
 ## 行動順の下に LOG とやめる）。色・枠・ボタンは rbm_battle_hud_style.gd。既存の部品（名前・文字・シグナル）は変えず、
 ## 置き場所と見た目だけを変える。試作: prototypes/battle_ui_designs_2026-10-23。
+## 2026-12-14 ユーザーが採用した改善（デスクトップの 戦闘画面UI改善案_2026-12-11）:
+##   01C ターン数はボスの欄の右上の札「TURN n」。やり直す・やめる・REWIND は右上の「メニュー」1つにまとめる。
+##   02C 最新の行動の欄をやめ、戦場の上に技の名前の帯を出す（動きは「属性が走る」。rbm_battle_skill_banner.gd）。
+##   03B 味方のカードは短い名前（勇者）と属性の色の印。
+##   04C 戦闘ログはターンの帯と、名前・行動の列（rbm_battle_log_view.gd）。
+##   05B 行動順は上の中央に顔を横に並べる（今の番が大きい）。
+## 2026-12-16 ユーザーが採用した「C ドット絵の窓」（rbm_battle_hud_pixel.gd）: 挑戦の戦闘は、昔の RPG の
+## 青い窓とドットの字（作った自分のゲームの中に入る）。テストバトルとクリアチェックは作っている途中なので今の見た目のまま（pixel = false。
+## クリアチェックも同じ日にユーザーが「既存のままのほうがまだ作っている感がある」と決めた）。
+## 並び（上にボス・行動順・右の列、下に味方・コマンド）と部品の名前・文字・シグナルは同じで、見た目と細かい位置だけが違う。
 var view: Control
 var canvas: Control
 var stage: Control
@@ -20,6 +30,11 @@ var background_convention: String = RBMBattleBackgrounds.CONVENTION
 var built := false
 const BossHpBar = preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
+const SkillBanner = preload("res://src/bossmaker/rbm_battle_skill_banner.gd")
+const BattlefieldBleed = preload("res://src/bossmaker/visuals/rbm_battlefield_bleed.gd")
+const Pixel = preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
+## 見た目「C ドット絵の窓」にするか（setup で画面の種類から決める。挑戦は true、クリアチェック・テストバトルは false）。
+var pixel := false
 var boss_hp_bar: BossHpBar
 ## 戦闘の速さ（1倍／2倍、2026-12-03）
 var battle_speed: RBMBattleSpeed
@@ -28,27 +43,80 @@ var battle_speed: RBMBattleSpeed
 const BOSS_PANEL := Rect2(16, 12, 640, 70)
 const BOSS_BAR := Rect2(32, 18, 608, 58)
 const BOSS_NAME := Rect2(32, 34, 440, 30)
-## 最新の行動と結果の文字（高さ112pxのスクロール。全体攻撃の結果が全員分読めること、UI_UX §5.2）。枠は文字の行数に合わせる。
-const LOG_AREA := Rect2(28, 92, 620, 112)
-const LOG_PANEL := Rect2(16, 92, 640, 112)
+## ボスの欄の右上の「TURN n」の札。
+const TURN_CHIP := Rect2(564, 18, 76, 18)
 ## 戦場（ステージの絵が動く範囲。上の欄と味方の欄の間）。
 const BATTLEFIELD := Rect2(16, 212, 1248, 340)
-## やり直す・REWIND（ボスの欄と行動順の間）。
-const SESSION_BUTTONS := Rect2(668, 12, 328, 36)
-const ORDER_X := 1008.0
-const ORDER_W := 256.0
-const ORDER_ROW := 30.0
+## 行動順（ボスの欄の右。顔を横に並べる。今の番は大きく）。
+const ORDER_STRIP := Rect2(668, 12, 328, 70)
+const ORDER_FACES := Rect2(682, 28, 300, 46)
+const FACE_CURRENT := 40.0
+const FACE_WAITING := 30.0
+const FACE_GAP := 16
+## 右上: 戦闘の速さ（列の幅いっぱい）、その下に LOG とメニュー。3つでボスの欄・行動順と同じ高さ（70px）にそろえる。
+const SIDE_X := 1008.0
+const SIDE_W := 256.0
+const SPEED_BUTTON := Rect2(1008, 12, 256, 33)
+const SIDE_BUTTONS_Y := 49.0
+const SIDE_BUTTON_H := 33.0
+## メニューを開いた時の欄（ボタンの下、右にそろえる）
+const MENU_W := 200.0
+const MENU_PAD := 10.0
+const MENU_BUTTON_H := 42.0
+const MENU_REWIND_ROW := 38.0
+const MENU_REWIND_ROWS := 5
 const PARTY_PANEL := Rect2(16, 560, 888, 146)
 const PARTY_ROWS := Rect2(28, 572, 864, 122)
+## 味方のカードの名前の大きさと、前に付ける属性の色の印。
+const NAME_SIZE := 16
+const NAME_MARK_SIZE := 10
+const NAME_MARK_GAP := 6
 const COMMAND_X := 916.0
 const COMMAND_W := 348.0
 const COMMAND_BOTTOM := 706.0
-## コマンドの欄の上端（コマンドを選ぶ時／技の一覧・対象を選ぶ時）。技の一覧の上端は LOG・やめるの下（味方4人＋ボスの5行でも重ならない）。
+## コマンドの欄の上端（コマンドを選ぶ時／技の一覧・対象を選ぶ時）。
 const COMMAND_TOP := 450.0
 const COMMAND_TOP_SELECTING := 256.0
+## ドット絵の窓の時の位置（見本 skins.gd の C を、1ドット = 2px で写した物。どれも2pxの倍数）。
+const PX_BOSS_FACE := Rect2(24, 20, 54, 54)
+## 名前（字の上端を y=20 に。24px の字は 22px 上がベースライン）
+const PX_BOSS_NAME := Rect2(88, 20, 440, 28)
+## HP の数値とバー（バーは 70 個の塊 = 558px、右の端に数値の右をそろえる）
+const PX_BOSS_BAR := Rect2(88, 34, 558, 36)
+const PX_TURN_CHIP_RIGHT := 648.0
+const PX_TURN_CHIP_Y := 4.0
+const PX_ORDER_CAPTION := Vector2(678, 20)
+const PX_ORDER_FACES := Rect2(684, 36, 300, 44)
+## 行動順の顔の絵の大きさ（額は +8px）と、額の間（間に小さな ▶）
+const PX_FACE_CURRENT := 36.0
+const PX_FACE_WAITING := 28.0
+const PX_FACE_GAP := 12
+## 右の列（戦闘の速さ・LOG・メニュー）。ボスの欄（12〜82）と上下をそろえる。
+const PX_SPEED_BUTTON := Rect2(1008, 12, 256, 32)
+const PX_SIDE_Y := 50.0
+const PX_SIDE_H := 32.0
+## 味方の欄の1人分（カードの中の位置）: 顔（額ごと）、右の列（名前・HP・SP）、下の行（ACTIVE・覚醒の札）。
+const PX_CARD_GAP := 12
+const PX_CARD_FACE := Rect2(2, 0, 64, 64)
+const PX_CARD_COLUMN_X := 72.0
+const PX_CARD_NAME_Y := -4.0
+const PX_CARD_HP_Y := 32.0
+const PX_CARD_HP_BAR_Y := 50.0
+const PX_CARD_SP_Y := 64.0
+const PX_CARD_SP_BAR_Y := 82.0
+const PX_CARD_CHIPS_Y := 98.0
+## コマンドの欄（名前・点線・行）
+const PX_COMMAND_ROW_H := 52.0
+const PX_ROW_INSET := 20.0
 
-var _order_backdrop: Panel
-var _log_backdrop: Panel
+var banner: SkillBanner
+var _turn_chip: Label
+var _menu_button: Button
+var _menu: Control
+var _menu_panel: Panel
+var _menu_rewind_caption: Label
+## 帯を出している戦闘（やり直しで別の戦闘になったら、前の戦闘の帯を消す）
+var _banner_battle := 0
 var _command_caption: Label
 var _command_actor: Label
 var _active_marker: Control
@@ -57,9 +125,12 @@ var _shadows: Control
 var _active_unit := -1
 ## 戦場の上の印（味方の足元の影・頭の上の印）を出すか。ホーム画面のモニターの見本の戦闘は出さない（承認済みの見た目のまま）。
 var battlefield_marks := true
+var _boss_face: PanelContainer
+var _command_dots: Control
 
 func setup(target: Control) -> void:
 	view = target
+	pixel = view is RBMChallengeBattleView
 	view.visibility_changed.connect(update.call_deferred)
 	view._skill_list_panel.visibility_changed.connect(update.call_deferred)
 	view._target_picker.visibility_changed.connect(update.call_deferred)
@@ -83,7 +154,7 @@ func modal(content: Control, hud: Control, rect: Rect2, node_name: String) -> vo
 	shade.color = Color(0.02,0.03,0.05,0.78)
 	overlay.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	HudStyle.panel(overlay,rect,"DialogPanel",true)
+	_panel(overlay,rect,"DialogPanel",true)
 	place(content,overlay,Rect2(rect.position+Vector2(20,20),rect.size-Vector2(40,40)))
 	content.add_theme_constant_override("separation",16)
 	if content is HBoxContainer:
@@ -128,6 +199,7 @@ func build() -> void:
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	BattlefieldBleed.attach(background)
 	stage.add_child(background)
 	stage.move_child(background,0)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -141,6 +213,7 @@ func build() -> void:
 	stage.move_child(_shadows,1)
 	_shadows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_active_marker = ActiveMarker.new()
+	_active_marker.pixel = pixel
 	_active_marker.name = "ActiveAllyMarker"
 	_active_marker.visible = false
 	stage.add_child(_active_marker)
@@ -153,70 +226,114 @@ func build() -> void:
 	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の着弾の墨を、着弾の瞬間だけUI欄の上にも重ねる)
 	stage.set_meta("battle_hud", hud)
 	# 左上: ボス（「BOSS」・覚醒の札・名前・HP の数値とバー）
-	HudStyle.panel(hud,BOSS_PANEL,"BossPanel")
-	place(view._boss_label,hud,BOSS_NAME)
+	_panel(hud,BOSS_PANEL,"BossPanel")
+	if pixel:
+		# 左にボスの顔（見本どおり。行動順と同じ顔の範囲）
+		_boss_face = PanelContainer.new()
+		_boss_face.name = "BossFace"
+		_boss_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_boss_face.set_meta("world_skip",true)
+		_boss_face.add_theme_stylebox_override("panel",Pixel.face_box(Pixel.WHITE,Color("5a1620")))
+		hud.add_child(_boss_face)
+		place(_boss_face,hud,PX_BOSS_FACE)
+	place(view._boss_label,hud,PX_BOSS_NAME if pixel else BOSS_NAME)
 	view._boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	view._boss_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	view._boss_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP if pixel else VERTICAL_ALIGNMENT_CENTER
 	view._boss_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	view._boss_label.clip_text = true
 	# ボスの HP バー（独立した部品。値は RBMBattlePresenter.apply_status_snapshot() が入れる）
 	boss_hp_bar = BossHpBar.new()
 	boss_hp_bar.name = "BossHpBar"
+	boss_hp_bar.pixel = pixel
 	hud.add_child(boss_hp_bar)
-	place(boss_hp_bar,hud,BOSS_BAR)
-	# その下: 最新の行動と結果（左に水色の線。文字が無い時は枠も出さない）
-	_log_backdrop = HudStyle.panel(hud,LOG_PANEL,"LatestInfoBackdrop")
-	_log_backdrop.draw.connect(func(): _log_backdrop.draw_rect(Rect2(0,6,3,_log_backdrop.size.y-12),HudStyle.CYAN))
-	place(view._log_label.get_parent().get_parent(),hud,LOG_AREA)
-	var fitter := LogFitter.new()
-	fitter.name = "LatestInfoFitter"
-	fitter.backdrop = _log_backdrop
-	fitter.label = view._log_label
-	fitter.max_height = LOG_PANEL.size.y
-	hud.add_child(fitter)
-	# 右上: 行動順（顔と名前の縦の並び）
-	_order_backdrop = HudStyle.panel(hud,Rect2(ORDER_X,12,ORDER_W,36+ORDER_ROW*4),"TurnOrderBackdrop")
-	HudStyle.caption(hud,"TURN ORDER",Vector2(ORDER_X+16,16),"TurnOrderCaption")
-	# 行動順の枠の右上: 戦闘の速さ（1倍／2倍、2026-12-03。rbm_battle_speed.gd）
+	place(boss_hp_bar,hud,PX_BOSS_BAR if pixel else BOSS_BAR)
+	# ボスの欄の右上: ターン数の札（値は RBMBattlePresenter.apply_turn_chip() が入れる）
+	_turn_chip = Label.new()
+	_turn_chip.name = "BossTurnChip"
+	_turn_chip.set_meta("world_skip",true)
+	_turn_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_chip.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_turn_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turn_chip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if pixel:
+		# 小さな窓に黄色のドットの字。ボスの欄の上の縁にかかる（見本どおり）。字の幅に合わせて右端をそろえる。
+		Pixel.label(_turn_chip,Pixel.digits(),Pixel.DIGIT_SIZE,Pixel.YELLOW)
+		_turn_chip.add_theme_stylebox_override("normal",Pixel.window_box(Vector4(8,4,6,2)))
+		hud.add_child(_turn_chip)
+		_turn_chip.minimum_size_changed.connect(_place_turn_chip)
+		_turn_chip.set_meta("refit",_place_turn_chip)
+		_place_turn_chip()
+	else:
+		HudStyle.label(_turn_chip,HudStyle.CAPTION_SIZE,HudStyle.CYAN,HudStyle.number_font())
+		_turn_chip.add_theme_stylebox_override("normal",HudStyle.pill(Color(HudStyle.CYAN,0.10),Color(HudStyle.CYAN,0.55)))
+		hud.add_child(_turn_chip)
+		_turn_chip.position = TURN_CHIP.position
+		_turn_chip.size = TURN_CHIP.size
+	# 戦場の上: 技の名前の帯（行動が始まった時に走り込み、命中の前に抜ける）。前の「最新の行動と結果」の欄（_log_label）は
+	# 出さない（文字は今までどおり入る。隠した Column の中に残る）。結果は数字と戦闘ログで読む。
+	banner = SkillBanner.new()
+	banner.set_pixel(pixel)
+	hud.add_child(banner)
+	banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 上の中央: 行動順（顔の横の並び）
+	_panel(hud,ORDER_STRIP,"TurnOrderBackdrop")
+	_caption(hud,"TURN ORDER",PX_ORDER_CAPTION if pixel else Vector2(ORDER_STRIP.position.x+12,13),"TurnOrderCaption")
+	# 右上: 戦闘の速さ（1倍／2倍、2026-12-03。rbm_battle_speed.gd）
 	var speed_button := Button.new()
 	speed_button.name = "BattleSpeedButton"
 	speed_button.set_meta("world_skip",true)
 	speed_button.focus_mode = Control.FOCUS_ALL
 	hud.add_child(speed_button)
-	speed_button.position = Vector2(ORDER_X+ORDER_W-82,14)
-	speed_button.size = Vector2(74,24)
-	HudStyle.button(speed_button,12,Vector4(6,1,6,1))
+	speed_button.position = PX_SPEED_BUTTON.position if pixel else SPEED_BUTTON.position
+	speed_button.size = PX_SPEED_BUTTON.size if pixel else SPEED_BUTTON.size
+	if pixel:
+		Pixel.button(speed_button,"window",Pixel.digits(),Pixel.DIGIT_SIZE,Vector4(8,2,8,2))
+	else:
+		HudStyle.button(speed_button,16,Vector4(8,2,8,2))
 	battle_speed = RBMBattleSpeed.new()
 	hud.add_child(battle_speed)
 	battle_speed.setup(view,speed_button)
-	place(view._turn_order_panel,hud,Rect2(ORDER_X+10,42,ORDER_W-20,ORDER_ROW*4))
+	var faces_rect := PX_ORDER_FACES if pixel else ORDER_FACES
+	place(view._turn_order_panel,hud,faces_rect)
 	view._turn_order_panel.get_node("TurnOrderTitleLabel").visible = false
-	(view._turn_order_panel.get_node("TurnOrderList") as BoxContainer).add_theme_constant_override("separation",4)
+	(view._turn_order_panel.get_node("TurnOrderList") as BoxContainer).add_theme_constant_override("separation",PX_FACE_GAP if pixel else FACE_GAP)
+	(view._turn_order_panel.get_node("TurnOrderList") as Control).custom_minimum_size.y = faces_rect.size.y
 	view._turn_order_panel.set_meta("world_skip",true)
 	view._turn_order_panel.set_meta("row_decorator",_decorate_turn_row)
 	for row in view._turn_order_panel.get_node("TurnOrderList").get_children():
 		if row.has_meta("turn_order_entry"): _decorate_turn_row(row,row.get_meta("turn_order_entry"))
 	# 下: 味方のカード
-	HudStyle.panel(hud,PARTY_PANEL,"PartyPanel")
+	_panel(hud,PARTY_PANEL,"PartyPanel")
 	place(view._party_rows,hud,PARTY_ROWS)
-	view._party_rows.add_theme_constant_override("separation",10)
+	view._party_rows.add_theme_constant_override("separation",PX_CARD_GAP if pixel else 10)
 	view._party_rows.set_meta("world_skip",true)
 	# The legacy Battlefield container is emptied above (its boss label and visual
 	# stage are both already relocated onto the fullscreen canvas), so it no longer
 	# has anything to draw. It stays hidden, but still needs a real rect describing
 	# the on-screen area the stage/sprites actually occupy -- verify_battle_ui_gpu.gd
-	# checks that the latest-info message sits above this area (below the boss panel).
+	# reads the size of this area.
 	place(view._battlefield,hud,BATTLEFIELD)
 	view._battlefield.visible = false
 	# 右下: コマンド
-	command_backdrop = HudStyle.panel(hud,Rect2(COMMAND_X,COMMAND_TOP,COMMAND_W,COMMAND_BOTTOM-COMMAND_TOP),"CommandBackdrop")
-	_command_caption = HudStyle.caption(hud,"COMMAND",Vector2(COMMAND_X+18,COMMAND_TOP+14),"CommandCaption")
+	command_backdrop = _panel(hud,Rect2(COMMAND_X,COMMAND_TOP,COMMAND_W,COMMAND_BOTTOM-COMMAND_TOP),"CommandBackdrop")
+	_command_caption = _caption(hud,"COMMAND",Vector2(COMMAND_X+18,COMMAND_TOP+14),"CommandCaption")
 	_command_actor = Label.new()
 	_command_actor.name = "CommandActorName"
 	_command_actor.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_command_actor.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_command_actor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	HudStyle.label(_command_actor,14,HudStyle.MUTED)
+	if pixel:
+		# 見本どおり: 窓の上に行動する味方の名前（左寄せ・大きめ）、その下に点線。COMMAND の見出しは出さない。
+		_command_caption.visible = false
+		_command_actor.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		Pixel.label(_command_actor,Pixel.jp(),Pixel.JP_SIZE,Pixel.WHITE)
+		_command_dots = Control.new()
+		_command_dots.name = "CommandDots"
+		_command_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_command_dots.draw.connect(func(): Pixel.draw_dots(_command_dots,Vector2.ZERO,_command_dots.size.x))
+		hud.add_child(_command_dots)
+	else:
+		HudStyle.label(_command_actor,14,HudStyle.MUTED)
 	hud.add_child(_command_actor)
 	command_scroll = ScrollContainer.new()
 	command_scroll.name = "BattleCommandScroll"
@@ -227,23 +344,11 @@ func build() -> void:
 	view._main_command_row.add_theme_constant_override("separation",10)
 	view._skill_list_panel.add_theme_constant_override("separation",6)
 	view._target_picker.add_theme_constant_override("separation",8)
-	# 行動順の下: LOG・やめる（2026-10-23 ユーザーの指定。行動順の行数に合わせて update() で上下を決める）
-	place(view.find_child("LogButton",true,false),hud,Rect2(ORDER_X,206,84,36))
-	place(view._quit_button,hud,Rect2(ORDER_X+92,206,ORDER_W-92,36))
-	# ボスの欄と行動順の間: やり直す・REWIND
-	var session_y := SESSION_BUTTONS.position.y
+	# 右上: LOG とメニュー（やり直す・REWIND・やめる）
+	place(view.find_child("LogButton",true,false),hud,Rect2(SIDE_X,PX_SIDE_Y,120,PX_SIDE_H) if pixel else Rect2(SIDE_X,SIDE_BUTTONS_Y,120,SIDE_BUTTON_H))
+	_build_menu(hud)
 	if view is RBMCreatorClearCheckView or view is RBMChallengeBattleView:
-		place(view._restart_button,hud,Rect2(SESSION_BUTTONS.position.x,session_y,SESSION_BUTTONS.size.x,SESSION_BUTTONS.size.y))
-		session_y += SESSION_BUTTONS.size.y+8
 		modal(view._restart_confirm,hud,Rect2(190,260,900,180),"RestartDialog")
-	if view is RBMCreatorTestBattleView or view is RBMCreatorClearCheckView:
-		var rewind_scroll: Control = view._rewind_list.get_parent()
-		rewind_scroll.custom_minimum_size = Vector2(240,SESSION_BUTTONS.size.y)
-		# 2ターン目からは REWIND が下に増えて、ボタン1つ分の高さの外に隠れる。続きがあると分かるよう、見えるバーにする
-		# （2026-12-11。前はバーの幅が0で見えなかった）
-		if rewind_scroll is ScrollContainer:
-			RBMChallengeListStyle.style_scrollbar((rewind_scroll as ScrollContainer).get_v_scroll_bar())
-		place(rewind_scroll,hud,Rect2(SESSION_BUTTONS.position.x,session_y,SESSION_BUTTONS.size.x,SESSION_BUTTONS.size.y))
 	if view is RBMCreatorTestBattleView or view is RBMChallengeBattleView:
 		modal(view._quit_confirm,hud,Rect2(190,260,900,180),"QuitDialog")
 	result_screen(view._outcome_area,hud)
@@ -255,7 +360,8 @@ func build() -> void:
 		view.get_node("Column").hide()
 	for detail in [view._ally_detail_overlay,view._boss_detail_overlay,view._log_window_overlay]:
 		var detail_overlay: Control = detail["overlay"]
-		detail_overlay.z_index = 60
+		# ダメージの数字（rbm_damage_numbers.gd、z 120）より手前。行動の直後にログを開いた時に、数字が窓の上に重ならないように
+		detail_overlay.z_index = 130
 		# These overlays are meant to behave like full-screen modal popups (see
 		# build_detail_overlay's own doc comment), but they are plain children of
 		# `view`, nested alongside the fullscreen HUD tree rather than as an actual
@@ -285,30 +391,43 @@ func update() -> void:
 		background.texture = load(path)
 		# ボスの専用背景なら、小さな動き（雲・光・鳥など。表示専用、2026-12-05 採用）を付ける。それ以外の背景は止まった絵のまま。
 		RBMBattleBackgroundAnim.refresh(background, boss_asset, path)
-	# 行動順の枠は行の数に合わせる。LOG・やめるはそのすぐ下。
-	var rows := maxi(1, view._turn_order_panel.get_node("TurnOrderList").get_child_count())
-	_order_backdrop.size.y = 36+ORDER_ROW*rows
-	view._turn_order_panel.size.y = ORDER_ROW*rows
-	var buttons_y := 12+_order_backdrop.size.y+8
-	view.find_child("LogButton",true,false).position.y = buttons_y
-	view._quit_button.position.y = buttons_y
+	# 画面を離れた・やり直しで別の戦闘になった時は、前の帯を残さない
+	var battle_id: int = view.session.battle.get_instance_id() if view.session != null and view.session.battle != null else 0
+	if battle_id != _banner_battle or not view.is_visible_in_tree():
+		_banner_battle = battle_id
+		banner.cancel()
+	if view._outcome_area.visible or not view.is_visible_in_tree(): close_menu()
+	_layout_menu()
 	var selecting: bool = view._skill_list_panel.visible or view._target_picker.visible
-	var top := maxf(COMMAND_TOP_SELECTING,buttons_y+36+14) if selecting else COMMAND_TOP
+	var top := COMMAND_TOP_SELECTING if selecting else COMMAND_TOP
 	command_backdrop.position.y = top
 	command_backdrop.size.y = COMMAND_BOTTOM-top
 	_command_caption.position.y = top+14
-	_command_actor.position = Vector2(COMMAND_X+110,top+10)
-	_command_actor.size = Vector2(COMMAND_W-128,20)
-	command_scroll.position = Vector2(COMMAND_X+14,top+38)
-	command_scroll.size = Vector2(COMMAND_W-28,COMMAND_BOTTOM-12-(top+38))
+	if pixel:
+		_command_actor.position = Vector2(COMMAND_X+16,top+8)
+		_command_actor.size = Vector2(COMMAND_W-32,28)
+		_command_dots.position = Vector2(COMMAND_X+12,top+42)
+		_command_dots.size = Vector2(COMMAND_W-24,2)
+		command_scroll.position = Vector2(COMMAND_X+8,top+54)
+		command_scroll.size = Vector2(COMMAND_W-24,COMMAND_BOTTOM-10-(top+54))
+	else:
+		_command_actor.position = Vector2(COMMAND_X+110,top+10)
+		_command_actor.size = Vector2(COMMAND_W-128,20)
+		command_scroll.position = Vector2(COMMAND_X+14,top+38)
+		command_scroll.size = Vector2(COMMAND_W-28,COMMAND_BOTTOM-12-(top+38))
 	# Content has natural minimum height; the viewport, exit and return controls stay fixed.
 	view._command_area.custom_minimum_size.y = 0
 	# ボスの HP バー: 演出の再生中は presenter が命中の瞬間に入れる（先のダメージを見せない）。それ以外（戦闘の開始・REWIND・
 	# やり直し・演出の後）は今の戦闘の状態をすぐ入れる。
 	if is_instance_valid(boss_hp_bar) and view.session != null and view.session.battle != null and not view._is_presenting():
 		RBMBattlePresenter.apply_boss_bar(view, view.session.battle.presentation_state())
+		RBMBattlePresenter.apply_turn_chip(view, view.session.battle.current_turn)
 	# ボスの名前は右の数値の手前まで（長い名前は「…」で切る。全部の名前はボスの詳細で読める）
-	view._boss_label.size.x = maxf(80.0,BOSS_BAR.position.x+boss_hp_bar.text_left()-14-BOSS_NAME.position.x)
+	if pixel:
+		view._boss_label.size.x = maxf(80.0,PX_BOSS_BAR.position.x+boss_hp_bar.text_left()-16-PX_BOSS_NAME.position.x)
+		_refresh_boss_face()
+	else:
+		view._boss_label.size.x = maxf(80.0,BOSS_BAR.position.x+boss_hp_bar.text_left()-14-BOSS_NAME.position.x)
 	walk(view)
 	_watch_presenter()
 	if not view._is_presenting():
@@ -331,6 +450,8 @@ func _watch_presenter() -> void:
 	var presenter = view.get("_presenter")
 	if is_instance_valid(presenter) and not presenter.entry_started.is_connected(_on_entry_started):
 		presenter.entry_started.connect(_on_entry_started)
+		presenter.entry_impact.connect(func(_entry: Dictionary): banner.on_impact())
+		presenter.finished.connect(banner.leave)
 	# 登場の演出が終わって操作できるようになった時（味方が先に動く戦闘では、ここで画面の更新が起きない）
 	var encounter = view.get("_encounter")
 	if is_instance_valid(encounter) and not encounter.intro_finished.is_connected(update):
@@ -341,16 +462,20 @@ func _on_entry_started(entry: Dictionary) -> void:
 	_active_unit = -1 if str(actor) == "boss" or not str(actor).is_valid_int() else int(actor)
 	if built:
 		_apply_active()
+		if view.session != null: banner.show_entry(entry,view.session.battle)
 
 ## 案Cの見た目を付ける（walk() の金への再配色の後に毎回。同じ値なら作り直さない）。
 func _apply_style() -> void:
+	if pixel:
+		_apply_pixel_style()
+		return
 	HudStyle.label(view._boss_label,20,HudStyle.TEXT)
-	HudStyle.label(view._log_label,15,HudStyle.TEXT)
-	for b in [view.find_child("LogButton",true,false),view._quit_button,view.get("_restart_button")]:
-		if b is Button: HudStyle.button(b,15)
-	if view.get("_rewind_list") != null:
-		for b in view._rewind_list.get_children():
-			if b is Button: HudStyle.button(b,15)
+	for b in [view.find_child("LogButton",true,false),_menu_button]:
+		if b is Button:
+			HudStyle.button(b,15)
+			# 置いた時は共通テーマの大きい余白で高さが広がっているので、見た目を付けた後に決めた高さへ戻す
+			b.size.y = SIDE_BUTTON_H
+	for b in _menu_buttons(): HudStyle.button(b,14,Vector4(10,4,10,4))
 	for b in view._main_command_row.get_children():
 		if b is Button: _command_button(b)
 	for c in view._skill_list_panel.get_children():
@@ -386,17 +511,20 @@ func _apply_style() -> void:
 	_apply_active()
 
 ## 行動中の味方: カードの光・ACTIVE の札、COMMAND の横の名前、頭の上の印。コマンドの欄は選べる時だけ光らせる。
-## 名前は長い時（英語・ハンマー使い・戦闘不能）にカードの幅へ収まる大きさまで小さくする（15〜12px。12px は補足の文字の下限、UI_UX §2。
-## 全部の名前は行動順・COMMAND の横に14pxで出る。それでも長ければ「…」）。
+## 名前は長い時（英語・ハンマー使い・戦闘不能）にカードの幅へ収まる大きさまで小さくする（16〜12px。12px は補足の文字の下限、UI_UX §2。
+## 全部の名前は COMMAND の横に14pxで出る。それでも長ければ「…」）。
 func _apply_active() -> void:
+	if pixel:
+		_apply_pixel_active()
+		return
 	var count := maxi(1,view._party_rows.get_child_count())
-	var name_width := (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0-4.0
+	var name_width := (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0-4.0-NAME_MARK_SIZE-NAME_MARK_GAP
 	for card in view._party_rows.get_children():
 		if not card.has_meta("hud_c"): continue
 		var name_label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label
 		# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
 		# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
-		if name_label != null: _fit_text(name_label,name_width,15,12)
+		if name_label != null: _fit_text(name_label,name_width,NAME_SIZE,12)
 		var active := int(card.get_meta("unit_id")) == _active_unit
 		if card.has_meta("hud_active") and bool(card.get_meta("hud_active")) == active: continue
 		card.set_meta("hud_active",active)
@@ -404,6 +532,10 @@ func _apply_active() -> void:
 		(card.get_meta("active_chip") as Control).visible = active
 		(card.get_meta("face_frame") as Control).add_theme_stylebox_override("panel",HudStyle.face_frame(Color(HudStyle.CYAN,0.6 if active else 0.25)))
 		card.queue_redraw()
+	_apply_command_state()
+
+## 行動中の味方の名前（コマンドの欄）・コマンドの欄を光らせるか・頭の上の印（どちらの見た目でも同じ）。
+func _apply_command_state() -> void:
 	var unit: RBMUnit = null
 	if _active_unit >= 0 and view.session != null and view.session.battle != null:
 		unit = RBMBattleUiKit.unit_by_id(view.session.battle,_active_unit)
@@ -431,6 +563,7 @@ func _place_marker(show: bool) -> void:
 		return
 	var bounds: Rect2 = visual.call("visible_rect")
 	_active_marker.position = (visual.position+Vector2(bounds.get_center().x,bounds.position.y)-Vector2(0,20)).round()
+	if pixel: _active_marker.position = _active_marker.position.snapped(Vector2(2,2))
 	_active_marker.visible = true
 
 func _command_button(b: Button) -> void:
@@ -480,9 +613,22 @@ func _build_card(card: PanelContainer) -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation",4)
 	header.add_child(column)
-	name_label.reparent(column)
-	HudStyle.label(name_label,15,HudStyle.TEXT)
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	# 属性の色の印と短い名前を同じ行に並べる（03B）。印は技の一覧と同じ物（RBMBattleUiKit.skill_attribute_mark）。
+	var name_row := HBoxContainer.new()
+	name_row.name = "PartyRowNameLine_%d" % uid
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.add_theme_constant_override("separation",NAME_MARK_GAP)
+	column.add_child(name_row)
+	var mark := TextureRect.new()
+	mark.name = "PartyRowAttribute_%d" % uid
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mark.custom_minimum_size = Vector2(NAME_MARK_SIZE,NAME_MARK_SIZE)
+	name_row.add_child(mark)
+	name_label.reparent(name_row)
+	HudStyle.label(name_label,NAME_SIZE,HudStyle.TEXT)
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var chip := PanelContainer.new()
 	chip.name = "PartyRowActive_%d" % uid
@@ -515,6 +661,7 @@ func _build_card(card: PanelContainer) -> void:
 	var unit: RBMUnit = null
 	if view.session != null and view.session.battle != null:
 		unit = RBMBattleUiKit.unit_by_id(view.session.battle,uid)
+	if unit != null: mark.texture = RBMBattleUiKit.skill_attribute_mark(str(RBMConstants.Attribute.find_key(unit.attribute)))
 	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened,unit.awakening_turns_left if unit != null else 0)
 	card.set_meta("active_chip",chip)
 	card.set_meta("face_frame",frame)
@@ -556,28 +703,32 @@ func _draw_card_glow(card: Control) -> void:
 		ring.set_border_width_all(2)
 		card.draw_style_box(ring,Rect2(Vector2.ZERO,card.size).grow(k*2))
 
-## 行動順の1行に、顔の写真と色を付ける（RBMBattleUiKit.refresh_turn_order_panel が行を作る時と、行を作り直さずに状態を
-## 入れ直す時に呼ぶ）。行の中の文字（▶・名前）はそのまま持つ（▶ の印は見せず、今の番は水色の帯と右の ▶ で示す）。
-## 顔の額・帯は1回だけ作り、状態で変わる所（行の枠・顔の額の色・今の番の帯・ボスの絵）は毎回入れ直す（2026-12-02。
-## 行を作り直さなくても、作り直した時と同じ見た目になる）。
+## 行動順の1人分に、顔の写真を付ける（RBMBattleUiKit.refresh_turn_order_panel が行を作る時と、行を作り直さずに状態を
+## 入れ直す時に呼ぶ）。文字（▶・名前）は行の中に持ったまま見せず、名前はマウスを乗せた時に出す。今の番は大きな顔と
+## 明るい額（味方は水色、ボスは赤）、行動済み・戦闘不能は薄く、戦闘不能には × も付ける（色と薄さだけに頼らない）。
+## 顔の額は1回だけ作り、状態で変わる所（額の色・大きさ・ボスの絵）は毎回入れ直す（2026-12-02。行を作り直さなくても、
+## 作り直した時と同じ見た目になる）。
 func _decorate_turn_row(row: Control, entry: Dictionary) -> void:
+	if pixel:
+		_decorate_turn_row_pixel(row, entry)
+		return
 	var current: bool = entry["status"] == RBMBattleUiKit.TURN_ORDER_STATUS_CURRENT
 	var is_boss: bool = entry["is_boss"]
 	var content := row.get_child(0) as BoxContainer
 	if not row.has_meta("hud_c"):
 		row.set_meta("hud_c",true)
-		content.add_theme_constant_override("separation",10)
+		row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		content.add_theme_constant_override("separation",0)
 		(content.get_child(0) as Control).visible = false
-		var name_label := content.get_child(1) as Label
-		HudStyle.label(name_label,14,HudStyle.BOSS_NAME if is_boss else HudStyle.TEXT)
-		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		(content.get_child(1) as Control).visible = false
 		var face := PanelContainer.new()
 		face.name = "TurnOrderFace"
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(face)
 		content.move_child(face,1)
-		row.draw.connect(_draw_turn_row_band.bind(row))
-	row.add_theme_stylebox_override("panel",HudStyle.clear(Vector4(12,1,24,1)))
+		row.draw.connect(_draw_turn_row_marks.bind(row))
+	row.add_theme_stylebox_override("panel",HudStyle.clear())
+	row.tooltip_text = (content.get_child(content.get_child_count()-1) as Label).text
 	var frame := content.get_child(1) as PanelContainer
 	var edge := (HudStyle.BOSS_EDGE if is_boss else HudStyle.CYAN) if current else HudStyle.CYAN_DIM
 	frame.add_theme_stylebox_override("panel",HudStyle.face_frame(edge))
@@ -586,47 +737,524 @@ func _decorate_turn_row(row: Control, entry: Dictionary) -> void:
 		for old in frame.get_children():
 			frame.remove_child(old)
 			old.queue_free()
-		frame.add_child(RBMBattleUiKit.build_face_portrait(asset,22,"TurnOrderFacePortrait"))
+		frame.add_child(RBMBattleUiKit.build_face_portrait(asset,FACE_WAITING,"TurnOrderFacePortrait"))
 		frame.set_meta("face_asset",asset)
-	if bool(row.get_meta("hud_turn_current",false)) != current:
-		row.set_meta("hud_turn_current",current)
-		row.queue_redraw()
+	var side := FACE_CURRENT if current else FACE_WAITING
+	(frame.get_child(0) as Control).custom_minimum_size = Vector2(side,side)
+	row.set_meta("hud_turn_current",current)
+	row.queue_redraw()
 
-## 今の番の行の帯（左から薄くなる水色・左端の線・右の ▶）。今の番でない行は何も描かない。
-func _draw_turn_row_band(row: Control) -> void:
-	if not bool(row.get_meta("hud_turn_current",false)): return
-	var w := row.size.x
-	var h := row.size.y
-	row.draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(w,0),Vector2(w,h),Vector2(0,h)]),PackedColorArray([Color(HudStyle.CYAN,0.26),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.0),Color(HudStyle.CYAN,0.26)]))
-	row.draw_rect(Rect2(0,0,3,h),HudStyle.CYAN)
-	var c := Vector2(w-12,h*0.5)
-	row.draw_colored_polygon(PackedVector2Array([c+Vector2(-3,-5),c+Vector2(4,0),c+Vector2(-3,5)]),HudStyle.CYAN)
+## 顔と顔の間の「›」と、戦闘不能の ×。
+func _draw_turn_row_marks(row: Control) -> void:
+	var middle := row.size.y*0.5
+	if row.get_index() > 0:
+		var tip := Vector2(-FACE_GAP*0.5+2,middle)
+		row.draw_polyline(PackedVector2Array([tip+Vector2(-4,-5),tip,tip+Vector2(-4,5)]),HudStyle.MUTED,2.0)
+	if bool((row.get_meta("turn_order_entry",{}) as Dictionary).get("is_downed",false)):
+		var box := Rect2(Vector2.ZERO,row.size).grow(-6)
+		row.draw_line(box.position,box.end,HudStyle.BOSS_EDGE,3.0)
+		row.draw_line(Vector2(box.end.x,box.position.y),Vector2(box.position.x,box.end.y),HudStyle.BOSS_EDGE,3.0)
+
+# ---------------------------------------------------------------------------
+# ドット絵の窓（2026-12-16 ユーザーが採用した C。挑戦・クリアチェックの戦闘だけ。rbm_battle_hud_pixel.gd）
+
+func _panel(parent: Control, rect: Rect2, node_name: String, accent := false) -> Panel:
+	if pixel:
+		return Pixel.panel(parent,rect,node_name)
+	return HudStyle.panel(parent,rect,node_name,accent)
+
+func _caption(parent: Control, text: String, at: Vector2, node_name: String) -> Label:
+	if pixel:
+		return Pixel.caption(parent,text,at,node_name)
+	return HudStyle.caption(parent,text,at,node_name)
+
+## ターン数の札: 字の幅に合わせ、右の端をボスの欄の右上にそろえる（ボスの欄の上の縁にかかる）。
+func _place_turn_chip() -> void:
+	if not is_instance_valid(_turn_chip): return
+	var s := _turn_chip.get_minimum_size()
+	_turn_chip.size = s
+	_turn_chip.position = Vector2(PX_TURN_CHIP_RIGHT-s.x,PX_TURN_CHIP_Y).snapped(Vector2(2,2))
+
+## ボスの欄の左の顔（今の姿。覚醒した後は覚醒後の顔）。
+func _refresh_boss_face() -> void:
+	var asset := _boss_asset()
+	if str(_boss_face.get_meta("face_asset","")) == asset: return
+	for old in _boss_face.get_children():
+		_boss_face.remove_child(old)
+		old.queue_free()
+	_boss_face.add_child(RBMBattleUiKit.build_face_portrait(asset,PX_BOSS_FACE.size.x-8.0,"BossFacePortrait"))
+	_boss_face.set_meta("face_asset",asset)
+
+## 窓のボタン（右上の LOG・メニュー）。字はドットの字で書ければドットの字（LOG・MENU）、書けなければ PixelMplus12。
+func _side_button(b: Button, rect: Rect2) -> void:
+	if Pixel.can_digits(b.text):
+		Pixel.button(b,"window",Pixel.digits(),Pixel.DIGIT_SIZE,Vector4(6,2,6,2))
+	else:
+		Pixel.button(b,"window",Pixel.jp_regular(),Pixel.JP_SIZE,Vector4(6,2,6,2))
+	b.position = rect.position
+	b.size = rect.size
+
+## 行のボタン（コマンド・技・対象・メニューの中）: 乗せた・選んだ時に黄色い枠と左の ▶（スクロールの欄で切れないよう、
+## ▶ はボタンの中の左の inset に描く）。
+func _row_button(b: Button, font: Font, font_size: int, margin: Vector4) -> void:
+	Pixel.button(b,"row",font,font_size,margin,PX_ROW_INSET)
+	if not b.has_meta("px_cursor"):
+		b.set_meta("px_cursor",true)
+		b.draw.connect(func():
+			if b.disabled or not (b.is_hovered() or b.has_focus()): return
+			Pixel.draw_cursor(b,Vector2(4,b.size.y*0.5)))
+
+func _apply_pixel_style() -> void:
+	Pixel.fit(view._boss_label,view._boss_label.size.x,Pixel.WHITE)
+	var log_button := view.find_child("LogButton",true,false) as Button
+	if log_button != null: _side_button(log_button,Rect2(SIDE_X,PX_SIDE_Y,120,PX_SIDE_H))
+	_side_button(_menu_button,Rect2(SIDE_X+128,PX_SIDE_Y,SIDE_W-128,PX_SIDE_H))
+	for b in _menu_buttons():
+		var rewind: bool = b.get_parent() == view.get("_rewind_list")
+		_row_button(b,Pixel.small() if rewind else Pixel.jp_regular(),Pixel.SMALL_SIZE if rewind else Pixel.JP_SIZE,Vector4(PX_ROW_INSET+10,2,10,2))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# ドット絵の窓のメニューは字だけ（やり直す・やめるの字の頭をそろえる。乗せた時は左に ▶）
+	if view.get("_restart_button") is Button:
+		view._restart_button.icon = null
+	for b in view._main_command_row.get_children():
+		if b is Button: _command_button_pixel(b)
+	for c in view._skill_list_panel.get_children():
+		if c is Button:
+			var sp := c.get_node_or_null(RBMBattleUiKit.SKILL_SP_LABEL) as Label
+			# 右に SP（ドットの字）がある技の行は、その幅だけ右の余白を空ける（長い名前は SP に重ならずに折り返す）
+			_row_button(c,Pixel.small(),Pixel.SMALL_SIZE,Vector4(PX_ROW_INSET+8,6,84 if sp != null else 12,6))
+			c.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			c.add_theme_constant_override("h_separation",8)
+			if sp != null:
+				Pixel.label(sp,Pixel.digits(),Pixel.DIGIT_SIZE,Pixel.DIM if c.disabled else Pixel.SP_CAPTION)
+				sp.offset_right = -12
+				var skill_id := str(c.name).trim_prefix("SkillButton_")
+				if not c.has_meta("px_mark"):
+					c.set_meta("px_mark",true)
+					c.icon = Pixel.attribute_mark(_skill_attribute(skill_id))
+			if str(c.name) == "SkillListBackButton": _back_button_pixel(c)
+		elif c is Label and not c.has_meta("hud_c"):
+			c.set_meta("hud_c",true)
+			c.set_meta("px_hud",true)
+			Pixel.label(c,Pixel.small(),Pixel.SMALL_SIZE,Pixel.WHITE)
+			c.add_theme_stylebox_override("normal",Pixel.detail_box())
+	for c in view._target_picker.get_children():
+		if c is Button:
+			_row_button(c,Pixel.jp(),Pixel.JP_SIZE,Vector4(PX_ROW_INSET+10,4,12,4))
+			c.custom_minimum_size.y = 44
+			c.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if str(c.name) == "TargetPickerBackButton": _back_button_pixel(c)
+	for confirm in [view.get("_restart_confirm"),view.get("_quit_confirm")]:
+		if confirm is Container:
+			for c in confirm.get_children():
+				if c is Button: Pixel.button(c,"window",Pixel.jp(),Pixel.JP_SIZE,Vector4(12,4,12,4))
+				elif c is Label: Pixel.label(c,Pixel.jp_regular(),Pixel.JP_SIZE,Pixel.WHITE)
+	for detail in [view._ally_detail_overlay,view._boss_detail_overlay,view._log_window_overlay]:
+		var window := detail["panel"] as Control
+		if not window.has_meta("hud_c"):
+			window.set_meta("hud_c",true)
+			window.add_theme_stylebox_override("panel",Pixel.window_box(Vector4(20,16,20,16),0.96))
+			# 中の字（見出し・説明・スクロールの棒）はドット絵の窓のテーマ（金への再配色は受けない）
+			window.set_meta("world_theme",true)
+			window.theme = Pixel.theme()
+			window.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var log_view := window.find_child("LogWindowRows",true,false)
+			if log_view != null: log_view.set("pixel",true)
+		Pixel.label(detail["title_label"],Pixel.jp(),Pixel.JP_SIZE,Pixel.WHITE)
+		Pixel.button(detail["close_button"],"window",Pixel.small(),Pixel.SMALL_SIZE,Vector4(12,4,12,4))
+	for card in view._party_rows.get_children():
+		if card is PanelContainer and not card.has_meta("hud_c"): _build_card_pixel(card)
+	_apply_pixel_active()
+
+## 技の属性（印の色）。技の行の名前（SkillButton_<id>）から、行動を選んでいる味方の技を探す。
+func _skill_attribute(skill_id: String) -> String:
+	if view.session == null or view.session.battle == null: return ""
+	var unit := RBMBattleUiKit.unit_by_id(view.session.battle,int(view.session.pending_ally_id()))
+	if unit == null: return ""
+	for skill in unit.skills:
+		if str(skill.get("id","")) == skill_id: return str(skill.get("attribute",""))
+	return ""
+
+func _command_button_pixel(b: Button) -> void:
+	_row_button(b,Pixel.jp(),Pixel.JP_SIZE,Vector4(PX_ROW_INSET+14,0,12,0))
+	b.custom_minimum_size.y = PX_COMMAND_ROW_H
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("h_separation",18)
+	var kind: String = {"AttackButton":"attack","OpenSkillListButton":"skill","DefendButton":"defend"}.get(str(b.name),"")
+	if not kind.is_empty(): b.icon = Pixel.icon(kind)
+
+func _back_button_pixel(b: Button) -> void:
+	b.icon = Pixel.icon("back")
+	b.custom_minimum_size = Vector2(150,40)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("h_separation",10)
+
+## 味方のカード（ドット絵の窓）: 味方の欄は1つの窓で、カードの間に点線。左に顔だけの絵（2026-12-16 ユーザー「全体イラスト
+## じゃなくて顔だけ」）、右に名前と属性の印・HP・SP（ドットの字と区切りのあるバー）、下に ACTIVE と覚醒の札。
+## 名前・HP・SP の文字（テキスト）と名前付きの部品はそのまま（presenter が今までどおり入れる）。置き場所だけ絶対位置にする。
+func _build_card_pixel(card: PanelContainer) -> void:
+	var uid := int(str(card.name).trim_prefix("PartyRow_"))
+	card.set_meta("hud_c",true)
+	card.set_meta("unit_id",uid)
+	var count := maxi(1,view._party_rows.get_child_count())
+	var card_w := floorf((PARTY_ROWS.size.x-PX_CARD_GAP*(count-1))/count/2.0)*2.0
+	card.size_flags_horizontal = Control.SIZE_FILL
+	card.custom_minimum_size = Vector2(card_w,PARTY_ROWS.size.y)
+	card.add_theme_stylebox_override("panel",Pixel.empty_box(Vector4.ZERO))
+	var body := card.get_node("PartyRowBody_%d" % uid) as Control
+	var layer := Control.new()
+	layer.name = "PartyRowLayer_%d" % uid
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(layer)
+	var unit: RBMUnit = null
+	if view.session != null and view.session.battle != null:
+		unit = RBMBattleUiKit.unit_by_id(view.session.battle,uid)
+	var attribute := str(RBMConstants.Attribute.find_key(unit.attribute)) if unit != null else ""
+	var tint: Color = RBMPartyRosterKit.attribute_color(attribute) if not attribute.is_empty() else Pixel.LIGHT
+	# 絵（額ごと）。今までと同じ胸までの絵（RBMBattleUiKit.build_portrait の切り出し）をそのまま額へ移す。
+	# 2026-12-16 ユーザー「顔だけじゃなくて既存の状態と同じにしてほしい」。
+	var header := body.get_node("PartyRowHeader_%d" % uid) as Control
+	var portrait := header.get_node_or_null("PartyRowPortrait_%d" % uid) as Control
+	var frame := PanelContainer.new()
+	frame.name = "PartyRowFace_%d" % uid
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_meta("tint",tint)
+	layer.add_child(frame)
+	frame.position = PX_CARD_FACE.position
+	frame.size = PX_CARD_FACE.size
+	if portrait == null:
+		portrait = RBMBattleUiKit.build_portrait(str(card.get_meta("character_id","")),PX_CARD_FACE.size.x-8.0,"PartyRowPortrait_%d" % uid)
+		frame.add_child(portrait)
+	else:
+		portrait.reparent(frame,false)
+	portrait.custom_minimum_size = Vector2.ONE*(PX_CARD_FACE.size.x-8.0)
+	var column_w := card_w-PX_CARD_COLUMN_X
+	var bar_w := Pixel.bar_width(column_w-6.0)
+	# 名前（字は自分で描く: 大きさ合わせ・属性の印・戦闘不能の札）
+	var name_label := header.get_node("PartyRowName_%d" % uid) as Label
+	name_label.reparent(layer)
+	Pixel.label(name_label,Pixel.jp(),Pixel.JP_SIZE,Color(0,0,0,0))
+	name_label.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
+	name_label.clip_text = false
+	name_label.position = Vector2(PX_CARD_COLUMN_X,PX_CARD_NAME_Y)
+	name_label.size = Vector2(column_w,32)
+	name_label.draw.connect(_draw_name_pixel.bind(name_label,Pixel.attribute_mark(attribute)))
+	# HP・SP（文字 "HP 408 / 450" はそのまま持ち、見出しと数値に分けてドットの字で描く）とバー
+	var places := {"PartyRowHP_%d":PX_CARD_HP_Y,"PartyRowSP_%d":PX_CARD_SP_Y}
+	for key in places:
+		var stat := body.find_child(key % uid,true,false) as Label
+		if stat == null: continue
+		stat.reparent(layer)
+		Pixel.label(stat,Pixel.digits(),Pixel.DIGIT_SIZE,Color(0,0,0,0))
+		stat.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
+		stat.position = Vector2(PX_CARD_COLUMN_X,places[key])
+		stat.size = Vector2(bar_w,16)
+		stat.draw.connect(_draw_stat_pixel.bind(stat))
+	var bars := {"PartyRowHPBar_%d":PX_CARD_HP_BAR_Y,"PartyRowSPBar_%d":PX_CARD_SP_BAR_Y}
+	for key in bars:
+		var bar := body.find_child(key % uid,true,false) as ProgressBar
+		if bar == null: continue
+		var hp: bool = str(key).begins_with("PartyRowHP")
+		bar.reparent(layer)
+		bar.add_theme_stylebox_override("background",Pixel.empty_box(Vector4.ZERO))
+		bar.add_theme_stylebox_override("fill",Pixel.empty_box(Vector4.ZERO))
+		bar.custom_minimum_size = Vector2(bar_w,6)
+		bar.position = Vector2(PX_CARD_COLUMN_X,bars[key])
+		bar.size = Vector2(bar_w,6)
+		bar.draw.connect(func(): Pixel.draw_bar(bar,Rect2(Vector2.ZERO,bar.size),float(bar.ratio),0.0,Pixel.HP_HI if hp else Pixel.SP_HI,Pixel.HP if hp else Pixel.SP))
+	body.visible = false
+	# 下の行: ACTIVE（▶ とドットの字）と、覚醒している間だけ「覚醒 残りN」の札
+	var chips := HBoxContainer.new()
+	chips.name = "PartyRowChips_%d" % uid
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips.add_theme_constant_override("separation",8)
+	layer.add_child(chips)
+	chips.position = Vector2(6,PX_CARD_CHIPS_Y)
+	chips.size = Vector2(card_w-6,24)
+	var chip := PanelContainer.new()
+	chip.name = "PartyRowActive_%d" % uid
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel",Pixel.empty_box(Vector4(14,0,0,0)))
+	var chip_text := Label.new()
+	chip_text.text = "ACTIVE"
+	chip_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	chip_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	Pixel.label(chip_text,Pixel.digits(),Pixel.DIGIT_SIZE,Pixel.YELLOW)
+	chip.add_child(chip_text)
+	chip.draw.connect(func(): Pixel.draw_cursor(chip,Vector2(2,roundf(chip.size.y*0.25)*2.0-2.0),Pixel.YELLOW))
+	chips.add_child(chip)
+	var awakening := PanelContainer.new()
+	awakening.name = "PartyRowAwakening_%d" % uid
+	awakening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 札は字だけ（桃色）。枠を付けると 20px の字の上下が詰まる（2026-12-16 の確認）
+	awakening.add_theme_stylebox_override("panel",Pixel.empty_box(Vector4.ZERO))
+	var awakening_text := Label.new()
+	awakening_text.name = "PartyRowAwakeningText_%d" % uid
+	awakening_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	Pixel.label(awakening_text,Pixel.small(),Pixel.SMALL_SIZE,Pixel.AWAKENED_TEXT)
+	awakening_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	awakening.add_child(awakening_text)
+	chips.add_child(awakening)
+	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened,unit.awakening_turns_left if unit != null else 0)
+	card.set_meta("active_chip",chip)
+	card.set_meta("face_frame",frame)
+	card.draw.connect(_draw_card_pixel.bind(card))
+	var fit := _fit_card_chips.bind(card)
+	chip.visibility_changed.connect(fit)
+	awakening.visibility_changed.connect(fit)
+	awakening_text.minimum_size_changed.connect(fit)
+	_fit_card_chips(card)
+
+## 下の行に ACTIVE と覚醒の札の両方が入らない時（英語の「Awakened 2 left」・味方4人）は、ACTIVE の字を省いて ▶ だけにする
+## （行動中は額の黄色い縁・頭の上の ▼・コマンドの欄の名前でも分かる）。隣のカードへはみ出さない。
+func _fit_card_chips(card: Control) -> void:
+	var chip := card.get_meta("active_chip") as Control
+	var awakening := card.find_child("PartyRowAwakening_%d" % int(card.get_meta("unit_id")),true,false) as Control
+	if chip == null or awakening == null: return
+	var text := chip.get_child(0) as Control
+	# 行の部品は中身に合わせて広がるので、カードの幅で測る
+	var room := card.custom_minimum_size.x-6.0
+	var need := 14.0+text.get_combined_minimum_size().x+8.0+awakening.get_combined_minimum_size().x
+	text.visible = not (chip.visible and awakening.visible and need > room)
+
+## カードの間の点線（2枚目から、左の すき間 の真ん中に縦に）。
+func _draw_card_pixel(card: Control) -> void:
+	if card.get_index() == 0: return
+	Pixel.draw_vdots(card,Vector2(-PX_CARD_GAP*0.5,0),card.size.y,Color(Pixel.LIGHT,0.8))
+
+## 名前: 24px（PixelMplus12）で入らなければ 20px（PixelMplus10）、それでも入らなければ「…」。すぐ後ろに属性の印。
+## 「（戦闘不能）」は名前の後ろに付けず、下の行（ACTIVE の場所。戦闘不能の味方は行動しない）に札として出す（名前を切らない）。
+func _draw_name_pixel(l: Label, mark: Texture2D) -> void:
+	var text := l.text
+	var down_suffix := tr("（戦闘不能）")
+	var downed := not down_suffix.is_empty() and text.ends_with(down_suffix) and text.length() > down_suffix.length()
+	if downed: text = text.substr(0,text.length()-down_suffix.length())
+	var room := l.size.x-mark.get_width()-2.0
+	var font := Pixel.jp()
+	var font_size := Pixel.JP_SIZE
+	if Pixel.text_width(font,text,font_size) > room:
+		font = Pixel.small()
+		font_size = Pixel.SMALL_SIZE
+		if Pixel.text_width(font,text,font_size) > room:
+			while text.length() > 1 and Pixel.text_width(font,text+"…",font_size) > room:
+				text = text.substr(0,text.length()-1)
+			text += "…"
+	# 字の上端をカードの上（名前の部品の y=4）に。20px の字は 24px の字の真ん中にそろえる。
+	var base := 26.0 if font_size == Pixel.JP_SIZE else 24.0
+	Pixel.draw_text(l,font,Vector2(0,base),text,font_size,Pixel.WHITE)
+	var w := ceilf(Pixel.text_width(font,text,font_size)/2.0)*2.0
+	l.draw_texture(mark,Vector2(w+2.0,10.0))
+	if downed:
+		# 下の行の位置（カードの中の座標から、名前の位置を引く）に「戦闘不能」の札
+		var word := down_suffix.trim_prefix("（").trim_suffix("）").trim_prefix("(").trim_suffix(")").strip_edges()
+		var at := Vector2(6.0-PX_CARD_COLUMN_X,PX_CARD_CHIPS_Y-PX_CARD_NAME_Y)
+		if Pixel.can_digits(word.to_upper()):
+			Pixel.draw_text(l,Pixel.digits(),at+Vector2(0,18),word.to_upper(),Pixel.DIGIT_SIZE,Pixel.HP_HI)
+		else:
+			Pixel.draw_text(l,Pixel.small(),at+Vector2(0,20),word,Pixel.SMALL_SIZE,Pixel.HP_HI)
+
+## HP・SP: 左に見出し（HP は黄色、SP は水色）、右にそろえて数値（"408/450"）。数値が長くて見出しと重なる時は見出しを省く。
+func _draw_stat_pixel(stat: Label) -> void:
+	var text := stat.text
+	var cut := text.find(" ")
+	var head := text.substr(0,cut) if cut > 0 else text
+	var value := text.substr(cut+1).replace(" ","") if cut > 0 else ""
+	var digits := Pixel.digits()
+	var value_w := Pixel.text_width(digits,value,Pixel.DIGIT_SIZE)-Pixel.U
+	var head_w := Pixel.text_width(digits,head,Pixel.DIGIT_SIZE)
+	if head_w+4.0+value_w <= stat.size.x:
+		Pixel.draw_text(stat,digits,Vector2(0,14),head,Pixel.DIGIT_SIZE,Pixel.YELLOW if head == "HP" else Pixel.SP_CAPTION)
+	Pixel.draw_text(stat,digits,Vector2(stat.size.x-value_w,14),value,Pixel.DIGIT_SIZE,Pixel.WHITE)
+
+func _apply_pixel_active() -> void:
+	for card in view._party_rows.get_children():
+		if not card.has_meta("hud_c"): continue
+		var active := int(card.get_meta("unit_id")) == _active_unit
+		if card.has_meta("hud_active") and bool(card.get_meta("hud_active")) == active: continue
+		card.set_meta("hud_active",active)
+		(card.get_meta("active_chip") as Control).visible = active
+		var frame := card.get_meta("face_frame") as Control
+		var tint: Color = frame.get_meta("tint",Pixel.LIGHT)
+		frame.add_theme_stylebox_override("panel",Pixel.face_box(Pixel.YELLOW if active else Pixel.WHITE,tint.darkened(0.55),tint.darkened(0.3)))
+		card.queue_redraw()
+	_apply_command_state()
+
+## 行動順の1人分（ドット絵の窓）: 顔だけの絵を額に入れ、今の番は大きく黄色い縁。顔と顔の間に小さな ▶、戦闘不能は ×。
+func _decorate_turn_row_pixel(row: Control, entry: Dictionary) -> void:
+	var current: bool = entry["status"] == RBMBattleUiKit.TURN_ORDER_STATUS_CURRENT
+	var is_boss: bool = entry["is_boss"]
+	var content := row.get_child(0) as BoxContainer
+	if not row.has_meta("hud_c"):
+		row.set_meta("hud_c",true)
+		row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		content.add_theme_constant_override("separation",0)
+		(content.get_child(0) as Control).visible = false
+		(content.get_child(1) as Control).visible = false
+		var face := PanelContainer.new()
+		face.name = "TurnOrderFace"
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(face)
+		content.move_child(face,1)
+		row.draw.connect(_draw_turn_row_marks_pixel.bind(row))
+	row.add_theme_stylebox_override("panel",Pixel.empty_box(Vector4.ZERO))
+	row.tooltip_text = (content.get_child(content.get_child_count()-1) as Label).text
+	var frame := content.get_child(1) as PanelContainer
+	frame.add_theme_stylebox_override("panel",Pixel.face_box(Pixel.YELLOW if current else Pixel.WHITE,Color("5a1620") if is_boss else Color("1a2050")))
+	var asset := _boss_asset() if is_boss else str(entry.get("character_id",""))
+	if frame.get_child_count() == 0 or str(frame.get_meta("face_asset","")) != asset:
+		for old in frame.get_children():
+			frame.remove_child(old)
+			old.queue_free()
+		# 行動順の顔は今までと同じ切り出し（ボスは顔の範囲、味方は胸までの絵）
+		frame.add_child(RBMBattleUiKit.build_face_portrait(asset,PX_FACE_WAITING,"TurnOrderFacePortrait"))
+		frame.set_meta("face_asset",asset)
+	var side := PX_FACE_CURRENT if current else PX_FACE_WAITING
+	(frame.get_child(0) as Control).custom_minimum_size = Vector2(side,side)
+	row.set_meta("hud_turn_current",current)
+	row.queue_redraw()
+
+func _draw_turn_row_marks_pixel(row: Control) -> void:
+	var middle := roundf(row.size.y*0.25)*2.0
+	if row.get_index() > 0:
+		var x := -PX_FACE_GAP*0.5-2.0
+		for k in range(-2,3):
+			row.draw_rect(Rect2(x,middle+k*Pixel.U,(3-absi(k))*Pixel.U,Pixel.U),Pixel.LIGHT)
+	if bool((row.get_meta("turn_order_entry",{}) as Dictionary).get("is_downed",false)):
+		var box := Pixel.snap(Rect2(Vector2.ZERO,row.size).grow(-6))
+		var steps := int(box.size.x/Pixel.U)-1
+		for pass_i in 2:
+			var color := Pixel.DARK if pass_i == 0 else Pixel.HP
+			var shift := Vector2(Pixel.U,Pixel.U) if pass_i == 0 else Vector2.ZERO
+			for k in steps:
+				row.draw_rect(Rect2(box.position+shift+Vector2(k,k)*Pixel.U,Vector2(Pixel.U*2,Pixel.U*2)),color)
+				row.draw_rect(Rect2(box.position+shift+Vector2(steps-1-k,k)*Pixel.U,Vector2(Pixel.U*2,Pixel.U*2)),color)
+
+# ---------------------------------------------------------------------------
+# メニュー（やり直す・REWIND・やめる。2026-12-14 01C）
+
+## 右上の「メニュー」と、押すと下に開く欄。中のボタンは各画面が持つ今までの物（名前・処理・確認はそのまま）を移すだけ。
+func _build_menu(hud: Control) -> void:
+	_menu_button = Button.new()
+	_menu_button.name = "BattleMenuButton"
+	_menu_button.text = "≡ "+tr("メニュー")
+	_menu_button.set_meta("world_skip",true)
+	hud.add_child(_menu_button)
+	_menu_button.position = Vector2(SIDE_X+128,SIDE_BUTTONS_Y)
+	_menu_button.size = Vector2(SIDE_W-128,SIDE_BUTTON_H)
+	if pixel:
+		# ドット絵の窓: ≡ はドットの小さな絵（字体に頼らない）。英語はドットの大文字（MENU）。
+		var menu_text := tr("メニュー")
+		_menu_button.text = menu_text.to_upper() if Pixel.can_digits(menu_text.to_upper()) else menu_text
+		_menu_button.set_meta("px_icon",Pixel.icon("menu_small"))
+		_menu_button.position = Vector2(SIDE_X+128,PX_SIDE_Y)
+		_menu_button.size = Vector2(SIDE_W-128,PX_SIDE_H)
+	_menu_button.pressed.connect(toggle_menu)
+	# 欄の外を押すと閉じる（戦闘のボタンは同時に押されない）
+	_menu = Control.new()
+	_menu.name = "BattleMenu"
+	_menu.visible = false
+	_menu.z_index = 30
+	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
+	if pixel:
+		_menu.set_meta("world_skip",true)
+		_menu.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hud.add_child(_menu)
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed: close_menu())
+	_menu_panel = _panel(_menu,Rect2(0,0,MENU_W,100),"BattleMenuPanel",true)
+	_menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	if view.get("_restart_button") is Button:
+		place(view._restart_button,_menu_panel,Rect2(MENU_PAD,MENU_PAD,180,MENU_BUTTON_H))
+		view._restart_button.icon = null if pixel else HudStyle.icon("restart")
+	if view.get("_rewind_list") != null:
+		_menu_rewind_caption = _caption(_menu_panel,"REWIND",Vector2(MENU_PAD+2,MENU_PAD),"BattleMenuRewindCaption")
+		var rewind_scroll: Control = view._rewind_list.get_parent()
+		rewind_scroll.custom_minimum_size = Vector2.ZERO
+		if rewind_scroll is ScrollContainer:
+			(rewind_scroll as ScrollContainer).horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			if pixel:
+				Pixel.style_scrollbar((rewind_scroll as ScrollContainer).get_v_scroll_bar())
+			else:
+				RBMChallengeListStyle.style_scrollbar((rewind_scroll as ScrollContainer).get_v_scroll_bar())
+		place(rewind_scroll,_menu_panel,Rect2(MENU_PAD,MENU_PAD,180,MENU_REWIND_ROW))
+	place(view._quit_button,_menu_panel,Rect2(MENU_PAD,MENU_PAD,180,MENU_BUTTON_H))
+
+## メニューの中のボタン（上から順）。
+func _menu_buttons() -> Array[Button]:
+	var out: Array[Button] = []
+	if view.get("_restart_button") is Button: out.append(view._restart_button)
+	if view.get("_rewind_list") != null:
+		for b in view._rewind_list.get_children():
+			if b is Button and not b.is_queued_for_deletion(): out.append(b)
+	out.append(view._quit_button)
+	return out
+
+## 欄の大きさを中身（REWIND できるターンの数・言語ごとの文字の幅）に合わせる。
+func _layout_menu() -> void:
+	var font := _menu_button.get_theme_font("font")
+	var width := MENU_W-MENU_PAD*2
+	var rewinds := 0
+	for b in _menu_buttons():
+		var icon_width := 26.0 if b.icon != null else 0.0
+		if pixel:
+			# ドット絵の窓: 字は各ボタンの字体と大きさで測る。左に ▶ の場所（20px）と余白
+			width = maxf(width,ceilf(b.get_theme_font("font").get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,b.get_theme_font_size("font_size")).x)+icon_width+20.0+30.0+12.0)
+		else:
+			width = maxf(width,ceilf(font.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+icon_width+26.0)
+		if b.get_parent() == view.get("_rewind_list"):
+			rewinds += 1
+			b.custom_minimum_size.y = MENU_REWIND_ROW-6
+		# 選んだら欄を閉じる（確認の窓・やり直した後の画面に重ねない）
+		if not b.has_meta("menu_close"):
+			b.set_meta("menu_close",true)
+			b.pressed.connect(close_menu)
+	var y := MENU_PAD
+	if view.get("_restart_button") is Button:
+		_menu_place(view._restart_button,y,width,MENU_BUTTON_H)
+		y += MENU_BUTTON_H+8
+	if _menu_rewind_caption != null:
+		var scroll: Control = view._rewind_list.get_parent()
+		_menu_rewind_caption.visible = rewinds > 0
+		scroll.visible = rewinds > 0
+		if rewinds > 0:
+			_menu_rewind_caption.position.y = y
+			y += 20
+			(view._rewind_list as BoxContainer).add_theme_constant_override("separation",6)
+			var height := minf(rewinds,MENU_REWIND_ROWS)*MENU_REWIND_ROW-6
+			_menu_place(scroll,y,width,height)
+			y += height+12
+	_menu_place(view._quit_button,y,width,MENU_BUTTON_H)
+	y += MENU_BUTTON_H+MENU_PAD
+	_menu_panel.size = Vector2(width+MENU_PAD*2,y)
+	_menu_panel.position = Vector2(SIDE_X+SIDE_W-_menu_panel.size.x,(PX_SIDE_Y+PX_SIDE_H+8) if pixel else (SIDE_BUTTONS_Y+SIDE_BUTTON_H+6))
+
+func _menu_place(c: Control, y: float, width: float, height: float) -> void:
+	c.position = Vector2(MENU_PAD,y)
+	c.size = Vector2(width,height)
+
+func menu_is_open() -> bool:
+	return is_instance_valid(_menu) and _menu.visible
+
+func toggle_menu() -> void:
+	if menu_is_open():
+		close_menu()
+		return
+	_layout_menu()
+	_menu.visible = true
+
+## メニューを閉じる。開いていた時だけ true（Esc の処理が「閉じただけ」かを知るため）。
+func close_menu() -> bool:
+	if not menu_is_open():
+		return false
+	_menu.visible = false
+	return true
 
 ## 今のボスの絵（覚醒した後は覚醒後の絵）。ステージが今出している絵に合わせる。
 func _boss_asset() -> String:
 	if is_instance_valid(stage) and not str(stage._asset_ids.get("boss","")).is_empty():
 		return str(stage._asset_ids["boss"])
 	return RBMVisualAssets.boss_asset(view._boss_appearance_id)
-
-## 最新の行動の枠を、文字の行数に合わせる（文字が無い時は枠も出さない）。文字は演出の途中でも変わるので毎フレーム見る。
-class LogFitter extends Node:
-	var backdrop: Control
-	var label: Label
-	var max_height := 112.0
-	var _seen := false
-	var _last := ""
-	var _last_width := -1.0
-	func _process(_delta: float) -> void:
-		if not is_instance_valid(backdrop) or not is_instance_valid(label):
-			return
-		if _seen and label.text == _last and label.size.x == _last_width:
-			return
-		_seen = true
-		_last = label.text
-		_last_width = label.size.x
-		backdrop.visible = not _last.strip_edges().is_empty()
-		if backdrop.visible:
-			backdrop.size.y = clampf(label.get_minimum_size().y+14.0,40.0,max_height)
 
 ## 味方の足元の影（案C）。横は今の足元、縦は立っている地面（跳んでも影は地面に残る）。味方の絵が隠れている間
 ## （専用の技の演出が自分で絵を描く間など）は薄くして消す。戦闘の状態には触れない。
@@ -664,8 +1292,13 @@ class GroundShadows extends Control:
 
 ## 行動を選んでいる味方の頭の上の印（水色の菱形と輪）。
 class ActiveMarker extends Control:
+	var pixel := false
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
+		if pixel:
+			# ドット絵の窓: 黄色の ▼（昔の RPG のカーソル）
+			RBMBattleHudPixel.draw_down_cursor(self,Vector2(0,10))
+			return
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-9),Vector2(7,0),Vector2(0,9),Vector2(-7,0)]),HudStyle.CYAN)
 		draw_arc(Vector2.ZERO,12,0,TAU,24,Color(HudStyle.CYAN,0.35),2)

@@ -35,8 +35,15 @@ uniform float impact_cut = .34;
 uniform float flash = 0.;
 uniform vec3 flash_col = vec3(1.);
 
+// 戦場の絵がある範囲（SCREEN_UV の左・上・右・下）。揺れている間だけ rbm_battlefield_camera.gd が今の位置に合わせる
+uniform vec4 area = vec4(0., 0., 1., 1.);
+
+// 範囲の外を読む時は、端の1列を引き伸ばしたり、範囲の外の絵を取り込んだりせずに、絵を折り返す（2026-12-14。色ずれ・揺れの時に端へ出る筋を防ぐ）
 vec3 pick(vec2 uv){
-	return texture(scr, uv).rgb;
+	vec2 half_px = .5 / vec2(textureSize(scr, 0));
+	vec2 p = area.xy + abs(uv - area.xy);
+	p = area.zw - abs(area.zw - p);
+	return texture(scr, clamp(p, area.xy + half_px, area.zw - half_px)).rgb;
 }
 
 void fragment(){

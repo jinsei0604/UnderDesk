@@ -48,6 +48,8 @@ var stage: Control
 var view: Control
 var hud: Control
 var sfx: Node
+## 始まりの黒い幕を出さない（挑戦の入り rbm_tv_entry.gd。看板が開いた中に、始まりから見えている）。
+var skip_fade_in := false
 
 var age := 0.0
 var duration := 4.5
@@ -113,6 +115,13 @@ static func frame_paths_of(boss_id: String, names: Array) -> Array[String]:
 			out.append(p)
 	return out
 
+## 戦闘画面が「ドット絵の窓」（rbm_fullscreen_battle_ui.gd の pixel。挑戦の戦闘だけ）か。
+static func is_pixel_battle(battle_view: Control) -> bool:
+	if battle_view == null:
+		return false
+	var world = battle_view.get("_world_battle")
+	return world != null and bool(world.get("pixel"))
+
 func setup(st: Control, battle_view: Control, battle_hud: Control, audio: Node) -> void:
 	stage = st
 	view = battle_view
@@ -147,7 +156,9 @@ func play() -> void:
 	stage.add_child(top)
 	stage.add_child(fx)
 	overlay = Overlay.new()
-	overlay.fade = 1.0
+	overlay.fade = 0.0 if skip_fade_in else 1.0
+	# 「ドット絵の窓」の戦闘（挑戦）は、題字も同じ青い窓とドットの字（2026-12-16）
+	overlay.pixel_style = is_pixel_battle(view)
 	view.add_child(overlay)
 	camera = Camera.new()
 	camera.attach(stage)

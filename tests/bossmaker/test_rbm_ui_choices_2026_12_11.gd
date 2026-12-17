@@ -1,6 +1,6 @@
 extends GutTest
 ## 2026-12-11 ユーザーが選んだ UI の改善（デスクトップの UI改善案_2026-12-11 の 01B・02C・03C・04B・05B）。
-## 01 戦闘の味方のカードの名前は、並べ直しの途中の狭い幅で縮まない（いつも15px。長い名前だけ縮める）。
+## 01 戦闘の味方のカードの名前は、並べ直しの途中の狭い幅で縮まない（いつも16px。長い名前だけ縮める。2026-12-14 の 03B で名前が短くなったので 15px から 16px に）。
 ## 02 技の一覧: 名前は左、SP は右の別の文字、左に属性の印。説明は「見出し｜値」の表。
 ## 03 ボス作成の BOSS PROFILE: HP・ATK・SPD は3つの枠（3桁区切り）、覚醒・弱点・耐性は2列。
 ## 04 オンラインの一覧を開いた時に一番上のボスを選ぶ → test_rbm_online_boss_list_view.gd
@@ -51,7 +51,7 @@ func _btn(view: Node, node_name: String) -> Button:
 # -----------------------------------------------------------------------------
 # 01 味方のカードの名前
 
-func test_a_short_card_name_stays_15px_even_while_the_label_is_narrow() -> void:
+func test_a_short_card_name_stays_full_size_even_while_the_label_is_narrow() -> void:
 	var view := await _test_battle_view(["hero", "butler", "healer", "samurai"])
 	var ui = view._world_battle
 	var checked := 0
@@ -62,7 +62,7 @@ func test_a_short_card_name_stays_15px_even_while_the_label_is_narrow() -> void:
 		# 並べ直しの途中（カードを作り直した直後など）の狭い幅。前はこの幅で測って縮み、戻らなかった。
 		label.size.x = 30.0
 		ui._apply_active()
-		assert_eq(label.get_theme_font_size("font_size"), 15, "%s: 短い名前は15pxのまま" % label.text)
+		assert_eq(label.get_theme_font_size("font_size"), view._world_battle.NAME_SIZE, "%s: 短い名前は16pxのまま" % label.text)
 		checked += 1
 	assert_eq(checked, 4, "4人のカードを確かめた")
 
@@ -76,7 +76,7 @@ func test_a_long_card_name_still_shrinks_to_fit_the_card() -> void:
 	label.text = "Extraordinarily Long Ally Name"
 	ui._apply_active()
 	var size := label.get_theme_font_size("font_size")
-	assert_lt(size, 15, "長い名前はカードの幅へ縮める")
+	assert_lt(size, ui.NAME_SIZE, "長い名前はカードの幅へ縮める")
 	assert_gte(size, 12, "12px より小さくはしない（UI_UX §2）")
 
 # -----------------------------------------------------------------------------

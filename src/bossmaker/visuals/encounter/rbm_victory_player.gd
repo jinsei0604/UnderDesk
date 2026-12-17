@@ -5,7 +5,7 @@ extends Node2D
 ## 結果の判定・クリアの記録（challenge_won・クリアチェックの成功の記録）・保存には触れない（記録は今のゲームと同じ流れの
 ## 瞬間に行われ、この演出を待たない）。結果パネルとボタンは演出が終わるまで出さない（呼び出し元が隠し、終わりで出す）。飛ばせない。
 ## とどめのスローは、戦場の今の行動の動き（ステージの Tween）だけを遅くする（ステージの set_motion_speed()。ゲーム全体の
-## 時間 Engine.time_scale は変えない）。cancel() で、いつでも元の見た目（カメラ・ボス・味方・HUD・速さ・音）へ戻す。
+## 時間 Engine.time_scale は変えない）。挑戦（tv）では、ファンファーレの後で「テレビのエンディング」（rbm_tv_ending.gd）へ続ける。cancel() で、いつでも元の見た目（カメラ・ボス・味方・HUD・速さ・音）へ戻す。
 
 signal finished
 
@@ -20,6 +20,7 @@ const Banner = preload("res://src/bossmaker/visuals/encounter/rbm_victory_banner
 const AllyFrames = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_ally_frames.gd")
 const Audio = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audio.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
+const TvEnding = preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gd")
 const AuraGuard = preload("res://src/bossmaker/visuals/encounter/rbm_defeat_aura_guard.gd")
 const DEFEAT := {
 	"plush": preload("res://src/bossmaker/visuals/plush/rbm_plush_defeat.gd"),
@@ -104,6 +105,8 @@ var turn := 1
 var clear_seconds := 0.0
 ## 耐久勝利（撃破の演出の代わりに survival_script() を使い、文字は「耐久成功！」）。
 var survival := false
+## 終わりが「テレビのエンディング」の戦闘（挑戦）か。VICTORY! の字・音・長さが変わる。
+var tv := false
 var stage: Control
 var view: Control
 var hud: Control
@@ -241,7 +244,7 @@ func begin() -> void:
 	age = 0.0
 	defeat.begin()
 	allies.t0 = defeat.duration() - OVERLAP
-	duration = allies.t0 + allies.LENGTH
+	duration = allies.t0 + (TvEnding.PULL_WON if tv else allies.LENGTH)
 	set_process(true)
 
 ## 戦場の動きの速さを変える（とどめのスロー）。ステージの今の行動の動きにだけ掛ける。
@@ -325,11 +328,23 @@ func _process(delta: float) -> void:
 			age += delta
 			defeat.advance(age, delta)
 			if age >= allies.t0:
-				at(allies.t0, "fanfare", func(): sfx.play("enc:fanfare_b", -1.0))
+				at(allies.t0, "fanfare", func():
+					if tv:
+						sfx.play("enc:end_win", float(TvEnding.SOUNDS["enc:end_win"]))
+					else:
+						sfx.play("enc:fanfare_b", -1.0))
 			allies.advance(age, delta)
 			banner.advance(age)
 			if age >= duration:
 				_show_result()
+		"result" when tv:
+			# 戦闘の画面がテレビの中へ引いていく間も、味方は動き続ける。終わりの絵に替わったら終わる
+			age += delta
+			_result_age += delta
+			defeat.advance(age, delta)
+			allies.advance(age, delta)
+			if _result_age >= TvEnding.SWAP_END:
+				_finish()
 		"result":
 			_result_age += delta
 			var k := clampf(_result_age / RESULT_FADE, 0.0, 1.0)
@@ -387,6 +402,11 @@ func _show_result() -> void:
 		overlay.block_input(false)
 	if show_result_fn.is_valid():
 		show_result_fn.call()
+	if tv:
+		# ここから先の VICTORY! はテレビのエンディングが描く（画面ごとテレビの中へ引くため）。HUD は消したまま
+		if is_instance_valid(overlay):
+			overlay.visible = false
+		return
 	var dialog := _outcome_dialog()
 	if dialog != null:
 		dialog.modulate.a = 0.0

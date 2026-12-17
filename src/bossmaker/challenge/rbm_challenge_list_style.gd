@@ -149,16 +149,7 @@ static func corner_marks(parent: Node, area: Rect2, color: Color) -> void:
 
 ## 色の移り変わり(from -> to)。horizontal=falseなら上から下へ。start/endは0〜1の位置。
 static func gradient_rect(parent: Node, area: Rect2, from: Color, to: Color, horizontal: bool = false, start: float = 0.0, end: float = 1.0) -> TextureRect:
-	var g := Gradient.new()
-	g.set_color(0, from)
-	g.set_color(1, to)
-	g.set_offset(0, start)
-	g.set_offset(1, end)
-	var texture := GradientTexture2D.new()
-	texture.gradient = g
-	texture.width = 512
-	texture.height = 512
-	texture.fill_to = Vector2(1, 0) if horizontal else Vector2(0, 1)
+	var texture := gradient_texture(from, to, horizontal, start, end)
 	var t := TextureRect.new()
 	# 伸縮の設定を先にする（先に大きさを決めると、その時の最小の大きさ＝画像の大きさまで広がって戻らない。
 	# 以前はグラデーションが512px・影が256pxまで広がり、親の切り取りで隠れていた。2026-10-17）
@@ -171,18 +162,43 @@ static func gradient_rect(parent: Node, area: Rect2, from: Color, to: Color, hor
 	parent.add_child(t)
 	return t
 
-## ボスの足元の楕円の影。
-static func floor_shadow(parent: Node, area: Rect2) -> TextureRect:
+## gradient_rect・floor_shadow の画像は、同じ色・向き・位置なら作った物を使い回す（中身は変えないので共有してよい）。
+## 2026-12-15: 毎回新しく作ると次のコマで画像の生成（512×512 で1枚約17ms）が走り、挑戦トップの上位3体を作り直す
+## コマが約60msになっていた。使い回しても見た目は同じ。
+static var _gradient_cache: Dictionary = {}
+static var _floor_shadow_texture: GradientTexture2D
+
+static func gradient_texture(from: Color, to: Color, horizontal: bool = false, start: float = 0.0, end: float = 1.0) -> GradientTexture2D:
+	var key := "%s|%s|%s|%s|%s" % [from.to_html(), to.to_html(), horizontal, start, end]
+	if _gradient_cache.has(key):
+		return _gradient_cache[key]
 	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0.55))
-	g.set_color(1, Color(0, 0, 0, 0.0))
+	g.set_color(0, from)
+	g.set_color(1, to)
+	g.set_offset(0, start)
+	g.set_offset(1, end)
 	var texture := GradientTexture2D.new()
 	texture.gradient = g
-	texture.width = 256
-	texture.height = 256
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 512
+	texture.height = 512
+	texture.fill_to = Vector2(1, 0) if horizontal else Vector2(0, 1)
+	_gradient_cache[key] = texture
+	return texture
+
+## ボスの足元の楕円の影。
+static func floor_shadow(parent: Node, area: Rect2) -> TextureRect:
+	if _floor_shadow_texture == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.55))
+		g.set_color(1, Color(0, 0, 0, 0.0))
+		_floor_shadow_texture = GradientTexture2D.new()
+		_floor_shadow_texture.gradient = g
+		_floor_shadow_texture.width = 256
+		_floor_shadow_texture.height = 256
+		_floor_shadow_texture.fill = GradientTexture2D.FILL_RADIAL
+		_floor_shadow_texture.fill_from = Vector2(0.5, 0.5)
+		_floor_shadow_texture.fill_to = Vector2(1.0, 0.5)
+	var texture := _floor_shadow_texture
 	var t := TextureRect.new()
 	# 伸縮の設定を先にする（先に大きさを決めると、その時の最小の大きさ＝画像の大きさまで広がって戻らない。
 	# 以前はグラデーションが512px・影が256pxまで広がり、親の切り取りで隠れていた。2026-10-17）

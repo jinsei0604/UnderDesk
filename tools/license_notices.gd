@@ -40,6 +40,35 @@ const ASSETS := [
 	},
 ]
 
+## OFL 以外の文字（ライセンスを手で確かめた物）。ファミリー名（name 表の 16 か 1）→ OTHER_FONT_NOTICES の鍵。
+## PixelMplus（2026-12-16、戦闘画面の「ドット絵の窓」）: 配布物（PixelMplus-20130602.zip）の README.txt と
+## mplus_bitmap_fonts/LICENSE_E で確認した。M+ FONT LICENSE＝商用・非商用とも使用・複製・配布・改変が自由、表示の義務なし（礼として載せる）。
+## 文字のファイルの name 表にはライセンスの欄が無いので、ここで名前を決めて照らし合わせる。
+const OTHER_FONTS := {
+	"PixelMplus10": "PixelMplus",
+	"PixelMplus12": "PixelMplus",
+}
+const OTHER_FONT_NOTICES := {
+	"PixelMplus": {
+		"title": "PixelMplus (font, M+ FONT LICENSE)",
+		"lines": [
+			"PixelMplus10 / PixelMplus12, based on the M+ bitmap fonts",
+			"http://itouhiro.hatenablog.com/entry/20130602/font",
+			"",
+			"M+ FONTS                                Copyright (C) 2002-2013 M+ FONTS PROJECT",
+			"",
+			"LICENSE_E",
+			"",
+			"These fonts are free software.",
+			"Unlimited permission is granted to use, copy, and distribute them, with",
+			"or without modification, either commercially or noncommercially.",
+			"THESE FONTS ARE PROVIDED \"AS IS\" WITHOUT WARRANTY.",
+			"",
+			"http://mplus-fonts.sourceforge.jp/mplus-outline-fonts/",
+		],
+	},
+}
+
 ## { "LICENSES.txt": 文, "GODOT_COPYRIGHT.txt": 文, "errors": [...] }（改行は \n。書く時に CRLF にする）
 ## 元のファイルが CRLF でも改行は \n にそろえる（git archive の写しでは core.autocrlf で部品のライセンスのファイルが
 ## CRLF になり、--check が古いと判断して書き出しが止まった。2026-12-07）。godotsteam_license はテストで差し替えるため。
@@ -52,8 +81,9 @@ static func build(godotsteam_license: String = GODOTSTEAM_LICENSE) -> Dictionary
 	var steam_license := lf(FileAccess.get_file_as_string(godotsteam_license)).strip_edges()
 	if steam_license.is_empty():
 		errors.append("GodotSteam のライセンスのファイルが読めない: " + godotsteam_license)
+	var ofl_fonts := fonts.filter(func(f): return str(f.license) == "OFL")
 	var ofl := String(Engine.get_license_info().get("OFL-1.1", "")).strip_edges()
-	if ofl.is_empty() and not fonts.is_empty():
+	if ofl.is_empty() and not ofl_fonts.is_empty():
 		errors.append("エンジンから OFL-1.1 の文を取り出せない")
 
 	var sections: Array = []  # [見出し, 本文]
@@ -85,16 +115,29 @@ static func build(godotsteam_license: String = GODOTSTEAM_LICENSE) -> Dictionary
 		"",
 		steam_license,
 	])])
-	for f in fonts:
+	for f in ofl_fonts:
 		sections.append([str(f.family) + " (font, SIL Open Font License 1.1)", "\n".join([
 			str(f.copyright),
 			"",
 			"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
 			"The license text is at the end of this file (\"SIL Open Font License 1.1\").",
 		])])
+	# OFL 以外の文字は、ライセンスごとに1つ（ファイルの著作権の欄を先に、次にライセンスの原文）
+	var other_done := {}
+	for f in fonts:
+		var key := str(f.license)
+		if key == "OFL" or other_done.has(key):
+			continue
+		other_done[key] = true
+		var copyrights: Array = []
+		for g in fonts:
+			if str(g.license) == key and not copyrights.has(str(g.copyright)):
+				copyrights.append(str(g.copyright))
+		var notice: Dictionary = OTHER_FONT_NOTICES[key]
+		sections.append([str(notice.title), "\n".join(copyrights + [""] + Array(notice.lines))])
 	for a in ASSETS:
 		sections.append([str(a.title), "\n".join(a.lines)])
-	if not fonts.is_empty():
+	if not ofl_fonts.is_empty():
 		# エンジンの文は PREAMBLE から始まるので、公式の文の題を前に付ける
 		sections.append(["SIL Open Font License 1.1", "SIL OPEN FONT LICENSE\nVersion 1.1 - 26 February 2007\n\n" + ofl])
 
@@ -189,11 +232,14 @@ static func shipped_fonts(errors: Array) -> Array:
 		if family.is_empty() or copyright.is_empty():
 			errors.append("文字のファイルに名前か著作権の欄が無い: " + path)
 			continue
+		var kind := "OFL"
 		if not ("OFL" in license or "Open Font License" in license):
-			errors.append("文字のライセンスが OFL ではない（手で確かめて足す）: " + path)
-			continue
+			if not OTHER_FONTS.has(family):
+				errors.append("文字のライセンスが OFL ではない（手で確かめて OTHER_FONTS に足す）: " + path)
+				continue
+			kind = str(OTHER_FONTS[family])
 		if not by_family.has(family):
-			by_family[family] = {"family": family, "copyright": copyright, "files": []}
+			by_family[family] = {"family": family, "copyright": copyright, "license": kind, "files": []}
 		by_family[family].files.append(path.get_file())
 	var keys: Array = by_family.keys()
 	keys.sort()

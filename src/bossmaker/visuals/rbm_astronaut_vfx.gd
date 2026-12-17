@@ -12,6 +12,8 @@ var boss := Vector2(492,270)
 var target := Vector2(226,282)
 var center := Vector2(153,228)
 var canvas_size := Vector2(640,360)
+## 画面全体の幕（暗転・閃光）を外側へ広げる幅（揺れでずれても端がのぞかない。rbm_astronaut_pixel_layer.gd の margin）
+var edge_margin := 0
 var attack_attribute := "NEUTRAL"
 var hit_points: Array[Vector2] = []
 var aura_only := false
@@ -235,7 +237,7 @@ func _rocket(t: float) -> void:
 func _planet(t: float) -> void:
 	var pressure := smoothstep(.75,3.2,t)*(1-smoothstep(4.3,5.3,t))
 	if pressure > 0:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size),ink("030614",pressure*.30))
+		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("030614",pressure*.30))
 		ellipse(target,Vector2(30+pressure*87,8+pressure*25),ink("01040f",pressure*.53))
 		fissures(target,t-.95,105,true)
 	if 2.8 < t and t < 4.15:
@@ -252,7 +254,7 @@ func _planet(t: float) -> void:
 func _awakening(t: float) -> void:
 	var build := smoothstep(.7,6.2,t); var after := smoothstep(6.45,10.7,t)
 	var c := boss-Vector2(0,85)
-	draw_rect(Rect2(Vector2.ZERO,canvas_size),ink("04091f",build*(1-after*.75)*.62))
+	draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("04091f",build*(1-after*.75)*.62))
 	for k in range(28):
 		var a := k*.74+t*.2
 		var r := 15+sample(k)*290*build
@@ -277,7 +279,7 @@ func _awakening(t: float) -> void:
 			if u < 0 or u > 2.1: continue
 			ellipse(boss-Vector2(0,45),Vector2(1,.5)*(20+350*pow(u/2.1,.7)),ink("bfe2ff",pow(1-u/2.1,1.5)),5*(1-u/2.1))
 		rays(boss-Vector2(0,45),dt,1-smoothstep(.5,2.4,dt),650,false,110,ink("bfe2ff"))
-		if dt < .13: draw_rect(Rect2(Vector2.ZERO,canvas_size),ink("dfe8ff",.88*(1-dt/.13)))
+		if dt < .13: draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("dfe8ff",.88*(1-dt/.13)))
 
 func _rift(t: float) -> void:
 	if t < 1.15 or t >= 2.40: return
@@ -338,7 +340,7 @@ func _blackhole(t: float) -> void:
 		var blast_time := dt if dt < .8 else lerpf(.8,4.0,clampf((dt-.8)/1.15,0,1))
 		explosion(center,blast_time,2.5,true)
 		rays(center,dt,1-smoothstep(.3,1.6,dt),213,false,90,ink("becefe"))
-		if dt < .11: draw_rect(Rect2(Vector2(maxf(0,center.x-220),0),Vector2(minf(canvas_size.x,center.x+220)-maxf(0,center.x-220),canvas_size.y)),ink("e8f0ff",.6*(1-dt/.11)))
+		if dt < .11: draw_rect(Rect2(Vector2(maxf(0,center.x-220),0),Vector2(minf(canvas_size.x,center.x+220)-maxf(0,center.x-220),canvas_size.y)).grow_individual(edge_margin if center.x < 220 else 0,edge_margin,0,edge_margin),ink("e8f0ff",.6*(1-dt/.11)))
 
 func _support(t: float) -> void:
 	console(t)

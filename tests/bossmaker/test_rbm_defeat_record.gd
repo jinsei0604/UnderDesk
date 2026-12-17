@@ -189,7 +189,7 @@ func test_winning_online_challenges_updates_the_hub_and_local_bosses_and_other_m
 	entry.set_defeat_record_for_testing(record)
 	add_child_autofree(entry)
 	entry.enter_challenge()
-	assert_eq(entry._hub_view.defeat_counts_shown(), {"simple": 0, "hardcore": 0, "hard": 0})
+	assert_eq(entry.defeat_book().counts(), {"simple": 0, "hardcore": 0, "hard": 0})
 
 	# オンラインのボス（一覧のクリア率 1/40 = 2.5%。サーバーが難関ボス討伐に認定済みと答える）に勝つ → HARDCORE 1・難関 1
 	# 2026-10-23: 今のサーバー（戦闘チケットあり）。勝ちは戦闘チケットで結果として送り、応答の認定で難関がつく
@@ -239,28 +239,30 @@ func test_winning_online_challenges_updates_the_hub_and_local_bosses_and_other_m
 	await wait_process_frames(2)
 	assert_eq(record.counts(), {"simple": 1, "hardcore": 1, "hard": 1}, "a local boss does not count")
 
-	# 挑戦トップに戻ると、今のアカウントの数が出る（Steam Cloud にも同じ記録がある）
+	# 挑戦トップに戻ると、今のアカウントの記録を読み直す（数はアカウントページで見る。Steam Cloud にも同じ記録がある）
 	entry._show_hub()
-	assert_eq(entry._hub_view.defeat_counts_shown(), {"simple": 1, "hardcore": 1, "hard": 1})
+	assert_eq(entry.defeat_book().counts(), {"simple": 1, "hardcore": 1, "hard": 1})
 	assert_true(cloud.files.has(RBMDefeatRecord.CLOUD_FILE))
 	RBMSteamConfig.set_local_dev_app_id_path_for_testing("")
 	await get_tree().process_frame
 
-func test_the_hub_shows_three_cards_with_the_hard_card_in_gold() -> void:
+## 2026-12-15: 挑戦トップには討伐記録を出さない（ユーザーの判断。アカウントページで見られる）。数は今までどおり
+## アカウントページの3枚（難関ボス討伐は金色）に出る。
+func test_the_hub_no_longer_shows_the_record_and_the_account_page_does() -> void:
 	var hub := RBMChallengeHubView.new()
 	add_child_autofree(hub)
 	for n in ["DefeatRecordTitle", "DefeatRecordSimple", "DefeatRecordHardcore", "DefeatRecordHard"]:
-		assert_not_null(hub.find_child(n, true, false), n)
-	hub.set_defeat_counts({"simple": 12, "hardcore": 3, "hard": 1})
-	assert_eq(hub.defeat_counts_shown(), {"simple": 12, "hardcore": 3, "hard": 1})
-	var hard_value := hub.find_child("DefeatRecordHard", true, false).find_child("ValueLabel", true, false) as Label
+		assert_null(hub.find_child(n, true, false), n)
+	assert_false(hub.has_method("set_defeat_counts"))
+	var page := RBMAccountPage.new()
+	page.data_source = func(): return {"name": "n", "since_unix": 1764900000, "counts": {"simple": 12, "hardcore": 3, "hard": 1}, "challenges": 20, "wins": 16, "defeated": [], "made": []}
+	add_child_autofree(page)
+	page.open()
+	await get_tree().process_frame
+	for pair in [["StatSimple", "12"], ["StatHardcore", "3"], ["StatHard", "1"]]:
+		assert_eq((page.find_child(pair[0], true, false).find_child("ValueLabel", true, false) as Label).text, pair[1], pair[0])
+	var hard_value := page.find_child("StatHard", true, false).find_child("ValueLabel", true, false) as Label
 	assert_eq(hard_value.get_theme_color("font_color"), RBMChallengeListStyle.GOLD)
-	# 右下の空いている所に収まり、ほかのボタンと重ならない
-	for n in ["DefeatRecordSimple", "DefeatRecordHardcore", "DefeatRecordHard"]:
-		var r := (hub.find_child(n, true, false) as Control).get_rect()
-		assert_lte(r.end.y, 700.0, n + " fits on the screen")
-		for b in ["SearchBossButton", "RandomChallengeButton"]:
-			assert_false(r.intersects((hub.find_child(b, true, false) as Control).get_rect()), n + " does not overlap " + b)
 
 # ---------------------------------------------------------------------------
 # 2026-10-22: 自分が作ったボスは討伐記録に数えない。サーバー（挑戦・クリアの記録の応答の by_owner）を正とし、
@@ -539,7 +541,7 @@ func test_the_hub_receives_retroactive_awards_only_when_needed_and_not_too_often
 	await _show_hub_and_receive(s)
 	assert_eq(s.api.list_my_hard_awards_calls, 1)
 	assert_eq(s.record.counts(), {"simple": 1, "hardcore": 0, "hard": 1})
-	assert_eq(entry._hub_view.defeat_counts_shown(), {"simple": 1, "hardcore": 0, "hard": 1})
+	assert_eq(entry.defeat_book().counts(), {"simple": 1, "hardcore": 0, "hard": 1}, "the account's record (shown on the account page) has the award")
 	# 難関がまだついていない記録が無ければ聞きに行かない
 	await _show_hub_and_receive(s)
 	assert_eq(s.api.list_my_hard_awards_calls, 1)

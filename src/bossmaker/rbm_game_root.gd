@@ -149,6 +149,8 @@ func _sync_size_to_viewport() -> void:
 ## 縦方向は変更しない）。「全部のControlを完全な画面中央一点へ寄せる」の
 ## ではなく、左右の余白によって視線が中央付近へ来る程度の調整に留める。
 const CONTENT_SIDE_MARGIN_PX := 80.0
+## 「挑戦する」の後の入り（閉じる層）が出ているかを見る（メニューの BGM を止めるため）
+const ScreenClose := preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 
 ## ホーム画面3モニター背景反映(承認済み独立プレビューの本実装): 採用された
 ## 完成画像(Makers & Challengers、上中央/左下/右下の3モニター枠を含む
@@ -436,7 +438,7 @@ func _build_music_room_ui() -> void:
 ## - タイトル（宇宙飛行士の部屋。START まで）: "title"（2026-12-07 追加）。起動の HAMAL のロゴの間・BGM を聴くページ: 流さない
 ## - ホーム（設定・ガイド・歓迎の画面を開いていても）: "home"、アカウントページ: "account"
 ## - ボス作成: "creator"、挑戦（一覧・確認）: "challenge"。ただし戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果）が
-##   出ている間は流さない（ボスの曲＝RBMBattleBgm か無音）
+##   出ている間は流さない（ボスの曲＝RBMBattleBgm か無音）。「挑戦する」を押した後は、戦闘が出る前から流さない
 func menu_bgm_track() -> String:
 	if is_instance_valid(_logo_intro) and _logo_intro.is_inside_tree():
 		return ""
@@ -451,7 +453,8 @@ func menu_bgm_track() -> String:
 	if is_instance_valid(creator_entry) and creator_entry.visible:
 		return "" if RBMBattleBgm.battle_screen_shown(creator_entry) else "creator"
 	if is_instance_valid(challenge_entry) and challenge_entry.visible:
-		return "" if RBMBattleBgm.battle_screen_shown(challenge_entry) else "challenge"
+		# 「挑戦する」を押したら、戦闘の画面が出る前（閉じてからテレビと題の画面の間）も流さない（2026-12-16 ユーザーの決定）
+		return "" if RBMBattleBgm.battle_screen_shown(challenge_entry) or ScreenClose.active_count(get_tree()) > 0 else "challenge"
 	return ""
 
 ## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数・アカウントの画像は挑戦の画面と同じアカウントの物。
@@ -781,6 +784,8 @@ func _build_challenge_entry() -> void:
 	challenge_entry.set_anchors_preset(Control.PRESET_FULL_RECT)
 	challenge_entry.visible = false
 	challenge_entry.exit_requested.connect(_on_challenge_exit_requested)
+	# 挑戦トップの下のページが空の時の「ボス戦を作成」（2026-12-15）: ホームの「作成」と同じ入り方
+	challenge_entry.create_requested.connect(_on_create_pressed)
 	add_child(challenge_entry)
 
 func _on_create_pressed() -> void:
