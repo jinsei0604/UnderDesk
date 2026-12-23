@@ -1019,6 +1019,11 @@ func test_picking_a_card_shows_its_details_and_selects_only_that_card() -> void:
 	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
 	assert_eq(_detail_text(view, "DetailClearCheck"), TranslationServer.translate("済み"))
+	# 2026-12-23: 作者のクリアチェックの印だと分かる言い方（「クリア率」と並んでも食い違って見えないように）
+	var maker_clear := _detail_node(view, "DetailClearCheckCaption") as Label
+	assert_eq(maker_clear.text, TranslationServer.translate("作者クリア"))
+	for words in ["作者クリア", "Maker clear"]:
+		assert_lte(maker_clear.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, maker_clear.get_theme_font_size("font_size")).x, maker_clear.size.x, words + " が欄に入る")
 	assert_eq(_detail_text(view, "DetailChallengersValue"), "4")
 	assert_eq(_detail_text(view, "DetailClearRateValue"), "50.0%")
 	assert_eq(_detail_text(view, "DetailModeTag"), "SIMPLE")

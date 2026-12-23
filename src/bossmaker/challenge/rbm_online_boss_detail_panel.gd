@@ -4,7 +4,7 @@ extends Control
 ## 挑戦の棚で手に取ったカセットの「はこのうら」（2026-12-21 ユーザー決定「挑戦画面 案A」の試作 02・03、cassette_world_1221/pages/p12.js の
 ## shopDetail()）。棚を暗くして、左に手に取ったカセット（大）と「前の」「次の」「棚にもどす」、右に箱の裏の紙:
 ## モードの色の帯（はこのうら・公開ID）、ボス名と SIMPLE/HARDCORE の札（難関）、作者の画像と名前・公開日、挑戦した人・クリア率、
-## 勝ちかた・ボスHP・弱点・耐性・行動・クリア、作者メッセージ（長い時は欄の中を縦に送る。「スクロールで続きが読めます」）、
+## 勝ちかた・ボスHP・弱点・耐性・行動・作者クリア、作者メッセージ（長い時は欄の中を縦に送る。「スクロールで続きが読めます」）、
 ## 使う仲間、「このカセットで挑戦する」。
 ## 左の「くわしく見る」で、紙の下の段を HP・ATK・SPD とボスの技の一覧に替える（2026-10-28 に作った詳細の2ページ目と同じ中身。
 ## 作者が公開を選んだ項目がここで見える）。もう一度押すと元の段に戻る。
@@ -202,14 +202,14 @@ func _build_body() -> void:
 
 func _build_page_basic(draft: RBMCreatorDraft) -> void:
 	_paper.rules = [124, 186, 290]
-	# 勝ちかた・ボスHP・弱点・耐性・行動・クリア（試作の FS1）
+	# 勝ちかた・ボスHP・弱点・耐性・行動・作者クリア（試作の FS1。2026-12-23 ユーザー: 「クリア 済み」は「クリア率 0.0%」と並ぶと食い違って見えるので「作者クリア」に）
 	var facts := [
 		[tr("勝ちかた"), _win_text(draft) if draft.is_challenge_info_visible("win_condition") else tr("ひみつ"), "", "DetailWinConditionValue"],
 		[tr("ボスHP"), HudStyle.commas(draft.hp) if draft.is_challenge_info_visible("hp") else tr("ひみつ"), "", "DetailBossHpValue"],
 		_element_fact(tr("弱点", "box_back"), draft, "weak_attributes", draft.weak_attributes, "DetailWeakValue"),
 		_element_fact(tr("耐性", "box_back"), draft, "resist_attributes", draft.resist_attributes, "DetailResistValue"),
 		[tr("行動"), _actions_text(draft), "", "DetailActionsValue"],
-		[tr("クリア"), tr("済み") if draft.is_clear_check_currently_valid() else tr("まだ"), "", "DetailClearCheck"],
+		[tr("作者クリア"), tr("済み") if draft.is_clear_check_currently_valid() else tr("まだ"), "", "DetailClearCheck"],
 	]
 	var icons: Array = []
 	for i in range(facts.size()):
