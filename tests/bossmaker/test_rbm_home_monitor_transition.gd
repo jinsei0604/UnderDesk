@@ -16,9 +16,9 @@ extends GutTest
 ## 既存のdirtyな test_rbm_phase35_title_screen.gd には一切触れない
 ## （ユーザー指示どおり、新規ファイルとして追加）。
 
-# 2026-10-28: 上の戦闘のループ動画をやめ、2枚のカードを画面の中央へ（ユーザー承認）。
-const CHALLENGE_RECT := Rect2(40.0, 226.0, 592.0, 268.0)
-const CREATE_RECT := Rect2(648.0, 226.0, 592.0, 268.0)
+# 2026-12-21: パソコンのデスクトップの2つの窓（ホーム案A、ユーザー承認の試作 01）。
+const CHALLENGE_RECT := Rect2(28.0, 60.0, 544.0, 516.0)
+const CREATE_RECT := Rect2(596.0, 60.0, 544.0, 516.0)
 
 func _make_root() -> RBMGameRoot:
 	get_tree().root.size = Vector2i(1280, 720)
@@ -78,14 +78,21 @@ func test_monitor_panels_accept_input_only_within_their_own_rect() -> void:
 	assert_eq(root._challenge_monitor.get_rect(), CHALLENGE_RECT)
 	assert_eq(root._creator_monitor.get_rect(), CREATE_RECT)
 
-func test_hover_dims_only_the_other_panel() -> void:
+func test_hover_brings_that_window_to_the_front() -> void:
+	# 2026-12-21: 乗せた窓が手前（見出しが赤茶）になり、押すボタンが明るくなる。もう一方を暗くはしない。
 	var root := await _make_root()
+	var home := root.find_child("DesktopHome", true, false) as RBMDesktopHome
+	assert_eq(home.active, "challenge", "ふだんは挑戦が手前")
+	assert_eq(home.hover, "")
+	root._creator_monitor.mouse_entered.emit()
+	assert_eq(home.active, "create")
+	assert_eq(home.hover, "create")
+	root._creator_monitor.mouse_exited.emit()
+	assert_eq(home.hover, "")
 	root._challenge_monitor.mouse_entered.emit()
-	await _await_seconds(0.25)
-	assert_gt(root._creator_monitor._panel_draw.dim, 0.0, "hovering the left monitor should dim the right one")
-	root._challenge_monitor.mouse_exited.emit()
-	await _await_seconds(0.25)
-	assert_almost_eq(root._creator_monitor._panel_draw.dim, 0.0, 0.01)
+	assert_eq(home.active, "challenge")
+	assert_eq(home.hover, "challenge")
+	assert_eq(root._creator_monitor.modulate, Color.WHITE)
 
 # =============================================================================
 # クリック→遷移
@@ -105,25 +112,27 @@ func test_right_click_eventually_triggers_creator_transition() -> void:
 	assert_true(root.creator_entry.visible, "ボス作成 monitor must navigate to Creator")
 	assert_false(root._title_screen.visible)
 
-## 2026-12-07 ユーザー: 押した時の英語の「LINK ESTABLISHED」が照準の輪と十字に重なって読めないので出さない。
-## 文字の切り替わりは「接続」の音（RBMHomeMonitorSfx）の合図なので、音はこれまでどおりその瞬間に鳴る。
+## 2026-12-07 ユーザー: 押した時の英語の「LINK ESTABLISHED」は出さない。
+## 2026-12-21: 照準・走査線・起動の電子音もやめ、窓が画面いっぱいへ広がる線（昔のパソコンの窓を開く時の線）だけにした。
+## 音の合図は boot_started（押した瞬間に1回）。
 func test_the_english_link_text_is_never_shown_but_still_cues_its_sound() -> void:
 	var root := await _make_root()
 	for monitor in [root._creator_monitor, root._challenge_monitor]:
 		var status := monitor.find_child("HomeMonitorStatusLabel", true, false) as Label
-		var sfx: RBMHomeMonitorSfx = root._creator_monitor_sfx if monitor == root._creator_monitor else root._challenge_monitor_sfx
+		var trail := monitor.find_child("DesktopZoomTrail", true, false) as Control
+		assert_not_null(trail, "窓が広がる線の部品")
+		var cues := [0]
+		monitor.boot_started.connect(func(): cues[0] += 1)
 		_click(monitor)
-		var cued := false
+		assert_eq(cues[0], 1, "%s: 押した瞬間に音の合図が1回" % monitor.name)
 		var shown := false
 		var elapsed := 0.0
 		while elapsed < 2.0 and not root.creator_entry.visible and not root.challenge_entry.visible:
 			await get_tree().process_frame
 			elapsed += maxf(get_tree().root.get_process_delta_time(), 1.0 / 60.0)
-			cued = cued or sfx._prev_status_text == "LINK ESTABLISHED"
-			shown = shown or (status.is_visible_in_tree() and status.modulate.a > 0.01)
-		assert_true(cued, "%s: 接続の音の合図は今までどおり" % monitor.name)
-		assert_false(shown, "%s: 英語の文字は画面に出さない" % monitor.name)
-		await _await_seconds(1.5)
+			shown = shown or (status.is_visible_in_tree() and status.modulate.a > 0.01) or monitor._reticle.is_visible_in_tree() or monitor._panel_draw.is_visible_in_tree()
+		assert_false(shown, "%s: 英語の文字・照準・走査線は画面に出さない" % monitor.name)
+		assert_eq(cues[0], 1, "%s: 合図は1回だけ" % monitor.name)
 		if root.creator_entry.visible:
 			root._on_creator_exit_requested()
 		if root.challenge_entry.visible:
@@ -155,14 +164,19 @@ func test_boot_state_transitions_from_idle_to_booting_and_back_to_idle_on_return
 
 func test_expand_animation_grows_the_same_control_toward_fullscreen() -> void:
 	var root := await _make_root()
-	_click(root._challenge_monitor)
-	await _await_seconds(0.3)
-	# BOOT演出の途中(拡大が始まる前、boot_durは約0.88秒)ではまだhome_rectの
-	# まま——別Controlへ差し替えるのではなく、同じControlのposition/size
-	# をこの後に直接補間することを確認する。
-	assert_eq(root._challenge_monitor.size, CHALLENGE_RECT.size, "still the original rect while BOOT is still in progress")
-	await _await_seconds(3.0)
-	assert_eq(root._challenge_monitor.size, RBMHomeMonitorPanel.SCREEN_SIZE, "the same Control has grown to fill the screen after expansion")
+	var monitor: RBMHomeMonitorPanel = root._challenge_monitor
+	_click(monitor)
+	await get_tree().process_frame
+	assert_true(root._title_screen.visible, "窓が広がる間はまだホームの上")
+	assert_false(root.challenge_entry.visible)
+	var elapsed := 0.0
+	while elapsed < 2.0 and not root.challenge_entry.visible:
+		await get_tree().process_frame
+		elapsed += maxf(get_tree().root.get_process_delta_time(), 1.0 / 60.0)
+	assert_true(root.challenge_entry.visible)
+	assert_gt(elapsed, 0.1, "一瞬で切り替わらず、線が広がるのが見える")
+	assert_lt(elapsed, 1.0, "待たされない（約0.3秒）")
+	assert_eq(monitor.size, RBMHomeMonitorPanel.SCREEN_SIZE, "the same Control has grown to fill the screen after expansion")
 
 # =============================================================================
 # 二重入力/二重遷移防止
@@ -209,58 +223,57 @@ func test_clicking_the_other_panel_while_one_is_booting_does_not_start_a_second_
 	assert_eq(creator_activations[0], 0, "the other monitor must never activate while the first is still booting")
 
 # ---------------------------------------------------------------------------
-# 2026-10-28: 「挑戦」「ボス作成」のカードの絵（RBMHomeCardArt）。押す・起動演出・効果音はモニターのまま。
+# 2026-12-21: 窓の絵・字は RBMDesktopHome が描く（モニターは押す所だけ）。
 
-func test_each_monitor_carries_its_card_art_and_the_top_battle_loop_is_gone() -> void:
+func test_each_window_art_is_drawn_by_the_desktop_home_and_never_blocks_clicks() -> void:
 	var root := await _make_root()
 	assert_null(root.find_child("TopMonitorBattlePreview", true, false))
+	var home := root.find_child("DesktopHome", true, false) as RBMDesktopHome
+	assert_not_null(home)
+	assert_eq(home.mouse_filter, Control.MOUSE_FILTER_IGNORE, "clicks still reach the windows")
+	assert_not_null(home._challenge_art, "挑戦の窓の絵")
+	assert_not_null(home._create_art, "ボス作成の窓の絵")
 	for pair in [[root._challenge_monitor, "challenge"], [root._creator_monitor, "create"]]:
 		var monitor: RBMHomeMonitorPanel = pair[0]
-		assert_not_null(monitor.card_art)
-		assert_eq(monitor.card_art.kind, pair[1])
-		assert_eq(monitor.card_art.size, monitor.home_rect.size)
-		assert_eq(monitor.card_art.mouse_filter, Control.MOUSE_FILTER_IGNORE, "clicks still reach the monitor")
-		for node in monitor.card_art.find_children("*", "Control", true, false):
-			assert_eq((node as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s must not block the monitor's hover/click" % node.name)
-	assert_false(root._title_background.visible, "the 3-frame home image is not shown behind the centered cards")
-	assert_not_null(root.find_child("HomeBackdrop", true, false))
-	assert_not_null(root.find_child("HomeFloor", true, false))
+		assert_true(monitor.desktop_style)
+		assert_null(monitor.card_art, "前の版のカードの絵は出さない")
+		assert_eq(monitor.get_global_rect(), RBMDesktopHome.window_rect(pair[1]), "押す所は描いた窓と同じ場所")
+		assert_lt(home.get_index(), monitor.get_index(), "押す所は絵より手前")
+	assert_false(root._title_background.visible, "the 3-frame home image is not shown behind the desktop")
 
-func test_hover_lifts_and_lights_one_card_and_dims_the_other() -> void:
+func test_opening_a_window_shows_its_button_pressed() -> void:
 	var root := await _make_root()
+	var home := root.find_child("DesktopHome", true, false) as RBMDesktopHome
+	assert_eq(home.pressed_window, "")
+	_click(root._creator_monitor)
+	assert_eq(home.pressed_window, "create", "開く間はボタンがへこんで見える")
+	assert_eq(home.active, "create", "その窓が手前")
+	await _await_seconds(1.5)
+
+func test_the_home_looks_the_same_after_returning() -> void:
+	var root := await _make_root()
+	var home := root.find_child("DesktopHome", true, false) as RBMDesktopHome
 	root._challenge_monitor.mouse_entered.emit()
-	await _await_seconds(0.4)
-	var left: RBMHomeCardArt = root._challenge_monitor.card_art
-	var right: RBMHomeCardArt = root._creator_monitor.card_art
-	assert_gt(left.hover, 0.95)
-	assert_lt(right.hover, 0.05)
-	assert_gt(right.dim, 0.95)
-	root._challenge_monitor.mouse_exited.emit()
-	await _await_seconds(0.4)
-	assert_lt(left.hover, 0.05)
-	assert_lt(right.dim, 0.05)
-
-func test_the_card_fades_out_on_click_and_comes_back_on_return() -> void:
-	var root := await _make_root()
-	var art: RBMHomeCardArt = root._challenge_monitor.card_art
 	_click(root._challenge_monitor)
-	await _await_seconds(0.3)
-	assert_almost_eq(art.modulate.a, 0.0, 0.01, "the existing boot effect is shown instead of the card")
-	await _await_seconds(3.0)
+	await _await_seconds(1.5)
 	assert_true(root.challenge_entry.visible)
 	root._on_challenge_exit_requested()
 	await get_tree().process_frame
-	assert_almost_eq(art.modulate.a, 1.0, 0.001)
-	assert_eq(art.hover, 0.0)
+	assert_true(home.is_visible_in_tree())
+	assert_eq(home.pressed_window, "")
+	assert_eq(root._challenge_monitor.get_global_rect(), CHALLENGE_RECT)
+	assert_true((root._challenge_monitor.find_child("DesktopZoomTrail", true, false).get("trail") as Array).is_empty(), "窓が広がる線は残らない")
 
-func test_card_texts_follow_the_language() -> void:
+func test_home_texts_follow_the_language() -> void:
+	var before := RBMLocale.current_locale()
+	RBMLocale.set_locale("ja")
 	var root := await _make_root()
-	var before := TranslationServer.get_locale()
-	TranslationServer.set_locale("en")
-	root._challenge_monitor.refresh_locale()
-	root._creator_monitor.refresh_locale()
-	assert_eq((root._creator_monitor.card_art.find_child("HomeCardSubtitle", true, false) as Label).text, "Make and share your own boss battle")
-	assert_eq((root._creator_monitor.card_art.find_child("CtaLabel", true, false) as Label).text, "Create")
-	TranslationServer.set_locale(before)
-	root._challenge_monitor.refresh_locale()
-	root._creator_monitor.refresh_locale()
+	var home := root.find_child("DesktopHome", true, false) as RBMDesktopHome
+	home.continue_entry = {}
+	assert_eq(home.continue_text(), "作りかけのカセットはありません")
+	RBMLocale.set_locale("en")
+	await get_tree().process_frame
+	for key in ["挑戦", "みんなのカセットで遊ぶ", "挑戦する", "ボス作成", "カセットを作って公開する", "作成する", "おしらせ", "つづき", "作りかけのカセットはありません"]:
+		assert_ne(home.tr(key), key, "英語がある: " + key)
+	assert_ne(home.continue_text(), "作りかけのカセットはありません")
+	RBMLocale.set_locale(before)

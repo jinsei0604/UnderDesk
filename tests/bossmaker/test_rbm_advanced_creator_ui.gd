@@ -191,7 +191,9 @@ func test_slot_list_card_shows_ordinal_name_performance_condition_and_uses() -> 
 	var conditional := _card_text(advanced, "TurnCard_1")
 	assert_true(conditional.contains("HPが30%以下"), "条件が読める形で載っていること: %s" % conditional)
 	assert_true(conditional.contains("咆哮"))
-	assert_true(conditional.contains(tr("それ以外 → %s") % "斬撃"))
+	var else_when := advanced._turn_list.find_child("*ElseWhen", true, false) as Label
+	assert_eq(else_when.text, tr("それ以外"))
+	assert_true(conditional.find(tr("それ以外")) < conditional.rfind("斬撃"), "それ以外 ▶ 斬撃: %s" % conditional)
 	assert_false(conditional.contains("使用回数"), "使用回数は廃止")
 	assert_true(advanced._turn_loop_note.visible)
 
@@ -332,9 +334,9 @@ func test_condition_logic_option_hidden_until_a_second_condition_exists() -> voi
 	var advanced := _open_advanced(creator)._advanced_view
 	_open_new_conditional_row(advanced)
 	_btn(advanced, "AddConditionButton").pressed.emit()
-	assert_false(advanced._condition_logic_option.visible)
+	assert_false((advanced.find_child("ConditionLogicSegments", true, false) as Control).visible)
 	_btn(advanced, "AddConditionButton").pressed.emit()
-	assert_true(advanced._condition_logic_option.visible)
+	assert_true((advanced.find_child("ConditionLogicSegments", true, false) as Control).visible)
 
 func test_ui_condition_logic_option_toggles_and_or_into_the_saved_slot() -> void:
 	var creator := _new_creator()
@@ -558,10 +560,11 @@ func test_move_slot_up_and_down_changes_array_order() -> void:
 	creator.draft.add_turn_action(_fixed_turn(_sid(creator, 0)))
 	creator.draft.add_turn_action(_fixed_turn(_sid(creator, 1)))
 	advanced.refresh()
+	# 2026-12-21（試作 10）: ターンごとに、並べ替えのつまみと鉛筆（設定を開く）が1つずつ。↑↓ のボタンは無い
 	var buttons := advanced._turn_list.find_children("*", "BaseButton", true, false)
-	assert_eq(buttons.size(), 2, "one move handle per turn card")
-	for b in buttons:
-		assert_true(b is RBMTurnMoveHandle, "only the move handle: %s" % b.name)
+	assert_eq(buttons.filter(func(b): return b is RBMTurnMoveHandle).size(), 2, "one move handle per turn card")
+	assert_eq(buttons.filter(func(b): return str(b.name).begins_with("TurnCardEdit_")).size(), 2, "one pencil per turn card")
+	assert_eq(buttons.size(), 4, "and nothing else")
 	advanced.draft.move_turn_action(1, 0)
 	advanced.refresh()
 	assert_eq(advanced.draft.turn_actions, [_fixed_turn(_sid(creator, 1)), _fixed_turn(_sid(creator, 0))])

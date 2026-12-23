@@ -372,10 +372,14 @@ func _open_creator() -> RBMCreatorEntry:
 	await _frames(6)
 	return game.creator_entry
 
-func _open_hub() -> RBMChallengeHubView:
+## 挑戦（2026-12-21: 前の挑戦トップは出さず、ゲーム屋の棚がすぐ開く）
+func _open_shelf() -> RBMOnlineBossListView:
 	(game.find_child("ChallengeModeButton", true, false) as Button).pressed.emit()
 	await _frames(6)
-	return game.challenge_entry._hub_view
+	return game.challenge_entry._online_list_view
+
+func _shelf_ids(shelf: Control) -> Array:
+	return _find(shelf, "OnlineListRows").get_children().filter(func(c): return c is Control and c.visible and str(c.name).begins_with("OnlineBossRow_")).map(func(c): return str(c.name).trim_prefix("OnlineBossRow_"))
 
 func _back_to_title_from_creator(entry: RBMCreatorEntry) -> void:
 	entry._show_top()
@@ -396,28 +400,28 @@ func _phase_shots() -> void:
 	_motion(Vector2(640, 700))
 	await _frames(10)
 	_check(choice.selected == RBMCreatorTopChoice.NONE, "top: starts with no selection")
-	_check((edit_card.find_child("SavedCountValue", true, false) as Label).is_visible_in_tree() and (edit_card.find_child("SavedCountValue", true, false) as Label).text == str(SAMPLES.size()), "top: the edit card shows the saved count")
+	_check((edit_card.find_child("SavedCountLabel", true, false) as Label).is_visible_in_tree() and (edit_card.find_child("SavedCountLabel", true, false) as Label).text == tr("カセットが %d本 あります。") % SAMPLES.size(), "top: the edit card shows the saved count")
 	_check(new_card.size == edit_card.size, "top: even widths at rest")
 	_audit(entry, "top_none")
 	await _shot("2_top_none")
 	await _move(_center(new_card), 0.3)
 	await _hold(0.4)
 	_check(new_card.is_hovered(), "top: real mouse hover reaches the new card")
-	_check(choice.selected == 0 and is_equal_approx(new_card.size.x, RBMCreatorTopChoice.WIDE), "top: hovering new widens it to 720")
+	_check(choice.selected == 0 and new_card.glow == 1.0 and new_card.size == edit_card.size, "top: hovering new highlights it (the cards keep their size, 2026-12-21)")
 	_audit(entry, "top_new")
 	await _shot("2_top_new")
 	await _move(_center(edit_card), 0.3)
 	await _hold(0.4)
-	_check(choice.selected == 1 and is_equal_approx(edit_card.size.x, RBMCreatorTopChoice.WIDE), "top: hovering edit widens it to 720")
+	_check(choice.selected == 1 and edit_card.glow == 1.0 and new_card.glow == 0.0, "top: hovering edit highlights it")
 	_audit(entry, "top_edit")
 	await _shot("2_top_edit")
 	var gap := Vector2(new_card.get_global_rect().end.x + RBMCreatorTopChoice.GAP / 2.0, _center(edit_card).y)
 	await _move(gap, 0.2)
 	await _hold(0.3)
-	_check(choice.selected == 1, "top: the gap keeps the selection")
+	_check(choice.selected == RBMCreatorTopChoice.NONE, "top: the gap between the cards highlights neither")
 	await _move(Vector2(640, 700), 0.3)
 	await _hold(0.4)
-	_check(choice.selected == RBMCreatorTopChoice.NONE, "top: leaving both cards returns to the even layout")
+	_check(choice.selected == RBMCreatorTopChoice.NONE, "top: leaving both cards clears the highlight")
 
 	# キーボード: 何も選ばれていない状態から Tab で操作対象が入るか、矢印で左右に移れるか
 	await _key(KEY_TAB)
@@ -578,121 +582,88 @@ func _phase_shots() -> void:
 	await _shot("2_top_empty_edit")
 	choice.select(RBMCreatorTopChoice.NONE, true)
 	entry._show_list()
+	await _frames(3)
 	_audit(entry, "list_empty")
 	await _shot("4_list_empty")
 	RBMLocalStageRepository.set_stages_dir_for_testing(out.path_join("sample_stages"))
 
-	# ① 挑戦トップ（2026-12-15: 上のページ = SIMPLE／HARDCORE、下のページ = 項目＋上位3体。切り替えは帯のボタンだけ）
+	# ① 挑戦（2026-12-21: ゲーム屋の棚。項目の札・SIMPLE／HARDCORE の札・検索・おまかせ・カセットを押すと箱の裏）
 	await _back_to_title_from_creator(entry)
-	var hub := await _open_hub()
-	_motion(Vector2(640, 40))
-	await _hold(0.4)
-	var strip: Control = _find(hub, "HubPageStrip")
-	var bar: Button = _find(hub, "PageBarButton")
-	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: opens on the upper page")
-	_check(hub.preview_boss_ids().size() == 3, "hub: the lower page read the top 3 %s" % [hub.preview_boss_ids()])
-	_note("hub: first category %s, bar '%s'" % [hub.selected_category(), bar.text])
-	_audit(hub, "hub_upper")
-	await _shot("1_hub_none")
-	var hub_simple: Button = _find(hub, "SimpleCategoryButton")
-	await _move(_center(hub_simple), 0.3)
+	var shelf := await _open_shelf()
+	_motion(Vector2(640, 715))
+	await _hold(0.6)
+	var ids := _shelf_ids(shelf)
+	_check(shelf.is_visible_in_tree() and not game.challenge_entry._hub_view.is_visible_in_tree(), "shelf: opens at once (the old top page is not shown)")
+	_check(shelf.current_category() == "popular" and ids.size() == SAMPLES.size() - 2, "shelf: opens on 人気 with every cassette (%s %d)" % [shelf.current_category(), ids.size()])
+	_audit(shelf, "shelf")
+	await _shot("1_shelf")
+	var first_cassette: Control = _find(shelf, "OnlineBossRow_" + ids[0])
+	await _move(_center(first_cassette), 0.3)
 	await _hold(0.2)
-	_check(hub_simple.is_hovered(), "hub: real mouse hover reaches SIMPLE")
-	await _shot("1_hub_hover_simple")
-	await _move(_center(bar), 0.3)
-	await _hold(0.2)
-	_check(bar.is_hovered(), "hub: real mouse hover reaches the bar")
-	await _shot("1_hub_hover_bar")
-	# ホイールでは動かない（普通のスクロールはできない）・覗いているカードの上端を押しても動かない
-	await _wheel(Vector2(640, 400), true, 4)
-	await _hold(0.3)
-	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: the wheel does not change the page (upper)")
-	await _click(Vector2(520, 712))
-	await _hold(0.4)
-	_check(hub.visible and not hub.is_lower_page() and strip.position.y == 0.0, "hub: clicking the peeking cards does nothing")
-	# キーボード: SIMPLE から下で帯へ、Enter で下のページへ滑る
-	_motion(Vector2(640, 40))
-	hub_simple.grab_focus()
-	await _key(KEY_DOWN)
-	owner = tree.root.gui_get_focus_owner()
-	_check(owner == bar, "hub: down from SIMPLE focuses the bar (%s)" % (owner.name if owner != null else "<nothing>"))
-	await _hold(0.2)
-	await _shot("1_hub_focus_bar")
-	await _key(KEY_ENTER)
-	await RenderingServer.frame_post_draw
-	tree.root.get_texture().get_image().save_png(out.path_join("1_hub_moving_%s.png" % locale))
-	_note("hub: moving shot at strip y %.1f" % strip.position.y)
+	_check((first_cassette as BaseButton).is_hovered(), "shelf: real mouse hover reaches a cassette")
+	await _shot("1_shelf_hover")
+	for pair in [["new", "new"], ["high_difficulty", "high_difficulty"], ["featured", "featured"], ["unchallenged", "unchallenged"], ["popular", "popular"]]:
+		var tab := shelf.find_child("OnlineListCategory_" + pair[0], true, false) as Control
+		if tab == null or not tab.is_visible_in_tree():
+			_note("shelf: no tab %s" % pair[0])
+			continue
+		await _click(_center(tab))
+		await _hold(0.3)
+		_check(shelf.current_category() == pair[1], "shelf: clicking %s selects it" % pair[0])
+		_motion(Vector2(640, 715))
+		_audit(shelf, "shelf_" + pair[1])
+		await _shot("1_shelf_" + pair[1])
+	# 箱の裏: 押すと開く・前の／次の・くわしく見る・Esc で棚へ
+	ids = _shelf_ids(shelf)
+	await _click(_center(_find(shelf, "OnlineBossRow_" + ids[1])))
+	await _hold(0.6)
+	_check(shelf.is_detail_open() and shelf.selected_boss_id() == ids[1], "shelf: the pressed cassette opens its box back (%s)" % shelf.selected_boss_id())
+	_motion(Vector2(640, 715))
+	_audit(_find(shelf, "OnlineBossDetailPanel"), "box_back")
+	await _shot("1_shelf_detail")
+	await _click(_center(_find(shelf, "DetailNextButton")))
 	await _hold(0.5)
-	_check(hub.is_lower_page() and is_equal_approx(strip.position.y, -RBMChallengeHubView.BAR_Y), "hub: Enter on the bar slides to the lower page")
-	owner = tree.root.gui_get_focus_owner()
-	_note("hub: after the slide the focus is on %s" % (owner.name if owner != null else "<nothing>"))
-	_audit(hub, "hub_lower")
-	await _shot("1_hub_lower_" + hub.selected_category())
-	await _key(KEY_DOWN)
-	owner = tree.root.gui_get_focus_owner()
-	_note("hub: down from the bar focuses %s" % (owner.name if owner != null else "<nothing>"))
+	_check(shelf.selected_boss_id() == ids[2], "shelf: 次の opens the next cassette")
+	await _click(_center(_find(shelf, "DetailPrevButton")))
+	await _hold(0.5)
+	_check(shelf.selected_boss_id() == ids[1], "shelf: 前の opens the one before")
+	await _key(KEY_ESCAPE)
+	await _hold(0.4)
+	_check(shelf.visible and not shelf.is_detail_open(), "shelf: Esc puts the cassette back")
+	await _shot("1_shelf_after_detail")
+	# キーボード: 矢印で隣のカセットへ、Enter で箱の裏
+	(_find(shelf, "OnlineBossRow_" + ids[0]) as Button).grab_focus()
 	await _key(KEY_RIGHT)
 	owner = tree.root.gui_get_focus_owner()
-	_note("hub: right from there focuses %s" % (owner.name if owner != null else "<nothing>"))
+	_check(owner != null and str(owner.name) == "OnlineBossRow_" + ids[1], "shelf: right moves to the next cassette (%s)" % (owner.name if owner != null else "<nothing>"))
 	await _hold(0.2)
-	await _shot("1_hub_lower_focus")
-	await _wheel(Vector2(640, 400), false, 4)
-	await _hold(0.3)
-	_check(hub.is_lower_page() and is_equal_approx(strip.position.y, -RBMChallengeHubView.BAR_Y), "hub: the wheel does not change the page (lower)")
-	# 項目を本物のクリックで切り替える
-	for pair in [["NewCategoryButton", "new"], ["HighDifficultyCategoryButton", "high_difficulty"], ["FeaturedCategoryButton", "featured"], ["UnchallengedCategoryButton", "unchallenged"], ["PopularCategoryButton", "popular"]]:
-		await _click(_center(_find(hub, pair[0])))
-		await _hold(0.3)
-		_check(hub.selected_category() == pair[1], "hub: clicking %s selects it" % pair[0])
-		_motion(Vector2(640, 40))
-		_audit(hub, "hub_lower_" + pair[1])
-		await _shot("1_hub_lower_" + pair[1])
-		if pair[1] == "unchallenged":
-			var empty := hub.find_child("PreviewMessageLabel", true, false) as Label
-			_check(empty != null and empty.text == tr("未挑戦のボスはありません"), "hub: unchallenged shows its empty state")
+	await _shot("1_shelf_focus")
+	await _key(KEY_ENTER)
+	await _hold(0.6)
+	_check(shelf.is_detail_open(), "shelf: Enter opens the box back")
+	await _click(_center(_find(shelf, "DetailBackButton")))
+	await _hold(0.4)
+	_check(not shelf.is_detail_open(), "shelf: 棚にもどす closes the box back")
 	# 通信の失敗（人気）→ もう一度読み込む
-	hub.forget_preview()
-	game.challenge_entry._online_list_view._list_cache.clear()
+	shelf._list_cache.clear()
 	var popular_ok: Dictionary = menu_fake_api._list_popular_response
 	menu_fake_api.configure_list_popular_response({"ok": false, "error_kind": "network", "message": "timeout"})
-	await _click(_center(_find(hub, "NewCategoryButton")))
-	await _click(_center(_find(hub, "PopularCategoryButton")))
+	await _click(_center(_find(shelf, "OnlineListCategory_new")))
+	await _click(_center(_find(shelf, "OnlineListCategory_popular")))
 	await _hold(0.3)
-	_check(hub.find_child("PreviewRetryButton", true, false) != null, "hub: a failure shows try again inside the lower page")
-	_motion(Vector2(640, 40))
-	await _shot("1_hub_lower_error")
-	menu_fake_api.configure_list_popular_response(popular_ok)
-	await _click(_center(_find(hub, "PreviewRetryButton")))
-	await _hold(0.3)
-	_check(hub.preview_boss_ids().size() == 3, "hub: try again reads the bosses")
-	# 上位のボスを押すと、そのボスを選んだ状態で一覧が開く。一覧の「戻る」で下のページへ戻る
-	var second_boss := str(hub.preview_boss_ids()[1])
-	await _click(_center(_find(hub, "PreviewBossCard2")))
-	await _hold(1.2)
-	var olv := game.challenge_entry._online_list_view
-	_check(olv.visible and olv.selected_boss_id() == second_boss, "hub: the pressed boss is selected in the list (%s)" % olv.selected_boss_id())
+	_check(_find(shelf, "OnlineListRetryButton").is_visible_in_tree(), "shelf: a failure shows try again")
 	_motion(Vector2(640, 715))
-	await _shot("1_hub_opened_list")
-	await _click(_center(_find(olv, "OnlineListBackButton")))
-	await _hold(0.5)
-	_check(hub.visible and hub.is_lower_page(), "hub: back from the list returns to the lower page")
-	# 帯（本物のクリック）で上のページへ。Esc は下のページなら上のページへ
-	await _click(_center(bar))
-	await _hold(0.6)
-	_check(not hub.is_lower_page() and strip.position.y == 0.0, "hub: the bar slides back to the upper page")
-	hub.show_lower_page(false)
-	await _key(KEY_ESCAPE)
-	await _hold(0.6)
-	_check(hub.visible and not hub.is_lower_page(), "hub: Esc on the lower page returns to the upper page")
-	_motion(Vector2(640, 40))
+	_audit(shelf, "shelf_error")
+	await _shot("1_shelf_error")
+	menu_fake_api.configure_list_popular_response(popular_ok)
+	await _click(_center(_find(shelf, "OnlineListRetryButton")))
+	await _hold(0.3)
+	_check(_shelf_ids(shelf).size() == ids.size(), "shelf: try again reads the cassettes")
 	# 1920×1080（実際の大きさ）
 	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		tree.root.size = Vector2i(1920, 1080)
 		await _frames(10)
-		await _shot("1_hub_1080p")
-		hub.show_lower_page(false)
-		await _shot("1_hub_lower_1080p")
-		hub.show_upper_page(false)
+		await _shot("1_shelf_1080p")
 		tree.root.size = Vector2i(1280, 720)
 		await _frames(6)
 
@@ -706,13 +677,9 @@ func _phase_shots() -> void:
 		for size in [Vector2i(1600, 900), Vector2i(1366, 768), Vector2i(1024, 768)]:
 			tree.root.size = size
 			await _frames(10)
-			await _shot("1_hub_resized")
-			_check(_find(hub, "BackToRootButton").get_global_rect().position.x > 1.0, "hub: back stays inside at %s" % size)
-			hub.show_lower_page(false)
-			await _shot("1_hub_lower_resized")
-			hub.show_upper_page(false)
-		var hub_back: Button = _find(hub, "BackToRootButton")
-		hub_back.pressed.emit()
+			await _shot("1_shelf_resized")
+			_check(_find(shelf, "OnlineListBackButton").get_global_rect().position.x > 1.0, "shelf: とじる stays inside at %s" % size)
+		(_find(shelf, "OnlineListBackButton") as Button).pressed.emit()
 		await _frames(4)
 		entry = await _open_creator()
 		for size in [Vector2i(1366, 768), Vector2i(1024, 768)]:
@@ -847,30 +814,26 @@ func _phase_video_list() -> void:
 
 func _phase_video_hub() -> void:
 	await _boot_game()
-	var hub := await _open_hub()
+	var shelf := await _open_shelf()
 	_cursor_setup()
 	_motion(Vector2(640, 700))
 	await _hold(1.0)
-	# 2026-12-15: 上のページ → 帯を押して下のページ → 項目を切り替える → ボスに重ねる → 帯で上へ → キーボードで同じ流れ
-	var keys := ["HardcoreCategoryButton"] if not RBMEdition.is_demo() else []
-	for key in ["SimpleCategoryButton"] + keys + ["PageBarButton"]:
-		await _move(_center(hub.find_child(key, true, false)), 0.45)
-		await _hold(0.5)
-	await _click()
-	await _hold(1.0)
-	for key in ["NewCategoryButton", "HighDifficultyCategoryButton", "PopularCategoryButton"]:
-		await _move(_center(hub.find_child(key, true, false)), 0.4)
+	# 2026-12-21: 棚 → 項目を切り替える → カセットを押して箱の裏 → 次の → 棚へ → キーボードで同じ流れ
+	for key in ["OnlineListCategory_new", "OnlineListCategory_high_difficulty", "OnlineListCategory_popular"]:
+		await _move(_center(shelf.find_child(key, true, false)), 0.4)
 		await _click()
 		await _hold(0.8)
-	for key in ["PreviewBossCard1", "PreviewBossCard2", "PreviewBossCard3", "OpenListButton", "PageBarButton"]:
-		await _move(_center(hub.find_child(key, true, false)), 0.4)
-		await _hold(0.5)
+	var ids := _shelf_ids(shelf)
+	await _move(_center(_find(shelf, "OnlineBossRow_" + ids[1])), 0.45)
 	await _click()
-	await _hold(1.0)
-	await _move(Vector2(640, 40), 0.5)
-	(hub.find_child("SimpleCategoryButton", true, false) as Button).grab_focus()
+	await _hold(1.2)
+	for key in ["DetailNextButton", "DetailMoreButton", "DetailBackButton"]:
+		await _move(_center(shelf.find_child(key, true, false)), 0.4)
+		await _click()
+		await _hold(1.0)
+	(_find(shelf, "OnlineBossRow_" + ids[0]) as Button).grab_focus()
 	await _hold(0.6)
-	for k in [KEY_DOWN, KEY_ENTER, KEY_DOWN, KEY_DOWN, KEY_ENTER, KEY_RIGHT, KEY_UP, KEY_UP, KEY_ENTER]:
+	for k in [KEY_RIGHT, KEY_RIGHT, KEY_ENTER, KEY_ESCAPE]:
 		await _key(k)
 		await _hold(0.7)
 
@@ -962,35 +925,36 @@ func _phase_perf() -> void:
 	m["list_scrolling_direct"] = await _frame_stats(2.0)
 	await _back_to_title_from_creator(entry)
 	var t4 := Time.get_ticks_usec()
-	var hub := await _open_hub()
-	m["open_hub_ms_including_6_frames"] = (Time.get_ticks_usec() - t4) / 1000.0
-	m["hub_idle"] = await _frame_stats(2.0)
-	_check(hub.visible, "perf: hub opened")
-	# 2026-12-15: ページの切り替え（帯を押してから0.6秒）・上位3体の作り直し（覚えを捨てて項目を押す。偽の通信はすぐ答える）
-	var bar := hub.find_child("PageBarButton", true, false) as Button
+	var shelf := await _open_shelf()
+	m["open_shelf_ms_including_6_frames"] = (Time.get_ticks_usec() - t4) / 1000.0
+	m["shelf_idle"] = await _frame_stats(2.0)
+	_check(shelf.is_visible_in_tree(), "perf: the shelf opened")
+	# 項目を押したコマ（覚えを捨てて押す。偽の通信はすぐ答える）と、カセットを押して箱の裏が開くコマ
 	for run in range(2):
-		bar.pressed.emit()
-		m["hub_page_down_run%d" % run] = await _frame_stats(0.6)
-		bar.pressed.emit()
-		m["hub_page_up_run%d" % run] = await _frame_stats(0.6)
-	hub.show_lower_page(false)
-	for run in range(2):
-		for key in ["NewCategoryButton", "HighDifficultyCategoryButton", "PopularCategoryButton"]:
-			hub.forget_preview()
-			var item := hub.find_child(key, true, false) as Button
-			# 押したコマ全体（押した処理＋そのコマの描画＋次のコマまで）と、その次のコマ（作った部品を初めて描く）を測る
-			await tree.process_frame
-			var f0 := Time.get_ticks_usec()
-			item.pressed.emit()
-			var f1 := Time.get_ticks_usec()
-			await tree.process_frame
-			var f2 := Time.get_ticks_usec()
-			await tree.process_frame
-			var f3 := Time.get_ticks_usec()
-			m["hub_preview_press_%s_run%d" % [key, run]] = {"press_ms": (f1 - f0) / 1000.0, "press_frame_ms": (f2 - f0) / 1000.0, "next_frame_ms": (f3 - f2) / 1000.0}
-			await _frames(20)
-	m["hub_lower_idle"] = await _frame_stats(2.0)
+		for key in ["new", "high_difficulty", "popular"]:
+			shelf._list_cache.clear()
+			m["shelf_press_%s_run%d" % [key, run]] = await _press_times(shelf.find_child("OnlineListCategory_" + key, true, false) as Button)
+			await _frames(30)
+		var ids := _shelf_ids(shelf)
+		m["shelf_detail_run%d" % run] = await _press_times(_find(shelf, "OnlineBossRow_" + ids[run]) as Button)
+		m["shelf_detail_opening_run%d" % run] = await _frame_stats(0.8)
+		m["shelf_detail_next_run%d" % run] = await _press_times(_find(shelf, "DetailNextButton") as Button)
+		await _frames(30)
+		shelf.close_detail()
+		m["shelf_detail_closing_run%d" % run] = await _frame_stats(0.6)
 	print("PERF ", JSON.stringify(m))
+
+## 押したコマ全体（押した処理＋そのコマの描画＋次のコマまで）と、その次のコマ（作った部品を初めて描く）。
+func _press_times(button: Button) -> Dictionary:
+	await tree.process_frame
+	var f0 := Time.get_ticks_usec()
+	button.pressed.emit()
+	var f1 := Time.get_ticks_usec()
+	await tree.process_frame
+	var f2 := Time.get_ticks_usec()
+	await tree.process_frame
+	var f3 := Time.get_ticks_usec()
+	return {"press_ms": (f1 - f0) / 1000.0, "press_frame_ms": (f2 - f0) / 1000.0, "next_frame_ms": (f3 - f2) / 1000.0}
 
 func _drive_switching(choice: RBMCreatorTopChoice, seconds: float) -> void:
 	var end := Time.get_ticks_usec() + int(seconds * 1_000_000.0)

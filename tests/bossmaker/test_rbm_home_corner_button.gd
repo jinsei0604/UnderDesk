@@ -1,9 +1,9 @@
 extends GutTest
-## ホーム右上の4つのボタン（RBMHomeCornerButton）。2026-12-07 ユーザーが案B（アイコンと文字のタイル）を選び、
-## 大きさは「余白がありすぎる」（84×64）と「でかすぎる」（120×100）の間の 100×80。
-## - 4つとも同じ大きさ（文字の種類で高さが変わらない。Button の並べ方に任せると「BGM」「English」だけ高くなっていた）
-## - 右から 言語・設定・BGM・アカウント、間は 8、画面の右上の端から 16
-## - アイコンは種類ごとに違う絵、文字は text のまま（言語の切り替えで変わる）
+## ホームの右の列の5つのボタン（RBMHomeCornerButton の4つと QuitGameButton）。2026-12-21 ユーザー決定のホーム案A で、
+## 右上の横並びのタイルから、パソコンのデスクトップのアイコンの列（絵の下に字）になった。
+## - 5つとも同じ大きさ・同じ左端（文字の種類で大きさが変わらない）
+## - 上から アカウント・BGM・設定・言語・（離して）終了。どれも画面の中で、重ならない
+## - 絵は種類ごとに違う画像、文字は text のまま（言語の切り替えで変わる）
 
 var _saved_locale := "ja"
 
@@ -13,7 +13,8 @@ func before_each() -> void:
 func after_each() -> void:
 	RBMLocale.set_locale(_saved_locale)
 
-const ORDER := ["LocaleToggleButton", "SettingsButton", "MusicRoomButton", "AccountButton"]
+const ORDER := ["AccountButton", "MusicRoomButton", "SettingsButton", "LocaleToggleButton", "QuitGameButton"]
+const DESKTOP_KINDS := ["account", "bgm", "gear", "lang", "power"]
 const KINDS := ["globe", "gear", "note", "person"]
 
 func _root() -> RBMGameRoot:
@@ -27,19 +28,25 @@ func test_the_four_tiles_have_the_same_size_in_both_languages() -> void:
 		RBMLocale.set_locale(locale)
 		var root := await _root()
 		await get_tree().process_frame
-		var right := 1280.0 - RBMHomeCornerButton.MARGIN
+		var above := 0.0
 		for i in ORDER.size():
-			var b := root.find_child(ORDER[i], true, false) as RBMHomeCornerButton
-			assert_not_null(b, "%s は RBMHomeCornerButton" % ORDER[i])
+			var b := root.find_child(ORDER[i], true, false) as Button
+			assert_not_null(b, ORDER[i])
 			if b == null:
 				continue
+			if ORDER[i] != "QuitGameButton":
+				assert_true(b is RBMHomeCornerButton, "%s は RBMHomeCornerButton" % ORDER[i])
 			var rect := b.get_global_rect()
-			assert_eq(rect.size, RBMHomeCornerButton.SIZE, "%s %s: 大きさ（文字で高さが変わらない）" % [locale, ORDER[i]])
-			assert_almost_eq(rect.end.x, right, 0.5, "%s %s: 右から %d 番目" % [locale, ORDER[i], i + 1])
-			assert_almost_eq(rect.position.y, RBMHomeCornerButton.MARGIN, 0.5, "上の端から 16")
-			assert_eq(b.icon_kind, KINDS[i], "%s のアイコン" % ORDER[i])
+			assert_eq(rect, RBMDesktopHome.icon_rect(DESKTOP_KINDS[i]), "%s %s: 決めた場所と大きさ（文字で変わらない）" % [locale, ORDER[i]])
+			assert_true(Rect2(0, 0, 1280, 720).encloses(rect), "%s %s: 画面の中" % [locale, ORDER[i]])
+			assert_gte(rect.position.y, above, "%s %s: 上のアイコンと重ならない" % [locale, ORDER[i]])
+			assert_false(rect.intersects(RBMGameRoot.HOME_MONITOR_CREATE_RECT), "窓と重ならない")
+			var art := b.get_node_or_null("DesktopIcon") as RBMDesktopHome.IconArt
+			assert_not_null(art, "%s の絵" % ORDER[i])
+			assert_eq(art.kind, DESKTOP_KINDS[i], "%s のアイコン" % ORDER[i])
+			assert_not_null(art._tex, "%s の絵の画像がある" % ORDER[i])
 			assert_false(b.text.is_empty(), "%s %s: 文字がある" % [locale, ORDER[i]])
-			right = rect.position.x - RBMHomeCornerButton.GAP
+			above = rect.end.y
 		root.queue_free()
 		await get_tree().process_frame
 
@@ -69,10 +76,10 @@ func test_the_labels_follow_the_language() -> void:
 	assert_eq(labels["SettingsButton"], "設定")
 	assert_eq(labels["MusicRoomButton"], "BGM")
 	assert_eq(labels["AccountButton"], "アカウント")
-	assert_eq(labels["LocaleToggleButton"], "English", "言語のボタンはもう一方の言語の名前")
+	assert_eq(labels["LocaleToggleButton"], "日本語", "言語のアイコンの字は今の言語（試作 01）")
 	RBMLocale.set_locale("en")
 	await get_tree().process_frame
 	assert_eq((root.find_child("SettingsButton", true, false) as Button).text, "Settings")
 	assert_eq((root.find_child("MusicRoomButton", true, false) as Button).text, "Music")
 	assert_eq((root.find_child("AccountButton", true, false) as Button).text, "Account")
-	assert_eq((root.find_child("LocaleToggleButton", true, false) as Button).text, "日本語")
+	assert_eq((root.find_child("LocaleToggleButton", true, false) as Button).text, "English")

@@ -36,14 +36,14 @@ func _open_mode_choice(entry: RBMCreatorEntry, with_retained_character := true) 
 		layer.add_child(character)
 
 
-## 見た目の刷新（2026-10、ユーザー承認）: 工房の背景画像をやめ、ホームのモニターの「中の画面」のような
-## 図形だけの地（RBMMenuUi.Backdrop）にした。地がこの画面の一番下の層として画面全体を覆うこと。
+## 2026-12-21（ユーザー決定「パソコンとカセットの世界」）: 地はパソコンのデスクトップの地（RBMDesktopParts.Ground）。
+## 地がこの画面の一番下の層として画面全体を覆うこと。
 func test_background_is_the_drawn_monitor_backdrop() -> void:
 	var entry := await _new_entry()
 	await _open_mode_choice(entry)
 	var background: Control = entry._mode_choice_panel.find_child("Background", true, false)
 	assert_not_null(background, "Background should exist")
-	assert_true(background is RBMMenuUi.Backdrop, "the mode choice screen must use the drawn backdrop, not a room image")
+	assert_true(background is RBMDesktopParts.Ground, "the mode choice screen must use the drawn desktop ground, not a room image")
 	assert_eq(background.get_index(), 0, "the backdrop must be the bottom layer of the screen")
 	assert_eq(background.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
@@ -77,11 +77,11 @@ func test_choice_buttons_and_back_button_exist_and_are_enabled() -> void:
 	assert_false(simple_btn.disabled)
 	assert_false(advanced_btn.disabled)
 	assert_false(back_btn.disabled)
-	assert_eq(simple_btn.find_child("TitleLabel", true, false).text, "シンプルで作る")
-	assert_eq(advanced_btn.find_child("TitleLabel", true, false).text, "ハードコアで作る")
-	# 見た目の刷新（2026-10、ユーザー承認）: 戻るボタンは挑戦側のオンライン一覧（「挑戦ハブ」）と同じく、
-	# 戻り先の画面の名前を出す。
-	assert_eq(back_btn.text, "ボス戦を作成")
+	assert_eq(simple_btn.find_child("TitleLabel", true, false).text, "かんたん")
+	assert_eq(advanced_btn.find_child("TitleLabel", true, false).text, "作り込む")
+	assert_eq(simple_btn.find_child("CtaLabel", true, false).text, "SIMPLE で作る")
+	assert_eq(advanced_btn.find_child("CtaLabel", true, false).text, "HARDCORE で作る")
+	assert_eq(back_btn.text, "戻る")
 	assert_not_null(back_btn.icon, "戻る矢印は共通ピクセルアイコンで表示")
 
 func test_method_ui_layout_and_text_fit_at_1280_by_720() -> void:
@@ -92,35 +92,37 @@ func test_method_ui_layout_and_text_fit_at_1280_by_720() -> void:
 	var simple: Button = entry.find_child("ChooseSimpleModeButton",true,false)
 	var hardcore: Button = entry.find_child("ChooseAdvancedModeButton",true,false)
 	var back: Button = entry.find_child("ModeChoiceBackButton",true,false)
-	# 見た目の刷新（2026-10、ユーザー承認の完成イメージ）: 上に見出しと注意の帯、その下に同じ大きさの2枚のカード。
-	# 戻るは左上（挑戦側のオンライン一覧と同じ位置・高さ）。
+	var hint: Label = entry.find_child("ModeChoiceHintLabel",true,false)
+	# 2026-12-21（試作 02）: 上に題と一言、その下に同じ大きさの2枚の札（左にカセット・右に説明・下にボタンの面）、
+	# 左下に「戻る」とその右に注意。
 	assert_eq(simple.size,RBMCreatorEntry.MODE_CARD_SIZE)
 	assert_eq(hardcore.size,simple.size)
-	# 2026-10-29: 「設定できること」の一覧を外したので、カードの高さを詰めて以前と同じ縦の中心に置く。
-	assert_eq(simple.position,Vector2(24,RBMCreatorEntry.MODE_CARD_TOP))
+	assert_eq(simple.position,Vector2(40,RBMCreatorEntry.MODE_CARD_TOP))
 	assert_eq(hardcore.position,Vector2(656,RBMCreatorEntry.MODE_CARD_TOP))
-	assert_eq(simple.position.y + simple.size.y * 0.5, 156.0 + 470.0 * 0.5, "以前のカードと同じ縦の中心")
-	var desc_rect: Rect2 = (simple.find_child("DescriptionLabel",true,false) as Control).get_rect()
-	var cta_top: float = simple.size.y - 76.0
-	assert_true(desc_rect.end.y <= cta_top, "説明の欄と始めるボタンが重ならない")
-	assert_eq(back.position,Vector2(24,20))
-	assert_eq(back.size.y,42.0)
-	assert_gte(back.size.x,150.0)
+	for card in [simple,hardcore]:
+		var desc: Control = card.find_child("DescriptionLabel",true,false)
+		var cta: Control = card.find_child("CtaStrip",true,false)
+		assert_true(desc.get_rect().end.y <= cta.position.y, "説明の欄と始めるボタンが重ならない")
+		assert_false(desc.get_rect().intersects(card.find_child("Art",true,false).get_rect()), "説明はカセットに重ならない")
+	assert_eq(back.get_rect(),RBMCreatorEntry.BOTTOM_BACK_RECT)
 	assert_eq(simple.position.x,1280.0-hardcore.get_rect().end.x,"balanced margins with no guide-sized blank area")
-	var notice: Control = entry.find_child("MethodHeadingPanel",true,false)
-	assert_true(notice.get_global_rect().end.y <= simple.global_position.y, "the notice must sit above the cards")
-	assert_true(back.get_global_rect().end.y <= notice.global_position.y, "the header must sit above the notice")
-	for region in [simple,hardcore,back]:
-		assert_true(Rect2(0,0,1280,720).encloses(region.get_global_rect()))
+	var title: Control = entry.find_child("ModeChoiceTitleLabel",true,false)
+	var advice: Control = entry.find_child("ModeChoiceAdviceLabel",true,false)
+	assert_true(title.get_global_rect().end.y <= simple.global_position.y, "the title must sit above the cards")
+	assert_true(advice.get_global_rect().end.y <= simple.global_position.y, "the advice must sit above the cards")
+	assert_true(advice.global_position.x >= title.get_global_rect().end.x, "the advice sits right of the title")
+	assert_true(simple.get_global_rect().end.y <= back.global_position.y, "back sits below the cards")
+	assert_true(back.get_global_rect().end.x <= hint.global_position.x, "the hint sits right of back")
+	for region in [simple,hardcore,back,hint,title,advice]:
+		assert_true(Rect2(0,0,1280,720).encloses(region.get_global_rect()), "%s inside the screen" % region.name)
 		for child in region.find_children("*","Label",true,false):
 			assert_true(region.get_global_rect().encloses(child.get_global_rect()))
 			assert_gte(child.size.x,child.get_minimum_size().x)
 			assert_gte(child.size.y,child.get_minimum_size().y)
-	for key in ["CategoryLabel","TitleLabel","DescriptionLabel"]:
-		assert_eq(simple.find_child(key,true,false).position,hardcore.find_child(key,true,false).position)
+	assert_eq(simple.find_child("DescriptionLabel",true,false).position,hardcore.find_child("DescriptionLabel",true,false).position)
 	assert_eq(simple.find_child("CategoryLabel",true,false).text,"SIMPLE")
-	assert_eq(hardcore.find_child("CategoryLabel",true,false).text,"HARDCORE")
-	assert_eq(entry.find_child("ModeChoiceHintLabel",true,false).text,"作成開始後はモードを変更できません")
+	assert_eq(hardcore.find_child("CategoryLabel",true,false).text,"HARD\nCORE")
+	assert_eq(hint.text,"作成を始めた後は、モードを変更できません。")
 	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
 		assert_not_null(back.get_theme_stylebox(state))
 
@@ -128,22 +130,25 @@ func test_method_cards_focus_press_and_release_feedback() -> void:
 	var entry := await _new_entry()
 	await _open_mode_choice(entry,false)
 	for key in ["ChooseSimpleModeButton","ChooseAdvancedModeButton"]:
-		var button: Button = entry.find_child(key,true,false)
+		var button: RBMCreatorTopChoice.Card = entry.find_child(key,true,false)
 		assert_eq(button.focus_mode,Control.FOCUS_ALL)
 		for child in button.get_children():
 			if child is Control: assert_eq(child.mouse_filter,Control.MOUSE_FILTER_IGNORE)
-		var cta: RBMMenuUi.CtaStrip = button.find_child("CtaStrip",true,false)
-		assert_eq(cta.lit,0.0,"the start strip is quiet until the card is chosen")
+		var cta: RBMCreatorTopChoice.CtaFace = button.find_child("CtaStrip",true,false)
+		assert_eq(cta.lit,0.0,"the start button is quiet until the card is chosen")
+		assert_eq(button.glow,0.0)
 		button.grab_focus()
 		assert_true(button.has_focus())
-		# 見た目の刷新（2026-10）: 挑戦側のオンライン一覧と同じ平らな枠（StyleBoxFlat）。ふつう／マウス／押した時で変わる。
-		assert_true(button.get_theme_stylebox("normal") is StyleBoxFlat)
-		assert_ne(button.get_theme_stylebox("normal"),button.get_theme_stylebox("hover"))
-		assert_ne(button.get_theme_stylebox("normal"),button.get_theme_stylebox("pressed"))
 		assert_not_null(button.get_theme_stylebox("focus"))
-		assert_eq(cta.lit,1.0,"keyboard focus must light the start strip like hover")
+		assert_eq(cta.lit,1.0,"keyboard focus must light the start button like hover")
+		assert_eq(button.glow,1.0,"the chosen card itself also lights up")
 		button.release_focus()
 		assert_false(button.has_focus())
+		assert_eq(cta.lit,0.0)
+		assert_eq(button.glow,0.0)
+		button.mouse_entered.emit()
+		assert_eq(cta.lit,1.0,"hover lights it too")
+		button.mouse_exited.emit()
 		assert_eq(cta.lit,0.0)
 
 func test_choose_simple_mode_transitions_to_creator_in_simple_mode() -> void:
@@ -193,7 +198,7 @@ func test_background_does_not_move_while_character_animates() -> void:
 func test_ui_does_not_move_while_character_animates() -> void:
 	var entry := await _new_entry()
 	await _open_mode_choice(entry)
-	var dialogue_layer: Control = entry.find_child("MethodHeadingPanel", true, false)
+	var dialogue_layer: Control = entry.find_child("ModeChoiceTitleLabel", true, false)
 	var choice_buttons: Control = entry.find_child("ChooseSimpleModeButton", true, false)
 	var back_button: Button = entry.find_child("ModeChoiceBackButton", true, false)
 	var before := {
@@ -351,12 +356,13 @@ func test_screen_uses_the_project_native_1280x720_resolution_and_covers_without_
 func test_mode_choice_screen_no_longer_uses_the_room_background_images() -> void:
 	var entry := await _new_entry()
 	await _open_mode_choice(entry, false)
+	var used := []
 	for node in entry._mode_choice_panel.find_children("*", "TextureRect", true, false):
 		var texture: Texture2D = (node as TextureRect).texture
-		if texture == null:
-			continue
-		assert_false(texture.resource_path.ends_with("creator_method_select_background.png"), "workshop art must not be used")
-		assert_false(texture.resource_path.ends_with("creator_top_background.png"), "castle art must not be used")
+		if texture != null:
+			used.append(texture.resource_path.get_file())
+	assert_does_not_have(used, "creator_method_select_background.png", "workshop art must not be used")
+	assert_does_not_have(used, "creator_top_background.png", "castle art must not be used")
 
 ## §24: キャラクター全体のscaleは常に一定（0以外の固定値）、rotationは
 ## 常に0——「Characterの全体scaleが常に一定」「rotationが常に0」の

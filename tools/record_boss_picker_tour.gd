@@ -16,9 +16,10 @@ func run_gpu_verification(tree: SceneTree, _directory: String) -> int:
 	for item in [["slime",false,5.0],["musha",false,8.0],["musha",true,12.5],["astronaut",false,8.5],["astronaut",true,12.5],["ghost",false,9.0]]:
 		picker.select("appearance_"+item[0])
 		if item[1]: picker._on_preview_toggle_pressed("appearance_"+item[0])
-		var scroll := picker.find_child("GridScroll",true,false) as ScrollContainer
-		scroll.ensure_control_visible(picker._entry_buttons["appearance_"+item[0]])
-		for i in int(float(item[2])*30): await tree.process_frame
+		# 2026-12-23: 動画は1つずつ見せる画面になったので、単体攻撃 → 全体攻撃の順に押して見せる
+		for kind in ["single", "all"]:
+			picker.show_attack(kind)
+			for i in int(float(item[2])*15): await tree.process_frame
 	root.queue_free()
 	await tree.process_frame
 	_gpu_verification_completed = true

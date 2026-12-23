@@ -255,9 +255,11 @@ func test_awakening_card_is_hidden_when_unset() -> void:
 	var creator := _new_creator()
 	_fill_minimum_valid_boss(creator)
 	var advanced := _open_advanced(creator)
-	assert_eq(advanced._awakening_container.get_child_count(), 0)
 	assert_null(advanced.find_child("AwakeningCardButton", true, false))
-	assert_not_null(advanced.find_child("AwakeningSeparator", true, false), "the heading and its separator stay")
+	# 2026-12-21（試作 10）: 入れていない時は、空のソケットに「まだ入っていません」
+	assert_eq(advanced._awakening_container.get_child_count(), 1)
+	assert_not_null(advanced._awakening_container.find_child("AwakeningEmpty", false, false))
+	assert_eq(advanced._awakening_container.find_children("*", "BaseButton", true, false).size(), 0)
 
 func test_awakening_card_appears_below_the_normal_action_list_with_no_reorder_buttons() -> void:
 	var creator := _new_creator()
@@ -269,7 +271,9 @@ func test_awakening_card_appears_below_the_normal_action_list_with_no_reorder_bu
 	advanced.refresh()
 	var card := advanced.find_child("AwakeningCardButton", true, false) as Control
 	assert_not_null(card)
-	assert_true(advanced._list_view.get_children().find(advanced._awakening_container) > advanced._list_view.get_children().find(advanced._turn_list), "below the normal actions")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_gte(card.get_global_rect().position.y, (advanced._turn_list as Control).get_global_rect().end.y, "below the normal actions")
 	assert_eq(advanced._awakening_container.find_children("*", "BaseButton", true, false).size(), 0, "no reorder/edit/delete buttons -- the card itself opens the settings")
 
 func test_normal_action_reorder_still_ignores_awakening() -> void:

@@ -1136,7 +1136,7 @@ func test_author_notes_real_typing_via_text_edit_clamps_to_200_and_reaches_draft
 	assert_eq(edit.text.length(), 200, "the TextEdit widget itself must never display more than 200 characters after real typing")
 	assert_eq(creator.draft.author_notes.length(), 200, "the real text_changed signal path must reach draft.author_notes")
 	assert_eq(creator.draft.author_notes, edit.text, "the TextEdit and the Draft must show the exact same (clamped) content")
-	assert_eq(step7._author_notes_count_label.text, "200 / %d 文字" % RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH)
+	assert_eq(step7._author_notes_count_label.text, "200/%d" % RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH)
 
 ## §3: 実UI由来の200文字が保存JSONへ到達すること（最低限必須）。より強い
 ## 確認として、別のCreatorへロードし直しDraft値・STEP7 TextEdit表示の両方に

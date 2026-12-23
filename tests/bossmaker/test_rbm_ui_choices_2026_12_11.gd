@@ -204,7 +204,7 @@ func test_the_profile_shows_hp_atk_spd_in_three_tiles_with_separators() -> void:
 	var tiles := panel.find_child("BossProfileStatTiles", true, false) as HBoxContainer
 	assert_eq(tiles.get_child_count(), 3, "3つの枠")
 	assert_eq(_text(panel, "BossProfileAwakeningKey"), "覚醒")
-	assert_eq(_text(panel, "BossProfileAwakeningLabel"), "未設定")
+	assert_eq(_text(panel, "BossProfileAwakeningLabel"), "なし")
 	assert_eq(_text(panel, "BossProfileWeakKey"), "弱点")
 	assert_eq(_text(panel, "BossProfileWeakLabel"), "氷")
 	assert_eq(_text(panel, "BossProfileResistKey"), "耐性")
@@ -305,10 +305,11 @@ func test_scroll_bars_that_hide_content_are_visible() -> void:
 	await get_tree().process_frame
 	var outer := main.find_child("SummaryOuter", true, false) as Control
 	assert_not_null(outer, "最終確認の画面")
-	var summary_scroll := outer.get_child(0) as ScrollContainer if outer != null else null
-	assert_not_null(summary_scroll)
-	if summary_scroll != null:
-		assert_gte(summary_scroll.get_v_scroll_bar().get_minimum_size().x, 2.0, "最終確認のバーに幅がある")
+	# 2026-12-21: 最終確認は1画面に収まる作り（試作 16）。中にスクロールがあるなら、バーに幅があること。
+	for node in outer.find_children("*", "ScrollContainer", true, false):
+		var summary_scroll := node as ScrollContainer
+		if summary_scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+			assert_gte(summary_scroll.get_v_scroll_bar().get_minimum_size().x, 2.0, "最終確認の %s のバーに幅がある" % summary_scroll.name)
 	var view := await _test_battle_view()
 	for i in 6:
 		await get_tree().process_frame

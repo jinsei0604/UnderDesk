@@ -139,7 +139,9 @@ func test_step1_appearance_card_reflects_the_current_selection() -> void:
 	assert_not_null(step1._appearance_preview_surface, "プレビュー内容を差し替えるためのsurfaceが存在すること")
 	assert_true(step1._appearance_preview_swatch.get_parent() == step1._appearance_preview_surface)
 	assert_true(step1._appearance_preview_surface.get_parent() == step1._appearance_preview_aspect)
-	assert_true(step1._appearance_preview_aspect.custom_minimum_size.y >= 240.0, "横長の細い帯ではなく、立ち絵を表示できる十分な高さを確保すること")
+	# 2026-12-21（試作 03）: 15体のシールの一覧の右に、選んだボスの戦闘の姿（244×192）
+	assert_true(step1._appearance_preview_aspect.custom_minimum_size.y >= 192.0, "横長の細い帯ではなく、立ち絵を表示できる十分な高さを確保すること")
+	assert_eq(step1._seals.size(), RBMCreatorAppearanceCatalog.all().size(), "全部のボスのシールがあること")
 	assert_eq(step1._appearance_preview_label.text, "（未選択）", "sanity: starts unselected")
 	var aspect_before := step1._appearance_preview_aspect
 	var surface_before := step1._appearance_preview_surface
@@ -149,8 +151,9 @@ func test_step1_appearance_card_reflects_the_current_selection() -> void:
 	main._appearance_picker.confirmed.emit("appearance_dragon")
 	await get_tree().process_frame
 	assert_eq(main.draft.appearance_id, "appearance_dragon")
-	# 2026-10-18: 名前は「現在の外見：」の次の行（PX-22。名前の途中で折り返さないように）
-	assert_eq(step1._appearance_preview_label.text, "現在の外見：%s" % ("\n" + RBMCreatorAppearanceCatalog.display_name("appearance_dragon")), "選択結果がカードへ反映されること")
+	assert_eq(step1._appearance_preview_label.text, "大きな翼を持つ緑の竜", "選択結果の説明がカードへ反映されること")
+	for id in step1._seals:
+		assert_eq(step1._seals[id].selected, id == "appearance_dragon", "選んだボスのシールだけに枠が付くこと: %s" % id)
 	assert_true(step1._appearance_preview_aspect == aspect_before, "外見変更後もプレビュー領域のAspect構造を作り直さないこと")
 	assert_true(step1._appearance_preview_surface == surface_before, "外見変更後も将来の画像差し替え先surfaceを維持すること")
 	assert_not_null(step1._appearance_preview_swatch.texture, "Selected appearance has real sprite artwork")
@@ -159,8 +162,10 @@ func test_step1_appearance_card_reflects_the_current_selection() -> void:
 ## 2026-12-08: 英語では見本（400）と「Change Appearance」・名前の入力中の行（360 の欄）が中央の枠より広く、カードが約77ドット
 ## 右へ出て BOSS PROFILE に重なっていた。日本語は今までの見た目（見本 400×300・カードの右端）のまま、英語も同じ右端に収まり、
 ## 名前の入力中もカードが広がらない（日本語も前は入力中に約57ドット広がっていた）。
+## 2026-12-21（試作 03）: 左にカセットとプロフィール、右に名前と外見のカード。日本語でも英語でも、カードは左の欄に重ならず
+## 画面の右に収まり、名前の入力中もカードが広がらない。
 func test_step1_cards_keep_clear_of_the_boss_profile_in_both_languages() -> void:
-	var rights := {}
+	var rects := {}
 	for locale in ["ja", "en"]:
 		TranslationServer.set_locale(locale)
 		var main := await _new_creator_main()
@@ -168,26 +173,27 @@ func test_step1_cards_keep_clear_of_the_boss_profile_in_both_languages() -> void
 		for i in range(3):
 			await get_tree().process_frame
 		var name_card := step1.find_child("NameCard", true, false) as Control
-		var profile_left := main._boss_profile_panel.get_global_rect().position.x
-		var right := name_card.get_global_rect().end.x
-		assert_eq(step1._appearance_card.get_global_rect().end.x, right, "%s: both cards share the right edge" % locale)
-		assert_lt(right, profile_left - 40.0, "%s: the cards keep a gap before BOSS PROFILE" % locale)
-		assert_gte(step1._appearance_preview_aspect.custom_minimum_size.y, 240.0, "%s: the preview stays tall enough for the art" % locale)
+		var profile_right := main._boss_profile_panel.get_global_rect().end.x
+		var card_rect := name_card.get_global_rect()
+		assert_eq(step1._appearance_card.get_global_rect().end.x, card_rect.end.x, "%s: both cards share the right edge" % locale)
+		assert_eq(step1._appearance_card.get_global_rect().position.x, card_rect.position.x, "%s: both cards share the left edge" % locale)
+		assert_gte(card_rect.position.x, profile_right + 16.0, "%s: the cards keep a gap after the cassette and the profile" % locale)
+		assert_lte(card_rect.end.x, HEADLESS_WINDOW_SIZE.x - 16.0, "%s: the cards stay inside the screen" % locale)
+		assert_gte(step1._appearance_preview_aspect.size.y, 190.0, "%s: the preview stays tall enough for the art" % locale)
+		assert_lte(step1._appearance_button.get_global_rect().end.x, card_rect.end.x, "%s: the button stays on the card" % locale)
 		_btn(step1, "EditNameButton").pressed.emit()
 		for i in range(3):
 			await get_tree().process_frame
-		assert_eq(name_card.get_global_rect().end.x, right, "%s: typing a name does not widen the card" % locale)
+		assert_eq(name_card.get_global_rect(), card_rect, "%s: typing a name does not change the card" % locale)
 		assert_gte(step1._name_edit.size.x, 240.0, "%s: the name field keeps a usable width" % locale)
-		rights[locale] = right
-		if locale == "ja":
-			assert_eq(step1._appearance_preview_aspect.custom_minimum_size, Vector2(400, 300), "ja: the preview keeps its size")
-	assert_eq(rights["en"], rights["ja"], "English uses the same right edge as Japanese")
+		rects[locale] = card_rect
+	assert_eq(rects["en"], rects["ja"], "English uses the same frame as Japanese")
 	TranslationServer.set_locale("ja")
 
 func test_step1_appearance_change_button_opens_the_existing_picker() -> void:
 	var main := await _new_creator_main()
 	var step1: RBMCreatorStep1Basic = main._step_views[0]
-	assert_eq(step1._appearance_button.text, "外見を変更")
+	assert_eq(step1._appearance_button.text, "動きを見て選ぶ")
 	_btn(step1, "AppearanceButton").pressed.emit()
 	await get_tree().process_frame
 	assert_true(main._appearance_picker.visible, "「変更」を押した時だけ既存の外見候補選択UIを開く")
@@ -284,11 +290,11 @@ func test_step2_navigation_retains_all_immediate_changes() -> void:
 # §14 新STEP4 攻略パーティ — 必須UIテスト
 # =============================================================================
 
-## STEP4 UI 刷新（2026-10-17、ユーザーが案C を採用）: 上に編成（戦場に並ぶ最大4人）、中に5人の仲間の札
-## （SelectCharacterButton_%s）、下に人物の札（AddCharacterButton「編成に入れる」／RemoveCharacterButton_%s
-## 「編成から外す」／StatusEditButton「ステータス編集」）。以前の「＋キャラクターを追加 → 候補を選んで決定」の
-## 流れは無くなり、仲間の札で選んで「編成に入れる」でその場で入る。編成の仕様（1〜4人・重複なし）は変えていない。
-func test_step4_only_party_members_stand_in_the_formation_and_all_five_are_on_the_bench() -> void:
+## 2026-12-21（パソコンとカセットの世界、試作 13・13b）: 上に編成の4つのカード（FormationSlot_%d、空きは EmptySlot_%d）、
+## 左下に「控え」（編成に入っていない人だけ、SelectCharacterButton_%s）、右下に選んだ人の札（StatusEditButton
+## 「ステータス編集」／RemoveCharacterButton_%s「編成から外す」）。控えの人は、空きがあれば押すだけで入る。
+## 編成の仕様（1〜4人・重複なし）は変えていない。
+func test_step4_members_stand_in_the_formation_and_the_others_wait_on_the_bench() -> void:
 	var main := await _new_creator_main()
 	main.go_to_step(main.party_step())
 	await get_tree().process_frame
@@ -301,40 +307,44 @@ func test_step4_only_party_members_stand_in_the_formation_and_all_five_are_on_th
 	assert_null(step4.find_child("FormationSprite_2", true, false), "編成に入っていない枠には誰も立たないこと")
 	assert_not_null(step4.find_child("EmptySlot_2", true, false), "空きの枠を示すこと")
 	for id in RBMDefinitionLoader.KNOWN_ALLY_PATHS.keys():
-		var tile := _btn(step4, "SelectCharacterButton_%s" % id)
-		assert_eq(tile.find_child("InPartyTag", true, false) != null, main.draft.party_character_ids.has(id), "%s: 編成中の印は編成に入っている人だけ" % id)
+		assert_eq(step4.find_child("SelectCharacterButton_%s" % id, true, false) == null, main.draft.party_character_ids.has(id), "%s: 控えにいるのは編成に入っていない人だけ" % id)
 	assert_eq(_label(step4, "PartyCountLabel").text, "2 / 4人")
 
-func test_step4_bench_tile_shows_that_character_in_the_sheet_without_changing_the_draft() -> void:
+func test_step4_with_a_full_party_a_bench_tile_shows_that_character_without_changing_the_draft() -> void:
 	var main := await _new_creator_main()
 	main.go_to_step(main.party_step())
 	await get_tree().process_frame
 	var step4: RBMCreatorStep5Party = main._step_views[3]
-	step4.toggle_character("hero")
+	for id in ["hero", "healer", "samurai", "tank"]:
+		step4.toggle_character(id)
 	await get_tree().process_frame
 	var before := main.draft.full_authoring_snapshot()
 	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(_label(step4, "SheetName").text, "老執事")
-	assert_true(_btn(step4, "AddCharacterButton").is_visible_in_tree(), "編成に入っていない人は「編成に入れる」が出ること")
+	assert_true(_btn(step4, "AddCharacterButton").is_visible_in_tree())
 	assert_true(_btn(step4, "StatusEditButton").disabled, "編成に入っていない人のステータス編集は押せないこと")
 	assert_eq(main.draft.full_authoring_snapshot(), before, "選んで眺めるだけでDraftを変更しないこと")
 
-func test_step4_add_button_adds_the_shown_character_right_away() -> void:
+func test_step4_a_bench_tile_adds_that_character_right_away_while_there_is_room() -> void:
 	var main := await _new_creator_main()
 	main.go_to_step(main.party_step())
 	await get_tree().process_frame
 	var step4: RBMCreatorStep5Party = main._step_views[3]
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
-	await get_tree().process_frame
+	# 誰も入っていない時の人物の札は勇者。「編成に入れる」でも入る
 	assert_eq(_btn(step4, "AddCharacterButton").text, "編成に入れる")
 	_btn(step4, "AddCharacterButton").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(main.draft.party_character_ids, ["hero"], "「編成に入れる」でその場でDraftへ入ること")
+	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(main.draft.party_character_ids, ["hero", "butler"], "控えの人を押すと空きへ入ること")
+	assert_eq(step4.selected_character_id(), "butler")
+	assert_null(step4.find_child("SelectCharacterButton_butler", true, false), "入った人は控えからいなくなること")
 	assert_null(step4.find_child("AddCharacterButton", true, false), "入った人には「編成に入れる」を出さないこと")
-	assert_not_null(step4.find_child("RemoveCharacterButton_hero", true, false), "入った人には「編成から外す」が出ること")
+	assert_not_null(step4.find_child("RemoveCharacterButton_butler", true, false), "入った人には「編成から外す」が出ること")
 	assert_false(_btn(step4, "StatusEditButton").disabled, "入った人はステータス編集を押せること")
-	assert_not_null(step4.find_child("FormationSprite_0", true, false), "編成に並ぶこと")
+	assert_not_null(step4.find_child("FormationSprite_1", true, false), "編成に並ぶこと")
 
 func test_step4_party_cap_blocks_a_fifth_member_and_says_why() -> void:
 	var main := await _new_creator_main()
@@ -343,7 +353,6 @@ func test_step4_party_cap_blocks_a_fifth_member_and_says_why() -> void:
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	for id in ["hero", "butler", "healer", "samurai"]:
 		_btn(step4, "SelectCharacterButton_%s" % id).pressed.emit()
-		_btn(step4, "AddCharacterButton").pressed.emit()
 		await get_tree().process_frame
 	assert_eq(main.draft.party_character_ids.size(), RBMDefinitionLoader.MAX_PARTY_SIZE)
 	_btn(step4, "SelectCharacterButton_tank").pressed.emit()
@@ -367,7 +376,6 @@ func test_step4_party_built_in_the_ui_round_trips_through_real_save_and_load() -
 	main.draft.spd = 10
 	for id in ["hero", "butler"]:
 		_btn(step4, "SelectCharacterButton_%s" % id).pressed.emit()
-		_btn(step4, "AddCharacterButton").pressed.emit()
 		await get_tree().process_frame
 	var save_result := main.press_save_as_new()
 	assert_true(bool(save_result.get("ok", false)), "画面で編成したDraftを実ファイル保存できること")
@@ -384,7 +392,7 @@ func test_step4_remove_button_removes_from_party() -> void:
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	step4.toggle_character("hero")
 	await get_tree().process_frame
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	_btn(step4, "FormationSlot_0").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(_btn(step4, "RemoveCharacterButton_hero").text, "編成から外す")
 	_btn(step4, "RemoveCharacterButton_hero").pressed.emit()
@@ -392,6 +400,7 @@ func test_step4_remove_button_removes_from_party() -> void:
 	assert_false(main.draft.party_character_ids.has("hero"), "「編成から外す」でDraftへ反映されること")
 	assert_null(step4.find_child("FormationSprite_0", true, false), "編成から消えること")
 	assert_not_null(step4.find_child("AddCharacterButton", true, false), "外した人には「編成に入れる」が戻ること")
+	assert_not_null(step4.find_child("SelectCharacterButton_hero", true, false), "外した人は控えに戻ること")
 
 func test_step4_a_character_cannot_appear_twice_in_the_party() -> void:
 	var main := await _new_creator_main()
@@ -403,24 +412,28 @@ func test_step4_a_character_cannot_appear_twice_in_the_party() -> void:
 	assert_eq(main.draft.party_character_ids.size(), before_count, "重複しないこと（既存のadd_party_character()自身の重複禁止仕様のまま）")
 	assert_eq(main.draft.party_character_ids.count("hero"), 1)
 
-## 人物の札は、マスターデータ（HARDCOREの調整後の値）から役割・属性・能力・得意技を出す。
-func test_step4_character_sheet_shows_role_attribute_stats_and_signature_from_real_data() -> void:
+## 編成のカードと人物の札は、マスターデータ（調整後の値）から役割・属性・能力を出す（得意技は 2026-12-21 にユーザーの指示で外した）。
+func test_step4_cards_show_role_attribute_and_stats_from_real_data() -> void:
 	var main := await _new_creator_main()
 	main.go_to_step(main.party_step())
 	await get_tree().process_frame
 	var step4: RBMCreatorStep5Party = main._step_views[3]
-	var expected := {"hero": ["攻撃役", "炎", "炎纏い"], "butler": ["魔法攻撃役", "氷", "氷属性大魔法"], "healer": ["回復役", "雷", "全体HP回復"], "samurai": ["攻撃役", "風", "カウンター"], "tank": ["防御役", "無", "かばう"]}
+	var expected := {"hero": ["攻撃役", "炎"], "butler": ["魔法攻撃役", "氷"], "healer": ["回復役", "雷"], "samurai": ["攻撃役", "風"], "tank": ["防御役", "無"]}
 	for id in expected:
-		_btn(step4, "SelectCharacterButton_%s" % id).pressed.emit()
+		var tile := _btn(step4, "SelectCharacterButton_%s" % id)
+		assert_true(_all_label_texts(tile).has(str(expected[id][1])), "%s: 控えの札にも属性 %s" % [id, expected[id][1]])
+		tile.pressed.emit()
 		await get_tree().process_frame
-		var sheet := step4.find_child("CharacterSheet", true, false) as Control
-		var texts := _all_label_texts(sheet)
-		assert_true(texts.any(func(t: String): return t.begins_with(str(expected[id][0]))), "%s: 役割 %s を出すこと" % [id, expected[id][0]])
-		assert_true(texts.has(str(expected[id][1])), "%s: 属性 %s を出すこと" % [id, expected[id][1]])
-		assert_eq(_label(sheet, "SignatureName").text, str(expected[id][2]), "%s: 得意技" % id)
+		var card := _btn(step4, "FormationSlot_0")
+		for view in [step4.find_child("CharacterSheet", true, false) as Control, card]:
+			var texts := _all_label_texts(view)
+			assert_true(texts.any(func(t: String): return t.begins_with(str(expected[id][0]))), "%s: 役割 %s を出すこと" % [id, expected[id][0]])
+			assert_true(texts.has(str(expected[id][1])), "%s: 属性 %s を出すこと" % [id, expected[id][1]])
 		var master := main.draft.master_character_def(id)
-		for key in ["hp", "atk", "spd", "max_sp"]:
-			assert_eq(_label(sheet, "SheetStat_%s" % key).text, str(int(master.get(key, 0))), "%s: %s はマスターデータの値" % [id, key])
+		for key in ["hp", "atk", "spd"]:
+			assert_eq(_label(card, "PartyCardStat_%s_%s" % [id, key]).text, str(int(master.get(key, 0))), "%s: %s はマスターデータの値" % [id, key])
+		_btn(step4, "RemoveCharacterButton_%s" % id).pressed.emit()
+		await get_tree().process_frame
 
 ## ステータス編集を開く・閉じる。編成に入っていない人では開かない。
 func test_step4_status_edit_opens_over_the_formation_and_closes() -> void:
@@ -429,12 +442,12 @@ func test_step4_status_edit_opens_over_the_formation_and_closes() -> void:
 	await get_tree().process_frame
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	step4.toggle_character("hero")
+	step4.select_character("butler")
 	await get_tree().process_frame
-	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
 	step4.open_status_sheet()
 	await get_tree().process_frame
 	assert_false(step4.is_status_sheet_open(), "編成に入っていない人のステータス編集は開かないこと")
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	_btn(step4, "FormationSlot_0").pressed.emit()
 	_btn(step4, "StatusEditButton").pressed.emit()
 	await get_tree().process_frame
 	assert_true(step4.is_status_sheet_open(), "「ステータス編集」で開くこと")
@@ -442,7 +455,12 @@ func test_step4_status_edit_opens_over_the_formation_and_closes() -> void:
 	assert_true(_btn(step4, "PerformanceTabButton").is_visible_in_tree())
 	_btn(step4, "StatusEditCloseButton").pressed.emit()
 	await get_tree().process_frame
-	assert_false(step4.is_status_sheet_open(), "「閉じる」で閉じること")
+	assert_false(step4.is_status_sheet_open(), "「やめる」で閉じること")
+	_btn(step4, "StatusEditButton").pressed.emit()
+	await get_tree().process_frame
+	_btn(step4, "StatusEditConfirmButton").pressed.emit()
+	await get_tree().process_frame
+	assert_false(step4.is_status_sheet_open(), "「決定」でも閉じること")
 
 ## STEP4 の画面は別のボスを作る・開く時も使い回す（draft の中身だけが入れ替わる）。STEP4 を開いた時は、
 ## 編成に入っていない人ではなく編成の1人目を見せ、前に開いたままのステータス編集は閉じておく。
@@ -469,7 +487,7 @@ func test_step4_opens_on_the_first_party_member_with_the_status_edit_closed() ->
 	assert_false(step4.is_status_sheet_open(), "STEP4 に戻った時はステータス編集を閉じておくこと")
 	assert_eq(step4.selected_character_id(), "tank", "編成の中で選んでいた人はそのまま")
 	# 編成に入っていない人を眺めたまま離れ、別のボス（編成の違う下書き）を開いた時
-	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
+	step4.select_character("butler")
 	await get_tree().process_frame
 	main.go_to_step(3)
 	await get_tree().process_frame
@@ -490,7 +508,8 @@ func test_step4_pressing_an_empty_slot_adds_the_selected_character() -> void:
 	step4.toggle_character("hero")
 	step4.toggle_character("butler")
 	await get_tree().process_frame
-	_btn(step4, "SelectCharacterButton_tank").pressed.emit()
+	# 控えの人は押すとすぐ入るので、選んだだけの状態は「編成から外す」の直後など
+	step4.select_character("tank")
 	await get_tree().process_frame
 	assert_true(_label(step4, "EmptySlotAddHint_2").is_visible_in_tree(), "編成に入っていない人を選んでいる時は、空きに「押して入れる」を出すこと")
 	assert_eq(_label(step4, "EmptySlotAddHint_2").text, "＋ 押して入れる")
@@ -505,7 +524,7 @@ func test_step4_pressing_an_empty_slot_adds_the_selected_character() -> void:
 	assert_false(step4.is_move_armed(), "入れた直後は移す状態にしないこと")
 	assert_eq(_label(step4, "PartyCountLabel").text, "3 / 4人")
 	# 4人そろうと空きの枠（押す所）は無くなる
-	_btn(step4, "SelectCharacterButton_healer").pressed.emit()
+	step4.select_character("healer")
 	await get_tree().process_frame
 	_btn(step4, "EmptySlotButton_3").pressed.emit()
 	await get_tree().process_frame
@@ -527,8 +546,8 @@ func test_step4_select_a_member_then_press_another_position_to_swap() -> void:
 	for id in ["hero", "butler", "healer"]:
 		step4.toggle_character(id)
 	await get_tree().process_frame
-	# 仲間の札で選んだ編成の人 → 並んだ別の人を押す → 入れ替え
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	# 並んだ人を押して選ぶ → 並んだ別の人を押す → 入れ替え
+	_btn(step4, "FormationSlot_0").pressed.emit()
 	await get_tree().process_frame
 	assert_true(step4.is_move_armed(), "編成の人を選ぶと、次に押した位置へ移せること")
 	assert_eq(_label(step4, "PartyMoveHint").text, "移したい位置を押してください", "移す時は見出しで次に押す所を示すこと")
@@ -558,7 +577,9 @@ func test_step4_select_a_member_then_press_another_position_to_swap() -> void:
 	await get_tree().process_frame
 	assert_eq(main.draft.party_character_ids, ["butler", "healer", "hero"], "並んだ人を押して選び、別の位置を押すと入れ替わること")
 	# 編成の人を選んで空きを押す → 最後へ移る
-	_btn(step4, "SelectCharacterButton_butler").pressed.emit()
+	step4.select_character("hero")
+	await get_tree().process_frame
+	_btn(step4, "FormationSlot_0").pressed.emit()
 	await get_tree().process_frame
 	_btn(step4, "EmptySlotButton_3").pressed.emit()
 	await get_tree().process_frame
@@ -626,7 +647,7 @@ func test_step4_selected_card_opens_editable_performance_from_real_master_data()
 	step4.toggle_character("hero")
 	await get_tree().process_frame
 	assert_null(step4.find_child("ViewPerformanceButton_hero", true, false), "旧「性能を見る」ボタンは廃止されていること")
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	step4.select_character("hero")
 	await get_tree().process_frame
 	_btn(step4, "StatusEditButton").pressed.emit()
 	_btn(step4, "PerformanceTabButton").pressed.emit()
@@ -634,7 +655,8 @@ func test_step4_selected_card_opens_editable_performance_from_real_master_data()
 
 	var master := main.draft.master_character_def("hero")
 	assert_true(step4.is_status_sheet_open(), "「ステータス編集」で開くこと（2026-10-17 案C）")
-	assert_eq(step4._selected_header_label.text, "ステータス編集　勇者")
+	assert_eq(step4._selected_header_label.text, "ステータス編集")
+	assert_eq(_label(step4, "StatusEditMemberName_hero").text, "勇者", "左に編成の人が並ぶこと")
 	assert_null(step4._tab_content.find_child("CharacterInfoStatsLabel", true, false), "表示だけのラベルではなく編集欄で値を出す")
 	for field in ["hp", "atk", "spd", "max_sp"]:
 		var spin := step4._tab_content.find_child("AllyStatOverrideSpin_hero_%s" % field, true, false) as SpinBox
@@ -647,18 +669,15 @@ func test_step4_selected_card_opens_editable_performance_from_real_master_data()
 		var skill: Dictionary = skill_variant
 		var skill_id := str(skill.get("id", ""))
 		assert_eq(_label(step4, "SkillNameLabel_%s" % skill_id).text, str(skill.get("display_name", "")))
-		assert_not_null(step4.find_child("SkillTypeLabel_%s" % skill_id, true, false), "実在するeffectを人間向け種類として表示すること")
+		assert_not_null(step4.find_child("SkillEffectLabel_%s" % skill_id, true, false), "実在するeffectの説明があること（指を置いた時の説明）")
+		var card := step4.find_child("CharacterSkillCard_%s" % skill_id, true, false) as Control
+		assert_true(card.tooltip_text.contains(_label(step4, "SkillEffectLabel_%s" % skill_id).text), "指を置くと説明が出ること")
 		var attribute_label := step4.find_child("SkillAttributeLabel_%s" % skill_id, true, false) as Label
 		if skill.has("attribute"):
 			var attribute_id := str(skill.get("attribute", ""))
-			assert_eq(attribute_label.text, "属性：%s" % str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id)))
+			assert_eq(attribute_label.text, str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id)))
 		else:
 			assert_null(attribute_label, "マスターに属性がないスキルへ属性を発明しないこと")
-		var target_label := step4.find_child("SkillTargetLabel_%s" % skill_id, true, false) as Label
-		if skill.has("target"):
-			assert_not_null(target_label)
-		else:
-			assert_null(target_label, "マスターにtargetがないスキルへ対象を発明しないこと")
 
 	# 文字の入力欄は無い（数値の欄 SpinBox が中に持つ LineEdit だけ）。
 	assert_true(step4._tab_content.find_children("*", "LineEdit", true, false).all(func(edit: Node) -> bool: return edit.get_parent() is SpinBox))
@@ -670,7 +689,8 @@ func test_step4_attack_base_damage_display_matches_real_neutral_unbuffed_battle_
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	step4.toggle_character("hero")
 	await get_tree().process_frame
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	step4.select_character("hero")
+	step4.open_status_sheet()
 	_btn(step4, "PerformanceTabButton").pressed.emit()
 	await get_tree().process_frame
 	var effect_label := _label(step4, "SkillEffectLabel_hero_slash")
@@ -690,7 +710,8 @@ func test_step4_heal_base_amount_display_matches_real_battle_when_enough_hp_is_m
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	step4.toggle_character("healer")
 	await get_tree().process_frame
-	_btn(step4, "SelectCharacterButton_healer").pressed.emit()
+	step4.select_character("healer")
+	step4.open_status_sheet()
 	_btn(step4, "PerformanceTabButton").pressed.emit()
 	await get_tree().process_frame
 	var effect_label := _label(step4, "SkillEffectLabel_healer_heal_single")
@@ -719,15 +740,19 @@ func test_step4_performance_switches_character_shows_real_effects_and_never_chan
 	var authoring_before := main.draft.full_authoring_snapshot()
 	var battle_before := main.draft.battle_content_snapshot()
 
-	_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+	step4.select_character("hero")
+	step4.open_status_sheet()
 	_btn(step4, "PerformanceTabButton").pressed.emit()
 	await get_tree().process_frame
 	assert_true(_label(step4, "SkillEffectLabel_hero_flame_wrap").text.contains("1.75倍"))
 	assert_eq(_label(step4, "SkillDurationLabel_hero_flame_wrap").text, "効果時間：3ターン")
 
-	_btn(step4, "SelectCharacterButton_tank").pressed.emit()
+	# 2026-12-21（試作 14）: ステータス編集の左の札で、別の仲間へ切り替える
+	_btn(step4, "StatusEditMember_tank").pressed.emit()
 	await get_tree().process_frame
-	assert_eq(step4._selected_header_label.text, "ステータス編集　ハンマー使い", "別の仲間を選ぶと内容が正しいキャラクターへ切り替わること")
+	assert_eq(step4.selected_character_id(), "tank", "別の仲間を選ぶと内容が正しいキャラクターへ切り替わること")
+	assert_eq(_label(step4, "StatusEditMemberName_tank").text, "ハンマー使い")
+	assert_null(step4.find_child("SkillEffectLabel_hero_flame_wrap", true, false), "前の仲間の技は残らないこと")
 	assert_eq(_label(step4, "SkillEffectLabel_tank_guard_swap").text, "味方単体への攻撃をかばう")
 	assert_eq(_label(step4, "SkillEffectLabel_tank_guard_boost").text, "防御時の軽減率：60%")
 	assert_eq(_label(step4, "SkillDurationLabel_tank_guard_boost").text, "効果時間：1ターン")
@@ -750,7 +775,8 @@ func test_step4_all_fixed_characters_show_every_real_skill_and_special_effect_da
 	for character_id in RBMDefinitionLoader.KNOWN_ALLY_PATHS.keys():
 		step4.toggle_character(character_id)
 		await get_tree().process_frame
-		_btn(step4, "SelectCharacterButton_%s" % character_id).pressed.emit()
+		step4.select_character(character_id)
+		step4.open_status_sheet()
 		_btn(step4, "PerformanceTabButton").pressed.emit()
 		await get_tree().process_frame
 		var master := main.draft.master_character_def(character_id)
@@ -791,25 +817,29 @@ func test_step4_performance_skill_list_scrolls_to_last_skill_without_overlapping
 		var step4: RBMCreatorStep5Party = main._step_views[3]
 		step4.toggle_character("hero")
 		await get_tree().process_frame
-		_btn(step4, "SelectCharacterButton_hero").pressed.emit()
+		step4.select_character("hero")
+		await get_tree().process_frame
 		_btn(step4, "StatusEditButton").pressed.emit()
 		_btn(step4, "PerformanceTabButton").pressed.emit()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var scroll: ScrollContainer = step4.find_child("SelectedCharacterTabScroll", true, false)
 		var vbar := scroll.get_v_scroll_bar()
-		assert_true(vbar.visible, "%s: 長いスキル一覧では性能パネル内部の縦スクロールを有効にすること" % mode_button)
-		assert_gt(vbar.max_value, vbar.page)
+		# 2026-12-21（試作 14）: 技は1行ずつの表になり、紙に収まる。収まらない時だけ、表の中で縦にスクロールする。
+		var needs_scroll: bool = vbar.max_value > vbar.page
+		assert_eq(vbar.visible, needs_scroll, "%s: 収まらない時は縦スクロールのバーが出ること" % mode_button)
 		# 最後の技は味方の覚醒（2026-10-24 に hero_burst_slash の後ろへ追加）。
 		var last_card := step4._tab_content.find_child("CharacterSkillCard_hero_awakening", true, false) as Control
 		assert_not_null(last_card, "最後の実スキルも一覧に存在すること")
 		assert_true(step4._tab_row.is_visible_in_tree(), "タブ切替行はスクロール領域外で常に到達可能であること")
 		assert_false(scroll.get_global_rect().intersects(step4._tab_row.get_global_rect()), "スクロール領域とタブ切替行が重ならないこと")
-		var footer_top: float = min(main._nav_row.get_global_rect().position.y, main._exit_button.get_global_rect().position.y)
-		assert_true(scroll.get_global_rect().end.y <= footer_top + 0.5, "%s: タブ領域は下部の帯より上で終わること" % mode_button)
+		# 2026-12-21（試作 14）: 画面いっぱいの紙の中。下の「やめる」「決定」に掛からないこと
+		var footer_top: float = min(_btn(step4, "StatusEditCloseButton").get_global_rect().position.y, _btn(step4, "StatusEditConfirmButton").get_global_rect().position.y)
+		assert_true(scroll.get_global_rect().end.y <= footer_top + 0.5, "%s: タブ領域は「やめる」「決定」より上で終わること" % mode_button)
 		scroll.scroll_vertical = int(ceil(vbar.max_value))
 		await get_tree().process_frame
-		assert_gt(scroll.scroll_vertical, 0, "最下部へ実際にスクロールできること")
+		if needs_scroll:
+			assert_gt(scroll.scroll_vertical, 0, "最下部へ実際にスクロールできること")
 		var scroll_rect := scroll.get_global_rect()
 		var last_rect := last_card.get_global_rect()
 		assert_true(last_rect.end.y > scroll_rect.position.y + 0.5, "%s: 最下部スクロール後に最後のスキルが表示領域に入っていること" % mode_button)
@@ -836,12 +866,10 @@ func test_step4_performance_skill_list_scrolls_to_last_skill_without_overlapping
 # Creator UI改修（2026-09-05）§13/§17: 旧・独立STEP5「使用可能スキル」
 # （RBMCreatorStep6PartySkills）はCreatorのナビゲーションから廃止され、
 # ロジックは新STEP4（RBMCreatorStep5Party、main._step_views[3]）の
-# 「選択キャラクター設定」内[使用可能スキル]タブへ統合された——ノード名
-# （EditPartySkillsButton_%s/AllOnButton_%s/AllOffButton_%s/SkillCheck_%s_%s/
-# ConfirmPartySkillsButton_%s/CancelPartySkillsButton_%s）自体は移設元と
-# 完全に同じまま維持している。「全キャラを同時に並べて編集する」旧UIから
-# 「選択中の1人だけを編集する」新UIへ変わったため、各テストは対象キャラを
-# select_character()/SelectCharacterButton_%sで選んでから操作する。
+# 「ステータス編集」の[使える技]タブへ統合された（AllOnButton_%s/AllOffButton_%s/
+# SkillCheck_%s_%s）。2026-12-21（試作 15）: タブを開けばすぐ ON/OFF でき、
+# 変えた瞬間に Draft へ入る。画面の「やめる」で開いた時の値へ戻り、「決定」で確定する
+# （人ごとの「編集」「決定」「キャンセル」は無い）。
 # =============================================================================
 
 func _first_ally_skill_id(main: RBMCreatorMain, character_id: String) -> String:
@@ -861,45 +889,54 @@ func test_step5_only_the_selected_characters_skills_tab_is_shown_at_once() -> vo
 	step4.refresh()
 	await get_tree().process_frame
 	step4.select_character("hero")
+	step4.open_status_sheet()
+	_btn(step4, "SkillsTabButton").pressed.emit()
 	await get_tree().process_frame
-	assert_not_null(step4.find_child("EditPartySkillsButton_hero", true, false), "選択中キャラの使用可能スキルタブが表示されること")
-	assert_null(step4.find_child("EditPartySkillsButton_butler", true, false), "未選択の他キャラは同時に表示されないこと")
+	assert_not_null(step4.find_child("AllOnButton_hero", true, false), "選択中キャラの使える技が表示されること")
+	assert_null(step4.find_child("AllOnButton_butler", true, false), "未選択の他キャラは同時に表示されないこと")
 
-func test_step5_normal_display_shows_allowed_or_not_allowed_per_skill() -> void:
+func test_step5_each_row_shows_whether_the_skill_is_allowed() -> void:
 	var main := await _new_creator_main()
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	main.draft.add_party_character("hero")
 	var skill_id := _first_ally_skill_id(main, "hero")
 	main.draft.set_ally_skill_allowed("hero", skill_id, false)
 	step4.refresh()
+	step4.select_character("hero")
+	step4.open_status_sheet()
+	_btn(step4, "SkillsTabButton").pressed.emit()
 	await get_tree().process_frame
-	var label: Label = step4.find_child("SkillStatusLabel_hero_%s" % skill_id, true, false)
-	assert_not_null(label)
-	assert_true(label.text.contains("使用不可"))
+	var check := step4.find_child("SkillCheck_hero_%s" % skill_id, true, false) as CheckButton
+	assert_not_null(check)
+	assert_false(check.button_pressed)
+	var off_ink := _label(step4, "SkillAllowName_hero_%s" % skill_id).get_theme_color("font_color")
 
 	main.draft.set_ally_skill_allowed("hero", skill_id, true)
 	step4.refresh()
 	await get_tree().process_frame
-	label = step4.find_child("SkillStatusLabel_hero_%s" % skill_id, true, false)
-	assert_true(label.text.contains("使用可"))
+	check = step4.find_child("SkillCheck_hero_%s" % skill_id, true, false)
+	assert_true(check.button_pressed)
+	assert_ne(_label(step4, "SkillAllowName_hero_%s" % skill_id).get_theme_color("font_color"), off_ink, "使わない技の名前は薄い字")
 
-func test_step5_edit_button_reveals_checkboxes_for_that_character_only() -> void:
+func test_step5_checkboxes_are_for_the_selected_character_only() -> void:
 	var main := await _new_creator_main()
 	var step4: RBMCreatorStep5Party = main._step_views[3]
 	main.draft.add_party_character("hero")
 	main.draft.add_party_character("butler")
 	step4.refresh()
-	await get_tree().process_frame
-
-	_btn(step4, "EditPartySkillsButton_hero").pressed.emit()
+	step4.select_character("hero")
+	step4.open_status_sheet()
+	_btn(step4, "SkillsTabButton").pressed.emit()
 	await get_tree().process_frame
 	var hero_skill_id := _first_ally_skill_id(main, "hero")
-	assert_not_null(step4.find_child("SkillCheck_hero_%s" % hero_skill_id, true, false), "編集を押したキャラだけON/OFFトグルが展開されること")
-
-	step4.select_character("butler")
-	await get_tree().process_frame
 	var butler_skill_id := _first_ally_skill_id(main, "butler")
-	assert_null(step4.find_child("SkillCheck_butler_%s" % butler_skill_id, true, false), "他のキャラへ切り替えたら編集中状態を引き継がず通常表示から始まること")
+	assert_not_null(step4.find_child("SkillCheck_hero_%s" % hero_skill_id, true, false))
+	assert_null(step4.find_child("SkillCheck_butler_%s" % butler_skill_id, true, false))
+
+	_btn(step4, "StatusEditMember_butler").pressed.emit()
+	await get_tree().process_frame
+	assert_null(step4.find_child("SkillCheck_hero_%s" % hero_skill_id, true, false), "切り替えたら前の人の欄は残らないこと")
+	assert_not_null(step4.find_child("SkillCheck_butler_%s" % butler_skill_id, true, false), "同じ[使える技]のまま、その人の欄になること")
 
 func test_step5_toggle_and_confirm_commits_to_draft() -> void:
 	var main := await _new_creator_main()
@@ -908,19 +945,18 @@ func test_step5_toggle_and_confirm_commits_to_draft() -> void:
 	var skill_id := _first_ally_skill_id(main, "hero")
 	main.draft.set_ally_skill_allowed("hero", skill_id, true)
 	step4.refresh()
-	await get_tree().process_frame
-
-	_btn(step4, "EditPartySkillsButton_hero").pressed.emit()
+	step4.select_character("hero")
+	step4.open_status_sheet()
+	_btn(step4, "SkillsTabButton").pressed.emit()
 	await get_tree().process_frame
 	var check: CheckButton = step4.find_child("SkillCheck_hero_%s" % skill_id, true, false)
 	assert_true(check.button_pressed, "sanity: starts allowed")
 	check.button_pressed = false
-	check.toggled.emit(false)
 	await get_tree().process_frame
 	# 変更時にDraftへ反映されること。
-	assert_true(main.draft.is_ally_skill_allowed("hero", skill_id))
+	assert_false(main.draft.is_ally_skill_allowed("hero", skill_id))
 
-	_btn(step4, "ConfirmPartySkillsButton_hero").pressed.emit()
+	_btn(step4, "StatusEditConfirmButton").pressed.emit()
 	await get_tree().process_frame
 	assert_false(main.draft.is_ally_skill_allowed("hero", skill_id), "決定でDraftへ反映されること")
 
@@ -931,15 +967,14 @@ func test_step5_cancel_discards_staged_changes() -> void:
 	var skill_id := _first_ally_skill_id(main, "hero")
 	main.draft.set_ally_skill_allowed("hero", skill_id, true)
 	step4.refresh()
-	await get_tree().process_frame
-
-	_btn(step4, "EditPartySkillsButton_hero").pressed.emit()
+	step4.select_character("hero")
+	step4.open_status_sheet()
+	_btn(step4, "SkillsTabButton").pressed.emit()
 	await get_tree().process_frame
 	var check: CheckButton = step4.find_child("SkillCheck_hero_%s" % skill_id, true, false)
 	check.button_pressed = false
-	check.toggled.emit(false)
 	await get_tree().process_frame
 
-	_btn(step4, "CancelPartySkillsButton_hero").pressed.emit()
+	_btn(step4, "StatusEditCloseButton").pressed.emit()
 	await get_tree().process_frame
 	assert_true(main.draft.is_ally_skill_allowed("hero", skill_id), "キャンセルで編集開始時点の値（許可のまま）を維持すること")

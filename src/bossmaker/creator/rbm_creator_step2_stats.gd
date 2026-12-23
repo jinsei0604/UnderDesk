@@ -9,26 +9,6 @@ extends Control
 ## §2-4: ranges come straight from RBMDefinitionLoader's own constants, never
 ## redefined here.
 
-## 実機プレイ改善①§10: HSliderの実測クリック可能幅が8×16pxまで潰れていた
-## （root原因は_build_synced_row()側のコメント参照）ことへの直接対処。
-## RBMConstants（バトルコア、UI非依存という設計原則——src/bossmaker/README.md
-## 「coreはGodotノード非依存」）へは置かず、UI専用のこのファイル内に留める。
-const CREATOR_SLIDER_MIN_SIZE := Vector2(320.0, 28.0)
-
-## 実機プレイ改善①§12: RBMCreatorStep1Basicと同じ理由・同じ技法。
-const CONTENT_SIDE_MARGIN_PX := 80.0
-## UI再配色パス: 左STEPナビ/右BOSS PROFILEと上端を揃えるため40→0に変更。
-const CONTENT_TOP_MARGIN_PX := 0.0
-
-## 実機プレイ改善② item4: SpinBoxもHSliderと全く同じ理由（上記
-## CREATOR_SLIDER_MIN_SIZEのコメント参照）でcustom_minimum_sizeを持たない
-## 限りテーマ既定の最小サイズまで潰れ、現在値・最大桁数が見切れたり
-## 上下スピンボタンと数字が重なったりする。BOSS_HP_MAX=99,999（5桁）は
-## BOSS_ATK_MAX=9,999（4桁）/BOSS_SPD_MAX=500（3桁）より明確に多い桁数を
-## 要求するため、HPだけ専用の広い幅を持たせる（値の範囲自体は変更しない）。
-const STAT_SPIN_MIN_SIZE_HP := Vector2(170.0, 32.0)
-const STAT_SPIN_MIN_SIZE_DEFAULT := Vector2(120.0, 32.0)
-
 var draft: RBMCreatorDraft
 var main: Node
 
@@ -69,178 +49,187 @@ func setup(p_draft: RBMCreatorDraft, p_main: Node) -> void:
 	main = p_main
 	_build_ui()
 
+## 2026-12-21（パソコンとカセットの世界、試作の 05 STEP2）: 「強さ」の紙に HP・ATK・SPD のバー（目盛りつき）と数の欄、
+## 「属性」の紙に弱点・耐性の丸いシール（押すと貼られ、もう一度押すとはがれる）。
+## バーを手で動かした時は、HP は 100・ATK は 10・SPD は 5 ずつにそろう（5000 にしたいのに 5241 になる、のを防ぐ）。
+## 数の欄では今まで通り 1 ずつ決められる。
+const STAT_ROWS := [
+	["HP", "体力", Color("c9543f")],
+	["ATK", "攻撃力", Color("c98429")],
+	["SPD", "素早さ", Color("3b7ba6")],
+]
+const DRAG_STEPS := {"HP": 100, "ATK": 10, "SPD": 5}
+const STEP_COLOR := Color("c98429")
+
 func _build_ui() -> void:
 	var column := VBoxContainer.new()
-	column.anchor_right = 1.0
-	column.offset_left = CONTENT_SIDE_MARGIN_PX
-	column.offset_right = -CONTENT_SIDE_MARGIN_PX
-	column.offset_top = CONTENT_TOP_MARGIN_PX
-	## Creator本体UIコンセプト確定パス（2026-09-05）§5/§6: STEP1と同じ
-	## 「十分な余白」規則をSTEP2にも適用する（RBMCreatorStep1Basic._build_ui()
-	## と同じ値・同じ理由）。
-	column.add_theme_constant_override("separation", 24)
+	column.name = "Step2Column"
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.offset_right = -6
+	column.add_theme_constant_override("separation", 16)
 	add_child(column)
 
 	var card := PanelContainer.new()
 	card.name = "StatsCard"
+	card.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	card.set_meta("desktop_styles", true)
 	column.add_child(card)
+	var margin := _paper_margin(card)
 	var card_column := VBoxContainer.new()
-	card_column.add_theme_constant_override("separation", 14)
-	card.add_child(card_column)
-
-	## §6: STEP1と同じCreator共通UI Kitのセクション見出し（本文より一段
-	## 大きく、左に小さな銀アクセント）——各STEPで別々のデザインを作らない
-	## （§8）。
-	card_column.add_child(RBMCreatorUiKit.build_section_title(tr("ボス能力")))
+	card_column.add_theme_constant_override("separation", 4)
+	margin.add_child(card_column)
+	RBMCreatorStep1Basic.paper_heading(card_column, tr("強さ"), "", STEP_COLOR)
 
 	_edit_panel = VBoxContainer.new()
 	_edit_panel.name = "StatsEditPanel"
 	_edit_panel.visible = true
-	## §6「項目同士が詰まりすぎない」: HP/ATK/SPDの各グループ・弱点/耐性・
-	## 決定行の間に明確な間隔を持たせる。UI再配色パス: 18→20へ統一。
-	_edit_panel.add_theme_constant_override("separation", 20)
+	_edit_panel.add_theme_constant_override("separation", 12)
 	card_column.add_child(_edit_panel)
+	var stat_pad := MarginContainer.new()
+	stat_pad.add_theme_constant_override("margin_left", 24)
+	_edit_panel.add_child(stat_pad)
+	var stat_rows := VBoxContainer.new()
+	stat_rows.name = "StatRows"
+	stat_rows.add_theme_constant_override("separation", 16)
+	stat_pad.add_child(stat_rows)
 
-	var hp_row := _build_synced_row(_edit_panel, "HP", RBMDefinitionLoader.BOSS_HP_MIN, RBMDefinitionLoader.BOSS_HP_MAX, STAT_SPIN_MIN_SIZE_HP)
+	var hp_row := _build_synced_row(stat_rows, "HP", RBMDefinitionLoader.BOSS_HP_MIN, RBMDefinitionLoader.BOSS_HP_MAX)
 	_hp_slider = hp_row[0]
 	_hp_spin = hp_row[1]
 	_hp_slider.value_changed.connect(_on_hp_control_changed)
 	_hp_spin.value_changed.connect(_on_hp_control_changed)
-
-	var atk_row := _build_synced_row(_edit_panel, "ATK", RBMDefinitionLoader.BOSS_ATK_MIN, RBMDefinitionLoader.BOSS_ATK_MAX, STAT_SPIN_MIN_SIZE_DEFAULT)
+	var atk_row := _build_synced_row(stat_rows, "ATK", RBMDefinitionLoader.BOSS_ATK_MIN, RBMDefinitionLoader.BOSS_ATK_MAX)
 	_atk_slider = atk_row[0]
 	_atk_spin = atk_row[1]
 	_atk_slider.value_changed.connect(_on_atk_control_changed)
 	_atk_spin.value_changed.connect(_on_atk_control_changed)
-
-	var spd_row := _build_synced_row(_edit_panel, "SPD", RBMDefinitionLoader.BOSS_SPD_MIN, RBMDefinitionLoader.BOSS_SPD_MAX, STAT_SPIN_MIN_SIZE_DEFAULT)
+	var spd_row := _build_synced_row(stat_rows, "SPD", RBMDefinitionLoader.BOSS_SPD_MIN, RBMDefinitionLoader.BOSS_SPD_MAX)
 	_spd_slider = spd_row[0]
 	_spd_spin = spd_row[1]
 	_spd_slider.value_changed.connect(_on_spd_control_changed)
 	_spd_spin.value_changed.connect(_on_spd_control_changed)
 
-	## UI再配色パス: スライダーとSpinBoxの縦位置を揃える——両者とも既定の
-	## SIZE_FILLのまま行の高さいっぱいに引き伸ばされていたのを、各自の
-	## 自然な高さで中央揃えに変える(値・範囲・シグナル配線・操作方法は
-	## 無改修)。
-	for slider in [_hp_slider, _atk_slider, _spd_slider]:
-		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for spin in [_hp_spin, _atk_spin, _spd_spin]:
-		spin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var attr_card := PanelContainer.new()
+	attr_card.name = "AttributeCard"
+	attr_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	attr_card.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	attr_card.set_meta("desktop_styles", true)
+	column.add_child(attr_card)
+	var attr_margin := _paper_margin(attr_card)
+	var attr_column := VBoxContainer.new()
+	attr_column.add_theme_constant_override("separation", 4)
+	attr_margin.add_child(attr_column)
+	RBMCreatorStep1Basic.paper_heading(attr_column, tr("属性"), tr("押すとシールが貼られます。もう一度押すとはがせます"), STEP_COLOR)
 
-	## §6: 弱点/耐性も、HP/ATK/SPDと同じ「小さな見出し→内容」の縦積みへ
-	## 統一する（旧実装は見出しとボタン列が横1行に詰め込まれていた）。
-	var weak_group := VBoxContainer.new()
+	var weak_group := _build_attribute_row(attr_column, "Weak", tr("弱点"), tr("受けるダメージが増える"), _weak_buttons, _on_weak_button_pressed)
 	weak_group.name = "WeakGroup"
-	weak_group.add_theme_constant_override("separation", 6)
-	_edit_panel.add_child(weak_group)
-	var weak_caption := Label.new()
-	weak_caption.name = "WeakCaptionLabel"
-	weak_caption.text = tr("弱点")
-	weak_caption.theme_type_variation = RBMCreatorUiKit.VARIATION_SMALL_LABEL
-	weak_group.add_child(weak_caption)
-	var weak_row := HBoxContainer.new()
-	weak_row.name = "WeakRow"
-	weak_row.add_theme_constant_override("separation", 10)
-	weak_group.add_child(weak_row)
-	# 実機プレイ改善③ item8: ボタン自体のname/内部値(attribute)は引き続き
-	# 英語ID（"FIRE"等）のまま——表示テキストだけRBMDefinitionLoader.
-	# ATTRIBUTE_LABELS経由の日本語ラベルへ変換する。
-	for attribute in RBMDefinitionLoader.VALID_ATTRIBUTES:
-		var button := Button.new()
-		button.name = "Weak_%s" % attribute
-		button.text = tr(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute, attribute)))
-		button.toggle_mode = true
-		_style_attribute_toggle(button, WEAK_SELECTED_FILL, WEAK_SELECTED_BORDER)
-		button.pressed.connect(_on_weak_button_pressed.bind(attribute))
-		weak_row.add_child(button)
-		_weak_buttons[attribute] = button
-
-	var resist_group := VBoxContainer.new()
+	var rule := HSeparator.new()
+	rule.add_theme_stylebox_override("separator", RBMDesktop.rule_box(RBMDesktop.PAPER_LINE))
+	rule.add_theme_constant_override("separation", 8)
+	rule.set_meta("desktop_styles", true)
+	attr_column.add_child(rule)
+	var resist_group := _build_attribute_row(attr_column, "Resist", tr("耐性"), tr("受けるダメージが減る"), _resist_buttons, _on_resist_button_pressed)
 	resist_group.name = "ResistGroup"
-	resist_group.add_theme_constant_override("separation", 6)
-	_edit_panel.add_child(resist_group)
-	var resist_caption := Label.new()
-	resist_caption.name = "ResistCaptionLabel"
-	resist_caption.text = tr("耐性")
-	resist_caption.theme_type_variation = RBMCreatorUiKit.VARIATION_SMALL_LABEL
-	resist_group.add_child(resist_caption)
-	var resist_row := HBoxContainer.new()
-	resist_row.name = "ResistRow"
-	resist_row.add_theme_constant_override("separation", 10)
-	resist_group.add_child(resist_row)
+
+func _paper_margin(card: Control) -> MarginContainer:
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	card.add_child(margin)
+	return margin
+
+## 弱点・耐性の1行（太字の見出し・小さな説明・5つの丸いシール）。
+func _build_attribute_row(parent: Control, prefix: String, title: String, hint: String, buttons: Dictionary, on_pressed: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	parent.add_child(row)
+	var labels: BoxContainer = HBoxContainer.new()
+	labels.custom_minimum_size = Vector2(312, 0)
+	labels.add_theme_constant_override("separation", 12)
+	row.add_child(labels)
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(12, 0)
+	labels.add_child(pad)
+	# 見出しと説明が横に並びきらない時（英語など）は、説明を見出しの下へ回す
+	var need := RBMDesktop.font_bold().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x \
+		+ RBMDesktop.font_small().get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x + 36.0
+	if need > 312.0:
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 0)
+		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stack.alignment = BoxContainer.ALIGNMENT_CENTER
+		labels.add_child(stack)
+		labels = stack
+	var caption := Label.new()
+	caption.name = "%sCaptionLabel" % prefix
+	caption.text = title
+	RBMDesktop.style_label(caption, RBMDesktop.INK, true)
+	caption.set_meta("desktop_styles", true)
+	labels.add_child(caption)
+	var sub := Label.new()
+	sub.text = hint
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	RBMDesktop.style_label(sub, RBMDesktop.GRAY, false, true)
+	sub.set_meta("desktop_styles", true)
+	labels.add_child(sub)
+	var seals := HBoxContainer.new()
+	seals.name = "%sRow" % prefix
+	seals.add_theme_constant_override("separation", 32)
+	row.add_child(seals)
 	for attribute in RBMDefinitionLoader.VALID_ATTRIBUTES:
-		var button := Button.new()
-		button.name = "Resist_%s" % attribute
-		button.text = tr(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute, attribute)))
-		button.toggle_mode = true
-		_style_attribute_toggle(button, RESIST_SELECTED_FILL, RESIST_SELECTED_BORDER)
-		button.pressed.connect(_on_resist_button_pressed.bind(attribute))
-		resist_row.add_child(button)
-		_resist_buttons[attribute] = button
+		var button := ElementSealButton.new()
+		button.name = "%s_%s" % [prefix, attribute]
+		button.element = str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute, attribute))
+		button.text = tr(button.element)
+		button.tooltip_text = tr(button.element)
+		button.pressed.connect(on_pressed.bind(attribute))
+		seals.add_child(button)
+		buttons[attribute] = button
+	return row
 
-	var note := Label.new()
-	note.text = tr("数値・属性の変更はその場で反映されます。保存は最終確認から行えます。")
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_font_size_override("font_size",14)
-	_edit_panel.add_child(note)
-
-	## UI再配色パス: 下部説明文がパネル枠に近すぎないよう、末尾に小さな
-	## 余白を追加する(パネル全体を下げるのではなく、パネル内の最後の要素
-	## としてだけ追加——高さ・位置・他の要素の配置には影響しない)。
-	var bottom_spacer := Control.new()
-	bottom_spacer.name = "BottomSpacer"
-	bottom_spacer.custom_minimum_size = Vector2(0.0, 6.0)
-	bottom_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_edit_panel.add_child(bottom_spacer)
-
-## §5/§6: 「HP」のような見出しを上段に、[HSlider][現在値SpinBox]を下段に
-## 並べる——添付の基本構造どおり「項目名 → 現在値とスライダー」という
-## 縦の読み順にする（旧実装は見出し・スライダー・数値が1行に詰め込まれて
-## いた）。スライダーはSIZE_EXPAND_FILLで行の余白いっぱいに広がるように
-## し（既存のcustom_minimum_size=CREATOR_SLIDER_MIN_SIZEはそのまま最小
-## 保証として維持、操作のしやすさをさらに広げる）、SpinBox（現在値の数値
-## 表示・直接編集）は既存の固定幅のまま右側に添える。値/最小値/最大値/
-## step/シグナル配線・spin_min_size引数の意味は無改修。
-func _build_synced_row(parent: Control, label_text: String, min_value: int, max_value: int, spin_min_size: Vector2 = STAT_SPIN_MIN_SIZE_DEFAULT) -> Array:
-	var group := VBoxContainer.new()
+func _build_synced_row(parent: Control, label_text: String, min_value: int, max_value: int, _spin_min_size: Vector2 = Vector2.ZERO) -> Array:
+	var info: Array = STAT_ROWS[["HP", "ATK", "SPD"].find(label_text)]
+	var group := HBoxContainer.new()
 	group.name = "%sGroup" % label_text
-	group.add_theme_constant_override("separation", 4)
+	group.add_theme_constant_override("separation", 0)
 	parent.add_child(group)
-
-	## Step 8 最終修正 §2: label_text引数を受け取っていながら、生成した
-	## Labelへ一度も.textとして設定していなかった（row.name/slider.name/
-	## spin.nameには使われていたが、実際に画面へ表示されるLabelは空のまま
-	## だった）——HP/ATK/SPDの各行にキャプションが表示されていなかった
-	## 直接の原因。
+	var names := VBoxContainer.new()
+	names.custom_minimum_size = Vector2(96, 0)
+	names.add_theme_constant_override("separation", -4)
+	group.add_child(names)
 	var caption := Label.new()
 	caption.name = "%sCaptionLabel" % label_text
 	caption.text = label_text
-	caption.theme_type_variation = RBMCreatorUiKit.VARIATION_SMALL_LABEL
-	group.add_child(caption)
+	caption.add_theme_font_override("font", RBMDesktop.font_bold())
+	caption.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	caption.add_theme_color_override("font_color", RBMDesktop.INK)
+	caption.set_meta("desktop_styles", true)
+	names.add_child(caption)
+	var sub := Label.new()
+	sub.text = tr(str(info[1]))
+	RBMDesktop.style_label(sub, RBMDesktop.GRAY, false, true)
+	sub.set_meta("desktop_styles", true)
+	names.add_child(sub)
 
 	var row := HBoxContainer.new()
 	row.name = "%sRow" % label_text
-	row.add_theme_constant_override("separation", 16)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 24)
 	group.add_child(row)
-
-	var slider := HSlider.new()
+	var slider := StatBar.new()
 	slider.name = "%sSlider" % label_text
+	slider.fill = info[2]
+	slider.drag_step = int(DRAG_STEPS[label_text])
 	slider.min_value = min_value
 	slider.max_value = max_value
 	slider.step = 1
-	## 実機プレイ改善①§10: 実際にドラッグ操作できなかった直接の原因を
-	## --write-movie経由の合成マウスドラッグ調査で特定した——HSlider自身の
-	## mouse_filter（既定STOP=0で問題なし）でも、他Controlとの重なりでもなく、
-	## 「rectサイズ」そのものだった。custom_minimum_sizeで明確な最小サイズ
-	## を直接与えることで、祖先チェーンの余剰幅計算に依存せず、常に十分な
-	## ドラッグ可能領域を保証する（他のControl・Container構造・HP/ATK/SPDの
-	## 値範囲・Draft反映ロジックには一切触れていない）。
-	slider.custom_minimum_size = CREATOR_SLIDER_MIN_SIZE
-	## Creator本体UIコンセプト確定パス §5: 最小サイズは変更せず、行の余白
-	## いっぱいまでSIZE_EXPAND_FILLで広げる——「操作性重視」でドラッグ領域を
-	## さらに広く取る（SpinBox側は既存の固定幅のまま、余白を専有しない）。
+	slider.custom_minimum_size = Vector2(320, 60)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
 	var spin := SpinBox.new()
 	spin.name = "%sSpin" % label_text
@@ -248,9 +237,123 @@ func _build_synced_row(parent: Control, label_text: String, min_value: int, max_
 	spin.max_value = max_value
 	spin.step = 1
 	spin.update_on_text_changed = true
-	spin.custom_minimum_size = spin_min_size
+	spin.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	spin.custom_minimum_size = Vector2(184, 48)
+	spin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	style_dot_spin(spin)
 	row.add_child(spin)
 	return [slider, spin]
+
+## 数の欄（試作の 05: へこんだ白い欄にドットの数字、右寄せ）。STEP3 の使用率でも使う。
+static func style_dot_spin(spin: SpinBox, small: bool = false) -> void:
+	spin.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var edit := spin.get_line_edit()
+	edit.add_theme_font_override("font", RBMDesktop.dot_font())
+	edit.add_theme_font_size_override("font_size", RBMDesktop.DOT_SIZE * (1 if small else 2))
+	edit.add_theme_color_override("font_color", RBMDesktop.INK)
+	edit.add_theme_stylebox_override("normal", RBMDesktop.inset_box(RBMDesktop.FIELD, 10.0, 2.0))
+	edit.add_theme_stylebox_override("focus", RBMDesktop.inset_box(RBMDesktop.FIELD, 10.0, 2.0))
+	edit.set_meta("desktop_styles", true)
+	spin.set_meta("desktop_styles", true)
+	RBMDesktopControls.arrow_box(spin)
+
+## バー（試作の 05: 墨の縁・暗い溝・色の中身・上の明るい線・下の目盛り・赤い線の入ったつまみ）。
+## 手で動かしている間だけ drag_step ずつにそろえる。
+class StatBar:
+	extends HSlider
+	var fill := Color("c9543f")
+	var drag_step := 1
+	var _dragging := false
+	var _snapping := false
+
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_meta("desktop_styles", true)
+		var empty := StyleBoxEmpty.new()
+		add_theme_stylebox_override("slider", empty)
+		add_theme_stylebox_override("grabber_area", empty)
+		add_theme_stylebox_override("grabber_area_highlight", empty)
+		var blank := ImageTexture.create_from_image(Image.create(30, 52, false, Image.FORMAT_RGBA8))
+		add_theme_icon_override("grabber", blank)
+		add_theme_icon_override("grabber_highlight", blank)
+		add_theme_icon_override("grabber_disabled", blank)
+		add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+		drag_started.connect(func(): _dragging = true)
+		drag_ended.connect(func(_changed: bool): _dragging = false)
+		for sig in [mouse_entered, mouse_exited, focus_entered, focus_exited]:
+			sig.connect(queue_redraw)
+
+	## 値が変わった知らせ（value_changed）が出る前に呼ばれる。ここでそろえると、知らせを受ける側（数字の欄・下書き）にも
+	## そろえた値だけが届く（2026-12-23: 知らせの中でそろえていた時は、そろえる前の値が後から届き、13231 のような値が残っていた）。
+	func _value_changed(v: float) -> void:
+		if _dragging and not _snapping and drag_step > 1:
+			var snapped_v := clampf(roundf(v / drag_step) * drag_step, min_value, max_value)
+			if snapped_v != v:
+				_snapping = true
+				value = snapped_v
+				_snapping = false
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		# 溝を押した時も（つかむ前の1回目から）そろえる
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = event.pressed
+		elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_dragging = true
+
+	func _draw() -> void:
+		# 試作の1行: つまみ 15×26・溝はつまみの上から 8 ドット下に高さ 10・目盛りは 22 ドット下（ここでは ×2）
+		var base := floorf((size.y - 56.0) / 2.0)
+		var w := size.x
+		var t := 0.0 if max_value <= min_value else clampf((value - min_value) / (max_value - min_value), 0.0, 1.0)
+		var track := Rect2(0, base + 16, w, 20)
+		draw_rect(track, RBMDesktop.INK)
+		var inner := track.grow(-2)
+		draw_rect(inner, Color("4a4450"))
+		var fw := roundf(inner.size.x * t)
+		draw_rect(Rect2(inner.position, Vector2(fw, inner.size.y)), fill)
+		draw_rect(Rect2(inner.position, Vector2(fw, 4)), Color(1, 1, 1, 0.35))
+		for i in range(21):
+			var tx := roundf(2 + i * (w - 6) / 20.0)
+			draw_rect(Rect2(tx, base + 44, 2, 10 if i % 5 == 0 else 6), RBMDesktop.GRAY)
+		var gx := clampf(roundf(inner.position.x + fw), 15, w - 15)
+		var g := Rect2(gx - 15, base, 30, 52)
+		draw_rect(Rect2(g.position + Vector2(2, 0), Vector2(g.size.x - 4, g.size.y)), RBMDesktop.INK)
+		draw_rect(Rect2(g.position + Vector2(0, 2), Vector2(g.size.x, g.size.y - 4)), RBMDesktop.INK)
+		var face := g.grow(-2)
+		draw_rect(face, Color("f3eee2") if (has_focus() or is_hovered()) else Color("e8e2d4"))
+		draw_rect(Rect2(face.position.x, face.end.y - 6, face.size.x, 6), Color("b8a987"))
+		draw_rect(Rect2(gx - 1, face.position.y + 6, 2, 34), RBMDesktop.RED)
+
+	func is_hovered() -> bool:
+		return get_global_rect().has_point(get_global_mouse_position())
+
+## 属性の丸いシール（試作の el）。押してある間は色、外すと薄い紙の色。押した印は文字にも残す（「✓ 炎」）。
+class ElementSealButton:
+	extends Button
+	var element := "炎"
+	func _init() -> void:
+		toggle_mode = true
+		flat = true
+		focus_mode = Control.FOCUS_ALL
+		custom_minimum_size = Vector2(60, 56)
+		clip_text = true  # 字（「✓ 炎」）は読み上げ・テスト用に残すが、幅は丸の大きさで決める
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_meta("desktop_styles", true)
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			add_theme_stylebox_override(state, empty)
+		add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+			add_theme_color_override(key, Color(0, 0, 0, 0))
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		toggled.connect(func(_on: bool): queue_redraw())
+	func _draw() -> void:
+		RBMDesktop.element_seal(self, 1, 1, element, button_pressed)
+		if is_hovered() and not button_pressed:
+			RBMDesktop.disc(self, 14, 13, 12, Color(1, 1, 1, 0.35))
+
 
 func _on_hp_control_changed(v: float) -> void:
 	if _syncing: return
@@ -290,43 +393,14 @@ func _sync_attribute_buttons() -> void:
 		_set_attribute_toggle(_weak_buttons[attribute] as Button, attribute, _staged_weak.has(attribute))
 	for attribute in _resist_buttons.keys():
 		_set_attribute_toggle(_resist_buttons[attribute] as Button, attribute, _staged_resist.has(attribute))
-	_fit_attribute_toggle_widths()
-
-## ボタンごとに「✓ ＋ そのボタンの名前」が入る幅を先に取っておく（押しても幅が変わらず、並びが動かない）。
-## 全部を同じ幅にすると英語（Lightning など）で横にはみ出すので、幅はボタンごと。
-func _fit_attribute_toggle_widths() -> void:
-	for pair in [_weak_buttons, _resist_buttons]:
-		for attribute in pair.keys():
-			var b := pair[attribute] as Button
-			var font := b.get_theme_font("font")
-			var size := b.get_theme_font_size("font_size")
-			var label := tr(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute, attribute)))
-			var text_w := font.get_string_size(SELECTED_MARK + label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			b.custom_minimum_size.x = maxf(ATTRIBUTE_TOGGLE_MIN_WIDTH, ceilf(text_w + RBMCreatorUiKit.BUTTON_CONTENT_MARGIN_H * 2.0 + 4.0))
 
 ## 2026-11-24 ユーザー指摘「弱点・耐性を選んでも色が少ししか変わらず分かりにくい」: 選んだボタンは
-## 地を塗って枠を太く明るくし（弱点＝赤・耐性＝水色）、文字の頭に「✓」を付ける（色だけに頼らない。ACCESSIBILITY §3）。
-## 幅は「✓ 炎」が入る幅にそろえ、押しても並びが動かないようにする。選んでいないボタンは今までどおり。
-const WEAK_SELECTED_FILL := Color("#4a1a1d")
-const WEAK_SELECTED_BORDER := Color("#ff8a6e")
-const RESIST_SELECTED_FILL := Color("#0d3942")
-const RESIST_SELECTED_BORDER := RBMCreatorUiKit.COLOR_SILVER_BRIGHT
-const ATTRIBUTE_TOGGLE_MIN_WIDTH := 72.0
+## 文字の頭に「✓」を付ける（色だけに頼らない。ACCESSIBILITY §3）。見た目は丸いシールで、大きさは決まっている（2026-12-21）。
 const SELECTED_MARK := "✓ "
 
-func _style_attribute_toggle(button: Button, fill: Color, border: Color) -> void:
-	button.custom_minimum_size.x = ATTRIBUTE_TOGGLE_MIN_WIDTH
-	var on := RBMCreatorUiKit._box(fill, border)
-	on.set_border_width_all(2)
-	var on_hover := RBMCreatorUiKit._box(fill.lightened(0.12), border.lightened(0.15))
-	on_hover.set_border_width_all(2)
-	button.add_theme_stylebox_override("pressed", on)
-	button.add_theme_stylebox_override("hover_pressed", on_hover)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
-
 func _set_attribute_toggle(button: Button, attribute: String, selected: bool) -> void:
-	button.button_pressed = selected
+	button.set_pressed_no_signal(selected)
+	button.queue_redraw()
 	var label := tr(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute, attribute)))
 	button.text = (SELECTED_MARK + label) if selected else label
 

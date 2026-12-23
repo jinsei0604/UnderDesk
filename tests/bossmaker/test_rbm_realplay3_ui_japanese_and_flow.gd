@@ -235,7 +235,7 @@ func test_save_success_screen_shows_the_new_button_text() -> void:
 	_btn(main._save_view, "SaveNewButton").pressed.emit()
 	await get_tree().process_frame
 	var success_button := _btn(main._save_view, "SuccessReturnButton")
-	assert_eq(success_button.text, "クリエイター一覧に戻る")
+	assert_eq(success_button.text, "保存したボス戦の一覧へ")
 
 func test_save_success_return_navigates_directly_to_the_saved_stage_list() -> void:
 	var session := await _new_creator_session()
@@ -260,10 +260,12 @@ func test_save_success_return_navigates_directly_to_the_saved_stage_list() -> vo
 	assert_true(root.creator_entry._list_panel.visible, "the saved-stage list must be showing directly")
 	assert_false(root.creator_entry._top_panel.visible)
 	assert_eq(root.creator_entry._list_rows.get_child_count(), 1, "the just-saved stage must already be present, with no re-fetch step needed")
-	# 見た目の刷新（2026-10）: 一覧の1行はカード（ボス名・ステージIDを別々の文字で出す）。
+	# 2026-12-21（試作 18）: 一覧の1行は棚のカセット。ステージIDは選んだ時の右の紙に出る。
 	var row: RBMSavedBossCard = root.creator_entry._list_rows.get_child(0)
-	assert_true((row.get_node("NameLabel") as Label).text.contains("直帰テストボス"), "sanity: the correct, just-saved stage must be the one listed")
-	assert_true((row.get_node("StageIdLabel") as Label).text.contains(stage_id))
+	assert_true((row.get_node("BossNameLabel") as Label).text.contains("直帰テストボス"), "sanity: the correct, just-saved stage must be the one listed")
+	assert_eq(row.stage_id, stage_id)
+	row.pressed.emit()
+	assert_eq((root.creator_entry._saved_detail.find_child("DetailStageIdValue", true, false) as Label).text, stage_id)
 
 	# §35既存: current_stage_id・未保存変更状態は一切壊れていない。
 	assert_eq(main.current_stage_id, stage_id)
@@ -376,18 +378,19 @@ func test_creator_and_challenge_entry_titles_are_japanese() -> void:
 	var root := await _make_root()
 	_btn(root, "CreateModeButton").pressed.emit()
 	await get_tree().process_frame
-	var creator_title: Label = root.creator_entry.find_child("EntryTitleLabel", true, false)
-	assert_eq(creator_title.text, "ボス戦を作成")
+	# 2026-12-21（試作 01）: 画面の題は上の帯に出る
+	var creator_bar: RBMDesktopParts.Bar = root.creator_entry.find_child("EntryTitleBar", true, false)
+	assert_true(creator_bar.is_visible_in_tree())
+	assert_eq(creator_bar.title, "ボス作成")
 
 	_btn(root.creator_entry, "BackToRootButton").pressed.emit()
 	await get_tree().process_frame
 	_btn(root, "ChallengeModeButton").pressed.emit()
 	await get_tree().process_frame
-	# CHALLENGE UI再設計: 「挑戦」を押すと挑戦ハブが最初に表示される
-	# （旧ChallengeListTitleLabelは共通一覧画面のヘッダから退役し、
-	# 「挑戦」という見出し自体はハブ画面のHubTitleLabelへ移った）。
-	var hub_title: Label = root.challenge_entry.find_child("HubTitleLabel", true, false)
-	assert_eq(hub_title.text, "挑戦")
+	# 「挑戦」を押すと、ゲーム屋の棚（オンラインの一覧）が最初に表示される（2026-12-21 案A）
+	var challenge_bar: RBMDesktopParts.Bar = root.challenge_entry.find_child("OnlineListBar", true, false)
+	assert_true(challenge_bar.is_visible_in_tree())
+	assert_eq(challenge_bar.title, "挑戦")
 
 func test_step2_weak_and_resist_attribute_buttons_use_japanese_labels() -> void:
 	var main := await _new_creator_main()

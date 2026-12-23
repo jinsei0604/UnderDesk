@@ -105,7 +105,8 @@ func test_player_facing_name_is_hardcore_while_internal_identifier_stays_advance
 	# 揃えてあるが、常時可視の本体はこちらのLabel）——この経路を直接確認する。
 	var choose_title_label := choose.find_child("TitleLabel", true, false) as Label
 	assert_not_null(choose_title_label, "ChooseAdvancedModeButtonは子LabelでタイトルをレンダリングするButton.textは意図的に空にしてある")
-	assert_eq(choose_title_label.text, "ハードコアで作る")
+	assert_eq(choose_title_label.text, "作り込む")
+	assert_eq((choose.find_child("CtaLabel", true, false) as Label).text, "HARDCORE で作る", "ボタンの面の字（2026-12-21 試作 02）")
 	assert_eq(RBMCreatorDraft.CREATOR_MODE_ADVANCED, "advanced")
 
 	var summary := RBMCreatorStep7Summary.new()
@@ -129,18 +130,13 @@ func test_player_facing_name_is_hardcore_while_internal_identifier_stays_advance
 	# 既知の1箇所だけを正確に除外する形にした。禁止すべき内部識別子の生
 	# 表記（"ADVANCED"の英語表記・「アドバンスド」のカタカナ表記）は
 	# どの画面にも実際に登場しない（実装側もgrep済み）。
-	# 見た目の刷新（2026-10、ユーザー承認の完成イメージ）で、ボス戦作成の入口にも、挑戦側の一覧と同じ
-	# モードの札（RBMChallengeListStyle.mode_tag、表示名は RBMChallengeUiKit.mode_display_text の「SIMPLE」「HARDCORE」）と、
-	# 「SIMPLE か HARDCORE を選んで、最初から作ります。」という説明が加わった。これも意図した正式な表示なので、
-	# 「HARDCORE」の検査から除くのは、その札と、その説明の Label そのもの（同じ名前の別の Label は除かない）だけ。
+	# 2026-12-21（試作 01・02）: 入口の札の「SIMPLE と HARDCORE から選べます。」と、作成方法の札のボタンの面
+	# 「HARDCORE で作る」も意図した正式な表示なので、「HARDCORE」の検査から除くのは、その2つの Label そのもの
+	# （同じ名前の別の Label は除かない）だけ。
 	# 内部識別子の生の表記（"ADVANCED"／「アドバンスド」）は、除いた Label も含めて引き続きすべて検査する。
-	var mode_tags: Array[Node] = entry.find_children("ModeTag*", "Label", true, false)
-	assert_gt(mode_tags.size(), 0, "sanity: the entry's new-boss card shows the SIMPLE/HARDCORE mode tags")
-	var new_card_description: Label = entry.find_child("NewBossButton", true, false).find_child("DescriptionLabel", true, false)
-	assert_true(new_card_description.text.contains("HARDCORE"), "sanity: the approved description names the HARDCORE mode")
-	var design_labels: Array[Node] = []
-	design_labels.append_array(mode_tags)
-	design_labels.append(new_card_description)
+	var mode_note: Label = entry.find_child("NewBossButton", true, false).find_child("ModeNoteLabel", true, false)
+	assert_eq(mode_note.text, "SIMPLE と HARDCORE から選べます。", "sanity: the approved note names the HARDCORE mode")
+	var design_labels: Array[Node] = [mode_note, choose.find_child("CtaLabel", true, false)]
 	var player_text := " ".join(
 		_all_control_texts(entry, ["CategoryLabel"], design_labels) + _all_control_texts(summary, ["CategoryLabel"])
 	)
@@ -593,16 +589,20 @@ func test_normal_battle_has_no_100_turn_cap() -> void:
 ## （AllyStatOverrideSpin_%s_%s等）は無改修。
 func test_hardcore_party_ui_edits_and_resets_via_real_controls_without_draft_side_effects_on_open() -> void:
 	var main := RBMCreatorMain.new()
+	main.size = Vector2(1280, 720)
 	add_child_autofree(main)
 	await get_tree().process_frame
 	main.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
-	main.draft.add_party_character("hero")
+	for id in ["hero", "butler", "samurai"]:  # 「全員を標準に戻す」は3人以上の時に出る（試作 13b）
+		main.draft.add_party_character(id)
 	main.go_to_step(main.party_step())
 	var step := main._step_views[3] as RBMCreatorStep5Party
 	step.refresh()
 	await get_tree().process_frame
 	var before := main.draft.full_authoring_snapshot()
-	(step.find_child("SelectCharacterButton_hero", true, false) as Button).pressed.emit()
+	step.select_character("hero")
+	await get_tree().process_frame
+	(step.find_child("StatusEditButton", true, false) as Button).pressed.emit()
 	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 	assert_eq(main.draft.full_authoring_snapshot(), before, "opening the editor is read-only")
@@ -616,7 +616,7 @@ func test_hardcore_party_ui_edits_and_resets_via_real_controls_without_draft_sid
 	assert_eq((step.find_child("AllyStatOverrideLabel_hero_hp", true, false) as Label).text, "HP", "編集後も標準値→設定値表示へ戻らない")
 	var slash_spin := step.find_child("AllySkillOverrideSpin_hero_hero_slash_atk_multiplier", true, false) as SpinBox
 	assert_not_null(slash_spin)
-	assert_eq((step.find_child("AllySkillOverrideLabel_hero_hero_slash_atk_multiplier", true, false) as Label).text, "倍率")
+	assert_eq(slash_spin.tooltip_text, "倍率", "表の列の数字。何の数字かは吹き出しでも出る")
 	assert_eq(float(slash_spin.value), 1.5)
 	slash_spin.value = 5.0
 	assert_eq(float(main.draft.ally_overrides["hero"]["skills"]["hero_slash"]["atk_multiplier"]), 5.0)
@@ -629,6 +629,9 @@ func test_hardcore_party_ui_edits_and_resets_via_real_controls_without_draft_sid
 	hp_spin.value = 888
 	(step.find_child("AllySkillOverrideSpin_hero_hero_slash_sp_cost", true, false) as SpinBox).value = 44
 	assert_false(main.draft.ally_overrides.is_empty())
+	(step.find_child("StatusEditConfirmButton", true, false) as Button).pressed.emit()
+	assert_false(step.is_status_sheet_open(), "「決定」で編集の紙を閉じる")
+	assert_false(main.draft.ally_overrides.is_empty(), "「決定」では値が残る")
 	(step.find_child("ResetAllAllyOverridesButton", true, false) as Button).pressed.emit()
 	assert_true(main.draft.ally_overrides.is_empty(), "全体リセットの実UI導線も維持する")
 
@@ -639,7 +642,7 @@ func test_every_hardcore_override_row_shows_only_its_caption_and_editable_curren
 	main.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 	main.go_to_step(main.party_step())
 	var step := main._step_views[3] as RBMCreatorStep5Party
-	var stat_labels := {"hp": "HP", "atk": "ATK", "spd": "SPD", "max_sp": "Max SP"}
+	var stat_labels := {"hp": "HP", "atk": "ATK", "spd": "SPD", "max_sp": "最大SP"}
 	var skill_labels := {
 		"atk_multiplier": "倍率", "heal_amount": "回復量", "sp_amount": "SP回復量",
 		"sp_cost": "SP消費", "buff_multiplier": "強化倍率", "duration_turns": "効果時間",
@@ -656,6 +659,7 @@ func test_every_hardcore_override_row_shows_only_its_caption_and_editable_curren
 		main.draft.add_party_character(character_id)
 		step.refresh()
 		step.select_character(character_id)
+		step.open_status_sheet()
 		(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
 		await get_tree().process_frame
 		var master := main.draft.master_character_def(character_id)
@@ -669,10 +673,10 @@ func test_every_hardcore_override_row_shows_only_its_caption_and_editable_curren
 			var skill: Dictionary = skill_variant
 			var skill_id := str(skill.get("id", ""))
 			for field in RBMDefinitionLoader.ally_skill_override_fields(skill):
-				var skill_label := step.find_child("AllySkillOverrideLabel_%s_%s_%s" % [character_id, skill_id, field], true, false) as Label
 				var skill_spin := step.find_child("AllySkillOverrideSpin_%s_%s_%s" % [character_id, skill_id, field], true, false) as SpinBox
-				assert_eq(skill_label.text, str(skill_labels[field]), "%s.%s.%sは項目名だけを表示" % [character_id, skill_id, field])
+				assert_eq(skill_spin.tooltip_text, str(skill_labels[field]), "%s.%s.%sは項目名を吹き出しで表示" % [character_id, skill_id, field])
 				assert_eq(float(skill_spin.value), float(skill[field]), "%s.%s.%sの現在値は編集欄に表示" % [character_id, skill_id, field])
+		step.close_status_sheet()
 
 func test_challenge_confirm_shows_effective_values_in_both_modes_and_does_not_mutate_draft() -> void:
 	var draft := _draft()

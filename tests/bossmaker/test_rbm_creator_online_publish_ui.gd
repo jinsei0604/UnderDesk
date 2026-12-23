@@ -140,7 +140,7 @@ func test_online_publish_button_is_disabled_before_clear_check() -> void:
 	var button: Button = summary.find_child("PublishOnlineButton", true, false)
 	assert_not_null(button)
 	assert_true(button.disabled, "クリアチェック未達成の間はオンライン公開ボタンも無効")
-	assert_eq(button.text, "オンライン公開")
+	assert_eq(button.text, "オンラインに公開する")
 
 func test_online_publish_button_is_enabled_after_clear_check_when_steam_is_available() -> void:
 	var creator := _new_creator()
@@ -237,7 +237,7 @@ func test_full_publish_unpublish_republish_cycle() -> void:
 	var button: Button = summary.find_child("PublishOnlineButton", true, false)
 
 	# 1) 未公開
-	assert_eq(button.text, "オンライン公開")
+	assert_eq(button.text, "オンラインに公開する")
 	assert_false(button.disabled)
 
 	# 2) → オンライン公開 → 公開済み
@@ -255,7 +255,7 @@ func test_full_publish_unpublish_republish_cycle() -> void:
 	await wait_process_frames(2)
 	assert_eq(api.unpublish_calls.size(), 1)
 	assert_eq(api.unpublish_calls[0]["boss_id"], "cycle-boss", "unpublish must target the same boss_id that publish returned")
-	assert_eq(button.text, "オンライン公開")
+	assert_eq(button.text, "オンラインに公開する")
 
 	# 4) → 再公開（同じboss_idを使って復活させる、新規重複投稿にしない）
 	button.pressed.emit()
@@ -402,7 +402,7 @@ func test_sync_local_true_server_false_becomes_false() -> void:
 	var creator: RBMCreatorMain = ctx["creator"]
 	var summary: RBMCreatorStep7Summary = ctx["summary"]
 	assert_false(creator.draft.is_online_published(), "server says not published (404) -- local cache must follow")
-	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンライン公開")
+	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンラインに公開する")
 
 	var reloaded := RBMCreatorDraft.new()
 	var load_result := RBMLocalStageRepository.load_stage(creator.current_stage_id)
@@ -418,7 +418,7 @@ func test_sync_local_false_server_false_stays_false() -> void:
 	var creator: RBMCreatorMain = ctx["creator"]
 	var summary: RBMCreatorStep7Summary = ctx["summary"]
 	assert_false(creator.draft.is_online_published())
-	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンライン公開")
+	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンラインに公開する")
 	await get_tree().process_frame
 
 ## 5. 通信失敗 → ローカル値を変更しない（最重要のユーザー確定仕様）。
@@ -444,7 +444,7 @@ func test_sync_network_failure_never_changes_the_local_cache_when_it_was_false()
 	var summary: RBMCreatorStep7Summary = ctx["summary"]
 	assert_false(creator.draft.is_online_published(), "a failed check must never flip a false cache to true")
 	assert_eq(creator.draft.online_boss_id(), "boss-6", "a failed check must never touch online_boss_id")
-	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンライン公開")
+	assert_eq((summary.find_child("PublishOnlineButton", true, false) as Button).text, "オンラインに公開する")
 	await get_tree().process_frame
 
 ## online_boss_idが空の旧/未公開stageでは、サーバーへ一切問い合わせない
@@ -545,7 +545,7 @@ func test_full_lifecycle_publish_unpublish_close_reopen_sync_and_republish_reuse
 	# 5.5) 保存済みのonline_boss_idを保持
 	assert_eq(reopened.draft.online_boss_id(), "lifecycle-boss", "syncing via 404 must NOT clear online_boss_id")
 	var reopened_button: Button = reopened_summary.find_child("PublishOnlineButton", true, false)
-	assert_eq(reopened_button.text, "オンライン公開")
+	assert_eq(reopened_button.text, "オンラインに公開する")
 
 	# Clear Check/battle_hashへ影響なし（ここまでの公開/取り下げ/サーバー
 	# 同期を経てもなお、基準値と完全に一致すること）。

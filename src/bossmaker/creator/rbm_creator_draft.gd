@@ -430,7 +430,7 @@ func survive_turns() -> int:
 ## 挑戦の確認画面・オンラインの詳細の「勝利条件」に出す文（公開設定「勝利条件」が公開の時だけ呼び出し側が使う）。
 func win_condition_text() -> String:
 	if is_survival_victory():
-		return TranslationServer.translate("%dターン生き残る") % survive_turns()
+		return RBMPlural.fix(TranslationServer.translate("%dターン生き残る") % survive_turns())
 	return TranslationServer.translate("ボスのHPを0にする")
 
 func set_victory_defeat_boss() -> void:

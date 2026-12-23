@@ -102,9 +102,19 @@ func _open_entry(advanced: RBMCreatorStep4ActionPatterns) -> void:
 	_click(advanced, "TurnCard_0")
 	_click(advanced, "TurnEntryCard_0")
 
-## ボスのプロフィールの行動の要約（HARDCORE は「1ターン目 行動名」）。
-func _profile_line(action_name: String) -> String:
-	return tr("%dターン目 %s") % [1, action_name]
+## ボスのプロフィールの行動の要約（HARDCORE は並びのターン数、2026-12-21 試作 05）。
+func _profile_line() -> String:
+	return tr("%dターンの並び") % 1
+
+## 行動の名前が出る所（1ターン目の札）に、その名前が出ているか。左の札（プロフィール）は 2026-12-21 から
+## 「1ターンの並び」の数だけで、行動の名前は出さない。
+func _assert_name_shown(advanced: RBMCreatorStep4ActionPatterns, action_name: String, message: String = "") -> void:
+	var texts := PackedStringArray()
+	var card := advanced.find_child("TurnCard_0", true, false)
+	assert_not_null(card, "1ターン目の札")
+	for label in card.find_children("*", "Label", true, false):
+		texts.append((label as Label).text)
+	assert_true(texts.has(action_name), "%s（1ターン目の札: %s）" % [message, texts])
 
 ## §11 (ユーザー要求のステップ1〜6): ゴーレムアタック→無属性への改名が
 ## Draft・BOSS PROFILE ACTIONS・再編集時の読み込みすべてへ正しく反映される
@@ -118,7 +128,8 @@ func test_renaming_an_existing_action_updates_draft_and_boss_profile_actions() -
 	advanced._form._name_edit.text = "ゴーレムアタック"
 	_save(advanced)
 	var skill_id := str(creator.draft.skills[0].get("skill_id", ""))
-	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line("ゴーレムアタック"), "sanity: 作成直後は元の名前が表示される")
+	_assert_name_shown(advanced, "ゴーレムアタック", "sanity: 作成直後は元の名前が表示される")
+	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line())
 
 	# ステップ2〜3: 既存攻撃の編集画面を開き、行動名を「無属性」へ変更して保存する。
 	_open_entry(advanced)
@@ -131,7 +142,8 @@ func test_renaming_an_existing_action_updates_draft_and_boss_profile_actions() -
 	assert_eq(str(creator.draft.find_skill(skill_id).get("name", "")), "無属性", "保存データ自体が新しい名前へ更新されること")
 
 	# ステップ5: 右側ACTIONS表示も「無属性」になっていること。
-	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line("無属性"), "BOSS PROFILE > ACTIONS が即座に新しい名前へ更新されること")
+	_assert_name_shown(advanced, "無属性", "1ターン目の札が即座に新しい名前へ更新されること")
+	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line())
 
 	# 攻撃一覧(SlotList)自身のカード表示も併せて確認。
 	var card_texts := PackedStringArray()
@@ -174,7 +186,8 @@ func test_renamed_action_survives_save_and_reload() -> void:
 
 	creator2.go_to_step(3)
 	var step3_2: RBMCreatorStep4 = creator2._step_views[2]
-	assert_eq(creator2._boss_profile_panel._actions_label.text, _profile_line("無属性"), "再ロード後、BOSS PROFILE > ACTIONSも新しい名前のまま")
+	_assert_name_shown(step3_2._advanced_view, "無属性", "再ロード後、1ターン目の札も新しい名前のまま")
+	assert_eq(creator2._boss_profile_panel._actions_label.text, _profile_line())
 
 ## ゴーレム固有の不具合ではないことの確認(別のボス名・別の攻撃名で再現)。
 func test_rename_fix_is_not_specific_to_any_particular_boss_or_action_name() -> void:
@@ -194,7 +207,8 @@ func test_rename_fix_is_not_specific_to_any_particular_boss_or_action_name() -> 
 	_save(advanced)
 
 	assert_eq(str(creator.draft.find_skill(skill_id).get("name", "")), "業火の吐息")
-	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line("業火の吐息"))
+	_assert_name_shown(advanced, "業火の吐息", "札の名前も新しい名前")
+	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line())
 
 # ---------------------------------------------------------------------------
 # 根本原因そのものの直接検証: 外側の[保存]が内側フォームを開いたままの状態を
@@ -287,7 +301,8 @@ func test_renaming_multiple_times_in_one_session_keeps_the_final_name() -> void:
 	_save(advanced)
 
 	assert_eq(str(creator.draft.find_skill(skill_id).get("name", "")), "無属性", "最後に保存した名前が最終的に維持される")
-	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line("無属性"))
+	_assert_name_shown(advanced, "無属性", "札の名前も新しい名前")
+	assert_eq(creator._boss_profile_panel._actions_label.text, _profile_line())
 
 ## §6: 名前だけを変更した場合、他の攻撃設定(種類/対象/属性/ATK倍率/条件/
 ## 使用回数)が変化しないこと。

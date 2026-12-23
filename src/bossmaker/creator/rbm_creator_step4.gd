@@ -26,7 +26,8 @@ extends Control
 ## PRESET_FULL_RECTで一旦上下ぴったりに揃えてから、水平方向の
 ## offset_left/offset_rightだけを上書きする——上下(offset_top/bottom)は
 ## PRESET_FULL_RECTが計算した0のまま変更しない。
-const CONTENT_SIDE_MARGIN_PX := 80.0
+## 2026-12-21（パソコンとカセットの世界）: 中の基板・紙が自分の余白を持つので、外側の余白は無し。
+const CONTENT_SIDE_MARGIN_PX := 0.0
 
 var draft: RBMCreatorDraft
 var main: Node

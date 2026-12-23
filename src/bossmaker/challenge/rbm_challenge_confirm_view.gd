@@ -347,7 +347,7 @@ func _skill_detail_text(skill: Dictionary) -> String:
 				return tr("回復 / 最大HPの%.1f%%（HP %d回復相当）") % [float(skill.get("heal_percent", 0.0)), _draft.resolved_heal_amount(skill)]
 			return tr("回復 / HP %d回復") % int(skill.get("heal_fixed_amount", 0))
 		"atk_self_buff":
-			return tr("自己強化 / ATK ×%.2f / %dターン") % [float(skill.get("buff_multiplier", 1.0)), int(skill.get("duration_turns", 1))]
+			return RBMPlural.fix(tr("自己強化 / ATK ×%.2f / %dターン") % [float(skill.get("buff_multiplier", 1.0)), int(skill.get("duration_turns", 1))])
 		_:
 			return type
 

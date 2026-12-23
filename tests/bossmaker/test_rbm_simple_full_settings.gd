@@ -188,13 +188,16 @@ func test_untuned_simple_boss_keeps_its_old_definition_and_clear_record() -> voi
 
 func test_simple_party_step_shows_editors_and_the_reset_all_button() -> void:
 	var creator := _new_creator()
-	creator.draft.add_party_character("hero")
+	creator.size = Vector2(1280, 720)
+	await get_tree().process_frame
+	for id in ["hero", "butler", "samurai"]:  # 「全員を標準に戻す」は3人以上の時に出る（試作 13b）
+		creator.draft.add_party_character(id)
 	creator.go_to_step(4)
 	var step: RBMCreatorStep5Party = creator._step_views[3]
 	await get_tree().process_frame
-	assert_true(_btn(step, "ResetAllAllyOverridesButton").visible, "「全員を標準に戻す」は SIMPLE にもある")
-	_btn(step, "SelectCharacterButton_hero").pressed.emit()
+	step.select_character("hero")
 	await get_tree().process_frame
+	assert_true(_btn(step, "ResetAllAllyOverridesButton").visible, "「全員を標準に戻す」は SIMPLE にもある")
 	_btn(step, "StatusEditButton").pressed.emit()
 	_btn(step, "PerformanceTabButton").pressed.emit()
 	await get_tree().process_frame
@@ -262,8 +265,8 @@ func test_scripted_editor_uses_trigger_turn_and_timing_labels() -> void:
 	var texts: Array[String] = []
 	for node in simple.find_child("ScriptedWhenPanel", true, false).find_children("*", "Label", true, false):
 		texts.append((node as Label).text)
-	assert_true(texts.has(tr("発動ターン")), str(texts))
-	assert_true(texts.has(tr("発動タイミング")), str(texts))
+	assert_true(texts.has(tr("使うターン")), str(texts))
+	assert_true(texts.has(tr("使い方")), str(texts))
 	for text in texts:
 		assert_false(text.contains("いつ使う"), text)
 	var timing := simple.find_child("ScriptedTimingOption", true, false) as OptionButton
@@ -277,8 +280,9 @@ func test_mode_choice_cards_use_the_confirmed_descriptions() -> void:
 	entry._ensure_mode_choice_content_built()
 	var simple := entry.find_child("ChooseSimpleModeButton", true, false).find_child("DescriptionLabel", true, false) as Label
 	var hard := entry.find_child("ChooseAdvancedModeButton", true, false).find_child("DescriptionLabel", true, false) as Label
-	assert_eq(simple.text, tr("使用率や指定ターンを設定して手軽にボスを作成"))
-	assert_eq(hard.text, "%s\n%s" % [tr("ターンごとの行動や複雑な発動条件を組み合わせボスの戦術を自由に設計"), tr("特殊な勝利条件も設定できる上級者向けモード")])
+	# 2026-12-21 ユーザー決定の試作 02 の説明文
+	assert_eq(simple.text, tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\nはじめての人向け。"))
+	assert_eq(hard.text, tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n特殊な勝利条件も。"))
 	for node in entry.find_children("*", "Label", true, false):
 		assert_false((node as Label).text.contains(tr("SIMPLE で設定できることすべて")), "誤解を招く古い一覧は無い")
 
@@ -328,7 +332,7 @@ func _open_hero_performance(creator: RBMCreatorMain) -> RBMCreatorStep5Party:
 	creator.go_to_step(creator.party_step())
 	var step: RBMCreatorStep5Party = creator._step_views[3]
 	await get_tree().process_frame
-	_btn(step, "SelectCharacterButton_hero").pressed.emit()
+	step.select_character("hero")
 	await get_tree().process_frame
 	_btn(step, "StatusEditButton").pressed.emit()
 	_btn(step, "PerformanceTabButton").pressed.emit()

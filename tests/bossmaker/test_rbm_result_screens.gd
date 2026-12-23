@@ -235,8 +235,6 @@ func test_save_screen_has_no_adventure_log_and_shows_the_boss_window() -> void:
 	assert_false(_all_texts(save).contains("ぼうけんのしょ"), "「ぼうけんのしょ」は出さない（2026-10-18 ユーザーの指定）")
 	assert_eq(_text_of(save._choice_panel, "SaveTitleLabel"), "保存")
 	assert_eq(save._boss_name_label.text, "結果テストボス")
-	assert_eq(_text_of(save, "ClearCheckStatus"), "・未達成")
-	assert_eq(_text_of(save, "PublishStatus"), "・オンライン未公開")
 	assert_true(save._save_new_button.visible)
 	assert_true(_inside_screen(save._save_new_button) and _inside_screen(save._back_button))
 	assert_lt(save._save_new_button.position.y, save._back_button.position.y, "保存するが上、戻るが下")
@@ -244,6 +242,9 @@ func test_save_screen_has_no_adventure_log_and_shows_the_boss_window() -> void:
 	await _frames()
 	assert_true(save._success_panel.visible)
 	assert_eq(_text_of(save._success_panel, "SaveSuccessTitleLabel"), "保存しました")
+	# 公開・クリアチェックの状態は、保存した後の紙に出る（2026-12-21 試作 17b）
+	assert_eq(_text_of(save._success_panel, "ClearCheckStatus"), "まだです")
+	assert_eq(_text_of(save._success_panel, "PublishStatus"), "まだ公開していません")
 	assert_eq(save._success_stage_id_label.text, "ステージID：%s" % main.current_stage_id)
 	assert_false(save._publish_hint_label.visible, "クリアチェックを通っていない時は公開の案内を出さない")
 	assert_true(_inside_screen(save._success_return_button))
@@ -262,7 +263,8 @@ func test_save_same_name_confirmation_uses_the_same_menu() -> void:
 	var save := second._save_view
 	assert_true(save._same_name_panel.visible, "sanity: 同じ名前の確認")
 	assert_eq(_text_of(save._same_name_panel, "SameNameTitleLabel"), "保存")
-	assert_not_null(save._same_name_panel.find_child("MenuCursor", true, false), "「▶」で選ぶメニュー")
+	assert_eq(save._same_name_confirm_button.size, save._save_new_button.size, "保存の画面と同じ大きさのボタン")
+	assert_eq(save._same_name_confirm_button.position, save._save_new_button.position, "「保存する」は同じ場所")
 	assert_lt(save._same_name_confirm_button.position.y, save._same_name_cancel_button.position.y)
 	assert_true(_inside_screen(save._same_name_confirm_button) and _inside_screen(save._same_name_cancel_button))
 
@@ -280,3 +282,19 @@ func test_new_texts_have_english() -> void:
 			"最終確認の画面の「オンライン公開」で公開できます", "%s を倒した！", "制作"]:
 		var text := str(en.get_message(key))
 		assert_false(text.is_empty() or text == key, "英語がある: " + key)
+
+## 2026-12-23: 裏のスレッドで絵を作っている最中にゲームが終わると、終わり際に落ちていた。終わる時は待って片付ける。
+func test_stopping_the_background_sprites_waits_and_forgets_every_job() -> void:
+	var kit := preload("res://src/bossmaker/rbm_result_screen_kit.gd")
+	kit.stop_all()
+	var done := {"value": false}
+	var task := WorkerThreadPool.add_task(func():
+		OS.delay_msec(60)
+		done["value"] = true)
+	kit._warm_jobs["running"] = {"asset": "x", "fit": Vector2.ONE, "task": task, "holder": {}}
+	kit._warm_jobs["waiting"] = {"asset": "y", "fit": Vector2.ONE, "task": -1, "holder": {}}
+	kit.stop_all()
+	assert_true(done["value"], "waits for the job that is already running")
+	assert_true(kit._warm_jobs.is_empty(), "nothing is left to run after the game has ended")
+	kit.stop_all()
+	assert_true(kit._warm_jobs.is_empty(), "stopping twice is fine")

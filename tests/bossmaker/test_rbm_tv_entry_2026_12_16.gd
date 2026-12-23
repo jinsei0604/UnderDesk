@@ -1,5 +1,6 @@
 extends GutTest
-## 挑戦の戦闘への入り（src/bossmaker/visuals/encounter/rbm_tv_entry.gd、2026-12-16 ユーザー採用の案J 第3版）の契約テスト。
+## 挑戦の戦闘への入り（src/bossmaker/visuals/encounter/rbm_tv_entry.gd）の契約テスト。2026-12-16 案J 第3版 →
+## 2026-12-21 ユーザー採用の「カセットをゲーム機に差し込む」案A（テレビが落ちてくる所を、差し込む場面に替えた。電源が入った後は同じ）。
 ## 見た目・速さ・音の良し悪しは実GPU（tools/verify_encounter_gpu.gd）と動画で確かめる。ここでは次を確かめる:
 ## - テレビの前で止まってから呼び出し元の処理（戦闘を始める）を1回だけ呼び、画面の中へ入り終わるまで登場を待たせ、開き終わったら残らない
 ## - プレイヤーの操作なしで最後まで進む。出ている間は入力を下の画面へ届けない
@@ -11,6 +12,7 @@ const Pictures = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry_pic
 const ScreenClose = preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const Overlay = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_overlay.gd")
+const Insert = preload("res://src/bossmaker/visuals/encounter/rbm_cassette_insert.gd")
 const STEP := 1.0 / 60.0
 
 var _calls := 0
@@ -56,9 +58,11 @@ func test_it_runs_to_the_battle_by_itself() -> void:
 	assert_eq(ScreenClose.active_count(get_tree()), 0, "nothing is left")
 	assert_eq(_calls, 1)
 
-## 押してから戦闘が見えるまでの長さは、ユーザーが動画で承認した値（約3.2秒。2026-12-16）。
+## 押してから戦闘が見えるまでの長さは、ユーザーが動画で承認した値（題の画面が画面いっぱいになるまで 2.96秒。2026-12-21）。
 func test_the_length_is_the_approved_one() -> void:
-	assert_almost_eq(TvEntry.T_READY + TvEntry.OPEN_WAIT + TvEntry.OPEN_TIME, 3.2, 0.05)
+	assert_almost_eq(TvEntry.T_READY, 2.96, 0.001)
+	assert_almost_eq(TvEntry.T_READY + TvEntry.OPEN_WAIT + TvEntry.OPEN_TIME, 3.42, 0.001)
+	assert_eq(Insert.T_CLOSE, ScreenClose.DURATION)
 	assert_eq(TvEntry.T_CLOSE, ScreenClose.DURATION, "the current screen closes the same way as everywhere else")
 
 func test_release_before_the_battle_starts_removes_it_at_once() -> void:
@@ -104,15 +108,47 @@ func test_the_television_frame_stays_until_the_sign_is_pressed() -> void:
 	_run_to(layer, TvEntry.T_LAND)
 	while float(layer._age) < TvEntry.T_DIVE - STEP:
 		layer._process(STEP)
-		var tv: Control = layer._tv
-		assert_true(tv.visible)
-		# テレビの画面（題が映る所）のまわりに、上下左右とも枠が 60px 以上見えている
-		var hole: Vector4 = layer._material.get_shader_parameter("hole")
-		if float(layer._age) > TvEntry.T_ON:
-			assert_true(Rect2(60, 60, 1160, 600).encloses(Rect2(hole.x, hole.y, hole.z, hole.w)), "framed at %.2f" % layer._age)
+		assert_true((layer._room_rect as Control).visible)
+		# テレビの画面（題が映る所）のまわりに、上下左右とも枠が見えている（承認された動画と同じカメラ。寄る途中も画面の外へ切れず、止まって看板が押される間は 36px 以上）
+		var at := Insert.pose(Insert.frame_of(layer._age) / Insert.FPS, true)
+		for corner in [Vector2(-2.62, -1.74), Vector2(2.62, 1.74), Vector2(-2.62, 1.74), Vector2(2.62, -1.74)]:
+			var p := Insert.project(Insert.SCREEN_CENTER + Vector3(corner.x, corner.y, 0.0), at.cam, at.tar)
+			assert_true(Rect2(0, 0, 1280, 720).grow(-36.0 if float(layer._age) > TvEntry.T_HOLD else 0.0).has_point(p), "framed at %.2f %s" % [layer._age, p])
 	assert_gt(float(layer._title.press), 0.0, "pressed inside the television")
 	_run_to(layer, TvEntry.T_READY + STEP)
-	assert_false((layer._tv as Control).visible, "then the view goes into the screen")
+	assert_false((layer._room_rect as Control).visible, "then the view goes into the screen")
+
+## 2026-12-21 ユーザー採用の案A: 画面にあったカセットが、同じ場所・同じラベルのまま飛んでゲーム機へ入る。
+func test_the_cassette_on_the_page_flies_into_the_console() -> void:
+	var host := Control.new()
+	add_child_autofree(host)
+	var page := RBMCassette.new().setup("musha", "墨染めの武者", "HARDCORE", 100)
+	page.position = Vector2(68, 108)
+	host.add_child(page)
+	var layer := TvEntry.start(host, func(): pass, {"boss": "musha", "name": "墨染めの武者", "mode": "HARDCORE", "node": page})
+	layer.set_process(false)
+	assert_false(page.visible, "the cassette leaves the page")
+	# 始まりは画面のカセットと同じ場所・同じ大きさ
+	var rect := Insert.cassette_rect(Insert.pose(0.0, true, layer._start_at))
+	assert_almost_eq(rect.get_center().x, page.get_global_rect().get_center().x, 4.0)
+	assert_almost_eq(rect.size.x, page.size.x, 36.0) # 描く範囲は、厚みと 4px の余白の分だけ大きい
+	var label: RBMCassette = layer._label_view.get_child(0)
+	assert_eq([label.boss_id, label.boss_name, label.mode], ["musha", "墨染めの武者", "HARDCORE"])
+	assert_eq(layer._cart_material.get_shader_parameter("ccol"), Insert.BLACK, "a HARDCORE cassette is black")
+	# 差し込み口の真上 → 奥まで
+	assert_eq(Insert.pose(TvEntry.T_DROP, true, layer._start_at).cpos, Insert.HOVER)
+	assert_almost_eq((Insert.pose(TvEntry.T_ON, true, layer._start_at).cpos as Vector3).y, Insert.INSERTED.y, 0.01)
+	layer.free()
+	assert_true(page.visible, "back on the page when the player returns")
+
+func test_the_room_pictures_cover_the_whole_scene_for_morning_and_night() -> void:
+	for tag in ["night", "day"]:
+		var plates: Resource = load(TvEntry.PLATE_PATH % tag)
+		assert_eq(plates.first, Insert.FIRST_FRAME)
+		assert_eq(plates.index.size(), Insert.FRAMES - Insert.FIRST_FRAME, "one entry per frame")
+		assert_eq(int(plates.index[-1]), plates.frames.size() - 1)
+		for i in [0, plates.frames.size() / 2, plates.frames.size() - 1]:
+			assert_eq((plates.decode(i) as Image).get_size(), Vector2i(640, 360), "%s %d" % [tag, i])
 
 ## 2026-12-17 ユーザーが選んだ11枚（1・2・3・4・5・9・11・12・13・15・16）。朝と夜で同じ顔ぶれ。
 func test_the_eleven_chosen_pictures_exist_for_morning_and_night() -> void:
@@ -182,16 +218,35 @@ func test_each_sound_plays_once_in_order() -> void:
 	var layer := _start()
 	_run_to(layer, TvEntry.T_READY)
 	var keys: Array = layer._audio.history.map(func(h): return h[1])
-	assert_eq(keys, ["enc:crt_off", "enc:tv_fall", "enc:tv_land", "enc:tv_on", "enc:game_start", "enc:tv_dive"])
+	assert_eq(keys, ["enc:crt_off", "enc:cassette_fly", "enc:cassette_insert", "enc:power_switch", "enc:tv_on", "enc:game_start", "enc:tv_dive"])
 	for key in TvEntry.SOUNDS:
 		var path: String = IntroPlayer.Audio.path_of(key)
 		assert_true(TvEntry.SOUND_FILES.any(func(s): return s.resource_path == path), "%s is loaded with the script" % key)
 
-## 2026-12-16 ユーザー「クリック音が他の音に比べて大きく聞こえる」: 押す音（一番大きい 0.1秒の平均）は、着地より小さく、閉じる音と同じくらい。
+## 2026-12-16 ユーザー「クリック音が他の音に比べて大きく聞こえる」: 押す音（一番大きい 0.1秒の平均）は、閉じる音と同じくらい。ほかの音の大きさは、承認された動画（2026-12-21）と同じ値。
 func test_the_press_is_not_louder_than_the_other_sounds() -> void:
 	var press := _loudest_db("enc:game_start")
-	assert_lt(press, _loudest_db("enc:tv_land") - 2.0)
+	assert_eq([TvEntry.SOUNDS["enc:cassette_insert"], TvEntry.SOUNDS["enc:tv_on"], TvEntry.SOUNDS["enc:power_switch"]], [1.1, 6.0, -4.0])
 	assert_lt(press, _loudest_db("enc:crt_off") + 3.0)
+
+## 2026-12-23 ユーザー「カセットを差し込むときの音がおかしすぎる。カチッという音がしてない」→ 案5。はまる音（一番大きい所）が、カセットが奥まで入るコマに合う。
+func test_the_cassette_clicks_when_it_is_all_the_way_in() -> void:
+	var stream: AudioStreamWAV = load(IntroPlayer.Audio.path_of("enc:cassette_insert"))
+	var bytes := FileAccess.get_file_as_bytes(IntroPlayer.Audio.path_of("enc:cassette_insert"))
+	var channels := bytes.decode_u16(22)
+	var rate := bytes.decode_u32(24)
+	var at := 12
+	while bytes.slice(at, at + 4).get_string_from_ascii() != "data":
+		at += 8 + bytes.decode_u32(at + 4)
+	var loudest := 0
+	var where := 0
+	for i in range(at + 8, at + 8 + bytes.decode_u32(at + 4), 2):
+		var v := absi(bytes.decode_s16(i))
+		if v > loudest:
+			loudest = v
+			where = (i - at - 8) / 2 / channels
+	assert_not_null(stream)
+	assert_almost_eq(TvEntry.T_DROP + 0.06 + where / float(rate), TvEntry.T_LAND, 0.03)
 
 func _loudest_db(key: String) -> float:
 	var bytes := FileAccess.get_file_as_bytes(IntroPlayer.Audio.path_of(key))
@@ -241,7 +296,7 @@ func test_the_intro_skips_its_black_start_only_behind_the_sign() -> void:
 
 func test_only_the_challenge_button_uses_it() -> void:
 	var entry := FileAccess.get_file_as_string("res://src/bossmaker/challenge/rbm_challenge_entry.gd")
-	assert_true(entry.contains("TvEntry.start(self, _start_challenge.bind(definition, info))"))
+	assert_true(entry.contains("TvEntry.start(self, _start_challenge.bind(definition, info), _entry_cassette())"))
 	for path in ["res://src/bossmaker/challenge/rbm_challenge_battle_view.gd", "res://src/bossmaker/creator/rbm_creator_clear_check_view.gd"]:
 		var source := FileAccess.get_file_as_string(path)
 		assert_true(source.contains("ScreenClose.start("), path)

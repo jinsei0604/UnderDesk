@@ -23,22 +23,22 @@ func test_summary_has_both_the_existing_back_button_and_the_new_back_to_list_but
 	var back_to_list_button: Button = summary.find_child("BackToCreatorListButton", true, false)
 	assert_not_null(back_button, "the existing STEP5 back button must not be removed")
 	assert_not_null(back_to_list_button, "a new back-to-creator-list button must exist on STEP5")
-	assert_eq(back_to_list_button.text, "クリエイター一覧へ戻る")
+	assert_eq(back_to_list_button.text, "クリエイター一覧へ")
 
 func test_back_to_list_button_sits_next_to_back_and_not_among_save_publish_actions() -> void:
+	# 2026-12-21（試作 16）: 下の段は 戻る（左）／ホームへ戻る・クリエイター一覧へ（右）だけ。保存・公開は「せつめいしょ」の欄。
 	var creator := _new_creator()
 	var summary := _summary_of(creator)
 	var bottom_bar: Control = summary.find_child("SummaryBottomBar", true, false)
 	var names: Array[String] = []
 	for child in bottom_bar.get_children():
-		names.append(str(child.name))
-	var back_index := names.find("BackButton")
-	var back_to_list_index := names.find("BackToCreatorListButton")
-	var save_index := names.find("SaveButton")
-	var publish_index := names.find("PublishOnlineButton")
-	assert_eq(back_to_list_index, back_index + 1, "must sit immediately next to the existing back button")
-	assert_true(back_to_list_index < save_index, "must stay on the navigation side, before the save/publish action group")
-	assert_true(back_to_list_index < publish_index, "must stay on the navigation side, before the save/publish action group")
+		if child is Button:
+			names.append(str(child.name))
+	assert_eq(names, ["BackButton", "BackToHomeButton", "BackToCreatorListButton"] as Array[String], "下の段は画面を移るボタンだけ")
+	var manual: Control = summary.find_child("ManualPaper", true, false)
+	for action in ["SaveButton", "PublishOnlineButton"]:
+		assert_not_null(manual.find_child(action, true, false), "%s は「せつめいしょ」の欄にある" % action)
+		assert_null(bottom_bar.find_child(action, true, false), "%s は下の段に混ぜない" % action)
 
 func test_pressing_it_exits_immediately_when_there_are_no_unsaved_changes() -> void:
 	var creator := _new_creator()

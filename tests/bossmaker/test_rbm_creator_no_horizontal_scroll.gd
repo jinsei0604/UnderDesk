@@ -62,6 +62,14 @@ func _scrolls(root: Node) -> Array[ScrollContainer]:
 	return found
 
 ## 可視のScrollContainerすべてで、横スクロールが無効かつ子が表示幅に収まる。
+## 親がこのスクロールに与えている幅。行動の設定の紙は、わざと欄より少し大きく（左右へ SHEET_GROW）広げて重ねるので、
+## 親の幅ではなく、置き方（アンカーと余白）で決まる幅を見る。中身の最小幅で押し広げられた分は含まない。
+func _given_width(scroll: ScrollContainer) -> float:
+	var parent := scroll.get_parent() as Control
+	if parent is Container:
+		return parent.size.x
+	return parent.size.x * (scroll.anchor_right - scroll.anchor_left) + scroll.offset_right - scroll.offset_left
+
 func _assert_fits(root: RBMGameRoot, label: String) -> void:
 	await _frames(2)
 	var scrolls := _scrolls(root.creator_entry)
@@ -71,7 +79,7 @@ func _assert_fits(root: RBMGameRoot, label: String) -> void:
 		# horizontal_scroll_mode=DISABLEDのScrollContainerは、子の最小幅が大きいと
 		# 自身の最小幅ごと広がって親の領域からはみ出す(scroll.size自体が膨らむ)
 		# ため、scroll.sizeではなく「親が与えている利用可能幅」と比較する。
-		var available := (scroll.get_parent() as Control).size.x
+		var available := _given_width(scroll)
 		var child := scroll.get_child(0) as Control
 		assert_lte(scroll.size.x, available + 0.5, "%s: %s is %.0f wide but only %.0f is available (content min %.0f)" % [label, scroll.name, scroll.size.x, available, child.get_combined_minimum_size().x])
 		assert_lte(child.get_combined_minimum_size().x, available + 0.5, "%s: %s content min width %.0f exceeds the available width %.0f" % [label, scroll.name, child.get_combined_minimum_size().x, available])
@@ -143,21 +151,29 @@ func test_step4_formation_and_bench_share_the_width_without_a_horizontal_scroll(
 	var canvas := party.find_child("PartyStepCanvas", true, false) as Control
 	var area := canvas.get_global_rect()
 	assert_eq(main.draft.party_character_ids.size(), 4, "sanity: 4人の編成")
+	var previous_end := area.position.x - 0.5
 	for i in range(4):
 		var slot := party.find_child("FormationSlot_%d" % i, true, false) as Control
 		assert_not_null(slot)
-		assert_gte(slot.get_global_rect().position.x, area.position.x - 0.5, "slot %d starts inside the visible area" % i)
+		assert_gte(slot.get_global_rect().position.x, previous_end, "slot %d starts after the previous one" % i)
 		assert_lte(slot.get_global_rect().end.x, area.end.x + 0.5, "slot %d ends inside the visible area" % i)
+		previous_end = slot.get_global_rect().end.x - 0.5
+	# 2026-12-21（試作 13）: 下の控えには、編成に入っていない人だけが並ぶ
+	var bench := 0
 	for id in RBMDefinitionLoader.KNOWN_ALLY_PATHS.keys():
 		var tile := party.find_child("SelectCharacterButton_%s" % id, true, false) as Control
-		assert_not_null(tile)
-		assert_lte(tile.get_global_rect().end.x, area.end.x + 0.5, "bench %s ends inside the visible area" % id)
+		assert_eq(tile == null, main.draft.party_character_ids.has(id), "%s は%s" % [id, "編成の中" if main.draft.party_character_ids.has(id) else "控え"])
+		if tile != null:
+			bench += 1
+			assert_lte(tile.get_global_rect().end.x, area.end.x + 0.5, "bench %s ends inside the visible area" % id)
+	assert_eq(bench, RBMDefinitionLoader.KNOWN_ALLY_PATHS.size() - 4)
+	party.select_character("hero")
+	await _frames()
 	await _press(party, "StatusEditButton")
 	await _press(party, "PerformanceTabButton")
 	await _assert_fits(root, "party performance tab")
 	await _press(party, "SkillsTabButton")
-	await _press(party, "EditPartySkillsButton_hero")
-	await _assert_fits(root, "party skills edit")
+	await _assert_fits(root, "party skills tab")
 
 # ---------------------------------------------------------------------------
 # HARDCORE STEP3

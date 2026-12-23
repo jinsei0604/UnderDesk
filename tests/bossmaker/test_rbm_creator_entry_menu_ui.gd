@@ -67,6 +67,8 @@ func _save(draft: RBMCreatorDraft, updated_unix_time: int = 0) -> String:
 		file.close()
 	return stage_id
 
+const ONLINE_BOSS_ID := "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"
+
 ## 下書き1・挑戦可能1・クリアチェック済みで公開中1・覚醒ありの下書き1。
 func _save_mixed_library() -> Dictionary:
 	var ids := {}
@@ -78,7 +80,7 @@ func _save_mixed_library() -> Dictionary:
 	_win_clear_check(checked)
 	assert_true(checked.publish(), "sanity: a clear-checked boss can be published")
 	# 「公開中」の札・公開状態はオンラインの公開状態を見る（2026-10-17、PX-05）。オンライン公開に成功した時と同じ値にする
-	checked.set_online_boss_id("online-boss-1")
+	checked.set_online_boss_id(ONLINE_BOSS_ID)
 	checked.set_online_published(true)
 	ids["published"] = _save(checked, 1_700_000_200)
 	var awakening := RBMCreatorDraft.new()
@@ -101,19 +103,16 @@ func test_top_screen_shows_saved_counts_and_breakdown() -> void:
 	_save_mixed_library()
 	var entry := await _new_entry()
 	var edit: Button = entry.find_child("EditSavedBossButton", true, false)
-	assert_false((edit.find_child("SavedEmptyLabel", true, false) as Label).visible)
-	assert_eq((edit.find_child("SavedCountValue", true, false) as Label).text, "4")
-	assert_eq((edit.find_child("SavedCountSuffix", true, false) as Label).text, "件　（うち下書き 2件）")
-	assert_eq((edit.find_child("ClearCheckedChip", true, false) as Label).text, "✓ クリアチェック済み 1")
-	assert_eq((edit.find_child("PlayableChip", true, false) as Label).text, "挑戦可能 1")
-	assert_eq((edit.find_child("PublishedChip", true, false) as Label).text, "公開中 1")
-	# 内訳の札は、編集のカードが選ばれている時だけ見せる。
-	var chips: Control = edit.find_child("SavedStatusChips", true, false)
-	assert_false(chips.visible)
-	var choice: RBMCreatorTopChoice = entry._top_choice
-	choice.select(1, true)
-	assert_true(chips.visible)
-	assert_eq(chips.modulate.a, 1.0)
+	# 2026-12-21（試作 01）: 本数と、最後に直したボス戦の名前・日付。棚には直した順にカセットが並ぶ。
+	assert_eq((edit.find_child("SavedCountLabel", true, false) as Label).text, "カセットが 4本 あります。")
+	var last: String = (edit.find_child("SavedLastEditedLabel", true, false) as Label).text
+	assert_true(last.begins_with("最後に直したのは「挑戦できるボス」 "), last)
+	var shelf := (edit as RBMCreatorTopChoice.Card).art as RBMCreatorTopChoice.ShelfArt
+	var shown := shelf._carts.filter(func(c): return c.visible)
+	assert_eq(shown.map(func(c): return c.boss_name), ["挑戦できるボス", "公開したボス", "下書きのボス", "覚醒する竜"], "直した順")
+	assert_eq(shown[3].mode, "HARDCORE")
+	assert_eq(shown[3].boss_id, "dragon")
+	assert_eq(shown[0].mode, "SIMPLE")
 
 ## 共通ルート（RBMGameRoot）と同じ順番: 見えない状態で作り、enter_create() の後に表示する。
 ## 作った時点では保存データを読まず、表示された時に数える。
@@ -128,18 +127,18 @@ func test_top_screen_counts_appear_when_the_hidden_entry_is_shown() -> void:
 	entry.enter_create()
 	entry.visible = true
 	assert_false(entry._top_counts_dirty)
-	assert_false((edit.find_child("SavedEmptyLabel", true, false) as Label).visible)
-	assert_eq((edit.find_child("SavedCountValue", true, false) as Label).text, "4")
+	assert_eq((edit.find_child("SavedCountLabel", true, false) as Label).text, "カセットが 4本 あります。")
 
 func test_top_screen_counts_refresh_when_returning_from_the_list() -> void:
 	var entry := await _new_entry()
 	var edit: Button = entry.find_child("EditSavedBossButton", true, false)
-	assert_true((edit.find_child("SavedEmptyLabel", true, false) as Label).visible, "no saves yet")
+	assert_eq((edit.find_child("SavedCountLabel", true, false) as Label).text, "保存したボス戦はまだありません。", "no saves yet")
+	assert_eq((edit.find_child("SavedLastEditedLabel", true, false) as Label).text, "作ったカセットはここに並びます。")
 	_save(_valid_draft("あとから保存"))
 	entry._on_edit_saved_pressed()
 	entry._on_list_back_pressed()
-	assert_false((edit.find_child("SavedEmptyLabel", true, false) as Label).visible)
-	assert_eq((edit.find_child("SavedCountValue", true, false) as Label).text, "1")
+	assert_eq((edit.find_child("SavedCountLabel", true, false) as Label).text, "カセットが 1本 あります。")
+	assert_true((edit.find_child("SavedLastEditedLabel", true, false) as Label).text.contains("あとから保存"))
 
 func test_top_screen_returns_to_the_even_layout_when_shown_again() -> void:
 	var entry := await _new_entry()
@@ -149,6 +148,7 @@ func test_top_screen_returns_to_the_even_layout_when_shown_again() -> void:
 	await get_tree().process_frame
 	assert_eq(entry._top_choice.selected, RBMCreatorTopChoice.NONE)
 	assert_eq(entry._top_choice.new_card.size, entry._top_choice.edit_card.size)
+	assert_eq(entry._top_choice.new_card.glow, 0.0, "光ったまま残らない")
 
 func test_top_cards_open_the_mode_choice_and_the_saved_list() -> void:
 	var entry := await _new_entry()
@@ -165,7 +165,11 @@ func test_new_screens_keep_their_own_colors_instead_of_the_gold_conversion() -> 
 	for key in ["NewBossButton", "EditSavedBossButton", "BackToRootButton"]:
 		var button: Button = entry.find_child(key, true, false)
 		assert_false(button.has_meta("world_semantic"), "%s must not be touched by RBMWorldUi.walk()" % key)
-		assert_false(button.get_theme_stylebox("normal") is StyleBoxTexture, "%s must keep its flat (non-gold) style" % key)
+		# 2026-12-21: 札は自分で紙を描き（枠は空）、「戻る」はパソコンの世界の紙のボタン
+		if button is RBMCreatorTopChoice.Card:
+			assert_true(button.get_theme_stylebox("normal") is StyleBoxEmpty, "%s draws its own paper card" % key)
+		else:
+			assert_same(button.get_theme_stylebox("normal"), RBMDesktop.button_box("sub", "normal", 16.0), "%s must keep the paper button style" % key)
 	assert_true(entry._top_panel.has_meta("world_skip"))
 	assert_true(entry._list_panel.has_meta("world_skip"))
 	assert_true(entry._mode_choice_panel.has_meta("world_skip"))
@@ -182,41 +186,44 @@ func test_saved_list_is_sorted_by_last_update_and_shows_card_details() -> void:
 	assert_eq(rows.size(), 4)
 	var order: Array = rows.map(func(r): return (r as RBMSavedBossCard).stage_id)
 	assert_eq(order, [ids["playable"], ids["published"], ids["draft"], ids["awakening"]], "newest update first")
-	assert_eq((entry.find_child("SavedCountLabel", true, false) as Label).text, "4件 / 更新が新しい順")
+	assert_eq(entry._list_count_label.text, "4本・更新が新しい順")
 
+	# 2026-12-21（試作 18）: 1本ごとに、カセット（ラベルに絵・色にモード）と、下の札に名前・日付・クリアチェックの状態。
+	# クリアチェック済みは緑の ✓（描く）、まだなら「未確認」、足りない項目があれば「下書き」。ステージIDは右の紙に出る。
 	var published: RBMSavedBossCard = rows[1]
-	assert_eq((published.get_node("NameLabel") as Label).text, "公開したボス")
-	assert_eq((published.get_node("StatusLabel") as Label).text, "✓ クリアチェック済み")
-	assert_eq((published.get_node("StageIdLabel") as Label).text, "ID %s" % ids["published"])
+	assert_eq((published.get_node("BossNameLabel") as Label).text, "公開したボス")
+	assert_eq((published.get_node("StatusLabel") as Label).text, "", "✓ だけ")
+	assert_eq(published._status, "clear_checked")
+	assert_eq((published.get_node("UpdatedLabel") as Label).text, RBMSavedBossCard.short_date_text(1_700_000_200))
 	assert_not_null(published.get_node_or_null("PublishedTag"), "published bosses carry the 公開中 tag")
 	assert_null(published.get_node_or_null("AwakeningTag"))
-	assert_eq((published.get_node("ModeTag") as Label).text, "SIMPLE")
+	assert_eq(published._cart.mode, "SIMPLE")
 	for removed in ["AuthorLabel", "ChallengersValue", "ClearRateValue"]:
 		assert_null(published.get_node_or_null(removed), "saved cards replace the online-only %s" % removed)
 	var awakening: RBMSavedBossCard = rows[3]
 	assert_eq((awakening.get_node("StatusLabel") as Label).text, "下書き")
 	assert_not_null(awakening.get_node_or_null("AwakeningTag"), "an awakening HARDCORE boss carries the 覚醒 tag")
-	assert_eq((awakening.get_node("ModeTag") as Label).text, "HARDCORE")
-	assert_eq((rows[0].get_node("StatusLabel") as Label).text, "挑戦可能")
-	assert_eq(RBMSavedBossCard.SIZE, RBMOnlineBossCard.SIZE, "same card frame as the online list")
+	assert_eq(awakening._cart.mode, "HARDCORE")
+	assert_eq(awakening._cart.boss_id, "dragon")
+	assert_eq((rows[0].get_node("StatusLabel") as Label).text, "未確認")
 
 func test_saved_list_search_states_and_clear_button() -> void:
 	_save_mixed_library()
 	var entry := await _new_entry()
 	entry._on_edit_saved_pressed()
-	var count: Label = entry.find_child("SavedCountLabel", true, false)
+	var count: Label = entry._list_count_label
 	var no_match: Control = entry.find_child("SavedListNoMatch", true, false)
 	entry._name_search_field.text = "ボス"
 	entry._refresh_list()
 	assert_eq(_rows(entry).size(), 3)
-	assert_eq(count.text, "3件が一致 / 全4件")
+	assert_eq(count.text, "3本が一致・全4本")
 	assert_false(no_match.visible)
 	entry._name_search_field.text = "存在しない名前"
 	entry._refresh_list()
 	assert_eq(_rows(entry).size(), 0)
 	assert_true(no_match.visible, "no-match message must show")
 	assert_false((entry.find_child("SavedListEmpty", true, false) as Control).visible, "the empty-library message is for 0 saves only")
-	assert_eq(count.text, "0件が一致 / 全4件")
+	assert_eq(count.text, "0本が一致・全4本")
 	(no_match.find_child("SavedListClearSearchButton", true, false) as Button).pressed.emit()
 	assert_eq(entry._name_search_field.text, "")
 	assert_eq(_rows(entry).size(), 4)
@@ -270,7 +277,7 @@ func test_reopening_the_list_reuses_unchanged_cards_and_rebuilds_changed_ones() 
 	assert_same(entry._find_row(ids["playable"]), kept, "an unchanged boss keeps its card")
 	var rebuilt := entry._find_row(ids["draft"])
 	assert_ne(rebuilt, changed, "a changed boss gets a new card")
-	assert_eq((rebuilt.get_node("NameLabel") as Label).text, "名前を変えたボス")
+	assert_eq((rebuilt.get_node("BossNameLabel") as Label).text, "名前を変えたボス")
 	assert_eq((_rows(entry)[0] as RBMSavedBossCard).stage_id, ids["draft"], "the just-updated boss moves to the top")
 	assert_eq(entry._list_rows.get_child_count(), 4)
 
@@ -280,7 +287,7 @@ func test_saved_list_empty_state() -> void:
 	assert_eq(_rows(entry).size(), 0)
 	assert_true((entry.find_child("SavedListEmpty", true, false) as Control).visible)
 	assert_false((entry.find_child("SavedListNoMatch", true, false) as Control).visible)
-	assert_eq((entry.find_child("SavedCountLabel", true, false) as Label).text, "")
+	assert_eq(entry._list_count_label.text, "")
 	assert_null(entry._saved_detail.find_child("DetailHint", true, false), "nothing to choose, so no hint")
 
 func test_unreadable_files_are_counted_but_never_listed() -> void:
@@ -310,41 +317,49 @@ func test_card_press_shows_detail_and_edit_opens_the_creator() -> void:
 	assert_eq((detail.find_child("DetailBossName", true, false) as Label).text, "公開したボス")
 	assert_eq((detail.find_child("DetailStageIdValue", true, false) as Label).text, ids["published"])
 	assert_eq((detail.find_child("DetailBossHpValue", true, false) as Label).text, "1,000")
-	assert_eq((detail.find_child("DetailPublishStateValue", true, false) as Label).text, "公開中")
-	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "✓ クリアチェック済み")
-	assert_not_null(detail.find_child("DetailPartyChip_hero", true, false))
+	assert_eq((detail.find_child("DetailPublishStateValue", true, false) as Label).text, "公開中（ID %s）" % RBMPublicBossId.from_boss_id(ONLINE_BOSS_ID), "挑戦する人が検索に使う公開ID")
+	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "済み")
+	assert_not_null(detail.find_child("DetailPartyFace_hero", true, false))
 	assert_null(detail.find_child("DetailChallengeButton", true, false), "the saved list edits instead of challenging")
 	var awakening := entry._find_row(ids["awakening"])
 	awakening.pressed.emit()
 	assert_false(card.is_selected(), "only one card is selected at a time")
 	assert_not_null(detail.find_child("DetailAwakeningTag", true, false))
-	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "下書き（未完成の項目があります）")
+	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "下書き（未完成）")
 	assert_eq((detail.find_child("DetailPartyEmpty", true, false) as Label).text, "（まだ選ばれていません）")
 	(detail.find_child("DetailEditButton", true, false) as Button).pressed.emit()
 	assert_true(entry.main.visible, "the real 編集する button must open the creator")
 	assert_eq(entry.main.current_stage_id, ids["awakening"])
 	assert_eq(entry.main.draft.boss_name, "覚醒する竜")
 
-## 2026-12-10: 保存したボス戦の詳細も同じ作りなので、長い作者メッセージで「編集する」「削除」・パーティの欄が下がる。
-func test_a_long_author_message_moves_the_saved_detail_actions_down() -> void:
-	var panel := RBMSavedBossDetailPanel.new()
-	panel.size = RBMOnlineBossListView.DETAIL_RECT.size
-	add_child_autofree(panel)
-	var draft := _valid_draft("長い説明のボス")
-	draft.set_author_notes("このボスは毎ターン回復するので、侍の構えで反撃してください。".repeat(6).left(RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH))
-	panel.show_boss({"boss_name": "長い説明のボス", "stage_id": "1"}, draft)
-	await get_tree().process_frame
-	var box := panel.find_child("DetailMessageBox", true, false) as Control
-	var message := panel.find_child("DetailMessage", true, false) as Label
-	assert_eq(message.text, draft.author_notes, "the whole message")
-	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "every line fits")
-	var edit := panel.find_child("DetailEditButton", true, false) as Control
-	var delete := panel.find_child("DetailDeleteButton", true, false) as Control
-	assert_gt(edit.position.y, panel._height() - 66.0, "編集する moves down with the message")
-	assert_almost_eq(delete.position.y + delete.size.y / 2.0, edit.position.y + edit.size.y / 2.0, 1.0, "削除 stays beside 編集する")
-	assert_gt(edit.position.y, box.position.y + box.size.y)
-	assert_true(panel.needs_scroll())
-	assert_gte((panel.find_child("DetailContent", true, false) as Control).custom_minimum_size.y, edit.position.y + edit.size.y)
+## 2026-12-21（試作 18）: 右の紙は決まった大きさで、作者メッセージは出さない（編集で開いて読む）。
+## 長い名前・4人のパーティ・公開のボタンがある時も、全部が紙の中に収まり、重ならない。
+func test_the_saved_detail_fits_its_paper_even_with_everything_shown() -> void:
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var panel := RBMSavedBossDetailPanel.new()
+		panel.size = RBMCreatorEntry.DETAIL_RECT.size
+		add_child_autofree(panel)
+		var draft := _valid_draft("とても長い名前のボスの確認用の名前です")
+		for id in ["butler", "samurai", "healer"]:
+			draft.add_party_character(id)
+		draft.set_author_notes("このボスは毎ターン回復するので、侍の構えで反撃してください。".repeat(6).left(RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH))
+		panel.show_boss({"boss_name": draft.boss_name, "stage_id": "1234567890", "status": "clear_checked", "awakening": true, "creator_mode": RBMCreatorDraft.CREATOR_MODE_ADVANCED, "updated_unix_time": 1_700_000_000}, draft)
+		await get_tree().process_frame
+		var paper := Rect2(Vector2.ZERO, panel.size)
+		var edit := panel.find_child("DetailEditButton", true, false) as Control
+		var delete := panel.find_child("DetailDeleteButton", true, false) as Control
+		var publish := panel.find_child("DetailPublishButton", true, false) as Control
+		assert_not_null(publish, "クリアチェック済みでまだ公開していないので、公開のボタンがある")
+		for node in panel._content.get_children():
+			var c := node as Control
+			if c.visible and c.size.x > 0.0:
+				assert_true(paper.grow(0.5).encloses(c.get_rect()), "%s: %s が紙の中に収まる" % [locale, c.name])
+		assert_lte(publish.get_rect().end.y, edit.position.y, "%s: 公開は編集の上" % locale)
+		assert_lte(delete.get_rect().end.x, edit.position.x, "%s: 削除は編集の左" % locale)
+		var face := panel.find_child("DetailPartyFace_healer", true, false) as Control
+		assert_lte(face.get_rect().end.y, publish.position.y, "%s: パーティの顔はボタンより上" % locale)
+	TranslationServer.set_locale("ja")
 
 func test_opening_a_stage_that_disappeared_shows_the_reason_and_stays_on_the_list() -> void:
 	var stage_id := _save(_valid_draft("消えるボス"))
@@ -387,23 +402,29 @@ func test_delete_dialog_from_the_detail_starts_on_cancel_and_deletes_only_on_con
 	assert_eq(entry._selected_stage_id, "")
 	assert_not_null(entry._saved_detail.find_child("DetailHint", true, false), "after deleting, the detail asks to choose again")
 
-func test_saved_list_screen_layout_matches_the_online_list() -> void:
+func test_saved_list_screen_layout_follows_the_approved_mockup() -> void:
 	_save_mixed_library()
 	var entry := await _new_entry()
 	entry._on_edit_saved_pressed()
 	await get_tree().process_frame
+	# 2026-12-21（試作 18）: 左に木の棚、右に選んだボス戦の紙、上に題と検索の欄、左下に「戻る」
 	var panel: Control = entry.find_child("SavedListPanel", true, false)
-	assert_eq(panel.get_global_rect(), Rect2(RBMOnlineBossListView.LIST_RECT.position, RBMOnlineBossListView.LIST_RECT.size))
-	assert_eq(entry._saved_detail.get_global_rect(), Rect2(RBMOnlineBossListView.DETAIL_RECT.position, RBMOnlineBossListView.DETAIL_RECT.size))
+	assert_eq(panel.get_global_rect(), RBMCreatorEntry.LIST_RECT)
+	assert_eq(entry._saved_detail.get_global_rect(), RBMCreatorEntry.DETAIL_RECT)
+	assert_false(RBMCreatorEntry.LIST_RECT.intersects(RBMCreatorEntry.DETAIL_RECT))
 	var back: Button = entry.find_child("ListBackButton", true, false)
-	assert_eq(back.position, Vector2(24, 20))
-	assert_eq(back.text, "ボス戦を作成")
+	assert_eq(back.get_rect(), RBMCreatorEntry.BOTTOM_BACK_RECT)
+	assert_eq(back.text, "戻る")
+	assert_gte(back.global_position.y, panel.get_global_rect().end.y, "棚の下")
+	var count: Label = entry._list_count_label
 	for field in [entry._name_search_field, entry._id_search_field]:
-		assert_true(Rect2(0, 0, 1280, 76).encloses(field.get_global_rect()), "search fields sit in the header row")
-		assert_false(field.get_global_rect().intersects(back.get_global_rect()))
+		assert_true(Rect2(0, 36, 1280, RBMCreatorEntry.LIST_RECT.position.y - 36).encloses(field.get_global_rect()), "search fields sit between the bar and the shelf")
+		assert_lte(count.global_position.x + count.get_minimum_size().x, field.global_position.x, "題と本数に重ならない")
 	assert_false(entry._name_search_field.get_global_rect().intersects(entry._id_search_field.get_global_rect()))
+	assert_eq(entry._list_rows.columns, RBMCreatorEntry.SHELF_COLUMNS)
 	for row in _rows(entry):
 		var card := row as RBMSavedBossCard
+		assert_eq(card.size, RBMSavedBossCard.SIZE)
 		for label_variant in card.find_children("*", "Label", true, false):
 			var label := label_variant as Label
 			assert_true(Rect2(Vector2.ZERO, card.size).grow(0.5).encloses(Rect2(label.position, label.size)), "%s/%s must stay inside the card" % [card.name, label.name])

@@ -21,11 +21,21 @@ func _make_title(room_id: String = "astronaut") -> Control:
 	await get_tree().process_frame
 	return title
 
+## 2026-12-21 タイトルの演出 A2（ユーザー決定）: 宇宙飛行士の部屋は START の後、モニターへ寄って起動し、上から下へ
+## ホームに書き換わる（押してからホームまで約3.1秒）。ほかの部屋は今までどおり短いフェード。どちらも boot_completed は1回だけ。
+func _wait_boot(title: Control) -> void:
+	await wait_for_signal(title.boot_completed, 4.0)
+	await get_tree().process_frame
+
 func test_approved_room_and_shared_wordmark() -> void:
 	var title := await _make_title()
 	assert_eq(title.selected_room_id, "astronaut")
 	assert_eq(title._viewport.size, Vector2i(640, 360))
-	assert_eq(title._room.get_script().resource_path, "res://src/bossmaker/title_rooms/rbm_astronaut_title_room.gd")
+	# 2026-12-21: 承認済みの部屋（rbm_astronaut_title_room.gd）に、押した後の起動の演出 A2 を足した物
+	assert_eq(title._room.get_script().resource_path, "res://src/bossmaker/title_rooms/rbm_astronaut_boot_room.gd")
+	assert_eq(title._room.get_script().get_base_script().resource_path, "res://src/bossmaker/title_rooms/rbm_astronaut_title_room.gd")
+	assert_false(title._room.camera_active, "押す前は元の部屋と同じ（カメラを使わない）")
+	assert_eq(title._room.scale, Vector2.ONE)
 	var logo: Label = title.find_child("TitleText", true, false)
 	assert_eq(logo.text, "MAKERS & CHALLENGERS")
 	assert_eq(logo.get_theme_font_size("font_size"), 36)
@@ -48,12 +58,41 @@ func test_start_during_typing_and_aura_finishes_once_without_long_movie() -> voi
 		watch_signals(title)
 		title._start_button.pressed.emit()
 		title._on_start_pressed()
-		await get_tree().create_timer(0.25).timeout
+		await _wait_boot(title)
 		assert_true(title._revealed)
 		assert_false(title.visible)
 		assert_eq(get_signal_emit_count(title, "boot_completed"), 1)
 		assert_false(title.is_processing())
 		assert_eq(title._viewport.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+		assert_eq(title._viewport.size, Vector2i(640, 360), "大きく描いた部屋の画面は小さく戻す")
+		assert_false(title._boot_sequence.running)
+
+func test_astronaut_start_zooms_into_the_monitor_boots_and_wipes_to_home() -> void:
+	var title := await _make_title()
+	watch_signals(title)
+	var room: Node2D = title._room
+	var seq: Node = title._boot_sequence
+	title._on_start_pressed()
+	title._on_start_pressed()
+	assert_true(seq.running)
+	assert_eq(title._viewport.size, Vector2i(1280, 720), "1280x720 の窓では部屋を2倍で描く")
+	assert_true(room.camera_active)
+	# 押してすぐはホームを出さない（モニターへ寄る）
+	await get_tree().create_timer(1.0).timeout
+	assert_eq(get_signal_emit_count(title, "boot_completed"), 0)
+	assert_gt(room.zoom, 1.5, "モニターへ寄る")
+	assert_gt(room.warp, 0.5, "モニターを正面から見た形へ直す")
+	assert_gt(room.screen_alpha, 0.0, "起動の画面が点いている")
+	assert_eq(seq._screen_view.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	assert_eq(title.get_node("RBMAudio").history, ["ui_confirm"], "押した音は1回")
+	await _wait_boot(title)
+	assert_eq(get_signal_emit_count(title, "boot_completed"), 1)
+	assert_between(seq.t, 2.9, 3.6, "押してからホームまで約3.1秒")
+	assert_false(title.visible)
+	assert_false(room.camera_active)
+	assert_eq(room.scale, Vector2.ONE)
+	assert_eq(seq._screen_view.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	assert_true(title._backdrop.visible)
 
 func test_keyboard_start_and_resize() -> void:
 	var title := await _make_title()
@@ -65,7 +104,7 @@ func test_keyboard_start_and_resize() -> void:
 	accept.action = "ui_accept"
 	accept.pressed = true
 	title._input(accept)
-	await get_tree().create_timer(0.25).timeout
+	await _wait_boot(title)
 	assert_true(title._revealed)
 
 func test_live_clock_and_connected_character() -> void:
@@ -95,7 +134,7 @@ func test_real_game_home_and_creator_return_do_not_replay_title() -> void:
 	var title: Control = root._title_boot_launcher
 	assert_eq(root._title_screen.get_child(-1), title, "title blocks even the later-created locale button")
 	title._start_button.pressed.emit()
-	await get_tree().create_timer(0.25).timeout
+	await _wait_boot(title)
 	assert_false(title.visible)
 	assert_true(root._title_screen.visible)
 	assert_true(root._challenge_monitor.is_visible_in_tree())
@@ -122,7 +161,7 @@ func test_all_rooms_use_the_same_full_window_start_with_one_click_sound() -> voi
 			title.get_viewport().push_input(click, true)
 			var audio: Node = title.get_node("RBMAudio")
 			assert_eq(audio.history, ["ui_confirm"])
-			await get_tree().create_timer(0.25).timeout
+			await _wait_boot(title)
 			assert_eq(get_signal_emit_count(title, "boot_completed"), 1)
 			assert_false(title.visible)
 			if room_id == "gentleman":

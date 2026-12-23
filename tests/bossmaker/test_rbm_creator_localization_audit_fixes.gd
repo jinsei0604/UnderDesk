@@ -37,7 +37,7 @@ func test_editing_a_scripted_action_shows_a_translated_title_in_english() -> voi
 
 	# 2026-10-29: 指定行動はカード全体を押して設定画面を開く（一覧の「編集」ボタンは無い）。
 	_open_scripted_card(step, 0)
-	assert_eq((step.get("_editor_title") as Label).text, "Scripted Action Settings")
+	assert_eq((step.get("_editor_title") as Label).text, "Edit Scripted Action")
 	(step.find_child("EditPerformanceButton", true, false) as Button).pressed.emit()
 	var form: RBMActionEditorForm = step.get("_form")
 	assert_eq(form.get("_title_label").text, "Edit Action Performance")
@@ -56,7 +56,7 @@ func test_editing_a_scripted_action_shows_the_japanese_title_in_japanese() -> vo
 
 	# 2026-10-29: 指定行動はカード全体を押して設定画面を開く（一覧の「編集」ボタンは無い）。
 	_open_scripted_card(step, 0)
-	assert_eq((step.get("_editor_title") as Label).text, "指定行動の設定")
+	assert_eq((step.get("_editor_title") as Label).text, "指定行動を編集")
 	(step.find_child("EditPerformanceButton", true, false) as Button).pressed.emit()
 	var form: RBMActionEditorForm = step.get("_form")
 	assert_eq(form.get("_title_label").text, "行動の性能を編集")
@@ -76,13 +76,17 @@ func test_skill_override_field_labels_translate_to_english() -> void:
 	main.go_to_step(main.party_step())
 	var step := main._step_views[3] as RBMCreatorStep5Party
 	step.refresh()
-	(step.find_child("SelectCharacterButton_hero", true, false) as Button).pressed.emit()
+	step.select_character("hero")
+	step.open_status_sheet()
 	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 
-	var label := step.find_child("AllySkillOverrideLabel_hero_hero_slash_atk_multiplier", true, false) as Label
-	assert_not_null(label)
-	assert_eq(label.text, "Multiplier")
+	# 2026-12-21（試作 14）: 技の表。項目の名前は表の見出しと、数の欄に指を置いた時の説明に出る
+	var spin := step.find_child("AllySkillOverridePercent_hero_hero_slash_atk_multiplier", true, false) as SpinBox
+	assert_not_null(spin)
+	assert_eq(spin.tooltip_text, "Multiplier")
+	var heads := (step.find_child("SkillTableHeader", true, false) as Control).get_children().map(func(l): return l.text)
+	assert_has(heads, "Multiplier")
 
 func test_skill_override_field_labels_stay_japanese_in_japanese() -> void:
 	RBMLocale.set_locale("ja")
@@ -93,13 +97,17 @@ func test_skill_override_field_labels_stay_japanese_in_japanese() -> void:
 	main.go_to_step(main.party_step())
 	var step := main._step_views[3] as RBMCreatorStep5Party
 	step.refresh()
-	(step.find_child("SelectCharacterButton_hero", true, false) as Button).pressed.emit()
+	step.select_character("hero")
+	step.open_status_sheet()
 	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 
-	var label := step.find_child("AllySkillOverrideLabel_hero_hero_slash_atk_multiplier", true, false) as Label
-	assert_not_null(label)
-	assert_eq(label.text, "倍率")
+	# 2026-12-21（試作 14）: 技の表。項目の名前は表の見出しと、数の欄に指を置いた時の説明に出る
+	var spin := step.find_child("AllySkillOverridePercent_hero_hero_slash_atk_multiplier", true, false) as SpinBox
+	assert_not_null(spin)
+	assert_eq(spin.tooltip_text, "倍率")
+	var heads := (step.find_child("SkillTableHeader", true, false) as Control).get_children().map(func(l): return l.text)
+	assert_has(heads, "倍率")
 
 func _open_scripted_card(simple: RBMCreatorStep4Actions, index: int) -> void:
 	var card := simple._scripted_list.find_child("ScriptedActionCard_%d" % index, true, false) as Control

@@ -72,9 +72,9 @@ func test_refresh_and_retry_always_fetch_again() -> void:
 	api.configure_list_popular_response({"ok": true, "bosses": _rows(1)})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_POPULAR, "人気")
-	view._on_refresh_pressed()
+	(view.find_child("OnlineListCategory_popular", true, false) as Button).pressed.emit() # 今の札をもう一度押す＝取り直す
 	await get_tree().process_frame
-	assert_eq(api.list_popular_calls.size(), 2, "「更新」は覚えた結果を使わない")
+	assert_eq(api.list_popular_calls.size(), 2, "今の札をもう一度押した時は、覚えた結果を使わない")
 	view._retry_button.pressed.emit()
 	await get_tree().process_frame
 	assert_eq(api.list_popular_calls.size(), 3, "「もう一度読み込む」も覚えた結果を使わない")

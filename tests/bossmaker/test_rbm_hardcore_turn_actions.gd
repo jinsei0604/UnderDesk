@@ -260,7 +260,7 @@ func test_usage_rate_is_shown_only_for_random_turns() -> void:
 	d.add_turn_action({"mode": "conditional", "entries": [{"skill_id": _sid(d, 1), "conditions": [{"type": "hp_at_most", "percent": 50.0}], "condition_logic": "AND"}], "else_skill_id": _sid(d, 0)})
 	view.refresh()
 	var random_texts := _texts(view.find_child("TurnCard_1", true, false))
-	assert_eq(random_texts.count(tr("使用率 %.1f%%") % 50.0), 2, "抽選の候補は両方に％: %s" % [random_texts])
+	assert_eq(random_texts.count(tr("使用率 %s") % RBMCreatorStep4Actions.percent_text(50.0)), 2, "抽選の候補は両方に％: %s" % [random_texts])
 	for card_name in ["TurnCard_0", "TurnCard_2"]:
 		for text in _texts(view.find_child(card_name, true, false)):
 			assert_false(text.contains(tr("使用率")), "%s に使用率を出さない: %s" % [card_name, text])

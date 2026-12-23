@@ -342,54 +342,51 @@ func _api() -> RBMFakeBossApiAdapter:
 	api.configure_list_response({"ok": true, "bosses": _rows("n", 3)})
 	return api
 
-func test_a_boss_opens_the_list_with_that_boss_selected() -> void:
+## 2026-12-21（ユーザー決定「挑戦画面 案A ゲーム屋の棚」）: 「挑戦」は前の挑戦トップを通らず、棚を「人気」の札で開く。
+func test_entering_the_challenge_opens_the_shelf_on_popular_and_keeps_the_chosen_mode() -> void:
 	var api := _api()
 	var entry := await _entry(api)
 	entry.enter_challenge()
-	await get_tree().process_frame
-	var hub := entry._hub_view
-	assert_eq(hub.preview_boss_ids(), ["b1", "b2", "b3"])
-	assert_eq(api.list_popular_calls.size(), 1)
-	assert_eq(str(api.list_popular_calls[0].mode), "", "the hub shows every mode")
-	hub.show_lower_page(false)
-	(_child(hub, "PreviewBossCard3") as Button).pressed.emit()
 	await get_tree().process_frame
 	var view := entry._online_list_view
 	assert_true(view.visible)
-	assert_false(hub.visible)
+	assert_false(entry._hub_view.visible, "the old hub is never shown")
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR)
-	assert_eq(view.current_mode(), "", "opened with every mode, like the hub")
-	assert_eq(view.selected_boss_id(), "b3", "the pressed boss is selected")
-	assert_eq(api.list_popular_calls.size(), 1, "the list reuses what the hub read")
-	# 一覧から戻ると、離れた時の下のページのまま
-	entry._on_back_to_hub_pressed()
-	assert_true(hub.visible)
-	assert_true(hub.is_lower_page())
-	# 「一覧を見る」は一番上のボスを選んで開く
-	(_child(hub, "OpenListButton") as Button).pressed.emit()
+	assert_eq(api.list_popular_calls.size(), 1, "one request, not one for a hub and one for a list")
+	assert_eq(str(api.list_popular_calls[0].mode), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
+	assert_false(view.is_detail_open())
+	(view.find_child("OnlineBossRow_b3", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_true(view.is_detail_open())
+	assert_eq(view.selected_boss_id(), "b3", "the pressed cassette is opened")
+	# ホームへ戻って入り直すと、箱は閉じて「人気」から。看板は前に選んだ方のまま
+	view._on_mode_segment_pressed(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	await get_tree().process_frame
+	view._on_tab_pressed(RBMOnlineBossListView.CATEGORY_NEW)
+	await get_tree().process_frame
+	entry.enter_challenge()
 	await get_tree().process_frame
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR)
-	assert_eq(view.selected_boss_id(), "b1")
-	# ホームから入り直すと上のページから
-	entry._on_back_to_hub_pressed()
-	entry.enter_challenge()
-	assert_false(hub.is_lower_page())
+	assert_eq(view.current_mode(), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	assert_false(view.is_detail_open())
 
 ## 2026-12-16: 挑戦画面が出た時（visibility_changed の中ではまだ子へ伝わっていない）に、すぐ返った答えも捨てずに出す。
 ## 隠れている間に届く答えだけを捨てる（test_an_answer_that_arrives_while_hidden_builds_nothing_until_shown_again）。
-func test_an_answer_that_comes_back_at_once_when_the_screen_appears_is_shown() -> void:
+func test_the_shelf_keeps_its_cassettes_when_the_challenge_screen_is_hidden_and_shown() -> void:
 	var api := _api()
 	var entry := await _entry(api)
 	entry.enter_challenge()
 	await get_tree().process_frame
-	var hub := entry._hub_view
+	var view := entry._online_list_view
+	var ids := func() -> Array: return view._rows_container.get_children().map(func(card): return card.boss_id)
+	assert_eq(ids.call(), ["b1", "b2", "b3"])
 	entry.visible = false
 	await get_tree().process_frame
-	hub.forget_preview() # 挑戦を始めた時と同じ（覚えを捨てて、出る時に取り直す）
-	entry.visible = true # 一覧の覚えからその場で答える
+	entry.visible = true
 	await get_tree().process_frame
-	assert_eq(hub.preview_boss_ids(), ["b1", "b2", "b3"], "shown when the challenge screen appears again")
-	assert_true((_child(hub, "PreviewBossCard1") as Control).visible)
+	assert_eq(ids.call(), ["b1", "b2", "b3"], "still there when the challenge screen appears again")
+	assert_true((view._rows_container.get_child(0) as Control).is_visible_in_tree())
+	assert_eq(api.list_popular_calls.size(), 1, "and nothing is asked again")
 
 func test_simple_and_hardcore_still_open_their_mode() -> void:
 	var api := _api()
@@ -400,26 +397,28 @@ func test_simple_and_hardcore_still_open_their_mode() -> void:
 	assert_true(entry._online_list_view.visible)
 	assert_eq(entry._online_list_view.current_mode(), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 
-func test_escape_on_the_lower_page_goes_back_up_first() -> void:
+func test_escape_puts_the_cassette_back_first_and_then_goes_home() -> void:
 	var api := _api()
 	var entry := await _entry(api)
 	watch_signals(entry)
 	entry.enter_challenge()
-	entry._hub_view.show_lower_page(false)
+	await get_tree().process_frame
+	(entry._online_list_view.find_child("OnlineBossRow_b1", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
 	var ev := InputEventAction.new()
 	ev.action = "ui_cancel"
 	ev.pressed = true
 	get_viewport().push_input(ev)
 	await get_tree().process_frame
-	assert_true(entry._hub_view.visible)
-	assert_false(entry._hub_view.is_lower_page(), "Esc on the lower page returns to the upper page")
+	assert_true(entry._online_list_view.visible)
+	assert_false(entry._online_list_view.is_detail_open(), "Esc on the box goes back to the shelf")
 	assert_signal_not_emitted(entry, "exit_requested")
 	var ev2 := InputEventAction.new()
 	ev2.action = "ui_cancel"
 	ev2.pressed = true
 	get_viewport().push_input(ev2)
 	await get_tree().process_frame
-	assert_signal_emitted(entry, "exit_requested", "Esc on the upper page goes home")
+	assert_signal_emitted(entry, "exit_requested", "Esc on the shelf goes home")
 
 func test_the_empty_state_button_asks_for_boss_creation() -> void:
 	var api := RBMFakeBossApiAdapter.new()
@@ -428,7 +427,9 @@ func test_the_empty_state_button_asks_for_boss_creation() -> void:
 	watch_signals(entry)
 	entry.enter_challenge()
 	await get_tree().process_frame
-	(_child(entry._hub_view, "PreviewCreateButton") as Button).pressed.emit()
+	var button := entry._online_list_view.find_child("OnlineListCreateButton", true, false) as Button
+	assert_true(button.is_visible_in_tree())
+	button.pressed.emit()
 	assert_signal_emitted(entry, "create_requested")
 
 func test_the_hub_does_not_show_the_defeat_record() -> void:

@@ -18,6 +18,8 @@ extends Control
 ##   Challenge/Creator内部のロジックには一切触れない。
 
 signal activated
+## 押して起動が始まった時（2026-12-21 パソコンの世界: 押した音を鳴らす合図）
+signal boot_started
 
 enum _State { IDLE, BOOTING }
 
@@ -28,6 +30,10 @@ var label_key: String
 var other_panel: RBMHomeMonitorPanel
 ## 2026-10-28: 上に重ねるカードの絵（RBMHomeCardArt、RBMGameRoot が付ける）。無ければ今までどおりの枠だけ。
 var card_art: RBMHomeCardArt
+## 2026-12-21 パソコンとカセットの世界（ユーザー決定のホーム案A）: 窓の絵は RBMDesktopHome が描き、ここは押す所だけ。
+## 押すと、窓が画面いっぱいへ広がる線（昔のパソコンの窓を開く時の線）を描いてから activated。照準・走査線は出さない。
+var desktop_style := false
+var _zoom: _ZoomTrail
 
 var _state: _State = _State.IDLE
 var _run_token := 0
@@ -91,6 +97,16 @@ func _ready() -> void:
 	_reticle.base_radius = min(home_rect.size.x, home_rect.size.y) * 0.24
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_reticle)
+	if desktop_style:
+		_panel_draw.visible = false
+		_label.visible = false
+		_reticle.visible = false
+		clip_contents = false
+		focus_mode = Control.FOCUS_ALL  # キーボードでも選べる（選んだ窓の見え方は、マウスを乗せた時と同じ。RBMGameRoot）
+		_zoom = _ZoomTrail.new()
+		_zoom.name = "DesktopZoomTrail"
+		_zoom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_zoom)
 
 ## タイトルへ戻った際、RBMGameRoot._show_menu()から呼ばれる。BOOT/拡大の
 ## 途中だった場合でも、通常表示（home_rect・元のposition/size・演出無し）
@@ -98,6 +114,9 @@ func _ready() -> void:
 func reset_to_idle() -> void:
 	_run_token += 1
 	_state = _State.IDLE
+	if _zoom != null:
+		_zoom.trail.clear()
+		_zoom.queue_redraw()
 	if card_art != null:
 		card_art.reset()
 		clip_contents = false
@@ -142,6 +161,8 @@ func refresh_locale() -> void:
 			card_art.refresh_locale()
 
 func set_dim(on: bool) -> void:
+	if desktop_style:
+		return
 	if card_art != null:
 		card_art.set_dim(on)
 	var tw := _panel_draw.create_tween()
@@ -151,7 +172,7 @@ func set_interactive(on: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
 func _on_mouse_entered() -> void:
-	if _state != _State.IDLE:
+	if _state != _State.IDLE or desktop_style:
 		return
 	if card_art != null:
 		card_art.set_hover(true)
@@ -171,7 +192,7 @@ func _on_mouse_entered() -> void:
 		other_panel.set_dim(true)
 
 func _on_mouse_exited() -> void:
-	if _state != _State.IDLE:
+	if _state != _State.IDLE or desktop_style:
 		return
 	if card_art != null:
 		card_art.set_hover(false)
@@ -202,7 +223,8 @@ func _on_gui_input(event: InputEvent) -> void:
 		return
 	if is_instance_valid(other_panel) and other_panel._state != _State.IDLE:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+	var clicked: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
+	if clicked or (desktop_style and event.is_action_pressed("ui_accept") and not event.is_echo()):
 		get_viewport().set_input_as_handled()
 		_start_boot_sequence()
 
@@ -215,7 +237,11 @@ func _start_boot_sequence() -> void:
 	set_interactive(false)
 	if is_instance_valid(other_panel):
 		other_panel.set_interactive(false)
-	await _run_boot_and_expand(token)
+	boot_started.emit()
+	if desktop_style:
+		await _run_desktop_open(token)
+	else:
+		await _run_boot_and_expand(token)
 	if token != _run_token:
 		return
 	activated.emit()
@@ -349,6 +375,50 @@ func _run_boot_and_expand(token: int) -> void:
 
 	# --- フルスクリーン後、0.1〜0.2秒だけ接続完了状態を維持してから遷移 ---
 	await _hold(0.15, token)
+
+## パソコンの窓を開く: 窓の大きさから画面いっぱいまで、自分（self）を広げながら、通った枠の線を少し残す（約0.3秒）。
+func _run_desktop_open(token: int) -> void:
+	z_index = 5
+	var start := Rect2(position, size)
+	var full := Rect2(Vector2.ZERO, SCREEN_SIZE)
+	var dur := 0.24
+	var et := 0.0
+	_zoom.trail.clear()
+	while et < dur:
+		await get_tree().process_frame
+		if token != _run_token:
+			return
+		et += _delta_time()
+		var e: float = 1.0 - pow(1.0 - clamp(et / dur, 0.0, 1.0), 2.0)
+		var r := Rect2(start.position.lerp(full.position, e), start.size.lerp(full.size, e))
+		position = r.position
+		size = r.size
+		_zoom.trail.append(r)
+		while _zoom.trail.size() > 5:
+			_zoom.trail.remove_at(0)
+		_zoom.size = size
+		_zoom.queue_redraw()
+	position = full.position
+	size = full.size
+	_zoom.size = size
+	await _hold(0.06, token)
+
+## 窓が広がる時の線（2ドットの濃い線。新しい枠ほど濃い）。
+class _ZoomTrail:
+	extends Control
+	var trail: Array[Rect2] = []
+	func _draw() -> void:
+		var origin := get_parent().position as Vector2 if get_parent() is Control else Vector2.ZERO
+		for i in range(trail.size()):
+			var r: Rect2 = trail[i]
+			var a := 0.25 + 0.75 * float(i + 1) / float(trail.size())
+			var c := Color(RBMDesktop.PX, a)
+			var p := (r.position - origin).round()
+			var s := r.size.round()
+			draw_rect(Rect2(p, Vector2(s.x, 2)), c)
+			draw_rect(Rect2(p + Vector2(0, s.y - 2), Vector2(s.x, 2)), c)
+			draw_rect(Rect2(p, Vector2(2, s.y)), c)
+			draw_rect(Rect2(p + Vector2(s.x - 2, 0), Vector2(2, s.y)), c)
 
 func _hold(seconds: float, token: int) -> void:
 	var elapsed := 0.0

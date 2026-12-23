@@ -123,7 +123,7 @@ func test_full_phase1_journey_launch_through_challenge_result() -> void:
 	var step4_party: RBMCreatorStep5Party = main._step_views[3]
 	# 2026-10-17 STEP4 刷新（案C）: 仲間の札で選んで「編成に入れる」。
 	_btn(step4_party, "SelectCharacterButton_hero").pressed.emit()
-	_btn(step4_party, "AddCharacterButton").pressed.emit()
+	# 2026-12-21（試作 13b）: 控えの人を押すと、そのまま空きに入る
 	assert_true(main.draft.party_character_ids.has("hero"), "sanity: STEP4実UI経由でパーティが反映されること")
 
 	# 上のSTEP2/STEP4実UI操作でcurrent_stepが動いているため、後段「5. STEP
@@ -277,10 +277,10 @@ func test_full_phase1_journey_launch_through_challenge_result() -> void:
 	assert_false(root._menu_panel.visible)
 
 	# =========================================================================
-	# 14.5. CHALLENGE UI再設計: 「挑戦」は必ず挑戦ハブを経由する
-	#       （いきなり一覧を出さない）——「ボスを検索」で共通一覧画面を開く。
+	# 14.5. 2026-12-21（挑戦画面 案A ゲーム屋の棚）: 「挑戦」はカセットの棚から始まる。
+	#       手元公開の一覧は別の画面なので、テストから直接開く。
 	# =========================================================================
-	assert_true(root.challenge_entry._hub_view.visible, "entering CHALLENGE must show the hub first, not the list immediately")
+	assert_true(root.challenge_entry._online_list_view.visible, "entering CHALLENGE must show the cassette shelf first")
 	root.challenge_entry._open_local_published_list()  # 手元公開のボスの一覧（2026-10-17 から挑戦トップの「ボスを検索」はオンラインを探す。PX-03）
 	await get_tree().process_frame
 
@@ -480,13 +480,13 @@ func test_full_phase1_journey_launch_through_challenge_result() -> void:
 	assert_true(root.challenge_entry._list_panel.visible)
 
 	# CHALLENGE UI再設計: 「戻る」(BackToRootButton)は共通一覧画面ではなく
-	# 挑戦ハブへ移った——一覧から一旦ハブへ戻ってから、ハブの「戻る」で
+	# カセットの棚にある——一覧から一旦棚へ戻ってから、棚の「とじる」で
 	# 共通ルートへ戻る。
 	_btn(root.challenge_entry._list_panel, "BackToHubButton").pressed.emit()
 	await get_tree().process_frame
-	assert_true(root.challenge_entry._hub_view.visible, "sanity: back to the hub")
+	assert_true(root.challenge_entry._online_list_view.visible, "sanity: back to the shelf")
 
-	_btn(root.challenge_entry._hub_view, "BackToRootButton").pressed.emit()
+	root.challenge_entry._online_list_view.back_requested.emit()
 	await get_tree().process_frame
 	assert_true(root._menu_panel.visible, "CHALLENGE自体も共通ルートへ戻れる — Phase 1のE2E導線が完全に閉じる")
 	assert_false(root.challenge_entry.visible)

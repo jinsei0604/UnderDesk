@@ -68,6 +68,15 @@ static func finish_fitted(asset: String, fit: Vector2) -> void:
 	else:
 		_warm_jobs.erase(key)
 
+## ゲームを終える時に呼ぶ: 裏で動いている物が終わるのを待ち、始めていない予約は消す（2026-12-23）。
+## 裏のスレッドがスクリプトを動かしている最中にゲームが終わると、終わり際に落ちる（ホームに着いてすぐ終了した時など）。
+static func stop_all() -> void:
+	for key in _warm_jobs.keys():
+		var task := int(_warm_jobs[key].task)
+		if task >= 0:
+			WorkerThreadPool.wait_for_task_completion(task)
+	_warm_jobs.clear()
+
 static func _finish_job(key: String) -> void:
 	var job: Dictionary = _warm_jobs[key]
 	_warm_jobs.erase(key)
@@ -254,24 +263,6 @@ static func hgradient(parent: Node, area: Rect2, from: Color, to: Color, start: 
 		texture.width = 256
 		texture.height = 1
 		texture.fill_to = Vector2(1, 0)
-		_gradients[key] = texture
-	return _texture_rect(parent, area, _gradients[key])
-
-## 縦の色の移り変わり（RBMChallengeListStyle.gradient_rect の縦向きと同じ見た目。画像は横1×縦256で使い回す。
-## gradient_rect の 512×512 の画像は、作った次のフレームに約20ms かかる。BGM を聴くページの「再生中」の上の帯、2026-12-07）。
-static func vgradient(parent: Node, area: Rect2, from: Color, to: Color, start := 0.0, end := 1.0) -> TextureRect:
-	var key := str(["v", from, to, start, end])
-	if not _gradients.has(key):
-		var g := Gradient.new()
-		g.set_color(0, from)
-		g.set_color(1, to)
-		g.set_offset(0, start)
-		g.set_offset(1, end)
-		var texture := GradientTexture2D.new()
-		texture.gradient = g
-		texture.width = 1
-		texture.height = 256
-		texture.fill_to = Vector2(0, 1)
 		_gradients[key] = texture
 	return _texture_rect(parent, area, _gradients[key])
 

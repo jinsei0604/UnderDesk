@@ -23,7 +23,11 @@ var _create_button: Button
 var _challenge_button: Button
 var _locale_button: Button
 var _quit_button: Button
-var _quit_dialog: ConfirmationDialog
+var _quit_dialog: RBMDesktopDialog
+## 2026-12-21 パソコンとカセットの世界（ユーザー決定のホーム案A）: デスクトップの絵・上の帯・おしらせとつづき
+var _desktop_home: RBMDesktopHome
+var _home_bar: RBMDesktopParts.Bar
+var _home_news: RBMHomeNews
 var _title_boot_launcher: RBMTitleBootLauncher
 var _challenge_monitor: RBMHomeMonitorPanel
 var _creator_monitor: RBMHomeMonitorPanel
@@ -79,7 +83,31 @@ func _ready() -> void:
 	_se_audio = preload("res://src/bossmaker/rbm_audio.gd").for_owner(self)
 	_se_audio.bind_ui(self)
 	get_tree().node_added.connect(_se_node_added)
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	_start_logo_intro()
+
+## キーボードで選んだ物が、縦にスクロールする一覧の外なら、見える所まで動かす（マウスで押した時は動かさない。
+## 動かすと、押している間に下の物がずれて、押したことにならない）。
+func _on_focus_changed(control: Control) -> void:
+	if control == null or not control.has_focus(true) or not is_ancestor_of(control):
+		return
+	var node := control.get_parent()
+	while node != null and node != self:
+		if node is ScrollContainer:
+			(node as ScrollContainer).ensure_control_visible(control)
+		node = node.get_parent()
+
+## 何も選んでいない時（選んでいたボタンが画面ごと消えた後など）、Tab・矢印を押したら、見えている最初のボタンから始める
+## （そのままだと、マウスで押すまでキーボードでは何も選べない）。
+func _unhandled_key_input(event: InputEvent) -> void:
+	if get_viewport().gui_get_focus_owner() != null or not FOCUS_KEYS.any(func(action: String) -> bool: return event.is_action_pressed(action)):
+		return
+	var first := find_next_valid_focus()
+	if first != null and first != self:
+		get_viewport().set_input_as_handled()
+		first.grab_focus()
+
+const FOCUS_KEYS := ["ui_focus_next", "ui_focus_prev", "ui_up", "ui_down", "ui_left", "ui_right"]
 
 ## 起動時の HAMAL のロゴ（2026-11-30、RBMLogoIntro）。書き出したゲームだけで流す（エディター・テスト・検証の道具では流さない）。
 ## 流れている間はタイトルの部屋を止めておき、ロゴが終わって黒が溶け始めたら、部屋の動きを最初から始める。
@@ -99,6 +127,8 @@ func _on_logo_intro_finished() -> void:
 		_title_boot_launcher.process_mode = Node.PROCESS_MODE_INHERIT
 
 func _exit_tree() -> void:
+	# 裏のスレッドで絵を作っている最中に終わらない（ホームに着いてすぐ終了すると、終わり際に落ちていた。2026-12-23）
+	preload("res://src/bossmaker/rbm_result_screen_kit.gd").stop_all()
 	if is_inside_tree():
 		get_tree().auto_accept_quit = true
 
@@ -166,8 +196,9 @@ const TITLE_IMAGE_SIZE := Vector2(1672.0, 941.0)
 ## 「挑戦」「ボス作成」カードのRect(1280x720基準)。通常表示/ホバー/クリック判定/BOOT演出/拡大遷移の
 ## 開始位置は全てこの2つのRectだけを共通の基準にする(RBMHomeMonitorPanel参照)。
 ## 2026-10-28 ユーザー承認: 上の戦闘のループ動画をやめ、絵の入った2枚のカード(RBMHomeCardArt)を画面の中央に置く。
-const HOME_MONITOR_CHALLENGE_RECT := Rect2(40.0, 226.0, 592.0, 268.0)
-const HOME_MONITOR_CREATE_RECT := Rect2(648.0, 226.0, 592.0, 268.0)
+## 2026-12-21: パソコンの世界のホームの「挑戦」「ボス作成」の窓（RBMDesktopHome.CHALLENGE_WINDOW・CREATE_WINDOW の2倍）。
+const HOME_MONITOR_CHALLENGE_RECT := Rect2(28.0, 60.0, 544.0, 516.0)
+const HOME_MONITOR_CREATE_RECT := Rect2(596.0, 60.0, 544.0, 516.0)
 ## 床の光の帯（完成画像の下端だけを使う。画像のピクセル座標）。
 const HOME_FLOOR_REGION := Rect2(0.0, 835.0, 1672.0, 106.0)
 
@@ -239,6 +270,10 @@ func _build_ui() -> void:
 	_title_screen.add_child(home_floor)
 	home_floor.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	home_floor.offset_top = -HOME_FLOOR_REGION.size.y * 1280.0 / HOME_FLOOR_REGION.size.x
+	# 2026-12-21 パソコンの世界: 地はデスクトップ（青緑の模様）。今までの地と床の光は出さない（ノードはテスト互換のため残す）。
+	backdrop.visible = false
+	home_floor.visible = false
+	_title_screen.add_child(RBMDesktopParts.Ground.new())
 
 	# タイトル画面 ループ演出追加 §9: 完成静止画(_title_background)と操作
 	# ボタン(ChallengeModeButton/CreateModeButton)の間に挟む、独立した演出
@@ -265,6 +300,20 @@ func _build_ui() -> void:
 	_menu_panel.offset_right = -CONTENT_SIDE_MARGIN_PX
 	_menu_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_screen.add_child(_menu_panel)
+
+	# 2026-12-21 パソコンの世界のホーム: 窓・おしらせ・つづきの絵（RBMDesktopHome）と上の帯（ソフトの名前・ガイド・時計）。
+	_desktop_home = RBMDesktopHome.new()
+	_title_screen.add_child(_desktop_home)
+	_desktop_home.continue_pressed.connect(_on_home_continue_pressed)
+	_home_bar = RBMDesktopParts.Bar.new()
+	_home_bar.name = "HomeDesktopBar"
+	_home_bar.title = "MAKERS & CHALLENGERS"
+	_home_bar.home_style = true  # 試作の hbar
+	_title_screen.add_child(_home_bar)
+	_home_news = RBMHomeNews.new()
+	_home_news.name = "HomeNews"
+	add_child(_home_news)
+	_home_news.news_changed.connect(func(text: String): _desktop_home.news_text = text)
 
 	# §3: 旧・文字ベースの仮タイトル「RPG BOSS MAKER」は削除——完成画像自身
 	# がロゴを含むため二重表示になる。
@@ -306,23 +355,44 @@ func _build_ui() -> void:
 	_challenge_monitor.name = "ChallengeHomeMonitor"
 	_challenge_monitor.home_rect = HOME_MONITOR_CHALLENGE_RECT
 	_challenge_monitor.label_key = "挑戦"
+	_challenge_monitor.desktop_style = true
 	_title_screen.add_child(_challenge_monitor)
 
 	_creator_monitor = RBMHomeMonitorPanel.new()
 	_creator_monitor.name = "CreatorHomeMonitor"
 	_creator_monitor.home_rect = HOME_MONITOR_CREATE_RECT
 	_creator_monitor.label_key = "ボス作成"
+	_creator_monitor.desktop_style = true
 	_title_screen.add_child(_creator_monitor)
 
 	_challenge_monitor.other_panel = _creator_monitor
 	_creator_monitor.other_panel = _challenge_monitor
-	# 2026-10-28: 2つのモニターの上に、絵の入ったカード(RBMHomeCardArt)を重ねる。押す・起動演出・効果音はモニターのまま。
+	# 2026-12-21: 窓の絵は RBMDesktopHome が描く（2026-10-28 のカードの絵 RBMHomeCardArt は使わない）。
+	# 乗せた窓が手前（見出しが赤茶）になり、その窓のボタンが明るくなる。押すと押した音。
 	for pair in [[_challenge_monitor, "challenge"], [_creator_monitor, "create"]]:
 		var monitor: RBMHomeMonitorPanel = pair[0]
-		var art := RBMHomeCardArt.new()
-		monitor.add_child(art)
-		art.setup(str(pair[1]), monitor.home_rect.size)
-		monitor.attach_card_art(art)
+		var which: String = pair[1]
+		monitor.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		monitor.mouse_entered.connect(func():
+			if monitor._state != RBMHomeMonitorPanel._State.IDLE:
+				return
+			_desktop_home.hover = which
+			_desktop_home.active = which
+			if is_instance_valid(_se_audio):
+				_se_audio.play_sound("ui_cursor"))
+		monitor.mouse_exited.connect(func():
+			if _desktop_home.hover == which:
+				_desktop_home.hover = "")
+		# キーボードで選んだ時も、マウスを乗せた時と同じ見え方と音
+		monitor.focus_entered.connect(func():
+			if monitor.has_focus(true):
+				monitor.mouse_entered.emit())
+		monitor.focus_exited.connect(func(): monitor.mouse_exited.emit())
+		monitor.boot_started.connect(func():
+			_desktop_home.active = which
+			_desktop_home.pressed_window = which
+			if is_instance_valid(_se_audio):
+				_se_audio.play_sound("ui_confirm"))
 
 	# 承認済みSFX同期(right_creator_sfx_v2)の本実装: RBMHomeMonitorPanel自身
 	# には一切触れず、外部からその実際の視覚状態を監視して同期させる
@@ -375,6 +445,10 @@ func _build_ui() -> void:
 	_build_settings_ui()
 
 	_build_edition_ui()
+
+	# 2026-12-21: 右の列（アカウント・BGM・設定・言語・終了）をパソコンのアイコンにする（試作の dic）。
+	for pair in [[_account_button, "account"], [_music_room_button, "bgm"], [_settings_button, "gear"], [_locale_button, "lang"], [_quit_button, "power"]]:
+		RBMDesktopHome.style_icon_button(pair[0], pair[1])
 
 	_build_creator_entry()
 	_build_challenge_entry()
@@ -549,7 +623,7 @@ var _demo_guide: RBMDemoGuide
 var _demo_guide_button: Button
 ## 体験版の初めての起動だけの歓迎画面（2026-10-29）。「はじめる」で閉じると、続けてガイドを開く（同時には出さない）。
 var _demo_welcome: RBMDemoWelcome
-var _carry_over_dialog: ConfirmationDialog
+var _carry_over_dialog: RBMDesktopDialog
 var _carry_over_button: Button
 
 func _build_edition_ui() -> void:
@@ -566,26 +640,18 @@ func _build_edition_ui() -> void:
 	guide_button.pressed.connect(func(): _demo_guide.open_guide())
 	_title_screen.add_child(guide_button)
 	_title_screen.add_child(_demo_guide)
+	# 2026-12-21: 「ガイド」は上の帯の押せる字（ソフトの名前の右）
+	_home_bar.add_menu(guide_button)
 	if RBMEdition.is_demo():
 		_demo_welcome = RBMDemoWelcome.new()
 		_demo_welcome.started.connect(_on_demo_welcome_started)
 		_title_screen.add_child(_demo_welcome)
 	else:
 		# 製品版: 体験版のデータを引き継ぐ確認（最初の1回だけ自動で出す）と、ホーム左上の「体験版から引き継ぐ」（引き継げる物がある時だけ出す）。
-		_carry_over_dialog = ConfirmationDialog.new()
-		_carry_over_dialog.name = "DemoCarryOverConfirmation"
-		_carry_over_dialog.exclusive = true
-		_carry_over_dialog.dialog_autowrap = true
-		_carry_over_dialog.min_size = Vector2i(560, 220)
-		# 題名を入れないと Godot の既定の英語「Please Confirm...」が出る（日本語の画面でも）
-		_carry_over_dialog.title = tr("体験版から引き継ぐ")
+		# 2026-12-23: 「ゲームを終了しますか？」と同じ、パソコンの世界の窓
+		_carry_over_dialog = _carry_over_window("DemoCarryOverConfirmation")
 		_carry_over_dialog.ok_button_text = tr("引き継ぐ")
 		_carry_over_dialog.cancel_button_text = tr("あとで")
-		_carry_over_dialog.add_theme_stylebox_override("panel", style._box(Color("091521"), style.CYAN_DIM, 1, -1, Vector4(24, 24, 24, 24)))
-		_title_screen.add_child(_carry_over_dialog)
-		style.label(_carry_over_dialog.get_label(), 18, style.TEXT)
-		style.button(_carry_over_dialog.get_ok_button(), 16)
-		style.button(_carry_over_dialog.get_cancel_button(), 16)
 		_carry_over_dialog.confirmed.connect(_on_carry_over_confirmed)
 		_carry_over_button = Button.new()
 		_carry_over_button.name = "DemoCarryOverButton"
@@ -595,16 +661,21 @@ func _build_edition_ui() -> void:
 		_carry_over_button.size = Vector2(240, 44)
 		_carry_over_button.pressed.connect(_open_carry_over_dialog)
 		_title_screen.add_child(_carry_over_button)
+		_home_bar.add_menu(_carry_over_button)
 		_refresh_carry_over_button()
 	# 左上の「ガイド」「体験版から引き継ぐ」は、ホームの上に重ねて開く画面（設定・アカウント・BGM）より下に置く。
 	# 上に置くと、開いた画面の「戻る」（同じ左上）に重なって見え、押すとガイド・引き継ぎが開いてしまう（2026-12-07）。
 	for corner_button in [_demo_guide_button, _carry_over_button]:
-		if is_instance_valid(corner_button):
+		if is_instance_valid(corner_button) and corner_button.get_parent() == _title_screen:
 			_title_screen.move_child(corner_button, _settings_panel.get_index())
 	if _title_boot_launcher.has_signal("boot_completed"):
 		_title_boot_launcher.connect("boot_completed", _on_boot_completed_for_edition)
 	# タイトル（ボスの部屋）が一番上のまま（ガイドのボタンもタイトルの下）。
 	_title_screen.move_child(_title_boot_launcher, _title_screen.get_child_count() - 1)
+	# ホームの上に重ねて開く画面が出ている間は、後ろのホームのボタンをキーボードで選べないようにする
+	for page in [_settings_panel, _account_page, _music_room, _demo_guide, _demo_welcome, _quit_dialog]:
+		if is_instance_valid(page):
+			RBMDesktop.guard_focus(page, _title_screen)
 
 func _on_boot_completed_for_edition() -> void:
 	# 体験版の初めての起動: 先に歓迎画面だけを出す（ガイドは「はじめる」の後。_on_demo_welcome_started）。
@@ -627,26 +698,45 @@ func _on_demo_welcome_started() -> void:
 	_demo_guide.open_guide()
 
 func _open_carry_over_dialog() -> void:
-	var p := RBMDemoCarryOver.pending()
-	_carry_over_dialog.dialog_text = _carry_over_text(p)
-	_carry_over_dialog.popup_centered(Vector2i(560, 220))
+	_show_carry_over_question(RBMDemoCarryOver.pending())
+
+func _show_carry_over_question(p: Dictionary) -> void:
+	_set_carry_over_question(p)
+	_carry_over_dialog.popup_centered()
+
+## 1つ目の文の後で行を変え、「上書き・削除しません」は下の小さな字にする。
+func _set_carry_over_question(p: Dictionary) -> void:
+	var parts := _carry_over_text(p).split("\n")
+	_carry_over_dialog.dialog_text = parts[0].replace("。", "。\n").replace(". ", ".\n").strip_edges()
+	_carry_over_dialog.sub_text = parts[1] if parts.size() > 1 else ""
+
+func _carry_over_window(node_name: String) -> RBMDesktopDialog:
+	var dialog := RBMDesktopDialog.new()
+	dialog.name = node_name
+	dialog.window_size.x = 412
+	dialog.fit_height = true
+	dialog.title = tr("体験版から引き継ぐ")
+	_title_screen.add_child(dialog)
+	RBMDesktop.guard_focus(dialog, _title_screen)
+	return dialog
 
 func _carry_over_text(p: Dictionary = {}) -> String:
 	if p.is_empty():
 		p = RBMDemoCarryOver.pending()
 	# 翻訳表（ui_strings.csv）のキーと1文字でも違うと訳が見つからず、英語の画面でも日本語のまま出る（2026-11-24。改行の有無が違っていた）
-	return tr("体験版のデータが見つかりました。保存したボス戦%d体と討伐記録を製品版に引き継ぎますか？\n製品版のデータは上書き・削除しません。") % int(p["stages"])
+	return RBMPlural.fix(tr("体験版のデータが見つかりました。保存したボス戦%d体と討伐記録を製品版に引き継ぎますか？\n製品版のデータは上書き・削除しません。") % int(p["stages"]))
 
 func _on_carry_over_confirmed() -> void:
-	var result := RBMDemoCarryOver.import_all()
-	var done := AcceptDialog.new()
-	done.name = "DemoCarryOverResult"
-	done.title = tr("体験版から引き継ぐ")  # 既定の英語「Alert!」を出さない
-	done.dialog_autowrap = true
-	done.dialog_text = tr("体験版から保存したボス戦%d体を引き継ぎました。") % int(result["stages"]) if bool(result["ok"]) else tr("引き継げなかったデータがあります。もう一度お試しください。")
-	_title_screen.add_child(done)
-	done.popup_centered(Vector2i(480, 180))
+	_show_carry_over_result(RBMDemoCarryOver.import_all())
 	_refresh_carry_over_button()
+
+func _show_carry_over_result(result: Dictionary) -> void:
+	var done := _carry_over_window("DemoCarryOverResult")
+	done.ok_button_text = tr("閉じる")
+	done.confirmed.connect(done.queue_free)
+	done.canceled.connect(done.queue_free)
+	done.dialog_text = RBMPlural.fix(tr("体験版から保存したボス戦%d体を引き継ぎました。") % int(result["stages"])) if bool(result["ok"]) else tr("引き継げなかったデータがあります。もう一度お試しください。")
+	done.popup_centered()
 
 ## 「体験版から引き継ぐ」は、引き継げる物（まだ引き継いでいない体験版のボス戦・討伐記録）がある時だけ出す。
 func _refresh_carry_over_button() -> void:
@@ -671,31 +761,24 @@ func _build_quit_ui() -> void:
 		_quit_dialog.popup_centered(Vector2i(480, 180))
 		_quit_dialog.get_cancel_button().grab_focus())
 
-	_quit_dialog = ConfirmationDialog.new()
+	# 2026-12-21 パソコンの世界: 画面を暗くして真ん中に窓（字だけ、真ん中にそろえる。ユーザー決定）。
+	_quit_dialog = RBMDesktopDialog.new()
 	_quit_dialog.name = "QuitGameConfirmation"
-	_quit_dialog.exclusive = true
-	_quit_dialog.transient = true
-	_quit_dialog.borderless = true
-	_quit_dialog.dialog_autowrap = true
-	_quit_dialog.min_size = Vector2i(480, 180)
-	_quit_dialog.add_theme_stylebox_override("panel", style._box(Color("091521"), style.CYAN_DIM, 1, -1, Vector4(24, 24, 24, 24)))
 	_title_screen.add_child(_quit_dialog)
-	style.label(_quit_dialog.get_label(), 20, style.TEXT)
-	style.button(_quit_dialog.get_ok_button(), 16)
-	style.button(_quit_dialog.get_cancel_button(), 16)
-	_quit_dialog.get_ok_button().custom_minimum_size = Vector2(144, 44)
-	_quit_dialog.get_cancel_button().custom_minimum_size = Vector2(144, 44)
 	_quit_dialog.confirmed.connect(request_quit)
 	_quit_dialog.canceled.connect(func(): _quit_button.grab_focus(true))  # 枠は出さない（設定などから戻った時と同じ）
 	_update_quit_text()
 
 func _update_quit_text() -> void:
-	_quit_button.text = tr("ゲーム終了")
+	# 2026-12-21 パソコンの世界のホーム: 右の列の電源の絵の下は「終了」（試作どおり）
+	_quit_button.text = tr("終了")
 	_quit_dialog.title = tr("ゲーム終了")
-	_quit_dialog.dialog_text = tr("ゲームを終了しますか？")
+	# 2026-12-21 ユーザー:「パソコンの電源を切りますか」だと勘違いする人がいるので「Makers & Challengers を終了しますか？」
+	_quit_dialog.dialog_text = tr("Makers & Challengers を終了しますか？")
+	_quit_dialog.sub_text = tr("作ったカセットは保存されています。")
 	# 戦闘から戻る既存の「Exit」と、アプリを終了する「Quit」を区別する。
 	_quit_dialog.ok_button_text = tr("終了する", "quit_game")
-	_quit_dialog.cancel_button_text = tr("キャンセル")
+	_quit_dialog.cancel_button_text = tr("やめる")
 
 ## ローカライズ監査（2026-09-11）で発見: RBMCreatorEntry/RBMCreatorMainは
 ## ここで一度だけ生成され、以後はvisibleの切替だけで使い回される（§4/§5の
@@ -723,11 +806,17 @@ func _update_quit_text() -> void:
 ## 無改修——生成コードそのものを1回多く実行させるだけ。
 func _on_locale_changed(_locale: String) -> void:
 	_update_quit_text()
+	if is_instance_valid(_desktop_home):
+		_desktop_home.news_text = _home_news.current_text()
+		_desktop_home.queue_redraw()
 	_update_locale_button_text()
 	_challenge_monitor.refresh_locale()
 	_creator_monitor.refresh_locale()
 	_rebuild_creator_and_challenge_entries_for_current_locale()
 	_refresh_demo_ui_locale()
+	# 上の帯は、押せる字（ガイドなど）を今の言語に付け直した後で並べ直す（前だと、前の言語の字の幅のまま残る）
+	if is_instance_valid(_home_bar):
+		_home_bar._layout()
 
 ## 体験版のホームの「ガイド」・ガイド・歓迎画面と、製品版の「体験版から引き継ぐ」・その確認は、作り直さずに文字だけを
 ## 今の言語で付け直す（2026-11-05。作った時の言語のまま残り、日本語⇔英語を切り替えても変わらなかった）。
@@ -755,7 +844,7 @@ func _refresh_demo_ui_locale() -> void:
 		_carry_over_dialog.ok_button_text = tr("引き継ぐ")
 		_carry_over_dialog.cancel_button_text = tr("あとで")
 		if _carry_over_dialog.visible:
-			_carry_over_dialog.dialog_text = _carry_over_text()
+			_set_carry_over_question(RBMDemoCarryOver.pending())
 
 func _rebuild_creator_and_challenge_entries_for_current_locale() -> void:
 	if is_instance_valid(creator_entry):
@@ -804,7 +893,8 @@ func _on_locale_button_pressed() -> void:
 	RBMLocale.toggle_locale()
 
 func _update_locale_button_text() -> void:
-	_locale_button.text = "English" if RBMLocale.current_locale() == "ja" else "日本語"
+	# 2026-12-21 パソコンの世界のホーム: 地球の絵の下に今の言語（試作の「日本語」）。押すと切り替わる。
+	_locale_button.text = "日本語" if RBMLocale.current_locale() == "ja" else "English"
 
 func _on_creator_exit_requested() -> void:
 	_show_menu()
@@ -831,6 +921,24 @@ func _show_menu() -> void:
 	_creator_monitor.reset_to_idle()
 	_challenge_monitor_sfx.stop_all()
 	_creator_monitor_sfx.stop_all()
+	if is_instance_valid(_desktop_home):
+		_desktop_home.pressed_window = ""
+		_desktop_home.hover = ""
+		_desktop_home.active = "challenge"
+		_desktop_home.continue_entry = RBMHomeNews.continue_entry()
+		_home_news.refresh()
+
+## つづき（2026-12-21）: 最後に直した保存したボス戦を、ボス作成でそのまま開く。
+func _on_home_continue_pressed(stage_id: String) -> void:
+	if stage_id.is_empty():
+		return
+	# 挑戦・ボス作成の窓が開いている途中は受けない（開き終わった時に、開いたばかりのボス作成が隠れてしまう）
+	for monitor in [_challenge_monitor, _creator_monitor]:
+		if monitor._state != RBMHomeMonitorPanel._State.IDLE:
+			return
+	creator_entry.enter_create()
+	_show_only(creator_entry)
+	creator_entry.open_saved_stage(stage_id)
 
 func _show_only(node: Control) -> void:
 	_title_screen.visible = false

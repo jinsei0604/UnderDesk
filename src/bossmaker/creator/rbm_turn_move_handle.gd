@@ -11,9 +11,12 @@ signal drag_started()
 signal drag_moved(global_position: Vector2)
 signal drag_ended(global_position: Vector2)
 
-const World := preload("res://src/bossmaker/rbm_world_ui.gd")
 ## 長押しと見なすまでの時間（秒）。
 const LONG_PRESS_SEC := 0.3
+## 印の色（緑の基板の上。2026-12-23: 今までの色のままだと、暗い緑に黒でほとんど見えなかった）。動かしている間は黄色。
+const IDLE_COLOR := Color("a9d8b6")
+const HOVER_COLOR := Color("ffffff")
+const DRAG_COLOR := Color("ffe38a")
 ## 四方向矢印のドット絵（7×7、1マス＝2px。RBMWorldUi.icon() と同じ作り方・大きさ）。
 const MOVE_ICON_PIXELS := [
 	[3, 0],
@@ -38,7 +41,8 @@ static func move_icon(color: Color) -> ImageTexture:
 
 func _init() -> void:
 	text = ""
-	icon = move_icon(World.CREATOR_MUTED)
+	icon = move_icon(Color.WHITE)
+	_color_icon(false)
 	expand_icon = false
 	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	custom_minimum_size = Vector2(44.0, 44.0)
@@ -48,7 +52,15 @@ func _init() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_MOVE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tooltip_text = TranslationServer.translate("長押ししてから動かすと、ターンの順番を変えられます")
-	theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+
+## 印の絵は白で作り、色はボタンの印の色で付ける。
+func _color_icon(dragging: bool) -> void:
+	for key in ["icon_normal_color", "icon_focus_color"]:
+		add_theme_color_override(key, DRAG_COLOR if dragging else IDLE_COLOR)
+	for key in ["icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+		add_theme_color_override(key, DRAG_COLOR if dragging else HOVER_COLOR)
 
 func is_dragging() -> bool:
 	return _dragging
@@ -66,7 +78,7 @@ func _gui_input(event: InputEvent) -> void:
 			_holding = false
 			if _dragging:
 				_dragging = false
-				icon = move_icon(World.CREATOR_MUTED)
+				_color_icon(false)
 				drag_ended.emit(mouse.global_position)
 		return
 	var motion := event as InputEventMouseMotion
@@ -78,7 +90,7 @@ func _on_long_press(serial: int) -> void:
 	if not is_instance_valid(self) or not _holding or serial != _press_serial or _dragging:
 		return
 	_dragging = true
-	icon = move_icon(World.CREATOR_ACCENT)
+	_color_icon(true)
 	drag_started.emit()
 
 func _notification(what: int) -> void:
@@ -86,3 +98,4 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
 		_holding = false
 		_dragging = false
+		_color_icon(false)

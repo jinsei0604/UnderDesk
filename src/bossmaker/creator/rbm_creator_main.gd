@@ -84,7 +84,8 @@ signal exited_to_saved_list
 ## こちらはゲーム自体の終了を意味し、RBMGameRootが購読して終了処理へ進む。
 signal quit_confirmed
 
-var _world_ui = preload("res://src/bossmaker/rbm_world_ui.gd").new()
+## 最終確認の「ホームへ戻る」（2026-12-21、試作の 16）: 未保存の確認を済ませた後、ボス作成の入口ではなくホームへ戻る。
+signal exited_to_home
 
 var draft: RBMCreatorDraft = RBMCreatorDraft.new()
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
@@ -140,6 +141,8 @@ var _exit_confirm_panel: PanelContainer
 ## 終了要求のために開かれているか。パネル自体・判定・文言は共通で、「保存せず
 ## 終了」の行き先だけをこのフラグで切り替える(パネルが閉じたら必ず戻る)。
 var _exit_confirm_for_window_close := false
+## 確認パネルを「ホームへ戻る」から開いた時 true（「保存せず終了」でホームへ）。
+var _exit_confirm_to_home := false
 
 var _appearance_picker: RBMCreatorAppearancePicker
 var _test_battle_view: RBMCreatorTestBattleView
@@ -196,6 +199,9 @@ func _build_ui() -> void:
 
 	_steps_root = Control.new()
 	_steps_root.name = "StepsRoot"
+	## 2026-12-21（パソコンとカセットの世界）: STEP の画面は RBMDesktopCreator が紙の見た目にする。
+	## 入口の古い再配色（RBMWorldUI.walk、紺と金）はここから下に入らない。
+	_steps_root.set_meta("world_skip", true)
 	_steps_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	## Creator本体UI刷新（2026-09-04）§2/§13: STEP1〜6専用の共通デザイン
 	## システム（濃紺/青灰色/銀、金は使用しない）を、_steps_root（STEP1〜6
@@ -204,7 +210,8 @@ func _build_ui() -> void:
 	## のため、引き続き既存のRBMUiTheme（RBMCreatorEntry.theme経由の
 	## カスケード）を使い続ける。詳細はRBMCreatorUiKitのクラス冒頭コメント
 	## 参照。
-	_steps_root.theme = RBMCreatorUiKit.build_theme()
+	# 2026-12-21: パソコンとカセットの世界の紙と樹脂の見た目（RBMDesktop）。
+	_steps_root.theme = RBMDesktop.build_paper_theme()
 	root_column.add_child(_steps_root)
 
 	## Creator UI改修（2026-09-05）§4/§6/§7/§8: STEP1〜4共通フレーム
@@ -322,7 +329,8 @@ func _build_ui() -> void:
 	## ウィンドウ終了要求用の状態を持ち越さない。
 	_exit_confirm_panel.visibility_changed.connect(func():
 		if not _exit_confirm_panel.visible:
-			_exit_confirm_for_window_close = false)
+			_exit_confirm_for_window_close = false
+			_exit_confirm_to_home = false)
 	root_column.add_child(_exit_confirm_panel)
 	var exit_confirm_column := VBoxContainer.new()
 	exit_confirm_column.name = "ExitConfirmColumn"
@@ -360,10 +368,7 @@ func _build_ui() -> void:
 	_appearance_picker.visible = false
 	_appearance_picker.confirmed.connect(_on_appearance_confirmed)
 	_appearance_picker.cancelled.connect(_on_appearance_cancelled)
-	## UI再配色パス: この画面はSTEP1〜5のシアン再配色の対象外——既存の金/
-	## アイボリー世界観のまま維持する(RBMWorldUI.walk()がこのメタを見て
-	## 配下だけcreator_modeを強制的にfalseへ戻す)。
-	_appearance_picker.set_meta("world_gold_zone", true)
+	# 2026-12-23: 自分で「パソコンとカセットの世界」の見た目を持つ（world_skip。RBMWorldUI.walk() の再配色を受けない）。
 	root_column.add_child(_appearance_picker)
 
 	_test_battle_view = RBMCreatorTestBattleView.new()
@@ -376,6 +381,7 @@ func _build_ui() -> void:
 	# QA-06: Creator を出る時は、最終確認で読み込んでおいた演出の素材を手放す。
 	exited.connect(_test_battle_view.release_presentations)
 	exited_to_saved_list.connect(_test_battle_view.release_presentations)
+	exited_to_home.connect(_test_battle_view.release_presentations)
 
 	_clear_check_view = RBMCreatorClearCheckView.new()
 	_clear_check_view.name = "ClearCheckView"
@@ -678,6 +684,7 @@ func start_new() -> void:
 	# セッションの開始点)が呼ばれた時に保存成功画面が残留表示されていた。
 	# 「新しい編集セッションを開始する」ことの一部として、内部サブビューを
 	# 必ず_steps_rootへ戻す——draft自体（永続データ）には一切触れない。
+	_begin_summary_session()
 	_show_only(_steps_root)
 	_refresh()
 
@@ -713,9 +720,16 @@ func start_loaded(stage_id: String) -> Dictionary:
 	# は使い回されるため、前回セッションで表示していたサブビュー(特に保存
 	# 成功画面)が残ったままになりうる。新しい編集セッションの開始点として、
 	# 必ず_steps_rootへ戻す。
+	_begin_summary_session()
 	_show_only(_steps_root)
 	_refresh()
 	return {"ok": true}
+
+## 最終確認も使い回すので、前のボスの公開の状態を持ち越さない。
+func _begin_summary_session() -> void:
+	for view in _step_views:
+		if view is RBMCreatorStep7Summary:
+			(view as RBMCreatorStep7Summary).begin_session()
 
 # ---------------------------------------------------------------------------
 # Creator退出・未保存変更 (Phase 1 Step 6, §14/§19/§36/§37)
@@ -734,6 +748,14 @@ func press_exit_creator() -> void:
 		_exit_confirm_panel.visible = true
 	else:
 		exited.emit()
+
+## 最終確認の「ホームへ戻る」: press_exit_creator() と同じ確認の後、ホームへ。
+func press_exit_to_home() -> void:
+	if has_unsaved_changes():
+		_exit_confirm_panel.visible = true
+		_exit_confirm_to_home = true
+	else:
+		exited_to_home.emit()
 
 ## ウィンドウ終了要求(右上の×/Alt+F4)。「戻る/作成終了」と同じ
 ## has_unsaved_changes()で判定し、未保存変更があれば同じ確認パネルを開いて
@@ -762,6 +784,7 @@ func open_guide() -> void:
 		_guide.set_meta("world_skip", true)  # ボス作成の画面の再配色（RBMWorldUI.walk）を受けない
 		add_child(_guide)
 		_guide.name = "CreatorGuide"  # ホームのガイド（DemoGuide）と名前で取り違えないように
+		RBMDesktop.guard_focus(_guide, self)
 	move_child(_guide, get_child_count() - 1)
 	_guide.open_guide_at(guide_page_id())
 
@@ -783,9 +806,12 @@ func _on_exit_confirm_discard_pressed() -> void:
 	## パネルを閉じるとフラグが戻るため、先に読んでおく。ウィンドウ終了要求
 	## から開いた確認なら、Creator退出ではなくゲーム終了へ進む。
 	var quit_game := _exit_confirm_for_window_close
+	var to_home := _exit_confirm_to_home
 	_exit_confirm_panel.visible = false
 	if quit_game:
 		quit_confirmed.emit()
+	elif to_home:
+		exited_to_home.emit()
 	else:
 		exited.emit()
 
@@ -826,7 +852,9 @@ func _show_only(node: Control) -> void:
 	_test_battle_view.visible = (node == _test_battle_view)
 	_clear_check_view.visible = (node == _clear_check_view)
 	_save_view.visible = (node == _save_view)
-	_exit_button.visible = (node == _steps_root)
+	# 「動きを見て選ぶ」は STEP1 の続きなので、上の帯（ガイド・作成を終了・ボスの名前）を同じまま出す（2026-12-23、試作 04）
+	var with_bar := node == _steps_root or node == _appearance_picker
+	_exit_button.visible = with_bar
 	# 実機プレイ改善③ item3/5/6: STEP1-7専用の「戻る/最終確認へ戻る/次へ」
 	# ナビゲーション行は、これまで_show_only()の対象外でTEST BATTLE/CLEAR
 	# CHECK/保存/外見選択のどの画面でも常に表示され続けていた（root_column
@@ -837,7 +865,10 @@ func _show_only(node: Control) -> void:
 	## 表示中）でのみ意味を持つ——TEST BATTLE/Clear Check/保存/外見選択では
 	## _nav_row/_exit_buttonと同様に隠す（「STEP n / 総数」がそれらの画面
 	## では実際の現在位置を表さないため）。
-	_header.visible = (node == _steps_root)
+	_header.visible = with_bar
+	if _header.has_meta("desktop_tabs"):
+		(_header.get_meta("desktop_tabs") as Control).visible = node == _steps_root
+		_header.custom_minimum_size.y = 96.0 if node == _steps_root else RBMCreatorAppearancePicker.BAR
 	if node != _steps_root:
 		_exit_confirm_panel.visible = false
 
@@ -864,8 +895,9 @@ func _refresh() -> void:
 	## 避ける——_headerは引き続き表示する、こちらは常設のタイトルバーで
 	## モックアップが定める中央コンテンツ領域の外側にあるため）。
 	var on_summary := current_step == summary_step()
-	_step_nav_column.visible = not on_summary
-	_boss_profile_panel.visible = not on_summary
+	# 2026-12-21（パソコンとカセットの世界）: 工程は上の札で選ぶので左の一覧は使わない。左のカセットと札は最終確認でも出す。
+	_step_nav_column.visible = false
+	_boss_profile_panel.visible = true
 	_nav_row.visible = not on_summary
 	if not on_summary:
 		var nav_names: Array = []
@@ -873,10 +905,8 @@ func _refresh() -> void:
 			nav_names.append(tr(step_name))
 		_step_nav_column.set_step_names(nav_names)
 		_step_nav_column.set_current_step(current_step)
-		## UI再配色パス: STEP2(能力)表示中だけ、中央スライダーと重複する
-		## HP/ATK/SPD/弱点/耐性をBOSS PROFILE側で一時的に隠す——他のSTEPでは
-		## 引き続き表示する(この5項目を確認できる唯一の場所のため)。
-		_boss_profile_panel.update(draft, current_step == 2)
+	# 2026-12-21: 左のカセットと札は、能力を編集している時も同じまま出す（試作の 05 STEP2）。
+	_boss_profile_panel.update(draft)
 	var view = _current_view()
 	if _validation_shown_step != current_step:
 		_validation_shown_step = 0
@@ -899,12 +929,10 @@ func _update_battle_preparation(on_summary: bool) -> void:
 
 
 func _refresh_world_ui() -> void:
-	_world_ui.creator_layout(self)
-	_world_ui.creator_selection(self)
-	## UI再配色パス: Creator画面(STEP1〜5)だけシアン再配色を適用する。
-	## TEST BATTLE/Clear Check/保存/外見選択ピッカーはworld_gold_zoneメタ
-	## (_build_ui()で付与済み)によりwalk()内部で自動的に除外される。
-	_world_ui.walk(self, true)
+	## 2026-12-21: ボス作成は「カセットを作る」の見た目（RBMDesktopCreator）。TEST BATTLE・Clear Check・外見選択ピッカーは
+	## world_gold_zone の印で入らない（自分の見た目のまま）。
+	RBMDesktopCreator.install(self)
+	RBMDesktopCreator.refresh(self)
 	for battle_view in [_test_battle_view, _clear_check_view]:
 		if battle_view.get_parent() != self:
 			battle_view.reparent(self)

@@ -133,7 +133,7 @@ func test_the_panel_follows_the_language_both_ways() -> void:
 		assert_eq((panel.find_child("SeVolumeLabel", true, false) as Label).text, "Sound Effects Volume" if english else "効果音の音量")
 		assert_eq((panel.find_child("FullscreenButton", true, false) as Button).text, "Fullscreen" if english else "全画面")
 		assert_eq((panel.find_child("WindowedButton", true, false) as Button).text, "Windowed" if english else "ウィンドウ")
-		assert_eq((panel.find_child("SettingsCloseButton", true, false) as Button).text, "Close" if english else "閉じる")
+		assert_eq((panel.find_child("SettingsCloseButton", true, false) as Button).text, "Close" if english else "とじる")
 
 ## 2026-12-07: 設定の一番下の「お問い合わせ」（サポートのアドレス・コピー・メールを開く）。
 func _support_panel() -> RBMSettingsPanel:
@@ -176,7 +176,7 @@ func test_when_mail_cannot_open_the_panel_says_to_copy() -> void:
 	panel.open_url = func(_url: String) -> Error: return ERR_CANT_OPEN
 	panel.open_settings()
 	panel.open_support_mail()
-	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "メールを開けませんでした。アドレスをコピーしてください")
+	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "メールを開けませんでした。\nアドレスをコピーしてください", "1行では右が切れるので、文の終わりで2行にする")
 
 func test_the_support_row_fits_in_the_window_in_both_languages() -> void:
 	for locale in ["ja", "en"]:

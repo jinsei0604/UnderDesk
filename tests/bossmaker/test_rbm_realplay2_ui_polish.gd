@@ -349,8 +349,14 @@ func test_step2_hp_atk_spd_spin_boxes_are_wide_enough_and_hp_is_wider_than_atk_a
 	_assert_control_is_wide_enough(step2._hp_spin, 150.0, 24.0, "STEP2 HP SpinBox")
 	_assert_control_is_wide_enough(step2._atk_spin, 100.0, 24.0, "STEP2 ATK SpinBox")
 	_assert_control_is_wide_enough(step2._spd_spin, 100.0, 24.0, "STEP2 SPD SpinBox")
-	assert_gt(step2._hp_spin.size.x, step2._atk_spin.size.x, "the HP SpinBox must be wider than the ATK SpinBox, since HP holds much larger numbers")
-	assert_gt(step2._hp_spin.size.x, step2._spd_spin.size.x, "the HP SpinBox must be wider than the SPD SpinBox, since HP holds much larger numbers")
+	# 2026-12-21（試作 05）: 3つの欄は同じ幅。どの欄も、その能力の一番大きい数字が切れずに入ること。
+	assert_eq(step2._atk_spin.size.x, step2._hp_spin.size.x, "3つの欄は同じ幅")
+	assert_eq(step2._spd_spin.size.x, step2._hp_spin.size.x, "3つの欄は同じ幅")
+	for pair in [[step2._hp_spin, RBMDefinitionLoader.BOSS_HP_MAX], [step2._atk_spin, RBMDefinitionLoader.BOSS_ATK_MAX], [step2._spd_spin, RBMDefinitionLoader.BOSS_SPD_MAX]]:
+		var edit := (pair[0] as SpinBox).get_line_edit()
+		var needed := edit.get_theme_font("font").get_string_size(str(pair[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, edit.get_theme_font_size("font_size")).x
+		var box := edit.get_theme_stylebox("normal")
+		assert_lte(needed, edit.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT), "%s が切れずに入る" % str(pair[1]))
 
 	# 現在値が常に全て表示可能であることを、実際に最大桁数の値を設定して
 	# 確認する（値の範囲自体は変更していない）。

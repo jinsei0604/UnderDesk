@@ -201,16 +201,16 @@ func test_back_closes_and_signals() -> void:
 func test_the_page_follows_the_language() -> void:
 	TranslationServer.set_locale("en")
 	var page := await _page(_values())
-	assert_eq(_text(page, "AccountTitleLabel"), "Account")
+	assert_eq((page.find_child("AccountWindow", true, false) as RBMDesktopParts.PcWindow).title, "Account")
 	assert_eq(_text(page, "ChangeAvatarButton"), "Change Picture")
 	(page.find_child("ChangeAvatarButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
-	assert_eq(_text(page, "AvatarPickerTitle"), "Choose a Picture")
+	assert_eq((page.find_child("AvatarPickerWindow", true, false) as RBMDesktopParts.PcWindow).title, "Choose a Picture")
 	assert_eq(_text(page, "AvatarPickerChoiceName"), "Default Icon")
 	TranslationServer.set_locale("ja")
 	page.refresh_locale()
 	await get_tree().process_frame
-	assert_eq(_text(page, "AccountTitleLabel"), "アカウント")
+	assert_eq((page.find_child("AccountWindow", true, false) as RBMDesktopParts.PcWindow).title, "アカウント")
 
 # --- アカウントの画像（2026-12-07） ---------------------------------------------------
 func test_the_avatar_is_saved_per_account_with_a_sync_mark() -> void:
@@ -426,7 +426,8 @@ func test_the_picker_scrolls_inside_the_window() -> void:
 	assert_not_null(scroll)
 	var list := scroll.get_node("AvatarPickerList") as Control
 	assert_gt(list.custom_minimum_size.y, scroll.size.y, "more pictures than fit: it scrolls")
-	assert_lte(scroll.position.y + scroll.size.y, (page.find_child("AvatarPickerPreview", true, false) as Control).position.y, "above the chosen picture")
+	# 2026-12-21 画像を選ぶ窓: 選んだ画像は一覧の右
+	assert_lte(scroll.position.x + scroll.size.x, (page.find_child("AvatarPickerPreview", true, false) as Control).position.x, "left of the chosen picture")
 	assert_eq(list.find_children("AvatarChoice_*", "Button", true, false).size(), RBMAvatar.choices().size(), "every picture is in the list")
 	for caption in ["AvatarPickerDefaultCaption", "AvatarPickerAlliesCaption", "AvatarPickerAlliesAwakenedCaption", "AvatarPickerBossesCaption", "AvatarPickerBossesAwakenedCaption",
 			"AvatarPickerBossSigilsCaption", "AvatarPickerAllySigilsCaption"]:
@@ -579,14 +580,17 @@ func test_a_long_name_and_the_record_line_stay_clear_of_the_buttons() -> void:
 		var change := page.find_child("ChangeAvatarButton", true, false) as Button
 		assert_eq(rename.position.x, change.position.x, "the two buttons line up")
 		assert_eq(rename.size, change.size)
-		assert_lt(change.position.y + change.size.y, rename.position.y, "one above the other")
+		# 2026-12-21 アカウント 案A: 上に「名前を変える」、その下に「画像を変える」
+		assert_lt(rename.position.y + rename.size.y, change.position.y, "one above the other")
 		assert_lte(label.position.x + label.size.x, change.position.x, "the name stays left of the buttons")
 		var font_size := label.get_theme_font_size("font_size")
 		assert_between(font_size, RBMAccountPage.NAME_FONT_MIN, RBMAccountPage.NAME_FONT_SIZE, "a long name gets smaller")
 		var card := page.find_child("ProfileCard", true, false) as Control
 		for n in ["SinceLabel", "LineChallengesCaption", "LineChallengesValue", "LineWinsCaption", "LineWinsValue"]:
 			var l := card.find_child(n, true, false) as Label
-			assert_lte(l.position.x + l.get_combined_minimum_size().x, rename.position.x, "%s (%s) stays left of the buttons" % [n, locale])
+			var used := Rect2(l.position, l.get_combined_minimum_size())
+			assert_false(used.intersects(rename.get_rect()) or used.intersects(change.get_rect()), "%s (%s) stays clear of the buttons" % [n, locale])
+			assert_lte(used.end.x, card.size.x - 16.0, "%s (%s) stays on the card" % [n, locale])
 		page.queue_free()
 		await get_tree().process_frame
 

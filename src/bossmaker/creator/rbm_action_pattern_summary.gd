@@ -35,15 +35,15 @@ static func condition_line(condition: Dictionary, draft: RBMCreatorDraft) -> Str
 		"turn_at_most":
 			return TranslationServer.translate("%dターン目まで") % int(condition.get("turn", 0))
 		"turn_every_n":
-			return TranslationServer.translate("%dターンごと") % int(condition.get("n", 0))
+			return RBMPlural.fix(TranslationServer.translate("%dターンごと") % int(condition.get("n", 0)))
 		"turn_between":
 			return TranslationServer.translate("%d〜%dターン目のあいだ") % [int(condition.get("turn_min", 0)), int(condition.get("turn_max", 0))]
 		"allies_at_most":
-			return TranslationServer.translate("攻略側の生存人数が%d人以下") % int(condition.get("count", 0))
+			return RBMPlural.fix(TranslationServer.translate("攻略側の生存人数が%d人以下") % int(condition.get("count", 0)))
 		"allies_at_least":
-			return TranslationServer.translate("攻略側の生存人数が%d人以上") % int(condition.get("count", 0))
+			return RBMPlural.fix(TranslationServer.translate("攻略側の生存人数が%d人以上") % int(condition.get("count", 0)))
 		"allies_exactly":
-			return TranslationServer.translate("攻略側の生存人数がちょうど%d人") % int(condition.get("count", 0))
+			return RBMPlural.fix(TranslationServer.translate("攻略側の生存人数がちょうど%d人") % int(condition.get("count", 0)))
 		"character_alive":
 			return TranslationServer.translate("%sが生存している") % character_display_name(str(condition.get("character_id", "")), draft)
 		"character_downed":
@@ -65,35 +65,21 @@ static func condition_line(condition: Dictionary, draft: RBMCreatorDraft) -> Str
 static func when_line(conditions: Array, condition_logic: String, draft: RBMCreatorDraft) -> String:
 	if conditions.is_empty():
 		return TranslationServer.translate("条件：なし")
-	var parts: Array = []
-	for condition in conditions:
-		parts.append(condition_line(condition, draft))
-	var joiner: String = TranslationServer.translate(" または ") if condition_logic == "OR" else TranslationServer.translate(" かつ ")
-	return TranslationServer.translate("条件：%s") % joiner.join(parts)
+	return TranslationServer.translate("条件：%s") % conditions_text(conditions, condition_logic, draft)
 
 ## 条件だけの短い文（「条件：」を付けない）。HARDCORE のターンごとの行動の「HP50%以下 → 回復」の左側。
-static func conditions_text(conditions: Array, condition_logic: String, draft: RBMCreatorDraft) -> String:
+## 英語では、文の途中に来る条件の最初の字を小文字にする（"Boss HP 50% or less and at most 2 party members alive"）。
+## inside: 前に「If」が付くなど、最初の条件も文の途中に来る。仲間の名前で始まる条件はそのまま。
+static func conditions_text(conditions: Array, condition_logic: String, draft: RBMCreatorDraft, inside: bool = false) -> String:
 	var parts: Array = []
 	for condition in conditions:
-		parts.append(condition_line(condition, draft))
+		var line := condition_line(condition, draft)
+		if (inside or not parts.is_empty()) and not str(condition.get("type", "")).begins_with("character_"):
+			line = line.left(1).to_lower() + line.substr(1)
+		parts.append(line)
 	var joiner: String = TranslationServer.translate(" または ") if condition_logic == "OR" else TranslationServer.translate(" かつ ")
 	return joiner.join(parts)
 
-## HARDCORE のターンごとの行動を1行にまとめる（ボスのプロフィール欄の行動の要約に使う）。
-## 確定・条件の行動には％を付けない。使用率で抽選する候補だけに％を付ける（2026-10-28 ユーザー確定）。
-static func turn_line(turn: Dictionary, draft: RBMCreatorDraft) -> String:
-	var parts: Array = []
-	var mode := str(turn.get("mode", ""))
-	for entry_variant in turn.get("entries", []):
-		var entry: Dictionary = entry_variant
-		var skill_name := str(draft.find_skill(str(entry.get("skill_id", ""))).get("name", "?"))
-		if mode == RBMActionPatternRules.TURN_MODE_RANDOM:
-			parts.append("%s %s" % [skill_name, TranslationServer.translate("%.1f%%") % float(entry.get("weight", 0.0))])
-		else:
-			parts.append(skill_name)
-	if mode == RBMActionPatternRules.TURN_MODE_CONDITIONAL:
-		parts.append(str(draft.find_skill(str(turn.get("else_skill_id", ""))).get("name", "?")))
-	return " / ".join(parts) if not parts.is_empty() else TranslationServer.translate("（未設定）")
 
 ## 使用回数の1行（§3/§27モックアップの「使用回数：〜」表示）。
 static func uses_line(max_uses: int) -> String:
@@ -119,16 +105,49 @@ static func skill_performance_line(skill: Dictionary) -> String:
 				return TranslationServer.translate("自己回復 / %s / 最大HPの%.1f%%") % [mode_label, float(skill.get("heal_percent", 0.0))]
 			return TranslationServer.translate("自己回復 / %s / HP%d") % [mode_label, int(skill.get("heal_fixed_amount", 0))]
 		"atk_self_buff":
-			return TranslationServer.translate("ATK自己強化 / ATK×%.2f / %dターン") % [float(skill.get("buff_multiplier", 1.0)), int(skill.get("duration_turns", 1))]
+			return RBMPlural.fix(TranslationServer.translate("ATK自己強化 / ATK×%.2f / %dターン") % [float(skill.get("buff_multiplier", 1.0)), int(skill.get("duration_turns", 1))])
 		_:
 			return type
+
+## 性能の1行を、長い順に3通り（全部・言葉を省いた形・数だけ）。チップのように幅の決まった所で、大事な数（威力・回復量・倍率）が
+## 「…」で切れないように、入る形を選んで出す（2026-12-23）。
+static func skill_performance_variants(skill: Dictionary) -> Array[String]:
+	var out: Array[String] = [skill_performance_line(skill)]
+	match str(skill.get("type", "")):
+		"attack":
+			var attribute_id := str(skill.get("attribute", "NEUTRAL"))
+			var attribute_name := TranslationServer.translate(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id)))
+			var power := int(round(float(skill.get("atk_multiplier", 1.0)) * 100.0))
+			# 英語の「Single Target」は長いので、短い形では「Single」（日本語はどちらも同じ「単体」）
+			out.append(TranslationServer.translate("%s / 単体 / 威力%d" if str(skill.get("target", "single")) == "single" else "%s / 全体 / 威力%d") % [attribute_name, power])
+			out.append(TranslationServer.translate("%s / 威力%d") % [attribute_name, power])
+			out.append(TranslationServer.translate("威力%d") % power)
+		"self_heal":
+			if str(skill.get("heal_mode", "fixed")) == "percent":
+				out.append(TranslationServer.translate("自己回復 / %s %.1f%%") % [TranslationServer.translate("最大HP割合"), float(skill.get("heal_percent", 0.0))])
+				out.append("HP +%.1f%%" % float(skill.get("heal_percent", 0.0)))
+			else:
+				out.append(TranslationServer.translate("自己回復 / %s HP%d") % [TranslationServer.translate("固定値"), int(skill.get("heal_fixed_amount", 0))])
+				out.append("HP +%d" % int(skill.get("heal_fixed_amount", 0)))
+		"atk_self_buff":
+			out.append(RBMPlural.fix(TranslationServer.translate("ATK自己強化 ×%.2f / %dターン") % [float(skill.get("buff_multiplier", 1.0)), int(skill.get("duration_turns", 1))]))
+			out.append("ATK ×%.2f" % float(skill.get("buff_multiplier", 1.0)))
+	return out
+
+## skill_performance_variants() のうち、小さな字（RBMDesktop.font_small）で幅 width に入る一番長い形。
+static func skill_performance_line_within(skill: Dictionary, width: float) -> String:
+	var variants := skill_performance_variants(skill)
+	for text in variants:
+		if RBMDesktop.font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= width:
+			return text
+	return variants[-1]
 
 ## ボスの覚醒のカードの2行（自己強化・HP回復）。SIMPLE と HARDCORE の行動画面で共有する（2026-10-29）。
 static func awakening_buff_line(awakening: Dictionary) -> String:
 	var buff: Dictionary = awakening.get("buff", {})
 	if buff.is_empty():
 		return TranslationServer.translate("自己強化：なし")
-	return TranslationServer.translate("自己強化：ATK×%.2f / %dターン") % [float(buff.get("buff_multiplier", 1.0)), int(buff.get("duration_turns", 1))]
+	return RBMPlural.fix(TranslationServer.translate("自己強化：ATK×%.2f / %dターン") % [float(buff.get("buff_multiplier", 1.0)), int(buff.get("duration_turns", 1))])
 
 static func awakening_heal_line(awakening: Dictionary) -> String:
 	var heal: Dictionary = awakening.get("heal", {})

@@ -116,7 +116,7 @@ func publish(draft: RBMCreatorDraft, boss_id: String = "") -> bool:
 
 	var built := RBMOnlineBossPayload.build_for_publish(draft)
 	if not bool(built.get("ok", false)):
-		_fail(str(built.get("error", "unknown")), "Clear Checkを再確認してください。")
+		_fail(str(built.get("error", "unknown")), tr("クリアチェックを再確認してください。"))
 		return false
 	var payload: Dictionary = built["payload"]
 	# 作者名＝今のアカウントページの名前（2026-12-08 ユーザー「アカウント名は作者名にも使おう」。空＝無名。下書きの方は変えない＝

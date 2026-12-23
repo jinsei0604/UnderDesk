@@ -138,5 +138,8 @@ func test_input_during_the_logo_skips_and_does_not_reach_start() -> void:
 	await get_tree().create_timer(0.4).timeout
 	assert_false(is_instance_valid(logo))
 	Input.parse_input_event(click)
-	await get_tree().create_timer(0.3).timeout
+	# 2026-12-21 タイトルの演出 A2: 押してからホームまで約3.1秒（モニターへ寄って起動）
+	await get_tree().process_frame
+	assert_true(launcher._starting, "ロゴの後は START が効く")
+	await wait_for_signal(launcher.boot_completed, 4.0)
 	assert_eq(get_signal_emit_count(launcher, "boot_completed"), 1, "ロゴの後は START が効く")

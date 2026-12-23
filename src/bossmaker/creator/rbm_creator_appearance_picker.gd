@@ -1,96 +1,111 @@
 class_name RBMCreatorAppearancePicker
 extends Control
 
-const VisualAssets = preload("res://src/bossmaker/visuals/rbm_visual_assets.gd")
-const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
-const Menu := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
-const PreviewVideo := preload("res://src/bossmaker/creator/rbm_boss_preview_video.gd")
-
-## ボス選択（ボスの外見を選ぶ画面）。2026-10-28 ユーザー承認の案（prototypes/menu_boss_select_designs_2026-10-28）で作り直した:
-## 左にボスのカードの一覧（スクロール）、右に選んだボスのプロフィール（戦闘と同じ背景の上の立ち絵・名前・特徴・
-## 覚醒できるボスだけ「覚醒後を見る」／「通常に戻す」・単体攻撃と全体攻撃のプレビュー枠・「このボスにする」）。
-## カードを押すと選ぶだけで、決定は「このボスにする」（以前の「押した瞬間に決定」から変更）。
-## 指定4体の攻撃は既存演出の録画を再生する。他のボスは準備中。一覧は RBMCreatorAppearanceCatalog.all() から作る。
-## RBMCreatorMain の root_column の中に置かれ、見た目は紺＋水色（RBMMenuUi）を自分で持つ（共通の再配色を受けない）。
+## ボスの外見を「動きを見て選ぶ」画面（STEP1 の「動きを見て選ぶ」から開く）。
+## 2026-12-23: 見た目を「パソコンとカセットの世界」の試作 04 に作り直した: 左の紙にボスのシール（3列）、真ん中の木の枠の画面に
+## ゲームのプレビュー動画（単体攻撃／全体攻撃・通常の姿／覚醒後の姿・止める）、右の紙に名前・特徴・覚醒後の姿・「このボスにする」。
+## シールを押すと選ぶだけで、決定は「このボスにする」（2026-10-28 から同じ）。一覧は RBMCreatorAppearanceCatalog.all() から作る。
+## 上の帯（ガイド・作成を終了）は RBMCreatorMain の物をそのまま出す。位置は試作の数字（1280×720、帯の 36 を引く）。
 
 signal confirmed(appearance_id: String)
 signal cancelled
 
-const LIST_WIDTH := 400.0
-const CARD_HEIGHT := 84.0
-const THUMB_SIZE := Vector2(84, 68)
-const THUMB_FIT := Vector2(72, 60)
-const STAGE_HEIGHT := 250.0
-const BOSS_FIT := Vector2(300, 196)
-## プロフィールの特徴（ボスごと、通常／覚醒後）。表示用の文言（翻訳する）。
+const PreviewVideo := preload("res://src/bossmaker/creator/rbm_boss_preview_video.gd")
+const Seal := RBMCreatorStep1Basic.AppearanceSeal
+const K := RBMDesktop.K
+## 上の帯の高さ（この画面は帯の下に置かれる）。
+const BAR := 36.0
+const LIST_RECT := Rect2(28, 108 - BAR, 336, 528)
+const SCREEN_RECT := Rect2(380, 108 - BAR, 536, 524)
+const VIDEO_RECT := Rect2(404, 132 - BAR, 488, 274)
+const INFO_RECT := Rect2(936, 108 - BAR, 316, 528)
+const PURPLE := Color("79569a")
+const SEAL_COLUMNS := 3
+const KINDS := [["single", "単体攻撃", "SingleAttackButton"], ["all", "全体攻撃", "AllAttackButton"]]
+const FORMS := [["normal", "通常の姿", "NormalPreviewToggle"], ["awakened", "覚醒後の姿", "AwakenedPreviewToggle"]]
+## 右の紙に出す言葉（ボスごと。翻訳する）。normal: 1つ目＝どんなボスか、2つ目から＝特徴。awakened: 1つ目＝覚醒した姿、2つ目＝覚醒後の特徴。
 const FEATURES := {
-	"appearance_slime": {"normal": ["ぷるぷると弾む赤いスライム", "体を伸ばして素早く殴りかかる"]},
-	"appearance_wolf": {"normal": ["青い毛並みの素早い狼", "鋭い牙で飛びかかる"]},
-	"appearance_knight": {"normal": ["黒い鎧に身を包んだ騎士", "大剣で重い一撃を放つ"]},
-	"appearance_dragon": {"normal": ["大きな翼を持つ緑の竜", "炎の息で焼き払う"], "awakened": ["黒い体と赤い翼の覚醒した姿", "黒い炎の息と隕石で攻め立てる"]},
-	"appearance_ghost": {"normal": ["炎のような衣をまとう幽霊", "ふわりと漂いながら襲いかかる"]},
-	"appearance_golem": {"normal": ["岩でできた巨大なゴーレム", "拳で地面を叩きつける"]},
-	"appearance_musha": {"normal": ["墨をまとう朽ちた機械の武者", "刀の一閃で斬りかかる"], "awakened": ["墨に染まり力を増した姿", "墨の刃が戦場をおおう"]},
-	"appearance_astronaut": {"normal": ["宇宙から来た謎の飛行士", "重力をあやつって戦う"], "awakened": ["宇宙の力を解き放った姿", "惑星やブラックホールを呼び出す"]},
-	"appearance_gentleman": {"normal": ["礼儀正しい異形の紳士", "優雅な身のこなしから攻撃を仕掛ける"], "awakened": ["本性を現した異形の姿", "紳士の面影はもうない"]},
-	"appearance_plush": {"normal": ["つぎはぎだらけのぬいぐるみ", "かわいい見た目で油断を誘う"], "awakened": ["覚醒して恐ろしい姿に変わったぬいぐるみ", "かわいさの奥に恐ろしさがひそむ"]},
-	"appearance_lion": {"normal": ["金環をいただく聖なる獅子", "金の爪と咆哮で敵を討つ"], "awakened": ["日蝕を呼ぶ王獣", "黒い太陽で世界を闇に沈める"]},
-	"appearance_flower": {"normal": ["白磁の花をいただく貴婦人", "蔦と花びらで敵を討つ"], "awakened": ["喪に染まった花の女王", "枯れゆく大輪で世界を弔う"]},
-	"appearance_lava": {"normal": ["溶岩の炉を抱く番人", "溶岩の柱と塊で敵を討つ"], "awakened": ["大地を噴き上げる巨神", "火砕流で世界を焼き尽くす"]},
-	"appearance_clock": {"normal": ["懐中時計の顔を持つ給仕長", "止めた時の中で針を打ち込む"], "awakened": ["終わりの時刻を告げる給仕長", "過去と未来を断ち、時を砕く"]},
-	"appearance_hero_boss": {"normal": ["青い光をまとう正義のヒーロー", "光の刃とビームで敵を討つ"], "awakened": ["闇に呑まれた三つ目のヒーロー", "黒い炎の刃で世界ごと断ち切る"]},
+	"appearance_slime": {"normal": ["ぷるぷると弾む赤いスライム", "体を伸ばして殴りかかる", "体をちぎって飛ばす"]},
+	"appearance_wolf": {"normal": ["青い毛並みの素早い狼", "鋭い牙で飛びかかる", "目に見えない速さで走る"]},
+	"appearance_knight": {"normal": ["黒い鎧に身を包んだ騎士", "大剣で重い一撃を放つ", "紫の斬撃を飛ばす"]},
+	"appearance_dragon": {"normal": ["大きな翼を持つ緑の竜", "炎の息で焼き払う", "空から急降下する"], "awakened": ["黒い雷をまとう姿", "黒い炎の息と隕石を放つ"]},
+	"appearance_ghost": {"normal": ["炎のような衣をまとう幽霊", "漂いながら襲いかかる", "小さな骸骨の霊を放つ"]},
+	"appearance_golem": {"normal": ["岩でできた巨大なゴーレム", "拳で地面を叩きつける", "地面から岩を突き上げる"]},
+	"appearance_musha": {"normal": ["墨をまとう朽ちた機械の武者", "刀の一閃で斬りかかる", "居合で全員を斬る"], "awakened": ["墨に染まり力を増した姿", "墨の刃が戦場をおおう"]},
+	"appearance_astronaut": {"normal": ["宇宙から来た謎の飛行士", "重力をあやつって戦う", "空から爆撃を落とす"], "awakened": ["宇宙の力を解き放った姿", "惑星や黒い穴を呼び出す"]},
+	"appearance_gentleman": {"normal": ["礼儀正しい異形の紳士", "優雅な動きから攻撃する", "跳ね返る弾で星を描く"], "awakened": ["本性を現した異形の姿", "紳士の面影はもうない"]},
+	"appearance_plush": {"normal": ["つぎはぎだらけのぬいぐるみ", "かわいい姿で油断を誘う", "綿の玉を投げつける"], "awakened": ["恐ろしい姿のぬいぐるみ", "かわいさの奥にひそむ恐怖"]},
+	"appearance_lion": {"normal": ["金環をいただく聖なる獅子", "金の爪で切り裂く", "咆哮で敵を討つ"], "awakened": ["日蝕を呼ぶ王獣", "黒い太陽で世界を沈める"]},
+	"appearance_flower": {"normal": ["白磁の花をいただく貴婦人", "蔦で敵をとらえる", "花びらで敵を討つ"], "awakened": ["喪に染まった花の女王", "枯れる大輪で世界を弔う"]},
+	"appearance_lava": {"normal": ["溶岩の炉を抱く番人", "溶岩の柱を噴き上げる", "溶岩の塊を投げつける"], "awakened": ["大地を噴き上げる巨神", "火砕流で世界を焼く"]},
+	"appearance_clock": {"normal": ["懐中時計の顔を持つ給仕長", "時を止める", "時計の針を打ち込む"], "awakened": ["終わりの時を告げる給仕長", "過去と未来を断ち切る"]},
+	"appearance_hero_boss": {"normal": ["青い光をまとう正義のヒーロー", "光の刃で敵を斬る", "光のビームを放つ"], "awakened": ["闇に呑まれた三つ目の姿", "黒い炎の刃で世界を断つ"]},
 }
 
 var _selected_id: String = ""
 var _opened_with_id: String = ""
-var _entry_buttons: Dictionary = {}  # id(String) -> Button（一覧のカード）
+var _entry_buttons: Dictionary = {}  # id(String) -> Button（シール）
 var _entries: Dictionary = {}  # id(String) -> カタログの1件
 ## 覚醒後のプレビュー（ボスごとに独立。開き直すと全部通常へ戻る）。
 var _preview_awakened: Dictionary = {}  # id(String) -> bool
+## 今見ている攻撃（"single"／"all"）。ボスを変えてもそのまま。
+var _kind := "all"
 var _grid: GridContainer
-var _count_label: Label
-var _stage_bg: TextureRect
-var _boss_sprite: TextureRect
-var _boss_shadow: TextureRect
-var _state_tag: Label
-var _name_label: Label
-var _features: VBoxContainer
-var _toggle: Button
-var _preview_title: Label
-var _preview_captions: Array[Label] = []
-var _preview_frames: Array[Panel] = []
-var _preview_videos: Array[AspectRatioContainer] = []
+var _video: AspectRatioContainer
+var _kind_buttons: Dictionary = {}  # "single"／"all" -> Button
+var _form_row: HBoxContainer
+var _form_buttons: Dictionary = {}  # "normal"／"awakened" -> Button
+var _preview_caption: Label
+var _pending: Label
+var _progress: _Progress
+var _time_label: Label
 var _preview_pause: Button
 var _previews_paused := false
-var _selected_label: Label
+var _name_label: Label
+var _star: TextureRect
+var _description: Label
+var _features: Label
+var _awakened_caption: Label
+var _awakened_art: RBMCreatorStep4ActionPatterns.AwakenedArt
+var _awakened_note: Label
 var _confirm_button: Button
 
 func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	set_meta("world_skip", true)
-	# 見出しの下の線など、この画面の外へはみ出す飾りを切る。
+	set_meta("desktop_skip", true)  # 自分で見た目を持つ（RBMDesktopCreator.walk の置き換えを受けない）
+	set_meta("desktop_styles", true)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	theme = RBMDesktop.build_paper_theme()
 	clip_contents = true
 	_build_ui()
 
+func _draw() -> void:
+	RBMDesktop.draw_text(self, 20, 24 - BAR / K, tr("動きを見て選ぶ"), 24, Color.WHITE, true, HORIZONTAL_ALIGNMENT_LEFT, -1.0, RBMDesktop.ON_GROUND_SHADOW, 2)
+	var w := RBMDesktop.font_bold().get_string_size(tr("動きを見て選ぶ"), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_BIG).x
+	RBMDesktop.draw_text(self, 20 + ceilf(w / K) + 12, 36 - BAR / K, tr("外見と攻撃の雰囲気を見て決めます"), 12, Color("d5ecdf"))
+	# 真ん中の画面: 木の枠と黒い画面
+	var s := Rect2(SCREEN_RECT.position / K, SCREEN_RECT.size / K)
+	RBMDesktop.round_rect(self, s.position.x + 5, s.position.y + 5, s.size.x, s.size.y, Color(0, 0, 0, 0.35), 3)
+	RBMDesktop.round_rect(self, s.position.x, s.position.y, s.size.x, s.size.y, Color("5b3a24"), 3)
+	RBMDesktop.round_rect(self, s.position.x + 2, s.position.y + 2, s.size.x - 4, s.size.y - 4, Color("8a5a36"), 2)
+	RBMDesktop.rect(self, s.position.x + 6, s.position.y + 6, s.size.x - 12, s.size.y - 12, Color("24222a"))
+	draw_rect(VIDEO_RECT.grow(4), Color("0b0b12"))
+
 func _build_ui() -> void:
-	Menu.add_backdrop(self, "PickerBackdrop")
-	var back_button := Button.new()
-	back_button.name = "BackButton"
-	back_button.pressed.connect(_on_back_pressed)
-	Menu.header(self, back_button, tr("戻る"), tr("ボスを選ぶ"), tr("外見と攻撃の雰囲気を見て、作るボスを決めます"), "PickerTitleLabel", "PickerSubtitleLabel")
-
-	var body := HBoxContainer.new()
-	body.name = "PickerBody"
-	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	body.offset_left = 24
-	body.offset_right = -24
-	body.offset_top = 92
-	body.offset_bottom = -18
-	body.add_theme_constant_override("separation", 16)
-	add_child(body)
-	body.add_child(_build_list())
-	body.add_child(_build_profile())
-
+	_build_list()
+	_build_screen()
+	_build_info()
+	var back := Button.new()
+	back.name = "BackButton"
+	back.text = tr("戻る")
+	RBMDesktop.style_button(back)
+	back.icon = RBMDesktop.icon_texture("L", RBMDesktop.INK)
+	RBMDesktop.icon_beside_text(back)
+	back.position = Vector2(32, 656 - BAR)
+	back.size = Vector2(148, 44)
+	back.pressed.connect(_on_back_pressed)
+	add_child(back)
 	var first := ""
 	for entry in RBMCreatorAppearanceCatalog.all():
 		# 体験版は竜・スライム・幽霊・機械武者だけ（RBMEdition）。製品版は全員。
@@ -99,295 +114,209 @@ func _build_ui() -> void:
 		_build_card(_grid, entry)
 		if first.is_empty():
 			first = str(entry["id"])
-	_count_label.text = tr("%d体") % _entries.size()
 	if not first.is_empty():
 		select(first)
 
-# ---------------------------------------------------------------------------
-# 左: ボスの一覧
-
-func _build_list() -> Panel:
+func _paper(node_name: String, rect: Rect2) -> Panel:
 	var panel := Panel.new()
-	panel.name = "BossListPanel"
-	panel.custom_minimum_size = Vector2(LIST_WIDTH, 0)
-	panel.add_theme_stylebox_override("panel", S.box(Color(S.PANEL, 0.92), S.PANEL_EDGE))
-	Menu.section(panel, tr("ボス一覧"), Vector2(16, 12), "BossListTitle")
-	_count_label = S.label(panel, "", Rect2(250, 12, 134, 28), 13, S.MUTED, "BossListCount")
-	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var scroll := ScrollContainer.new()
-	scroll.name = "GridScroll"
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = 8
-	scroll.offset_right = -8
-	scroll.offset_top = 50
-	scroll.offset_bottom = -8
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	S.style_scrollbar(scroll.get_v_scroll_bar())
-	_grid = GridContainer.new()
-	_grid.name = "AppearanceGrid"
-	_grid.columns = 1
-	_grid.add_theme_constant_override("v_separation", 8)
-	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_grid)
+	panel.name = node_name
+	panel.position = rect.position
+	panel.size = rect.size
+	panel.set_meta("desktop_styles", true)
+	panel.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	add_child(panel)
 	return panel
 
-## 一覧のカード1枚（押すと選ぶ。決定は「このボスにする」）。`entry` は RBMCreatorAppearanceCatalog.all() の1件と同じ形
+func _label(parent: Control, node_name: String, rect: Rect2, color: Color, bold: bool = false, small: bool = false, font_px: int = -1) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	RBMDesktop.style_label(l, color, bold, small, font_px)
+	l.position = rect.position
+	l.size = rect.size
+	parent.add_child(l)
+	return l
+
+# ---------------------------------------------------------------------------
+# 左: ボスのシール
+
+func _build_list() -> void:
+	var panel := _paper("BossListPanel", LIST_RECT)
+	var scroll := ScrollContainer.new()
+	scroll.name = "GridScroll"
+	scroll.position = Vector2(8, 6)
+	scroll.size = LIST_RECT.size - Vector2(16, 12)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in [["left", 8], ["top", 8], ["right", 8], ["bottom", 5]]:
+		margin.add_theme_constant_override("margin_" + str(side[0]), int(side[1]))
+	scroll.add_child(margin)
+	_grid = GridContainer.new()
+	_grid.name = "AppearanceGrid"
+	_grid.columns = SEAL_COLUMNS
+	_grid.add_theme_constant_override("h_separation", 10)
+	_grid.add_theme_constant_override("v_separation", 7)
+	margin.add_child(_grid)
+
+## 一覧のシール1枚（押すと選ぶ。決定は「このボスにする」）。`entry` は RBMCreatorAppearanceCatalog.all() の1件と同じ形
 ## （{"id","name","supports_awakening"}）。テストがその場の fixture を渡して確かめられるよう、独立したメソッドにしてある。
 func _build_card(grid: GridContainer, entry: Dictionary) -> void:
 	var id := str(entry["id"])
 	_entries[id] = entry
 	_preview_awakened[id] = false
-	var card := Button.new()
-	card.name = "Appearance_%s" % id
-	card.toggle_mode = true
-	card.custom_minimum_size = Vector2(LIST_WIDTH - 36, CARD_HEIGHT)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	Menu.card_styles(card, false)
-	var selected := S.box(Color("0f2a30", 0.96), S.ACCENT)
-	selected.shadow_color = Color(S.ACCENT, 0.2)
-	selected.shadow_size = 6
-	card.add_theme_stylebox_override("pressed", selected)
-	card.add_theme_stylebox_override("hover_pressed", selected)
-	card.pressed.connect(_on_card_pressed.bind(id))
-	grid.add_child(card)
-	_entry_buttons[id] = card
-	var bar := ColorRect.new()
-	bar.name = "SelectedBar"
-	bar.color = S.ACCENT
-	bar.size = Vector2(4, CARD_HEIGHT)
-	bar.visible = false
-	card.add_child(bar)
-	var area := Panel.new()
-	area.name = "AppearancePreviewArea_%s" % id
-	area.position = Vector2(10, 8)
-	area.size = THUMB_SIZE
-	area.add_theme_stylebox_override("panel", S.box(S.INSET, Color("1a2830")))
-	card.add_child(area)
-	var thumb := TextureRect.new()
-	thumb.name = "AppearancePreview_%s" % id
-	thumb.texture = S.fitted_sprite(VisualAssets.boss_asset(id), THUMB_FIT)
-	if thumb.texture == null:
-		thumb.texture = VisualAssets.texture(VisualAssets.boss_asset(id), 0)
-	thumb.position = Vector2(6, 4)
-	thumb.size = THUMB_SIZE - Vector2(12, 8)
-	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	thumb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	area.add_child(thumb)
-	var name_label := S.label(card, tr(str(entry["name"])), Rect2(108, 12, LIST_WIDTH - 36 - 120, 30), 18, S.SILVER, "AppearanceName_%s" % id)
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	if bool(entry.get("supports_awakening", false)):
-		Menu.tag(card, tr("覚醒あり"), Vector2(108, 48), S.HARD, S.HARD_EDGE, Color(S.INSET, 0.9), false, "AwakeningCapableBadge_%s" % id)
-	else:
-		S.label(card, tr("覚醒なし"), Rect2(108, 46, 160, 24), 12, S.DIM, "NoAwakeningLabel_%s" % id)
-	_ignore_mouse(card)
-
-func _ignore_mouse(card: Control) -> void:
-	for child in card.find_children("*", "Control", true, false):
-		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var seal := Seal.new()
+	seal.name = "Appearance_%s" % id
+	seal.compact = true
+	seal.appearance_id = id
+	seal.awakens = bool(entry.get("supports_awakening", false))
+	seal.toggle_mode = true
+	seal.tooltip_text = tr(str(entry["name"]))
+	seal.pressed.connect(_on_card_pressed.bind(id))
+	grid.add_child(seal)
+	_entry_buttons[id] = seal
 
 # ---------------------------------------------------------------------------
-# 右: プロフィール
+# 真ん中: ゲームのプレビュー動画
 
-func _build_profile() -> Panel:
-	var panel := Panel.new()
-	panel.name = "AppearanceProfile"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.clip_contents = true
-	panel.add_theme_stylebox_override("panel", S.box(Color(S.PANEL, 0.96), S.PANEL_EDGE))
-	var column := VBoxContainer.new()
-	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	column.offset_left = 1
-	column.offset_right = -1
-	column.offset_top = 1
-	column.offset_bottom = -12
-	column.add_theme_constant_override("separation", 10)
-	panel.add_child(column)
-
-	# 立ち絵の舞台（戦闘と同じ背景）と、右側の名前・特徴・覚醒の切り替え
-	var stage := Control.new()
-	stage.name = "ProfileStage"
-	stage.custom_minimum_size = Vector2(0, STAGE_HEIGHT)
-	stage.clip_contents = true
-	column.add_child(stage)
-	_stage_bg = TextureRect.new()
-	_stage_bg.name = "ProfileStageBackground"
-	_stage_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stage_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_stage_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_stage_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	stage.add_child(_stage_bg)
-	var shade := S.gradient_rect(stage, Rect2(0, 0, 100, 100), Color(S.PANEL, 0.0), Color(S.PANEL, 0.95), true, 0.40, 0.66)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fade := S.gradient_rect(stage, Rect2(0, 0, 100, 60), Color(S.PANEL, 0.0), Color(S.PANEL, 1.0))
-	fade.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	fade.offset_top = -60
-	_boss_shadow = S.floor_shadow(stage, Rect2(0, 0, 260, 30))
-	_boss_sprite = TextureRect.new()
-	_boss_sprite.name = "ProfileBossSprite"
-	_boss_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_boss_sprite.stretch_mode = TextureRect.STRETCH_SCALE
-	_boss_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	stage.add_child(_boss_sprite)
-	var info := VBoxContainer.new()
-	info.name = "ProfileInfo"
-	info.anchor_left = 0.555
-	info.anchor_right = 1.0
-	info.anchor_bottom = 1.0
-	info.offset_left = 0
-	info.offset_right = -20
-	info.offset_top = 20
-	info.offset_bottom = -12
-	info.add_theme_constant_override("separation", 6)
-	stage.add_child(info)
-	var tag_row := HBoxContainer.new()
-	info.add_child(tag_row)
-	_state_tag = Menu.tag(tag_row, "", Vector2.ZERO, S.HARD, S.HARD_EDGE, Color(S.INSET, 0.9), false, "ProfileStateTag")
-	_name_label = Menu.shadow(S.label(info, "", Rect2(0, 0, 10, 44), 28, S.TEXT, "ProfileBossName"))
-	_name_label.custom_minimum_size = Vector2(0, 44)
-	_name_label.clip_text = true
-	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var rule := ColorRect.new()
-	rule.color = S.PANEL_EDGE
-	rule.custom_minimum_size = Vector2(0, 1)
-	info.add_child(rule)
-	var caption := S.label(info, tr("特徴"), Rect2(0, 0, 10, 22), 13, S.DIM, "ProfileFeaturesCaption")
-	caption.custom_minimum_size = Vector2(0, 22)
-	_features = VBoxContainer.new()
-	_features.name = "ProfileFeatures"
-	_features.add_theme_constant_override("separation", 2)
-	_features.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_child(_features)
-	_toggle = Button.new()
-	_toggle.name = "AwakenedPreviewToggle"
-	_toggle.custom_minimum_size = Vector2(200, 40)
-	_toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_toggle.add_theme_font_size_override("font_size", 15)
-	_toggle.pressed.connect(func(): _on_preview_toggle_pressed(_selected_id))
-	info.add_child(_toggle)
-	stage.resized.connect(_place_boss)
-
-	# 攻撃のプレビュー（録画を無音ループ再生）
-	var head := Control.new()
-	head.custom_minimum_size = Vector2(0, 30)
-	column.add_child(head)
-	_preview_title = Menu.section(head, "", Vector2(16, 2), "PreviewTitle")
+func _build_screen() -> void:
+	_pending = _label(self, "PreviewPending", VIDEO_RECT, Color("b9b3c2"))
+	_pending.text = tr("プレビュー準備中")
+	_pending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pending.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_video = PreviewVideo.new()
+	_video.name = "PreviewVideo"
+	add_child(_video)
+	_video.position = VIDEO_RECT.position
+	_video.size = VIDEO_RECT.size
+	var plate := ColorRect.new()
+	plate.name = "PreviewCaptionPlate"
+	plate.color = Color(20 / 255.0, 18 / 255.0, 16 / 255.0, 0.7)
+	plate.position = VIDEO_RECT.position
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(plate)
+	_preview_caption = _label(plate, "PreviewCaption", Rect2(12, 0, 10, 32), Color("ffd76a"))
+	_preview_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_progress = _Progress.new()
+	_progress.name = "PreviewProgress"
+	_progress.position = Vector2(408, 424 - BAR)
+	_progress.size = Vector2(480, 14)
+	add_child(_progress)
+	var note := _label(self, "PreviewNote", Rect2(408, 442 - BAR, 330, 24), Color("b9b3c2"), false, true)
+	note.text = tr("ゲームのプレビュー動画")
+	_time_label = _label(self, "PreviewTime", Rect2(738, 442 - BAR, 150, 24), Color("b9b3c2"), false, true)
+	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var kinds := _segments("PreviewKind", KINDS, _kind_buttons, RBMDesktop.RED, func(id): show_attack(id))
+	kinds.position = Vector2(408, 484 - BAR)
+	_form_row = _segments("PreviewForm", FORMS, _form_buttons, PURPLE, func(id): _set_form(_selected_id, id == "awakened"))
+	_form_row.position = Vector2(408, 544 - BAR)
 	_preview_pause = Button.new()
 	_preview_pause.name = "PreviewPauseButton"
-	_preview_pause.text = tr("プレビューを一時停止")
-	_preview_pause.add_theme_font_size_override("font_size", 12)
-	S.button_style(_preview_pause)
-	head.add_child(_preview_pause)
-	_preview_pause.anchor_left = 1.0
-	_preview_pause.anchor_right = 1.0
-	_preview_pause.offset_left = -210
-	_preview_pause.offset_right = -16
-	_preview_pause.offset_top = 0
-	_preview_pause.offset_bottom = 30
+	RBMDesktop.style_button(_preview_pause, "dark", RBMDesktop.SIZE, 8)
+	_preview_pause.position = Vector2(748, 482 - BAR)
+	_preview_pause.size = Vector2(140, 40)
 	_preview_pause.pressed.connect(_toggle_preview_pause)
-	var frames := HBoxContainer.new()
-	frames.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	frames.add_theme_constant_override("separation", 8)
-	column.add_child(frames)
-	var frames_left := Control.new()
-	frames_left.custom_minimum_size = Vector2(6, 0)
-	frames.add_child(frames_left)
-	for node_name in ["SingleAttackPreview", "AllAttackPreview"]:
-		frames.add_child(_preview_frame(node_name))
-	var frames_right := Control.new()
-	frames_right.custom_minimum_size = Vector2(6, 0)
-	frames.add_child(frames_right)
+	add_child(_preview_pause)
 
-	# 決定
-	var bottom := HBoxContainer.new()
-	bottom.custom_minimum_size = Vector2(0, 56)
-	column.add_child(bottom)
-	var bottom_left := Control.new()
-	bottom_left.custom_minimum_size = Vector2(22, 0)
-	bottom.add_child(bottom_left)
-	_selected_label = S.label(bottom, "", Rect2(0, 0, 10, 56), 15, S.SILVER, "SelectedBossLabel")
-	_selected_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_selected_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_selected_label.clip_text = true
-	_selected_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+func _segments(node_name: String, items: Array, into: Dictionary, color: Color, on_pick: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = node_name + "Segments"
+	row.add_theme_constant_override("separation", 0)
+	add_child(row)
+	var group := ButtonGroup.new()
+	for item in items:
+		var id := str(item[0])
+		var b := Button.new()
+		b.name = str(item[2])
+		b.text = tr(str(item[1]))
+		b.toggle_mode = true
+		b.button_group = group
+		b.set_meta("desktop_styles", true)
+		RBMDesktop.style_seg(b, color, RBMDesktop.SIZE, 8.0)
+		b.custom_minimum_size = Vector2(160, 40)
+		b.pressed.connect(func(): on_pick.call(id))
+		row.add_child(b)
+		into[id] = b
+	return row
+
+## 動画の進み具合（見るだけ。飛ばす操作はしない）。
+class _Progress:
+	extends Control
+	var ratio := 0.0:
+		set(v):
+			if absf(v - ratio) * size.x >= 1.0 or (v == 0.0 and ratio != 0.0):
+				ratio = v
+				queue_redraw()
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	func _draw() -> void:
+		draw_rect(Rect2(0, 4, size.x, 6), Color("4a4450"))
+		var x := roundf(clampf(ratio, 0.0, 1.0) * size.x / 2.0) * 2.0
+		draw_rect(Rect2(0, 4, x, 6), RBMDesktop.YELLOW)
+		RBMDesktop.disc(self, clampf(x / 2.0, 4, size.x / 2.0 - 4), 3.5, 4, Color.WHITE)
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var player: VideoStreamPlayer = _video.player
+	var length := player.get_stream_length() if player != null and player.stream != null else 0.0
+	var at := player.stream_position if length > 0.0 else 0.0
+	_progress.ratio = at / length if length > 0.0 else 0.0
+	var words := "%s / %s" % [_clock(at), _clock(length)] if length > 0.0 else ""
+	if _time_label.text != words:
+		_time_label.text = words
+
+static func _clock(seconds: float) -> String:
+	var s := int(seconds)
+	return "%d:%02d" % [s / 60, s % 60]
+
+# ---------------------------------------------------------------------------
+# 右: 名前・特徴・覚醒後の姿・決定
+
+func _build_info() -> void:
+	var panel := _paper("AppearanceProfile", INFO_RECT)
+	_name_label = _label(panel, "ProfileBossName", Rect2(20, 12, 236, 56), RBMDesktop.INK, true, false, RBMDesktop.SIZE_BIG)
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_star = TextureRect.new()
+	_star.name = "ProfileStateTag"
+	_star.texture = Seal.star_texture()
+	_star.position = Vector2(262, 27)
+	_star.tooltip_text = tr("覚醒の姿がある")
+	panel.add_child(_star)
+	_description = _label(panel, "ProfileDescription", Rect2(20, 78, 280, 24), RBMDesktop.INK, false, true)
+	var rule := ColorRect.new()
+	rule.color = RBMDesktop.PAPER_LINE
+	rule.position = Vector2(20, 112)
+	rule.size = Vector2(276, 2)
+	panel.add_child(rule)
+	var head := _label(panel, "ProfileFeaturesCaption", Rect2(20, 122, 276, 32), RBMDesktop.RED, true)
+	head.text = tr("特徴")
+	_features = _label(panel, "ProfileFeatures", Rect2(20, 160, 284, 24), RBMDesktop.INK, false, true)
+	_features.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_features.add_theme_constant_override("line_spacing", 8)
+	var aw := _label(panel, "ProfileAwakenedHead", Rect2(20, 230, 276, 32), PURPLE, true)
+	aw.text = tr("覚醒後")
+	_awakened_art = RBMCreatorStep4ActionPatterns.AwakenedArt.new()
+	_awakened_art.name = "ProfileAwakenedArt"
+	_awakened_art.position = Vector2(20, 268)
+	_awakened_art.size = Vector2(276, 140)
+	panel.add_child(_awakened_art)
+	_awakened_caption = _label(panel, "ProfileAwakenedCaption", Rect2(20, 412, 284, 24), RBMDesktop.GRAY, false, true)
+	_awakened_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_awakened_caption.add_theme_constant_override("line_spacing", 0)
+	_awakened_note = _label(panel, "ProfileNoAwakening", Rect2(20, 268, 276, 24), RBMDesktop.GRAY, false, true)
+	_awakened_note.text = tr("覚醒の姿はありません")
+	_awakened_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_button = Button.new()
 	_confirm_button.name = "ConfirmAppearanceButton"
 	_confirm_button.text = tr("このボスにする")
-	_confirm_button.icon = Menu.icon("right", S.ACCENT)
-	_confirm_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_confirm_button.custom_minimum_size = Vector2(300, 52)
-	_confirm_button.add_theme_font_size_override("font_size", 20)
-	S.button_style(_confirm_button, true)
+	RBMDesktop.style_button(_confirm_button, "main", RBMDesktop.SIZE, 8)
+	_confirm_button.position = Vector2(14, 460)
+	_confirm_button.size = Vector2(288, 54)
 	_confirm_button.pressed.connect(_on_confirm_pressed)
-	bottom.add_child(_confirm_button)
-	var bottom_right := Control.new()
-	bottom_right.custom_minimum_size = Vector2(14, 0)
-	bottom.add_child(bottom_right)
-	return panel
-
-## 既存の枠内に動画を収める。未収録のボスは準備中の表示を残す。
-func _preview_frame(node_name: String) -> Panel:
-	var box := Panel.new()
-	box.name = node_name
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.clip_contents = true
-	box.add_theme_stylebox_override("panel", S.box(S.INSET, Color("1f3a44")))
-	var grid := Control.new()
-	grid.name = "PreviewPlaceholder"
-	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(grid)
-	grid.draw.connect(func():
-		for gx in range(0, int(grid.size.x), 20):
-			grid.draw_rect(Rect2(gx, 0, 1, grid.size.y), Color(S.ACCENT, 0.05))
-		for gy in range(0, int(grid.size.y), 20):
-			grid.draw_rect(Rect2(0, gy, grid.size.x, 1), Color(S.ACCENT, 0.05))
-		var c := (grid.size / 2.0 + Vector2(0, -6)).round()
-		for row in range(-12, 13, 3):
-			grid.draw_rect(Rect2(c.x - 9, c.y + row, 24 - absi(row) * 2, 3), Color(S.SILVER, 0.55)))
-	grid.resized.connect(grid.queue_redraw)
-	var video := PreviewVideo.new()
-	video.start_delay = 1 + _preview_videos.size()
-	video.name = "PreviewVideo"
-	box.add_child(video)
-	video.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	video.offset_left = 2
-	video.offset_right = -2
-	video.offset_top = 38
-	video.offset_bottom = -2
-	_preview_videos.append(video)
-	var cap := Menu.shadow(S.label(box, "", Rect2(14, 10, 260, 24), 15, S.TEXT, "PreviewCaption"))
-	_preview_captions.append(cap)
-	var loop := Menu.tag(box, "LOOP", Vector2.ZERO, S.MUTED, Color("2a3a44"), Color(S.INSET, 0.9), true, "PreviewLoopTag")
-	loop.anchor_left = 1.0
-	loop.anchor_right = 1.0
-	loop.offset_left = -62
-	loop.offset_right = -12
-	loop.offset_top = 12
-	loop.offset_bottom = 30
-	var wait := S.label(box, tr("プレビュー準備中"), Rect2(0, 0, 10, 24), 13, S.MUTED, "PreviewPending")
-	wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wait.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	wait.anchor_left = 0.0
-	wait.anchor_right = 1.0
-	wait.offset_left = 0
-	wait.offset_right = 0
-	wait.offset_top = 20
-	wait.offset_bottom = 44
-	_preview_frames.append(box)
-	return box
-
-func _place_boss() -> void:
-	if _boss_sprite.texture == null:
-		return
-	var stage := _boss_sprite.get_parent() as Control
-	var cx := roundf(stage.size.x * 0.555 / 2.0)
-	var foot := stage.size.y - 18.0
-	_boss_sprite.size = S.fitted_size(_boss_sprite.texture, BOSS_FIT)
-	_boss_sprite.position = Vector2(cx - _boss_sprite.size.x / 2.0, foot - _boss_sprite.size.y).round()
-	_boss_shadow.position = Vector2(cx - 130, foot - 20)
+	panel.add_child(_confirm_button)
 
 # ---------------------------------------------------------------------------
 # 状態
@@ -402,16 +331,15 @@ func open(current_appearance_id: String) -> void:
 func select(appearance_id: String) -> void:
 	_selected_id = appearance_id
 	for id in _entry_buttons.keys():
-		var card := _entry_buttons[id] as Button
-		card.button_pressed = (id == appearance_id)
-		(card.get_node("SelectedBar") as CanvasItem).visible = card.button_pressed
-		(card.find_child("AppearanceName_%s" % id, false, false) as Label).add_theme_color_override("font_color", S.TEXT if card.button_pressed else S.SILVER)
+		var seal := _entry_buttons[id] as Seal
+		seal.set_pressed_no_signal(id == appearance_id)
+		seal.selected = id == appearance_id
 	_refresh_profile()
 
 func selected_appearance_id() -> String:
 	return _selected_id
 
-## 一覧のカードを押した時: 選んでプロフィールを出すだけ（決定は「このボスにする」）。
+## 一覧のシールを押した時: 選んでプレビューを出すだけ（決定は「このボスにする」）。
 func _on_card_pressed(id: String) -> void:
 	select(id)
 
@@ -419,76 +347,91 @@ func _on_confirm_pressed() -> void:
 	if _entries.has(_selected_id):
 		confirmed.emit(_selected_id)
 
-## 覚醒後のプレビューの切り替え（表示だけ。選んでいるボス・決定には触れない）。
-func _on_preview_toggle_pressed(id: String) -> void:
+## 単体攻撃／全体攻撃の動画を切り替える（見るだけ）。
+func show_attack(kind: String) -> void:
+	_kind = kind if kind in ["single", "all"] else "all"
+	_refresh_profile()
+
+func shown_attack() -> String:
+	return _kind
+
+## 通常の姿／覚醒後の姿の切り替え（表示だけ。選んでいるボス・決定には触れない）。
+func _set_form(id: String, awakened: bool) -> void:
 	if not _entries.has(id):
 		return
-	_preview_awakened[id] = not bool(_preview_awakened.get(id, false))
+	_preview_awakened[id] = awakened
 	if id == _selected_id:
 		_refresh_profile()
+
+func _on_preview_toggle_pressed(id: String) -> void:
+	_set_form(id, not is_showing_awakened(id))
 
 func is_showing_awakened(id: String) -> bool:
 	return bool(_preview_awakened.get(id, false))
-
-## 旧名（一覧のカードの絵を切り替えていた頃）。今はプロフィールの絵を描き直す。
-func _refresh_preview_texture(id: String) -> void:
-	if id == _selected_id:
-		_refresh_profile()
 
 func _refresh_profile() -> void:
 	if not _entries.has(_selected_id):
 		return
 	var entry: Dictionary = _entries[_selected_id]
-	var asset := VisualAssets.boss_asset(_selected_id)
+	var asset := RBMVisualAssets.boss_asset(_selected_id)
 	var supports := bool(entry.get("supports_awakening", false))
-	var has_awakened := supports and VisualAssets.has_awakened_design(asset)
-	var awakened := has_awakened and bool(_preview_awakened.get(_selected_id, false))
-	var shown := VisualAssets.awakened_asset_id(asset) if awakened else asset
-	_stage_bg.texture = RBMBattleBackgrounds.texture_for(shown, "night")
-	_boss_sprite.texture = S.fitted_sprite(shown, BOSS_FIT)
-	if _boss_sprite.texture == null:
-		_boss_sprite.texture = VisualAssets.texture(shown, 0)
-	_place_boss()
-	var name := tr(str(entry["name"]))
-	_name_label.text = (tr("%s（覚醒後）") % name) if awakened else name
-	_state_tag.visible = supports
-	_state_tag.text = tr("覚醒後") if awakened else tr("覚醒あり")
-	for child in _features.get_children():
-		_features.remove_child(child)
-		child.queue_free()
+	var has_awakened := supports and RBMVisualAssets.has_awakened_design(asset)
+	var awakened := has_awakened and is_showing_awakened(_selected_id)
+	_name_label.text = tr(str(entry["name"]))
+	_fit_name()
+	_star.visible = supports
 	var lines: Dictionary = FEATURES.get(_selected_id, {})
-	for line in lines.get("awakened" if awakened else "normal", lines.get("normal", [])):
-		var l := S.label(_features, "・" + tr(str(line)), Rect2(0, 0, 10, 24), 14, S.SILVER)
-		l.custom_minimum_size = Vector2(0, 24)
-		l.clip_text = true
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_toggle.visible = supports
-	_toggle.disabled = not has_awakened
-	_toggle.text = tr("通常に戻す") if awakened else tr("覚醒後を見る")
-	_toggle.icon = Menu.icon("left" if awakened else "right", S.SILVER if awakened else S.HARD)
-	_toggle.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT if awakened else HORIZONTAL_ALIGNMENT_RIGHT
-	if awakened:
-		S.button_style(_toggle)
-		_toggle.remove_theme_color_override("font_color")
-	else:
-		S.button_style(_toggle)
-		var st := S.box(Color("2a1410", 0.95), S.HARD)
-		st.content_margin_left = 16
-		st.content_margin_right = 16
-		_toggle.add_theme_stylebox_override("normal", st)
-		_toggle.add_theme_color_override("font_color", Color("ffd0c2"))
-	_preview_title.text = tr("覚醒後の攻撃のプレビュー") if awakened else tr("攻撃のプレビュー")
-	var captions := [tr("覚醒後の単体攻撃"), tr("覚醒後の全体攻撃")] if awakened else [tr("単体攻撃"), tr("全体攻撃")]
-	for i in _preview_captions.size():
-		_preview_captions[i].text = captions[i]
-		_preview_frames[i].add_theme_stylebox_override("panel", S.box(S.INSET, Color(S.HARD_EDGE, 0.8) if awakened else Color("1f3a44")))
-		var available: bool = _preview_videos[i].configure(_selected_id, awakened, "single" if i == 0 else "all")
-		_preview_frames[i].get_node("PreviewPlaceholder").visible = not available
-		_preview_frames[i].get_node("PreviewPending").visible = not available
-		_preview_frames[i].get_node("PreviewLoopTag").visible = available
-	_preview_pause.visible = _preview_videos.any(func(video): return video.visible)
-	# 決めるのはボスそのもの（覚醒後の姿を見ていても同じボス）。
-	_selected_label.text = tr("選択中：%s") % name
+	var normal: Array = lines.get("normal", [])
+	var after: Array = lines.get("awakened", [])
+	_description.text = tr(str(normal[0])) if normal.size() > 0 else ""
+	_fit_small(_description, 280)
+	var shown_lines: Array = after.slice(1) if awakened and after.size() > 1 else normal.slice(1)
+	_features.text = "\n".join(shown_lines.map(func(line): return "・" + tr(str(line))))
+	_awakened_art.visible = has_awakened
+	_awakened_caption.visible = has_awakened
+	_awakened_note.visible = not has_awakened
+	if has_awakened:
+		_awakened_art.boss = asset
+		_awakened_caption.text = tr(str(after[0])) if after.size() > 0 else ""
+	# 覚醒できるボスだけ出す。覚醒後の絵がまだ無い物（作りかけの外見）は押せないままにする。
+	_form_row.visible = supports
+	for id in _form_buttons:
+		(_form_buttons[id] as Button).visible = supports
+		(_form_buttons[id] as Button).disabled = not has_awakened
+	for id in _kind_buttons:
+		(_kind_buttons[id] as Button).set_pressed_no_signal(id == _kind)
+		RBMDesktop.seg_font(_kind_buttons[id])
+	for id in _form_buttons:
+		(_form_buttons[id] as Button).set_pressed_no_signal((id == "awakened") == awakened)
+		RBMDesktop.seg_font(_form_buttons[id])
+	var available: bool = _video.configure(_selected_id, awakened, _kind)
+	_pending.visible = not available
+	_preview_pause.visible = available
+	_preview_pause.text = tr("再生する") if _previews_paused else tr("止める")
+	var words := {"single": "覚醒後の単体攻撃", "all": "覚醒後の全体攻撃"} if awakened else {"single": "単体攻撃", "all": "全体攻撃"}
+	_preview_caption.text = tr(words[_kind])
+	var plate := _preview_caption.get_parent() as Control
+	plate.size = Vector2(RBMDesktop.font_regular().get_string_size(_preview_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x + 26, 32)
+
+## 名前は大きい字。入らない長い名前（英語など）は1段小さい字、それでも入らなければ2行にする。
+func _fit_name() -> void:
+	var px := RBMDesktop.SIZE_BIG
+	var font := RBMDesktop.font_bold()
+	for size_px in [RBMDesktop.SIZE_BIG, RBMDesktop.SIZE_MID, RBMDesktop.SIZE]:
+		px = size_px
+		if font.get_string_size(_name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= 236:
+			break
+	_name_label.add_theme_font_size_override("font_size", px)
+	_name_label.position = Vector2(20, 12)
+	_name_label.size = Vector2(236, 60)
+
+## 小さい字の1行。入らない長さの文は2行にする（下の線の手前まで）。
+func _fit_small(l: Label, width: float) -> void:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", -2)
+	var one := RBMDesktop.font_small().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= width
+	l.position.y = 78 if one else 66
+	l.size = Vector2(width, 24)
 
 ## 「戻る」は選択内容を変えない——開いた時のボスへ選び直してから閉じる。
 ## 開いた時のボスが一覧に無い時（外見をまだ決めていない新しいボスは空）は、直前に見ていたボスを選んだままにする
@@ -501,5 +444,5 @@ func _on_back_pressed() -> void:
 
 func _toggle_preview_pause() -> void:
 	_previews_paused = not _previews_paused
-	for video in _preview_videos: video.set_paused(_previews_paused)
-	_preview_pause.text = tr("プレビューを再生") if _previews_paused else tr("プレビューを一時停止")
+	_video.set_paused(_previews_paused)
+	_preview_pause.text = tr("再生する") if _previews_paused else tr("止める")

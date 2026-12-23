@@ -77,8 +77,8 @@ func test_creator_shows_japanese_after_switching_from_a_stale_english_startup_lo
 	main.go_to_step(main.summary_step())
 	var summary: Control = main._step_views[4]
 	assert_eq(_btn(summary, "BackButton").text, "戻る")
-	assert_eq(_btn(summary, "BackToCreatorListButton").text, "クリエイター一覧へ戻る")
-	assert_eq(_btn(summary, "SaveButton").text, "保存")
+	assert_eq(_btn(summary, "BackToCreatorListButton").text, "クリエイター一覧へ")
+	assert_eq(_btn(summary, "SaveButton").text, "保存する")
 
 func test_creator_shows_english_after_switching_from_japanese_startup_locale() -> void:
 	# The already-working direction (Godot's own live re-translation
@@ -97,7 +97,7 @@ func test_creator_shows_english_after_switching_from_japanese_startup_locale() -
 	await get_tree().process_frame
 	main.go_to_step(main.summary_step())
 	var summary: Control = main._step_views[4]
-	assert_eq(_btn(summary, "BackToCreatorListButton").text, "Back to Creator List")
+	assert_eq(_btn(summary, "BackToCreatorListButton").text, "To Creator List")
 	assert_eq(_btn(summary, "SaveButton").text, "Save")
 
 func test_navigation_still_works_normally_after_a_locale_triggered_rebuild() -> void:
@@ -129,5 +129,5 @@ func test_switching_locale_back_and_forth_does_not_get_stuck() -> void:
 	var main := _enter_simple_creator(root)
 	main.go_to_step(main.summary_step())
 	var summary: Control = main._step_views[4]
-	assert_eq(_btn(summary, "BackToCreatorListButton").text, "クリエイター一覧へ戻る")
-	assert_eq(_btn(summary, "SaveButton").text, "保存")
+	assert_eq(_btn(summary, "BackToCreatorListButton").text, "クリエイター一覧へ")
+	assert_eq(_btn(summary, "SaveButton").text, "保存する")

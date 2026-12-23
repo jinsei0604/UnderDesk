@@ -149,7 +149,7 @@ func test_step2_same_attribute_moves_sides_via_ui() -> void:
 
 ## 2026-11-24: 選んだ弱点・耐性は色だけでなく「✓」でも分かる。外すと「✓」が消える。押した状態の地と枠は
 ## 弱点＝赤・耐性＝水色の太い枠（選んでいない時の見た目は変えない）。押しても幅は変わらない。
-func test_step2_selected_weak_and_resist_show_a_check_mark_and_a_colored_frame() -> void:
+func test_step2_selected_weak_and_resist_show_a_check_mark_and_a_colored_seal() -> void:
 	var creator := _new_creator()
 	var step2: RBMCreatorStep2Stats = creator._step_views[1]
 	var weak := step2._weak_buttons["FIRE"] as Button
@@ -163,14 +163,13 @@ func test_step2_selected_weak_and_resist_show_a_check_mark_and_a_colored_frame()
 	assert_eq(weak.text, "✓ " + label)
 	assert_eq(resist.text, "✓ " + tr("氷"))
 	assert_eq(weak.custom_minimum_size.x, width_before, "押しても幅が変わらない")
-	var weak_box := weak.get_theme_stylebox("pressed") as StyleBoxFlat
-	var resist_box := resist.get_theme_stylebox("pressed") as StyleBoxFlat
-	assert_eq(weak_box.border_color, RBMCreatorStep2Stats.WEAK_SELECTED_BORDER)
-	assert_eq(resist_box.border_color, RBMCreatorStep2Stats.RESIST_SELECTED_BORDER)
-	assert_eq(weak_box.border_width_top, 2)
-	assert_ne(weak_box.bg_color, resist_box.bg_color, "弱点と耐性は違う色")
+	# 2026-12-21（試作 05）: 丸いシール。押してある間は属性の色、外すと薄い紙の色（button_pressed を見て描く）
+	assert_true(weak.button_pressed and resist.button_pressed)
+	assert_eq((weak as RBMCreatorStep2Stats.ElementSealButton).element, "炎")
+	assert_eq((resist as RBMCreatorStep2Stats.ElementSealButton).element, "氷")
 	step2.toggle_weak("FIRE")
 	assert_eq(weak.text, label, "外すと「✓」が消える")
+	assert_false(weak.button_pressed)
 
 # ---------------------------------------------------------------------------
 # 共通行動作成フォーム (RBMActionEditorForm)
@@ -443,7 +442,7 @@ func test_step4_scripted_order_follows_the_saved_order_without_reorder_buttons()
 			a: a_index = i
 			b: b_index = i
 			c: c_index = i
-	assert_eq(shown, ["ScriptedActionCard_%d" % a_index, "ScriptedActionCard_%d" % b_index, "ScriptedActionCard_%d" % c_index])
+	assert_eq(shown, ["ScriptedActionLine_%d" % a_index, "ScriptedActionLine_%d" % b_index, "ScriptedActionLine_%d" % c_index])
 	assert_eq((step4.find_child("ScriptedActionTurn_%d" % a_index, true, false) as Label).text, tr("%dターン目") % 2)
 	assert_eq((step4.find_child("ScriptedActionTurn_%d" % c_index, true, false) as Label).text, tr("%dターン目") % 5)
 	assert_eq((step4.find_child("ScriptedActionTiming_%d" % c_index, true, false) as Label).text, tr("ターン終了時に追加で使う"))

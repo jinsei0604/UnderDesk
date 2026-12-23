@@ -6,6 +6,7 @@ signal boot_completed
 const Catalog = preload("res://src/bossmaker/title_rooms/rbm_title_room_catalog.gd")
 const OfficialTitle = preload("res://src/bossmaker/title_boot_preview/rbm_title_boot_preview.gd")
 const Audio = preload("res://src/bossmaker/rbm_audio.gd")
+const BootSequence = preload("res://src/bossmaker/title_rooms/rbm_title_boot_sequence.gd")
 const DESIGN_SIZE := Vector2(1280, 720)
 const START_FADE_SECONDS := 0.18
 const FRAME_SECONDS := 1.0 / 30.0
@@ -20,6 +21,11 @@ var _elapsed: float = 0.0
 var _frame_accumulator: float = 0.0
 var _revealed: bool = false
 var _starting: bool = false
+## 押した後にモニターへ寄って起動する演出（タイトルの演出 A2、2026-12-21）。部屋が対応している時だけ（宇宙飛行士）。
+## ほかの部屋は今までどおり短いフェード。
+var _boot_sequence: Node
+var _art: TextureRect
+var _backdrop: ColorRect
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -30,6 +36,7 @@ func _ready() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(backdrop)
+	_backdrop = backdrop
 	_viewport = SubViewport.new()
 	_viewport.name = "RoomViewport"
 	_viewport.size = Vector2i(640, 360)
@@ -56,9 +63,15 @@ func _ready() -> void:
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(art)
+	_art = art
 	if _room.has_method("take_presentation_layer"):
 		_canvas.add_child(_room.take_presentation_layer())
 	_build_shared_ui()
+	if _room.has_method("apply_camera"):
+		_boot_sequence = BootSequence.new()
+		_boot_sequence.name = "BootSequence"
+		add_child(_boot_sequence)
+		_boot_sequence.prepare(self, _room, _viewport, _art, _backdrop, [_canvas.get_node("TitleText"), _start_label])
 	resized.connect(_layout)
 	visibility_changed.connect(_sync_visibility)
 	_layout()
@@ -125,6 +138,11 @@ func _sync_visibility() -> void:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
+	if is_instance_valid(_boot_sequence) and _boot_sequence.running:
+		if _boot_sequence.step(delta):
+			_boot_sequence.finish()
+			_finish_start()
+			return
 	_frame_accumulator += delta
 	if _frame_accumulator < FRAME_SECONDS: return
 	_frame_accumulator = fmod(_frame_accumulator, FRAME_SECONDS)
@@ -153,6 +171,9 @@ func _on_start_pressed() -> void:
 	Audio.cue(self, "ui_confirm")
 	_start_button.disabled = true
 	_start_label.modulate.a = 1.0
+	if is_instance_valid(_boot_sequence):
+		_boot_sequence.start()
+		return
 	var fade := create_tween()
 	fade.tween_property(self, "modulate:a", 0.0, START_FADE_SECONDS)
 	fade.tween_callback(_finish_start)

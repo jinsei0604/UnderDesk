@@ -249,7 +249,7 @@ func test_hardcore_manual_random_never_confirms_with_a_total_other_than_100() ->
 		advanced._weight_spin.value = pair[1]
 		_btn(advanced, "EntryConfirmButton").pressed.emit()
 	assert_true(advanced._turn_total_label.visible)
-	assert_eq(advanced._turn_total_label.text, tr("使用率の合計: %.1f%%") % 60.0)
+	assert_eq(advanced._turn_total_label.text, "60%")
 	_btn(advanced, "TurnConfirmButton").pressed.emit()
 	assert_true(main.draft.turn_actions.is_empty(), "合計が100%でなければ保存しない")
 	var problem := advanced.find_child("TurnProblemLabel", true, false) as Label
@@ -374,8 +374,9 @@ func test_detail_error_wraps_inside_its_frame() -> void:
 	panel.show_error({"id": "a", "boss_name": "ボスA", "author_name": "A"}, message)
 	await get_tree().process_frame
 	var error := panel.find_child("DetailError", true, false) as Label
-	assert_eq(error.size.x, 370.0, "長い理由の文でも枠（幅370）の中で折り返す")
-	assert_gt(error.get_line_count(), 3, "1行に収まらない文は折り返す")
+	assert_eq(error.size.x, 316.0 * RBMDesktop.K, "長い理由の文でも紙の内側の幅で折り返す")
+	assert_true(Rect2(RBMOnlineBossDetailPanel.PAPER_RECT.position * RBMDesktop.K, RBMOnlineBossDetailPanel.PAPER_RECT.size * RBMDesktop.K).encloses(error.get_rect()), "紙からはみ出さない")
+	assert_gte(error.get_line_count(), 3, "1行に収まらない文は折り返す")
 
 # =============================================================================
 # PX-06 最新の行動の欄に全体攻撃の結果が全員分収まる
@@ -471,8 +472,15 @@ func test_rare_clears_shows_the_5_percent_threshold_only_in_english() -> void:
 	assert_not_null(threshold, "英語では Rare Clears に基準を添える")
 	assert_eq(threshold.text, "≤5%")
 	var caption := hard_en.find_child("CaptionLabel", true, false) as Label
-	assert_gt(threshold.position.x, caption.position.x + caption.get_combined_minimum_size().x, "the note sits right of the caption")
-	assert_lt(threshold.position.x + threshold.get_combined_minimum_size().x, (hard_en.find_child("ValueLabel", true, false) as Label).position.x + (hard_en.find_child("ValueLabel", true, false) as Label).size.x - 40.0, "the note does not run into the number")
+	assert_eq(threshold.position.x, caption.position.x, "the note sits under the caption")
+	assert_gte(threshold.position.y, caption.position.y + caption.size.y - 4.0)
+	assert_lte(threshold.get_rect().end.y, hard_en.size.y - 4.0, "inside the box")
+	assert_false((hard_en.find_child("SubLabel", true, false) as Label).visible, "nothing else is written on the same line")
+	# 数は右寄せの大きな字。添え書きの字の右の端から、数の字の左の端まで空いている（1桁〜3桁）
+	var value := hard_en.find_child("ValueLabel", true, false) as Label
+	for shown in ["1", "28", "128"]:
+		value.text = shown
+		assert_lt(threshold.position.x + threshold.get_combined_minimum_size().x, value.position.x + value.size.x - value.get_combined_minimum_size().x, "the note does not run into the number %s" % shown)
 	assert_null(autofree(RBMChallengeHubView.new()).find_child("RareClearThreshold", true, false), "the hub no longer shows the record")
 	RBMLocale.set_locale("ja")
 	var page_ja := RBMAccountPage.new()
@@ -542,18 +550,24 @@ func _frames(count: int) -> void:
 	for i in range(count):
 		await get_tree().process_frame
 
-func test_hub_search_opens_the_online_search_and_waits_for_a_query() -> void:
+func test_the_search_field_waits_for_a_query() -> void:
 	var api := _search_api()
 	var entry := _entry(api)
-	# 2026-12-15: 挑戦トップの見出しの段の検索の欄で、何も入れずに Enter
-	(entry._hub_view.find_child("SearchBossField", true, false) as LineEdit).text_submitted.emit("")
-	await _frames(2)
+	# 2026-12-21: 棚の上のさがす欄で、何も入れずに Enter → 今の札のまま何もしない
 	var view := entry._online_list_view
-	assert_true(view.visible, "オンライン一覧の「検索」を開く")
+	await _frames(2)
+	view._search_edit.text_submitted.emit("  ")
+	await _frames(2)
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR)
+	assert_eq(api.search_calls.size(), 0, "検索語が無いうちは通信しない")
+	assert_eq(view._search_edit.placeholder_text, TranslationServer.translate("ボス名・作者名・公開ID"), "何で探せるかは欄に出ている")
+	# 前の入口（検索の札だけを開く）: 探し方の案内を出して待つ
+	entry._on_hub_search_requested()
+	await _frames(2)
+	assert_true(view.visible)
 	assert_false(entry._list_panel.visible, "手元の一覧は開かない")
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_SEARCH)
-	assert_true(view._search_row.visible, "検索の行が出る")
-	assert_eq(api.search_calls.size(), 0, "検索語が無いうちは通信しない")
+	assert_eq(api.search_calls.size(), 0)
 	assert_eq(view._status_label.text, TranslationServer.translate("ボス名・作者名・公開IDで探せます。"))
 
 func test_search_sends_the_query_and_mode_and_reads_more_pages() -> void:
@@ -563,33 +577,36 @@ func test_search_sends_the_query_and_mode_and_reads_more_pages() -> void:
 		"竜|c1": {"ok": true, "bosses": [_boss_row(BOSS_ID_B, "氷竜")], "has_more": false},
 	})
 	var entry := _entry(api)
-	entry._on_hub_search_requested()
 	var view := entry._online_list_view
+	await _frames(2)
 	view._search_edit.text = "  竜  "
 	view._search_edit.text_submitted.emit(view._search_edit.text)
 	await _frames(3)
 	assert_eq(api.search_calls.size(), 1, "Enter の時だけ通信する")
 	assert_eq(api.search_calls[0]["query"], "竜", "前後の空白は除く")
-	assert_eq(api.search_calls[0]["mode"], "")
+	assert_eq(api.search_calls[0]["mode"], RBMCreatorDraft.CREATOR_MODE_SIMPLE, "看板のモードで探す")
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_SEARCH)
+	assert_eq(view._description_label.text, TranslationServer.translate("「%s」でさがした結果") % "竜")
 	assert_not_null(view.find_child("OnlineBossRow_%s" % BOSS_ID_A, true, false))
-	assert_true(view._load_more_button.visible, "続きがあれば「さらに表示」")
+	assert_false(view._next_page_button.disabled, "続きがあれば次のページへ進める")
 	view.load_more()
 	await _frames(3)
 	assert_eq(api.search_calls[1]["cursor"], "c1")
 	assert_not_null(view.find_child("OnlineBossRow_%s" % BOSS_ID_B, true, false))
-	assert_false(view._load_more_button.visible)
+	assert_true(view._next_page_button.disabled)
 	# モードを切り替えると、同じ検索語で探し直す
 	view._on_mode_segment_pressed(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 	await _frames(3)
 	assert_eq(api.search_calls[2]["query"], "竜")
 	assert_eq(api.search_calls[2]["mode"], RBMCreatorDraft.CREATOR_MODE_ADVANCED)
-	# 2026-12-15: 挑戦トップの検索の欄に語を入れて Enter → その語ですぐ探した一覧が開く（モードは一覧で選んでいるもの）
-	entry._on_back_to_hub_pressed()
-	(entry._hub_view.find_child("SearchBossField", true, false) as LineEdit).text_submitted.emit("  竜  ")
+	# ほかの札を見てから、もう一度さがす欄で Enter → 検索に戻って、その語ですぐ探す（モードは看板で選んでいるもの）
+	view._on_tab_pressed(RBMOnlineBossListView.CATEGORY_NEW)
+	await _frames(2)
+	view._search_edit.text = "竜"
+	view._search_edit.text_submitted.emit("  竜  ")
 	await _frames(3)
-	assert_true(view.visible)
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_SEARCH)
-	assert_eq(api.search_calls.size(), 4, "the hub's query is searched at once")
+	assert_eq(api.search_calls.size(), 4, "searched at once")
 	assert_eq(api.search_calls[3]["query"], "竜")
 	assert_eq(api.search_calls[3]["mode"], RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 	assert_eq(view._search_edit.text, "竜", "the list's own search field shows the query")
@@ -603,7 +620,7 @@ func test_search_with_no_match_says_so() -> void:
 	await _frames(3)
 	assert_eq(entry._online_list_view._status_label.text, TranslationServer.translate("条件に合うボスは見つかりませんでした。"))
 
-func test_hub_random_draws_from_the_selected_mode_and_selects_the_boss() -> void:
+func test_random_draws_from_the_selected_mode_and_opens_the_boss() -> void:
 	var api := _search_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	api.configure_random_sequence([
@@ -611,20 +628,21 @@ func test_hub_random_draws_from_the_selected_mode_and_selects_the_boss() -> void
 		{"ok": true, "bosses": [_boss_row(BOSS_ID_B, "次のボス", "advanced")]},
 	])
 	var entry := _entry(api)
-	# 一覧で HARDCORE を選んでから挑戦トップへ戻る（選択中のモード）
-	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HARDCORE)
-	await _frames(2)
-	entry._on_back_to_hub_pressed()
-	_btn(entry._hub_view, "RandomChallengeButton").pressed.emit()
-	await _frames(4)
+	# 看板で HARDCORE を選んでから「おまかせで1本」（選択中のモード）
 	var view := entry._online_list_view
+	view._on_mode_segment_pressed(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	await _frames(2)
+	_btn(view, "OnlineListRandomButton").pressed.emit()
+	await _frames(4)
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_RANDOM)
 	assert_eq(api.random_calls[0], {"mode": RBMCreatorDraft.CREATOR_MODE_ADVANCED, "exclude": ""}, "選択中のモードの公開ボス全体から引く")
 	assert_eq(view.selected_boss_id(), BOSS_ID_A, "引いたボスを選んだ状態にする")
-	assert_true(api.get_calls.has(BOSS_ID_A), "詳細を取得して右に出す")
-	assert_true(view._reroll_button.visible, "「もう一度引く」が出る")
+	assert_true(view.is_detail_open(), "引いたボスの「はこのうら」を開く")
+	assert_true(api.get_calls.has(BOSS_ID_A), "詳細を取得して出す")
+	assert_true(_btn(view, "DetailRerollButton").visible, "「もう一度引く」が出る")
+	assert_false(_btn(view, "DetailNextButton").visible, "1本だけなので前の・次のは出さない")
 	assert_false(entry._battle_view.visible, "戦闘は始めない")
-	view.reroll()
+	_btn(view, "DetailRerollButton").pressed.emit()
 	await _frames(4)
 	assert_eq(api.random_calls[1]["exclude"], BOSS_ID_A, "もう一度引く時は今のボスを除く")
 	assert_eq(view.selected_boss_id(), BOSS_ID_B)
@@ -637,7 +655,7 @@ func test_random_with_no_published_boss_says_so() -> void:
 	await _frames(3)
 	var view := entry._online_list_view
 	assert_eq(view._status_label.text, TranslationServer.translate("抽選できる公開ボスがありません。"))
-	assert_false(view._reroll_button.visible)
+	assert_false(view.is_detail_open())
 
 func test_public_id_is_the_first_8_characters_and_shows_in_both_details() -> void:
 	assert_eq(RBMPublicBossId.from_boss_id(BOSS_ID_A.to_upper()), "1a2b3c4d")
@@ -652,10 +670,12 @@ func test_public_id_is_the_first_8_characters_and_shows_in_both_details() -> voi
 	saved.size = Vector2(772, 612)
 	add_child_autofree(saved)
 	saved.show_boss({"stage_id": "0123456789", "boss_name": "詳細", "online_published": true, "online_boss_id": BOSS_ID_B}, draft)
-	assert_eq((saved.find_child("DetailPublicId", true, false) as Label).text, TranslationServer.translate("公開ID %s") % "9f8e7d6c", "作者の保存したボス戦の詳細にも出す")
+	var state := saved.find_child("DetailPublishStateValue", true, false) as Label
+	assert_eq(state.text, TranslationServer.translate("公開中（ID %s）") % "9f8e7d6c", "作者の保存したボス戦の詳細にも出す")
+	assert_lte(state.get_theme_font("font").get_string_size(state.text, HORIZONTAL_ALIGNMENT_LEFT, -1, state.get_theme_font_size("font_size")).x, state.size.x, "IDが途中で切れない")
 	saved.show_boss({"stage_id": "0123456789", "boss_name": "詳細", "online_published": false, "online_boss_id": BOSS_ID_B}, draft)
 	await get_tree().process_frame
-	assert_null(saved.find_child("DetailPublicId", true, false), "公開を取り下げたボスには出さない")
+	assert_false((saved.find_child("DetailPublishStateValue", true, false) as Label).text.contains("9f8e7d6c"), "公開を取り下げたボスには出さない")
 
 func test_saved_list_entries_carry_the_online_boss_id_without_changing_the_save() -> void:
 	var draft := _playable_draft("公開済み")
@@ -723,12 +743,11 @@ func test_repeated_search_and_reroll_while_loading_send_one_request() -> void:
 	view.submit_search("氷")
 	assert_eq(api.search_calls.size(), 2, "別の言葉ならすぐ探し直す")
 	await _frames(40)
-	entry._on_back_to_hub_pressed()
 	entry._on_hub_random_requested()
 	for i in range(5):
-		view._on_refresh_pressed()
+		view.open_random()
 		await get_tree().process_frame
-	assert_eq(api.random_calls.size(), 1, "抽選中の「更新」は通信を重ねない")
+	assert_eq(api.random_calls.size(), 1, "抽選中の「おまかせで1本」は通信を重ねない")
 
 # =============================================================================
 # 2026-10-17 追加: 画面の部品の大きさ・ハンマー使いの技の英語
@@ -762,14 +781,14 @@ func test_boss_profile_awakening_line_is_translated() -> void:
 	var key := panel.find_child("BossProfileAwakeningKey", true, false) as Label
 	var line := panel.find_child("BossProfileAwakeningLabel", true, false) as Label
 	assert_eq(key.text, "Awakening")
-	assert_eq(line.text, "Not Set")
+	assert_eq(line.text, "None")
 	draft.awakening = {"trigger": "hp_below"}
 	panel.update(draft)
-	assert_eq(line.text, "Set", "覚醒を設定した時も英語")
+	assert_eq(line.text, "Yes", "覚醒を設定した時も英語")
 	RBMLocale.set_locale("ja")
 	panel.update(draft)
 	assert_eq(key.text, "覚醒", "日本語は今までどおり")
-	assert_eq(line.text, "設定済み", "日本語は今までどおり")
+	assert_eq(line.text, "あり")
 
 func _parse_csv(text: String) -> Array:
 	var rows: Array = []
@@ -817,7 +836,7 @@ func _open_normal_card(simple: RBMCreatorStep4Actions, skill_id: String) -> void
 
 ## 2026-10-28 ユーザー指示: SIMPLE の行動一覧。通常行動はカードを押して設定を開く（一覧の編集・削除・使用率の入力は無し、
 ## 使用率はカードの右に読むだけ）。「均等にする」と追加のボタンは残し、見出しの下の説明文は消した。
-func test_simple_action_list_uses_clickable_cards_with_read_only_usage() -> void:
+func test_simple_action_list_uses_clickable_cards_with_usage_beside_them() -> void:
 	var main := await _new_main()
 	var simple := _simple(main)
 	_add_normal_via_ui(simple, "かみつき")
@@ -830,10 +849,12 @@ func test_simple_action_list_uses_clickable_cards_with_read_only_usage() -> void
 		assert_eq(card.mouse_filter, Control.MOUSE_FILTER_STOP, "the whole card is clickable")
 		for node in card.find_children("*", "Control", true, false):
 			assert_eq((node as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s does not swallow the click" % node.name)
-		assert_eq(card.find_children("*", "BaseButton", true, false).size(), 0, "no edit/delete buttons in the list")
-		assert_eq(card.find_children("*", "Range", true, false).size(), 0, "no slider or number box in the list")
-		var percent := card.find_child("NormalActionPercent_%s" % skill_id, true, false) as Label
-		assert_eq(percent.text, tr("使用率 %.1f%%") % float(main.draft.normal_action_percentages[skill_id]))
+		# 2026-12-21（試作 06）: カードの右に 鉛筆・使用率のバーと数・上下の矢印・×。カードの中には押す物を入れない
+		assert_eq(card.find_children("*", "BaseButton", true, false).size(), 0, "nothing inside the card takes the click")
+		for button_name in ["NormalActionEdit_%s", "NormalActionPercentUp_%s", "NormalActionPercentDn_%s", "NormalActionRemove_%s"]:
+			assert_not_null(simple._normal_list.find_child(button_name % skill_id, true, false) as Button, button_name % skill_id)
+		var percent := simple._normal_list.find_child("NormalActionPercent_%s" % skill_id, true, false) as Label
+		assert_eq(percent.text, RBMCreatorStep4Actions.percent_text(float(main.draft.normal_action_percentages[skill_id])))
 	assert_null(simple.find_child("NormalActionHint", true, false), "the explanation under 通常行動 is gone")
 	assert_null(simple.find_child("ScriptedActionHint", true, false), "the explanation under 指定行動 is gone")
 	assert_not_null(_btn(simple, "EqualizeButton"))
@@ -849,7 +870,10 @@ func test_simple_action_list_uses_clickable_cards_with_read_only_usage() -> void
 	assert_true(simple._list_view.visible)
 	assert_almost_eq(float(main.draft.normal_action_percentages[first]), 70.0, 0.001)
 	var shown := simple._normal_list.find_child("NormalActionPercent_%s" % first, true, false) as Label
-	assert_eq(shown.text, tr("使用率 %.1f%%") % 70.0)
+	assert_eq(shown.text, "70%")
+	# 一覧の矢印は5%ずつ
+	(simple._normal_list.find_child("NormalActionPercentUp_%s" % first, true, false) as Button).pressed.emit()
+	assert_almost_eq(float(main.draft.normal_action_percentages[first]), 75.0, 0.001)
 	# 「均等にする」は今までどおり
 	_btn(simple, "EqualizeButton").pressed.emit()
 	assert_almost_eq(float(main.draft.normal_action_percentages[first]), 50.0, 0.001)

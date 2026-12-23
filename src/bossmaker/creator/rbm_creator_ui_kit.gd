@@ -450,51 +450,6 @@ static func _configure_separator(theme: Theme) -> void:
 # 「セクション見出し」「共通ヘッダー」）
 # =============================================================================
 
-## セクション見出し（§6）: 本文より一段大きく、アイボリー〜白。左側に
-## ごく小さな銀/青銀の縦アクセントを添える——装飾を主役にしない（幅3px・
-## 高さは文字の8割程度のみ、唐草・大きな紋章は使わない）。
-static func build_section_title(text: String) -> Control:
-	var row := HBoxContainer.new()
-	row.name = "SectionTitleRow"
-	row.add_theme_constant_override("separation", 8)
-
-	var accent := ColorRect.new()
-	accent.name = "SectionAccent"
-	accent.color = COLOR_SILVER
-	accent.custom_minimum_size = Vector2(3.0, FONT_SIZE_SECTION * 0.8)
-	accent.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(accent)
-
-	var label := Label.new()
-	label.name = "SectionTitleLabel"
-	label.text = text
-	label.theme_type_variation = VARIATION_SECTION_LABEL
-	row.add_child(label)
-	return row
-
-## §8: ボスプレビュー領域そのものの背景/枠。「ボスイラスト表示領域」として
-## 認識できる見た目にする——非常に暗い紺の地＋細い青灰色/銀の枠＋四隅の
-## ごく短い銀色コーナーライン（唐草・豪華な額縁は使わない）。実際のプレビュー
-## 内容（現在はColorRect＋placeholder、将来はTextureRect）はこの上に子として
-## 重ねて描かれる——親子構造・役割はSTEP1側で無改修のまま維持する。
-class AppearancePreviewFrame:
-	extends Control
-
-	const BG_COLOR := Color("#0a0d13")
-	const BORDER_COLOR := Color("#3a4351")
-	const CORNER_COLOR := Color("#8b98aa")
-	const CORNER_LENGTH := 14.0
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), BG_COLOR)
-		draw_rect(Rect2(Vector2.ONE * 0.5, size - Vector2.ONE), BORDER_COLOR, false, 1.0)
-		var corners := [Vector2.ZERO, Vector2(size.x, 0.0), Vector2(0.0, size.y), size]
-		for corner in corners:
-			var dir_x := 1.0 if corner.x < size.x * 0.5 else -1.0
-			var dir_y := 1.0 if corner.y < size.y * 0.5 else -1.0
-			draw_line(corner, corner + Vector2(dir_x * CORNER_LENGTH, 0.0), CORNER_COLOR, 2.0)
-			draw_line(corner, corner + Vector2(0.0, dir_y * CORNER_LENGTH), CORNER_COLOR, 2.0)
-
 ## 共通ヘッダー（§3/§4）: 左に「ボス作成｜<工程名>」、右上に「STEP n / 総数」
 ## という文字表示のみ——添付デザインにあった横方向の進捗ライン/ノードは
 ## 採用しない（§3で明示禁止）。下端に極細の銀線＋左端のごく小さな菱形の
@@ -640,170 +595,135 @@ class StepNavColumn:
 			button.add_theme_color_override("font_color", RBMCreatorUiKit.COLOR_TEXT_PRIMARY if is_current else RBMCreatorUiKit.COLOR_TEXT_SECONDARY)
 			accent.color = Color(RBMCreatorUiKit.COLOR_SILVER_BRIGHT, 1.0 if is_current else 0.0)
 
-## 右BOSS PROFILEパネル（§4/§8）: STEP1〜4で常時表示する「今のボスの状態」
-## 要約——実際に存在するDraftデータのみを表示する（レベル/ボスレベルという
-## 概念は現在のRPG BOSS MAKERに存在しないため一切表示しない、DEF等の架空
-## ステータスも追加しない）。RBMCreatorMain._refresh()が既存の各STEPビュー
-## と同じタイミングでupdate(draft)を呼ぶだけの、自身では状態を持たない
-## 表示専用ウィジェット——draft側のどのメソッドも変更しない。
+## 左の「作っているカセット」と中身の札（2026-12-21 ユーザー決定、パソコンとカセットの世界）。
+## 上にカセット（RBMCassette、ラベルに今のボスの絵と名前）、下に紙の札（HP・ATK・SPD の3つの枠、弱点・耐性・行動・覚醒・
+## モード（HARDCORE は勝利条件）の行）。RBMCreatorMain._refresh() が各 STEP と同じ時に update(draft) を呼ぶだけの、
+## 自分では状態を持たない表示専用の部品——draft のどのメソッドも変えない。
 class BossProfilePanel:
 	extends Control
 
 	const VisualAssets = preload("res://src/bossmaker/visuals/rbm_visual_assets.gd")
-	## UI再配色パス: サイズ感を承認済みプレビュー基準へ底上げ。
-	const WIDTH_PX := 304.0
-	const PREVIEW_MIN_SIZE := Vector2(0.0, 260.0)
-
-	var _preview_surface: Control
-	var _preview_swatch: TextureRect
-	var _name_label: Label
-	## 2026-12-11 ユーザーが案Cを採用: HP・ATK・SPD は3つの小さな枠（見出しの上に大きな数字、3桁区切り）、
-	## 覚醒・弱点・耐性は「見出し｜値」の2列。前は「HP：12000」の1行ずつで、縦が長く下の行が見切れていた。
 	const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
-	const KEY_COLOR := Color(0.62, 0.68, 0.76)
-	const VALUE_COLOR := Color(0.93, 0.95, 0.98)
+	## カセット（試作の 75 の大きさ、172 ドット）と同じ幅。
+	const WIDTH_PX := 344.0
+	const TILE_COLORS := {"HP": Color("c9543f"), "ATK": Color("c98429"), "SPD": Color("3b7ba6")}
+	## 枠の幅（試作のドット 60・48・48）
+	const TILE_WIDTHS := {"HP": 120.0, "ATK": 96.0, "SPD": 96.0}
+	## 札の1行の幅（札の幅から左右の余白を引いた分）と、行の中の部品のすき間。
+	const ROW_WIDTH := WIDTH_PX - 6.0 - 24.0
+	const ROW_GAP := 4.0
+	## 見出しの列の一番小さい幅（試作 38 ドット）
+	const KEY_WIDTH := 76.0
+
+	var cassette: RBMCassette
+	var _card: PanelContainer
 	var _awakening_label: Label
 	var _hp_label: Label
 	var _atk_label: Label
 	var _spd_label: Label
 	var _weak_label: Label
 	var _resist_label: Label
+	var _weak_icon: TextureRect
+	var _resist_icon: TextureRect
+	var _weak_more: HBoxContainer
+	var _resist_more: HBoxContainer
 	var _stat_tiles: HBoxContainer
-	var _info_grid: GridContainer
 	var _info_keys: Dictionary = {}
-	var _skills_label: Label
 	var _actions_label: Label
-	var _party_label: Label
+	var _mode_key: Label
+	var _mode_label: Label
+	var _weak_row: Control
 
 	func _ready() -> void:
 		name = "BossProfilePanel"
+		set_meta("desktop_skip", true)  # 自分で紙の見た目を持つ（RBMDesktopCreator.walk の置き換えを受けない）
 		custom_minimum_size = Vector2(WIDTH_PX, 0.0)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var scroll := ScrollContainer.new()
 		scroll.name = "BossProfileScroll"
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-		# 下に続き（技・行動・パーティ）がある時に分かるよう、見えるバーにする（2026-12-11。前は幅0で見えず、
-		# 下が切れて見えた）。STEP4 のタブ・ボス選択の一覧と同じ見た目。
+		# 窓が低くて下が切れる時に分かるよう、見えるバーにする（2026-12-11）。
 		RBMChallengeListStyle.style_scrollbar(scroll.get_v_scroll_bar())
 		add_child(scroll)
 		var column := VBoxContainer.new()
 		column.name = "BossProfileColumn"
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		column.add_theme_constant_override("separation", 14)
+		column.add_theme_constant_override("separation", 16)
 		scroll.add_child(column)
 
-		column.add_child(RBMCreatorUiKit.build_section_title("BOSS PROFILE"))
+		cassette = RBMCassette.new()
+		cassette.name = "BossProfileCassette"
+		cassette.cart_size = 75
+		column.add_child(cassette)
 
-		_preview_surface = RBMCreatorUiKit.AppearancePreviewFrame.new()
-		_preview_surface.name = "BossProfilePreview"
-		_preview_surface.custom_minimum_size = PREVIEW_MIN_SIZE
-		column.add_child(_preview_surface)
-		_preview_swatch = TextureRect.new()
-		_preview_swatch.name = "BossProfilePreviewSwatch"
-		_preview_swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_preview_swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_preview_swatch.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_preview_swatch.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_preview_swatch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		_preview_surface.add_child(_preview_swatch)
-
-		## UI再配色パス: ボス表示エリアに円形リング+スキャン線+短い目盛り+
-		## 中心のクロス線を追加する——AppearancePreviewFrame自身(矩形の枠+
-		## 四隅コーナーライン、rbm_world_ui.gdのwalk()による色変換の対象外
-		## ではないが、ここでは新規の子Controlとして重ねるだけ)は無改修。
-		var ring := ProfileRingOverlay.new()
-		ring.name = "BossProfileRing"
-		ring.set_anchors_preset(Control.PRESET_FULL_RECT)
-		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ring.ring_color = RBMCreatorUiKit.COLOR_SILVER_BRIGHT
-		_preview_surface.add_child(ring)
-
-		_name_label = _stat_label(column, "BossProfileNameLabel")
-		_name_label.theme_type_variation = RBMCreatorUiKit.VARIATION_SECTION_LABEL
-
-		## UI再配色パス(ユーザー確定仕様): 「TYPE/ELEMENT」はDraftに対応する
-		## 実データが存在しないため追加しない(§8の既存原則「架空ステータスは
-		## 追加しない」を厳守)。「AWAKENING」はdraft.awakeningという実
-		## フィールドが既にあるため、その有無だけを表示する——将来awakeningが
-		## 実仕様化された際に内容表示へ拡張できる余地として、この1行だけ残す。
+		_card = PanelContainer.new()
+		_card.name = "BossProfileCard"
+		_card.add_theme_stylebox_override("panel", RBMDesktop.paper_box(12.0))
+		_card.set_meta("world_styles", true)
+		_card.custom_minimum_size = Vector2(WIDTH_PX - 6.0, 0.0)
+		_card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		column.add_child(_card)
 		var stats := VBoxContainer.new()
 		stats.name = "BossProfileStats"
-		stats.add_theme_constant_override("separation", 10)
-		column.add_child(stats)
+		stats.add_theme_constant_override("separation", 0)
+		_card.add_child(stats)
 		_stat_tiles = HBoxContainer.new()
 		_stat_tiles.name = "BossProfileStatTiles"
-		_stat_tiles.add_theme_constant_override("separation", 8)
+		_stat_tiles.add_theme_constant_override("separation", 4)
 		stats.add_child(_stat_tiles)
 		_hp_label = _stat_tile("HP", "BossProfileHpLabel")
 		_atk_label = _stat_tile("ATK", "BossProfileAtkLabel")
 		_spd_label = _stat_tile("SPD", "BossProfileSpdLabel")
-		_info_grid = GridContainer.new()
-		_info_grid.name = "BossProfileInfoGrid"
-		_info_grid.columns = 2
-		_info_grid.add_theme_constant_override("h_separation", 18)
-		_info_grid.add_theme_constant_override("v_separation", 6)
-		stats.add_child(_info_grid)
-		_awakening_label = _info_row("覚醒：%s", "BossProfileAwakeningLabel")
-		_weak_label = _info_row("弱点：%s", "BossProfileWeakLabel")
-		_resist_label = _info_row("耐性：%s", "BossProfileResistLabel")
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		stats.add_child(gap)
 
-		column.add_child(HSeparator.new())
-		column.add_child(_sub_heading("SKILLS"))
-		_skills_label = _stat_label(column, "BossProfileSkillsLabel")
+		# 弱点・耐性は1行に並べる（試作の row(250,'弱点',…)）
+		_weak_row = _row(stats)
+		var weak_key := _key(_weak_row, "弱点：%s", "BossProfileWeakKey")
+		_weak_icon = _attr_icon(_weak_row, "BossProfileWeakIcon")
+		_weak_more = _more_icons(_weak_row, "BossProfileWeakMoreIcons")
+		_weak_label = _value(_weak_row, "BossProfileWeakLabel")
+		_weak_label.custom_minimum_size.x = 0
+		_weak_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_info_keys[_weak_label] = weak_key
+		var resist_key := _key(_weak_row, "耐性：%s", "BossProfileResistKey")
+		_resist_icon = _attr_icon(_weak_row, "BossProfileResistIcon")
+		_resist_more = _more_icons(_weak_row, "BossProfileResistMoreIcons")
+		_resist_label = _value(_weak_row, "BossProfileResistLabel")
+		_resist_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_info_keys[_resist_label] = resist_key
 
-		column.add_child(HSeparator.new())
-		column.add_child(_sub_heading("ACTIONS"))
-		_actions_label = _stat_label(column, "BossProfileActionsLabel")
+		var actions_row := _row(stats)
+		var actions_key := _key(actions_row, "行動：%s", "BossProfileActionsKey")
+		_actions_label = _value(actions_row, "BossProfileActionsLabel")
+		_info_keys[_actions_label] = actions_key
 
-		column.add_child(HSeparator.new())
-		column.add_child(_sub_heading("PARTY"))
-		_party_label = _stat_label(column, "BossProfilePartyLabel")
+		var awakening_row := _row(stats)
+		var awakening_key := _key(awakening_row, "覚醒：%s", "BossProfileAwakeningKey")
+		_awakening_label = _value(awakening_row, "BossProfileAwakeningLabel")
+		_info_keys[_awakening_label] = awakening_key
 
-	## ボス表示エリアに重ねる円環+スキャンリング+短い目盛り+中心のクロス線。
-	## 低透明度の輪を数枚重ねるだけの簡易表現(シェーダー・パーティクルは
-	## 使わない)。
-	class ProfileRingOverlay:
-		extends Control
-		var ring_color := Color(0, 0, 0, 0)
+		var mode_row := _row(stats, false)
+		_mode_key = _key(mode_row, "モード：%s", "BossProfileModeKey")
+		_mode_label = _value(mode_row, "BossProfileModeLabel")
+		_info_keys[_mode_label] = _mode_key
 
-		func _draw() -> void:
-			var center := size * 0.5
-			var r: float = minf(size.x, size.y) * 0.42
-			for i in range(3):
-				var inflate := float(i + 1) * 2.0
-				var alpha := 0.07 - float(i) * 0.02
-				if alpha > 0.0:
-					draw_arc(center, r + inflate, 0.0, TAU, 48, Color(ring_color.r, ring_color.g, ring_color.b, alpha), 1.0, true)
-			draw_arc(center, r, 0.0, TAU, 48, Color(ring_color.r, ring_color.g, ring_color.b, 0.48), 1.1, true)
-			draw_arc(center, r * 0.86, 0.0, TAU, 40, Color(ring_color.r, ring_color.g, ring_color.b, 0.22), 1.0, true)
-			for i in range(12):
-				var angle := float(i) / 12.0 * TAU
-				var dir := Vector2(cos(angle), sin(angle))
-				var outer: float = r + (8.0 if i % 3 == 0 else 4.0)
-				draw_line(center + dir * (r + 1.0), center + dir * outer, Color(ring_color.r, ring_color.g, ring_color.b, 0.42), 1.0, false)
-			draw_line(center + Vector2(-9.0, 0.0), center + Vector2(9.0, 0.0), Color(ring_color.r, ring_color.g, ring_color.b, 0.42), 1.0, false)
-			draw_line(center + Vector2(0.0, -9.0), center + Vector2(0.0, 9.0), Color(ring_color.r, ring_color.g, ring_color.b, 0.42), 1.0, false)
-
-	func _sub_heading(text: String) -> Label:
-		var label := Label.new()
-		label.text = text
-		label.theme_type_variation = RBMCreatorUiKit.VARIATION_SMALL_LABEL
-		return label
-
-	## HP・ATK・SPD の枠（オンラインの一覧の「挑戦者」「クリア率」と同じ形。見出し12px・数字20px）。数字の Label を返す。
+	## HP・ATK・SPD の枠（試作: 地 #e8dcc0、上に色の線、左上に小さな見出し、右下に点の字の数）。数字の Label を返す。
 	func _stat_tile(caption: String, node_name: String) -> Label:
 		var tile := PanelContainer.new()
 		tile.name = node_name.replace("Label", "Tile")
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size = Vector2(TILE_WIDTHS[caption], 52)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0.07, 0.1, 0.13, 0.9)
-		box.border_color = Color(0.25, 0.4, 0.45, 0.7)
-		box.set_border_width_all(1)
-		box.content_margin_left = 10
-		box.content_margin_right = 10
-		box.content_margin_top = 6
-		box.content_margin_bottom = 6
+		box.bg_color = RBMDesktop.PAPER_CELL
+		box.border_color = TILE_COLORS[caption]
+		box.border_width_top = 4
+		box.content_margin_left = 8
+		box.content_margin_right = 8
+		box.content_margin_top = 4
+		box.content_margin_bottom = 2
 		tile.add_theme_stylebox_override("panel", box)
 		tile.set_meta("world_styles", true)  # 作成画面の枠の差し替え（rbm_world_ui.gd の walk）を受けない
 		_stat_tiles.add_child(tile)
@@ -811,33 +731,130 @@ class BossProfilePanel:
 		v.add_theme_constant_override("separation", 0)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(v)
-		var head := _plain_label(v, caption, 12, KEY_COLOR)
+		var head := Label.new()
 		head.name = node_name.replace("Label", "Caption")
-		var value := _plain_label(v, "", 20, VALUE_COLOR)
+		head.text = caption
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		RBMDesktop.style_label(head, TILE_COLORS[caption], false, true)
+		head.add_theme_constant_override("line_spacing", 0)
+		v.add_child(head)
+		var value := Label.new()
 		value.name = node_name
+		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		value.add_theme_font_override("font", RBMDesktop.dot_font())
+		value.add_theme_font_size_override("font_size", RBMDesktop.DOT_SIZE)
+		value.add_theme_color_override("font_color", RBMDesktop.INK)
+		v.add_child(value)
 		return value
 
-	## 「見出し｜値」の1行（見出しは翻訳した「覚醒：%s」の区切りの前、英語なら「Awakening」）。値の Label を返す。
-	func _info_row(format: String, node_name: String) -> Label:
-		var key := _plain_label(_info_grid, "", 15, KEY_COLOR)
-		key.name = node_name.replace("Label", "Key")
+	## 札の1行（下に細い線）。
+	func _row(parent: Control, rule := true) -> HBoxContainer:
+		var wrap := VBoxContainer.new()
+		wrap.add_theme_constant_override("separation", 2)
+		wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(wrap)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", int(ROW_GAP))
+		row.custom_minimum_size = Vector2(0, 28)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		wrap.add_child(row)
+		if rule:
+			var line := ColorRect.new()
+			line.color = RBMDesktop.PAPER_RULE
+			line.custom_minimum_size = Vector2(0, 2)
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			wrap.add_child(line)
+		return row
+
+	func _key(row: Control, format: String, node_name: String) -> Label:
+		var key := Label.new()
+		key.name = node_name
 		key.set_meta("format", format)
-		var value := _plain_label(_info_grid, "", 18, VALUE_COLOR)
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		RBMDesktop.style_label(key, RBMDesktop.GRAY, false, true)
+		row.add_child(key)
+		return key
+
+	func _value(row: Control, node_name: String) -> Label:
+		var value := Label.new()
 		value.name = node_name
+		value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		value.clip_text = true
+		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_info_keys[value] = key
+		RBMDesktop.style_label(value, RBMDesktop.INK, false, true)
+		row.add_child(value)
 		return value
 
-	func _plain_label(parent: Control, text: String, font_size: int, color: Color) -> Label:
-		var label := Label.new()
-		label.text = text
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.add_theme_font_size_override("font_size", font_size)
-		label.add_theme_color_override("font_color", color)
-		parent.add_child(label)
-		return label
+	func _attr_icon(row: Control, node_name: String) -> TextureRect:
+		var icon := TextureRect.new()
+		icon.name = node_name
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.custom_minimum_size = Vector2(22, 0)
+		row.add_child(icon)
+		return icon
+
+	## 2つ目からの属性の印を並べる所（名前が入りきらない時だけ使う）。
+	func _more_icons(row: Control, node_name: String) -> HBoxContainer:
+		var box := HBoxContainer.new()
+		box.name = node_name
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", 2)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.visible = false
+		row.add_child(box)
+		return box
+
+	static func _text_width(l: Label) -> float:
+		return RBMDesktop.font_small().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
+
+	## 見出しの列の幅。英語の「Awakening」は 76px に入らず値に重なるので、一番長い見出しに合わせる。
+	func _fit_keys() -> void:
+		var keys: Array[Label] = []
+		var width := KEY_WIDTH
+		for value in [_weak_label, _actions_label, _awakening_label, _mode_label]:
+			var key: Label = _info_keys[value]
+			keys.append(key)
+			width = maxf(width, _text_width(key) + 8.0)
+		for key in keys:
+			key.custom_minimum_size.x = width
+
+	## 弱点と耐性を1行に入れる。名前が入る時は「印＋名前」（幅は字の長さで分ける）、属性が多くて入らない時は
+	## 印だけを属性の数だけ並べる（「氷, 雷, …」のように切れると、何が弱点か分からないため。名前は行に乗せると出る）。
+	func _fit_attributes(draft: RBMCreatorDraft) -> void:
+		var weak_key: Label = _info_keys[_weak_label]
+		var resist_key: Label = _info_keys[_resist_label]
+		var sides := [[draft.weak_attributes, _weak_icon, _weak_more, _weak_label], [draft.resist_attributes, _resist_icon, _resist_more, _resist_label]]
+		var room := ROW_WIDTH - weak_key.custom_minimum_size.x - _text_width(resist_key) - ROW_GAP * 3.0
+		for side in sides:
+			if (side[1] as TextureRect).visible:
+				room -= (side[1] as TextureRect).custom_minimum_size.x + ROW_GAP
+		var weak_w := ceilf(_text_width(_weak_label))
+		var resist_w := ceilf(_text_width(_resist_label))
+		var names_fit := weak_w + resist_w <= room
+		var even := maxf(weak_w, resist_w) <= floorf(room / 2.0)
+		_weak_label.size_flags_stretch_ratio = 1.0 if even or not names_fit else weak_w
+		_resist_label.size_flags_stretch_ratio = 1.0 if even or not names_fit else resist_w
+		for side in sides:
+			var attributes: Array = side[0]
+			var more: HBoxContainer = side[2]
+			for old in more.get_children():
+				more.remove_child(old)
+				old.queue_free()
+			more.visible = not names_fit and not attributes.is_empty()
+			(side[3] as Label).visible = not more.visible
+			if more.visible:
+				for i in range(1, attributes.size()):
+					_attr_icon(more, "Icon_%s" % attributes[i]).texture = _attribute_icon([attributes[i]])
+		if not names_fit and draft.weak_attributes.size() >= 4:
+			weak_key.custom_minimum_size.x = _text_width(weak_key) + 8.0
+		_weak_row.mouse_filter = Control.MOUSE_FILTER_IGNORE if names_fit else Control.MOUSE_FILTER_PASS
+		_weak_row.tooltip_text = "" if names_fit else "%s: %s\n%s: %s" % [weak_key.text, _weak_label.text, resist_key.text, _resist_label.text]
 
 	## 翻訳した「覚醒：%s」などの見出しの部分（「覚醒」・「Awakening」）。
 	static func info_key_text(format: String) -> String:
@@ -847,90 +864,72 @@ class BossProfilePanel:
 				return line.substr(0, line.length() - sep.length()).strip_edges()
 		return line.strip_edges()
 
-	func _stat_label(parent: Control, node_name: String) -> Label:
-		var label := Label.new()
-		label.name = node_name
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		parent.add_child(label)
-		return label
-
-	## §8: 実在するDraftデータのみ——レベル/DEF等は一切参照しない。
-	## UI再配色パス: hide_core_statsは「今まさに中央STEP2でHP/ATK/SPD/弱点/
-	## 耐性そのものを編集中」の場合だけtrueにして、この5行の重複表示を
-	## 一時的に隠すためのもの(STEP1/STEP3/STEP4表示中はfalseのまま、
-	## これらの情報を見られる唯一の場所としてこれまで通り表示する)——
-	## Label自体の生成・text更新ロジックは無改修、表示可否だけを追加した。
+	## 実在する Draft のデータだけを出す。hide_core_stats は HP・ATK・SPD と弱点・耐性を一時的に隠す
+	## （今は使っていない。2026-12-21 の見た目では、能力を編集している時も左の札は同じまま出す）。
 	func update(draft: RBMCreatorDraft, hide_core_stats: bool = false) -> void:
-		if draft.appearance_id.is_empty():
-			_preview_swatch.texture = null
-		else:
-			_preview_swatch.texture = VisualAssets.texture(VisualAssets.boss_asset(draft.appearance_id), 0)
-		_name_label.text = draft.boss_name if not draft.boss_name.is_empty() else tr("（未設定）")
-		_awakening_label.text = tr("設定済み") if not draft.awakening.is_empty() else tr("未設定")
+		cassette.set_from_draft(draft)
+		_awakening_label.text = awakening_text(draft)
 		_hp_label.text = HudStyle.commas(draft.hp)
 		_atk_label.text = HudStyle.commas(draft.atk)
 		_spd_label.text = HudStyle.commas(draft.spd)
 		_weak_label.text = ", ".join(_attribute_labels(draft.weak_attributes)) if not draft.weak_attributes.is_empty() else tr("なし")
 		_resist_label.text = ", ".join(_attribute_labels(draft.resist_attributes)) if not draft.resist_attributes.is_empty() else tr("なし")
-		# 見出しの列は日本語64px・英語96px から（長い見出しの時は列が広がる）
-		var key_width := 64.0 if TranslationServer.get_locale().begins_with("ja") else 96.0
+		_weak_icon.texture = _attribute_icon(draft.weak_attributes)
+		_resist_icon.texture = _attribute_icon(draft.resist_attributes)
+		_weak_icon.visible = _weak_icon.texture != null
+		_resist_icon.visible = _resist_icon.texture != null
+		_actions_label.text = actions_text(draft)
+		var hardcore := draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED
+		_mode_key.set_meta("format", "勝利：%s" if hardcore else "モード：%s")
+		_mode_label.text = victory_text(draft) if hardcore else "SIMPLE"
 		for value in _info_keys:
 			var key: Label = _info_keys[value]
 			key.text = info_key_text(str(key.get_meta("format")))
-			key.custom_minimum_size.x = key_width
+		_fit_keys()
+		_fit_attributes(draft)
 		_stat_tiles.visible = not hide_core_stats
 		for value in [_weak_label, _resist_label]:
-			value.visible = not hide_core_stats
+			value.visible = value.visible and not hide_core_stats
 			(_info_keys[value] as Label).visible = not hide_core_stats
+		for icons in [_weak_icon, _resist_icon, _weak_more, _resist_more]:
+			(icons as Control).visible = (icons as Control).visible and not hide_core_stats
 
-		if draft.skills.is_empty():
-			_skills_label.text = tr("（未設定）")
-		else:
-			var skill_names: Array = []
-			for skill in draft.skills:
-				skill_names.append(str(skill.get("name", "")))
-			_skills_label.text = tr("、").join(skill_names)
-
-		_actions_label.text = _actions_summary(draft)
-
-		if draft.party_character_ids.is_empty():
-			_party_label.text = tr("（未選択）")
-		else:
-			var names: Array = []
-			for character_id in draft.party_character_ids:
-				var master := draft.master_character_def(character_id)
-				names.append(tr(str(master.get("display_name", character_id))))
-			_party_label.text = tr("、").join(names)
-
-	## §15/§27相当のACTIONS要約——旧最終確認画面(RBMCreatorStep7Summary)が
-	## 持っていた「実際に組んだ内容をそのまま読める形」のロジックをこの
-	## 常設パネルへ移設したもの（STEP5最終確認は§20/§21によりSTEP名+編集
-	## ボタンのみへ簡略化されるため、内容そのものを見る場所としてここへ
-	## 引き継いだ——機能を削除したのではなく置き場所を変えただけ）。
-	func _actions_summary(draft: RBMCreatorDraft) -> String:
+	## 行動の数（SIMPLE「2つ＋指定1つ」、HARDCORE「3ターンの並び」）。
+	static func actions_text(draft: RBMCreatorDraft) -> String:
 		if draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED:
-			if not draft.turn_actions.is_empty():
-				var turn_lines: Array = []
-				for i in range(draft.turn_actions.size()):
-					turn_lines.append(tr("%dターン目 %s") % [i + 1, RBMActionPatternSummary.turn_line(draft.turn_actions[i], draft)])
-				return "\n".join(turn_lines)
-			if draft.action_sequence.is_empty():
-				return tr("（未設定）")
-			var lines: Array = []
-			for i in range(draft.action_sequence.size()):
-				var slot: Dictionary = draft.action_sequence[i]
-				var summary := RBMActionPatternSummary.slot_summary(slot, draft, i)
-				lines.append("%02d %s" % [int(summary["ordinal"]), str(summary["name"])])
-			return "\n".join(lines)
-		var lines: Array = []
-		for skill_id in draft.normal_action_percentages.keys():
-			var skill := draft.find_skill(str(skill_id))
-			var pct := float(draft.normal_action_percentages.get(str(skill_id), 0.0))
-			lines.append(tr("通常：%s %.1f%%") % [str(skill.get("name", "?")), pct])
-		for entry in draft.scripted_actions:
-			var skill := draft.find_skill(str(entry.get("skill_id", "")))
-			lines.append(tr("指定：ターン%d %s") % [int(entry.get("turn", 0)), str(skill.get("name", "?"))])
-		return "\n".join(lines) if not lines.is_empty() else tr("（未設定）")
+			var turns := draft.turn_actions.size() if not draft.turn_actions.is_empty() else draft.action_sequence.size()
+			return TranslationServer.translate("%dターンの並び") % turns if turns > 0 else TranslationServer.translate("なし")
+		var normal := draft.normal_action_percentages.size()
+		var scripted := draft.scripted_actions.size()
+		return count_text(normal, scripted)
+
+	## 通常行動と指定行動の数（「2つ＋指定1つ」）。9 までは「つ」、10 からは「個」で数える（「10つ」とは言わない）。
+	static func count_text(normal: int, scripted: int = 0) -> String:
+		if normal <= 0 and scripted <= 0:
+			return TranslationServer.translate("なし")
+		if scripted <= 0:
+			return _counted(normal)
+		if normal <= 0:
+			return TranslationServer.translate("指定%s") % _counted(scripted)
+		return TranslationServer.translate("%s＋指定%s") % [_counted(normal), _counted(scripted)]
+
+	static func _counted(n: int) -> String:
+		return TranslationServer.translate("%dつ" if n < 10 else "%d個") % n
+
+	## 覚醒の条件（無ければ「なし」）。条件が2つ以上なら最初の1つに「など」。
+	static func awakening_text(draft: RBMCreatorDraft) -> String:
+		if draft.awakening.is_empty():
+			return TranslationServer.translate("なし")
+		var conditions: Array = draft.awakening.get("conditions", [])
+		if conditions.is_empty():
+			return TranslationServer.translate("あり")
+		var line := RBMActionPatternSummary.condition_line(conditions[0], draft)
+		return line if conditions.size() == 1 else TranslationServer.translate("%sなど") % line
+
+	static func victory_text(draft: RBMCreatorDraft) -> String:
+		if draft.is_survival_victory():
+			return RBMPlural.fix(TranslationServer.translate("%dターン生き残る") % draft.survive_turns())
+		return TranslationServer.translate("ボスを撃破する")
 
 	func _attribute_labels(attributes: Array) -> Array:
 		var labels: Array = []
@@ -938,3 +937,15 @@ class BossProfilePanel:
 			var attribute_id := str(attribute)
 			labels.append(tr(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id))))
 		return labels
+
+	## 属性の小さな印（1つ目の属性）。
+	func _attribute_icon(attributes: Array) -> Texture2D:
+		if attributes.is_empty():
+			return null
+		var jp := str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(str(attributes[0]), ""))
+		match jp:
+			"炎":
+				return RBMDesktop.icon_texture("flame", Color("e2542c"), Color("f6b53c"), Color("fff2a8"))
+			"氷", "雷", "風", "無":
+				return RBMDesktop.icon_texture(RBMDesktop.ELEMENT_ICONS[jp], RBMDesktop.ELEMENT_COLORS[jp])
+		return null

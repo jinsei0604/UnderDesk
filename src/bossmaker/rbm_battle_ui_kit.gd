@@ -283,7 +283,7 @@ static func _describe_skill_entry(entry: Dictionary, actor_name: String, battle:
 	elif entry.has("protecting"):
 		result_lines.append(TranslationServer.translate("%s をかばう") % actor_display_name(entry["protecting"], battle))
 	elif entry.has("awakening_multiplier"):
-		result_lines.append(TranslationServer.translate("覚醒！ 能力 ×%s　%dターン") % [_format_multiplier(float(entry["awakening_multiplier"])), int(entry.get("awakening_turns", 0))])
+		result_lines.append(RBMPlural.fix(TranslationServer.translate("覚醒！ 能力 ×%s　%dターン") % [_format_multiplier(float(entry["awakening_multiplier"])), int(entry.get("awakening_turns", 0))]))
 
 	# カウンター（ブロック＋反射）: §11「カウンター発動」。ブロックした事実と
 	# 反射ダメージの両方を表示する。反射側の弱点/耐性は、反射に使われた
@@ -528,16 +528,16 @@ static func _remaining_turns(effects: Dictionary, key: String, current_turn: int
 static func unit_state_lines(unit: RBMUnit, battle: RBMBattle) -> Array[String]:
 	var lines: Array[String] = []
 	if unit.awakened:
-		lines.append(TranslationServer.translate("覚醒 ×%s　残り%dターン") % [_format_multiplier(unit.awakening_multiplier), unit.awakening_turns_left])
+		lines.append(RBMPlural.fix(TranslationServer.translate("覚醒 ×%s　残り%dターン") % [_format_multiplier(unit.awakening_multiplier), unit.awakening_turns_left]))
 	if RBMConstants.timed_effect_active(unit.timed_effects, "atk_buff", battle.current_turn):
 		var mult := float(RBMConstants.timed_effect_value(unit.timed_effects, "atk_buff", battle.current_turn, 1.0))
-		lines.append(TranslationServer.translate("ATK強化 ×%s　残り%dターン") % [_format_multiplier(mult), _remaining_turns(unit.timed_effects, "atk_buff", battle.current_turn)])
+		lines.append(RBMPlural.fix(TranslationServer.translate("ATK強化 ×%s　残り%dターン") % [_format_multiplier(mult), _remaining_turns(unit.timed_effects, "atk_buff", battle.current_turn)]))
 	if unit.is_defending:
 		lines.append(TranslationServer.translate("防御"))
 	if RBMConstants.timed_effect_active(battle.party_timed_effects, "guard_boost", battle.current_turn):
-		lines.append(TranslationServer.translate("防御強化　残り%dターン") % _remaining_turns(battle.party_timed_effects, "guard_boost", battle.current_turn))
+		lines.append(RBMPlural.fix(TranslationServer.translate("防御強化　残り%dターン") % _remaining_turns(battle.party_timed_effects, "guard_boost", battle.current_turn)))
 	if RBMConstants.timed_effect_active(battle.party_timed_effects, "iron_wall", battle.current_turn):
-		lines.append(TranslationServer.translate("鉄壁　残り%dターン") % _remaining_turns(battle.party_timed_effects, "iron_wall", battle.current_turn))
+		lines.append(RBMPlural.fix(TranslationServer.translate("鉄壁　残り%dターン") % _remaining_turns(battle.party_timed_effects, "iron_wall", battle.current_turn)))
 	if unit.next_attack_bonus_multiplier != 1.0:
 		lines.append(TranslationServer.translate("居合の構え"))
 	if unit.counter_pending_this_turn:
@@ -561,7 +561,7 @@ static func boss_state_lines(battle: RBMBattle) -> Array[String]:
 	var boss := battle.boss
 	if RBMConstants.timed_effect_active(boss.timed_effects, "atk_buff", battle.current_turn):
 		var mult := float(RBMConstants.timed_effect_value(boss.timed_effects, "atk_buff", battle.current_turn, 1.0))
-		lines.append(TranslationServer.translate("ATK強化 ×%s　残り%dターン") % [_format_multiplier(mult), _remaining_turns(boss.timed_effects, "atk_buff", battle.current_turn)])
+		lines.append(RBMPlural.fix(TranslationServer.translate("ATK強化 ×%s　残り%dターン") % [_format_multiplier(mult), _remaining_turns(boss.timed_effects, "atk_buff", battle.current_turn)]))
 	return lines
 
 static func _format_multiplier(value: float) -> String:
@@ -614,7 +614,7 @@ static func skill_detail_lines(skill: Dictionary, is_ally: bool) -> Array[String
 	if skill.has("buff_multiplier"):
 		lines.append(TranslationServer.translate("効果：ATK ×%s") % _format_multiplier(float(skill["buff_multiplier"])))
 	if skill.has("duration_turns"):
-		lines.append(TranslationServer.translate("効果時間：%dターン") % int(skill["duration_turns"]))
+		lines.append(RBMPlural.fix(TranslationServer.translate("効果時間：%dターン") % int(skill["duration_turns"])))
 	match str(skill.get("effect", "")):
 		"buff_next_attack":
 			lines.append(TranslationServer.translate("効果：次の攻撃スキルのダメージを強化（居合の構え）"))
@@ -639,7 +639,7 @@ static func awakening_detail_lines(skill: Dictionary) -> Array[String]:
 	if not skill.has("sp_cost"):
 		lines.append(TranslationServer.translate("消費SP：最大SPの%d%%") % int(skill.get("awakening_sp_percent", 0)))
 	lines.append(TranslationServer.translate("効果：全能力 ×%s") % _format_multiplier(float(skill.get("awakening_multiplier", 1.0))))
-	lines.append(TranslationServer.translate("効果時間：%dターン（次の自分の行動から）") % int(skill.get("awakening_turns", 0)))
+	lines.append(RBMPlural.fix(TranslationServer.translate("効果時間：%dターン（次の自分の行動から）") % int(skill.get("awakening_turns", 0))))
 	return lines
 
 ## 技の一覧の下の説明（3つの戦闘画面で共通）。2026-12-11 ユーザーが案Cを採用: 技の名前の下に「見出し｜値」の表

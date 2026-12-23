@@ -85,7 +85,13 @@ func _save_unpublished(boss_name: String) -> String:
 func test_hub_shows_all_9_navigation_entries_and_no_icons() -> void:
 	var entry := _new_entry()
 	entry.enter_challenge()
-	assert_true(entry._hub_view.visible, "sanity: enter_challenge() must show the hub, not the list")
+	# 2026-12-21: 画面に出るのは棚。前の挑戦トップと同じ行き先（SIMPLE・HARDCORE・オンライン・新着・未挑戦・人気・高難度・おまかせ・検索）が、棚の上に全部ある
+	assert_true(entry._online_list_view.visible, "sanity: enter_challenge() must show the shelf")
+	assert_false(entry._hub_view.visible)
+	for node_name in ["OnlineListModeSimple", "OnlineListModeHardcore", "OnlineListCategory_online", "OnlineListCategory_new", "OnlineListCategory_unchallenged", "OnlineListCategory_popular", "OnlineListCategory_high_difficulty", "OnlineListRandomButton", "OnlineListSearchEdit"]:
+		var control := entry._online_list_view.find_child(node_name, true, false) as Control
+		assert_not_null(control, "the shelf must contain %s" % node_name)
+		assert_true(control.is_visible_in_tree(), node_name)
 
 	for button_name in ["SimpleCategoryButton", "HardcoreCategoryButton", "FeaturedCategoryButton", "NewCategoryButton", "UnchallengedCategoryButton", "PopularCategoryButton", "HighDifficultyCategoryButton", "RandomChallengeButton", "SearchBossField", "PageBarButton", "OpenListButton"]:
 		var found: Control = entry._hub_view.find_child(button_name, true, false)
@@ -134,7 +140,7 @@ func _notify_exit_requested() -> void:
 ## 消してから、各テストが一覧を開いた時の通信だけを数える（偽の通信係はその場で答えるので、ここで読み終わっている）。
 func _enter_hub_and_forget_its_preview_calls(entry: RBMChallengeEntry, api: RBMFakeBossApiAdapter) -> void:
 	entry.enter_challenge()
-	assert_eq(api.list_popular_calls.size(), 1, "sanity: the hub read its lower page (人気 first)")
+	assert_eq(api.list_popular_calls.size(), 1, "sanity: the shelf opens on 人気")
 	api.list_calls.clear()
 	api.list_popular_calls.clear()
 	api.list_hard_calls.clear()
@@ -267,7 +273,7 @@ func test_online_categories_open_the_online_list_not_the_local_list() -> void:
 		assert_false(entry._list_panel.visible, "category %s must never open the local list panel" % category)
 		assert_true(entry._online_list_view.visible, "category %s must open the online list panel" % category)
 
-func test_online_category_requests_no_mode_filter() -> void:
+func test_online_category_asks_for_the_mode_of_the_lit_sign() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
@@ -275,10 +281,10 @@ func test_online_category_requests_no_mode_filter() -> void:
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_FEATURED)
 	assert_eq(api.list_calls.size(), 1)
-	assert_eq(str(api.list_calls[0].get("mode", "")), "", "「オンライン」は絞り込みなしの全件取得であること")
+	assert_eq(str(api.list_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_SIMPLE, "the sign that is lit (SIMPLE first; there is no sign for both, 2026-12-21)")
 	assert_eq(entry._online_list_view.current_category(), RBMOnlineBossListView.CATEGORY_ONLINE)
 
-func test_new_category_requests_no_mode_filter_and_uses_the_new_category() -> void:
+func test_new_category_asks_for_the_mode_of_the_lit_sign_and_uses_the_new_category() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
@@ -286,30 +292,39 @@ func test_new_category_requests_no_mode_filter_and_uses_the_new_category() -> vo
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_NEW)
 	assert_eq(api.list_calls.size(), 1)
-	assert_eq(str(api.list_calls[0].get("mode", "")), "")
+	assert_eq(str(api.list_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_SIMPLE, "the sign that is lit (SIMPLE first; there is no sign for both, 2026-12-21)")
 	assert_eq(entry._online_list_view.current_category(), RBMOnlineBossListView.CATEGORY_NEW)
 
-func test_simple_category_requests_the_simple_mode_filter() -> void:
+## 2026-12-21: 看板（SIMPLE／HARDCORE）は、今の札（はじめは「人気」）のまま、そのモードで取り直す。
+func test_the_simple_sign_requests_the_simple_mode_filter() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
-	_enter_hub_and_forget_its_preview_calls(entry, api)
-
-	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_SIMPLE)
-	assert_eq(api.list_calls.size(), 1)
+	entry.enter_challenge()
+	await get_tree().process_frame
+	var view := entry._online_list_view
+	(view.find_child("OnlineListModeHardcore", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	api.list_popular_calls.clear()
+	(view.find_child("OnlineListModeSimple", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_eq(view.current_mode(), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR, "the tab stays")
+	assert_eq(api.list_popular_calls.size(), 0, "人気 was read a moment ago: the remembered answer is used")
+	(view.find_child("OnlineListCategory_online", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
 	assert_eq(str(api.list_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
-	assert_eq(entry._online_list_view.current_mode(), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
 
-func test_hardcore_category_requests_the_advanced_mode_filter() -> void:
+func test_the_hardcore_sign_requests_the_advanced_mode_filter() -> void:
 	var api := _fake_online_api()
-	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
 	_enter_hub_and_forget_its_preview_calls(entry, api)
-
-	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HARDCORE)
-	assert_eq(api.list_calls.size(), 1)
-	assert_eq(str(api.list_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
-	assert_eq(entry._online_list_view.current_mode(), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	var view := entry._online_list_view
+	(view.find_child("OnlineListModeHardcore", true, false) as Button).pressed.emit()
+	assert_eq(api.list_popular_calls.size(), 1)
+	assert_eq(str(api.list_popular_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	assert_eq(view.current_mode(), RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR, "the tab stays")
 
 ## 「モードを切り替えたら、現在選択しているカテゴリを維持したまま
 ## 一覧を再取得/再表示する」の統合確認——挑戦ハブ経由でSIMPLE→HARDCOREと
@@ -389,7 +404,7 @@ func test_online_list_shows_an_error_state_on_supabase_failure_without_crashing(
 # しない(list-bosses/list-unchallenged-bossesと同じ設計方針)。
 # ---------------------------------------------------------------------------
 
-func test_popular_category_requests_no_mode_filter_and_uses_the_popular_category() -> void:
+func test_popular_category_asks_for_the_mode_of_the_lit_sign() -> void:
 	var api := _fake_online_api()
 	api.configure_list_popular_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
@@ -397,12 +412,12 @@ func test_popular_category_requests_no_mode_filter_and_uses_the_popular_category
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_POPULAR)
 	assert_eq(api.list_popular_calls.size(), 1)
-	assert_eq(str(api.list_popular_calls[0].get("mode", "")), "")
+	assert_eq(str(api.list_popular_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
 	assert_eq(entry._online_list_view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR)
 	assert_false(entry._list_panel.visible, "人気はローカル一覧を使わない")
 	assert_true(entry._online_list_view.visible)
 
-func test_high_difficulty_category_requests_no_mode_filter_and_uses_the_high_difficulty_category() -> void:
+func test_high_difficulty_category_asks_for_the_mode_of_the_lit_sign() -> void:
 	var api := _fake_online_api()
 	api.configure_list_hard_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
@@ -410,7 +425,7 @@ func test_high_difficulty_category_requests_no_mode_filter_and_uses_the_high_dif
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HIGH_DIFFICULTY)
 	assert_eq(api.list_hard_calls.size(), 1)
-	assert_eq(str(api.list_hard_calls[0].get("mode", "")), "")
+	assert_eq(str(api.list_hard_calls[0].get("mode", "")), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
 	assert_eq(entry._online_list_view.current_category(), RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY)
 	assert_false(entry._list_panel.visible, "高難度はローカル一覧を使わない")
 	assert_true(entry._online_list_view.visible)
@@ -542,7 +557,8 @@ func test_random_with_no_published_stages_does_nothing_safely() -> void:
 	var entry := _new_entry()
 	entry.enter_challenge()
 	entry._open_local_random()
-	assert_true(entry._hub_view.visible, "with nothing to pick, the hub must simply stay put (no crash, no broken transition)")
+	assert_true(entry._online_list_view.visible, "with nothing to pick, the shelf must simply stay put (no crash, no broken transition)")
+	assert_false(entry._list_panel.visible)
 
 # ---------------------------------------------------------------------------
 # ■ 詳細パネル（重複禁止・空状態）
@@ -1022,7 +1038,7 @@ func test_creator_test_battle_and_clear_check_wins_are_never_counted() -> void:
 
 ## 2026-10 — ハブからの「オンライン」で「さらに表示」した後に、ハブのSIMPLE/HARDCOREで
 ## モードを切り替えると、オンラインのまま一覧を先頭から取り直す(続きの位置を捨てる)。
-func test_switching_mode_from_the_hub_restarts_the_online_list_from_the_top() -> void:
+func test_switching_the_sign_restarts_the_online_list_from_the_top() -> void:
 	var api := _fake_online_api()
 	var first_page := []
 	var second_page := []
@@ -1041,15 +1057,17 @@ func test_switching_mode_from_the_hub_restarts_the_online_list_from_the_top() ->
 	await view.load_more()
 	assert_eq(_live_row_count(view), 40)
 
-	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HARDCORE)
+	(view.find_child("OnlineListModeHardcore", true, false) as Button).pressed.emit()
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_ONLINE, "the online category is kept")
 	assert_eq(api.list_calls[api.list_calls.size() - 1], {"limit": 20, "mode": RBMCreatorDraft.CREATOR_MODE_ADVANCED, "cursor": ""}, "from the top, without the old cursor")
 	assert_eq(_live_row_count(view), 20, "the pages loaded for the old mode are gone")
-	var button: Button = view.find_child("OnlineListLoadMoreButton", true, false)
-	assert_true(button.visible)
+	view.show_page(1)
+	var button: Button = view.find_child("OnlineListNextPageButton", true, false)
+	assert_false(button.disabled, "more pages exist")
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_NEW)
-	assert_false(button.visible, "the new category has no show more")
+	view.show_page(1)
+	assert_true(button.disabled, "the new category stops at 20")
 
 func _live_row_count(view: RBMOnlineBossListView) -> int:
 	var count := 0
@@ -1100,18 +1118,20 @@ func test_the_challenge_button_in_the_online_details_starts_the_battle_and_recor
 	await get_tree().process_frame
 
 ## ハブのSIMPLE/HARDCOREから開いても、見出しはカテゴリ名で、モードは一覧画面の右上の切替で示す。
-func test_opening_from_the_hub_mode_buttons_titles_the_category_and_marks_the_mode() -> void:
+func test_the_signs_and_tabs_show_the_mode_and_category_that_are_open() -> void:
 	var api := _fake_online_api()
 	api.configure_list_response({"ok": true, "bosses": []})
 	var entry := _entry_with_online_api(api)
 	entry.enter_challenge()
 
-	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_HARDCORE)
 	var view := entry._online_list_view
+	(view.find_child("OnlineListCategory_online", true, false) as Button).pressed.emit()
+	var hardcore: Button = view.find_child("OnlineListModeHardcore", true, false)
+	hardcore.pressed.emit()
 	var title: Label = view.find_child("OnlineListTitleLabel", true, false)
 	assert_eq(title.text, TranslationServer.translate("オンライン"))
-	var hardcore: Button = view.find_child("OnlineListModeHardcore", true, false)
-	assert_eq((hardcore.get_theme_stylebox("normal") as StyleBoxFlat).border_color, RBMChallengeListStyle.ACCENT)
+	assert_true(hardcore.get("on"), "the HARDCORE sign is lit")
+	assert_true((view.find_child("OnlineListCategory_online", true, false) as Button).get("on"), "and the オンライン tab is up")
 
 	entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_POPULAR)
 	assert_eq(title.text, TranslationServer.translate("人気"))
@@ -1138,7 +1158,7 @@ func test_the_online_confirm_view_also_shows_the_author_message() -> void:
 ## 2026-10 — ボスの専用背景があれば、右の詳細と「挑戦する」の先の戦闘の両方で同じ絵を使う。
 ## 無ければどちらも作者が選んだ昼/夜。test_rbm_battle_backgrounds.gdと同じく、命名規則を既存の画像
 ## (battle/<boss_id>/design.png)に見立てて確かめる(本番の命名規則・対応表は書き換えない)。
-func test_a_dedicated_boss_background_is_used_in_both_the_details_and_the_battle() -> void:
+func test_a_dedicated_boss_background_is_used_in_the_battle() -> void:
 	for convention in ["res://assets_bossmaker/battle/%s/design.png", "res://assets_bossmaker/battle/backgrounds/%s/__no_background_for_tests__.png"]:
 		var draft := _minimal_online_draft("背景確認ボス")
 		draft.appearance_id = "appearance_dragon"
@@ -1150,7 +1170,6 @@ func test_a_dedicated_boss_background_is_used_in_both_the_details_and_the_battle
 		api.configure_get_response({"ok": true, "boss": {"id": "online-boss-bg", "boss_name": "背景確認ボス", "author_name": "作者", "revision": 1, "payload": payload}})
 		var entry := _entry_with_online_api(api)
 		entry.enter_challenge()
-		entry._online_list_view._detail.background_convention = convention
 		entry._battle_view._world_battle.background_convention = convention
 		entry._on_hub_category_selected(RBMChallengeHubView.CATEGORY_FEATURED)
 		await wait_process_frames(1)
@@ -1158,8 +1177,6 @@ func test_a_dedicated_boss_background_is_used_in_both_the_details_and_the_battle
 		(entry._online_list_view._rows_container.get_node("OnlineBossRow_online-boss-bg") as Button).pressed.emit()
 		await wait_process_frames(1)
 		var expected := "res://assets_bossmaker/battle/dragon/design.png" if convention.contains("design") else "res://assets_bossmaker/art/battle_courtyard_day.png"
-		var stage: TextureRect = entry._online_list_view._detail.find_child("DetailStageBackground", true, false)
-		assert_eq(stage.texture.resource_path, expected, "details: %s" % convention)
 
 		(entry._online_list_view._detail.find_child("DetailChallengeButton", true, false) as Button).pressed.emit()
 		await wait_process_frames(4)

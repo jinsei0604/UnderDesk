@@ -95,16 +95,17 @@ func test_every_step_has_a_guide_button_in_the_top_bar_labeled_guide_in_both_lan
 			main.go_to_step(step)
 			await get_tree().process_frame
 			assert_true(b.is_visible_in_tree(), "%s STEP%d shows the guide button" % [locale, step])
-			# 押せる大きさで、文字が収まり、帯の中・左の見出しの文字と右の STEP の四角（右端から260px）に重ならない
+			# 押せる大きさで、文字が収まり、帯の中・左の画面の名前と右のボスの名前に重ならない（2026-12-21: 上のメニューの1つ）
 			var r := b.get_global_rect()
 			var bar := main._header.get_global_rect()
 			assert_lte(b.get_combined_minimum_size().x, r.size.x + 0.5, "the label fits")
-			assert_gte(r.size.y, 32.0)
+			assert_gte(r.size.y, 28.0)
 			assert_true(bar.encloses(r), "%s STEP%d: inside the top bar" % [locale, step])
-			assert_lte(r.end.x, bar.end.x - 260.0, "left of the STEP squares")
-			var title := main._header.title_label
-			var font := title.get_theme_font("font")
-			var title_end := title.get_global_rect().position.x + font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size("font_size")).x
+			assert_lte(r.end.x, bar.end.x - 260.0, "left of the boss name and the clock")
+			assert_false(main._header.title_label.is_visible_in_tree(), "the old heading is replaced by the menu bar")
+			var menu := b.get_parent() as RBMDesktopParts.Bar
+			assert_not_null(menu)
+			var title_end := menu.get_global_rect().position.x + 22 * RBMDesktop.K + RBMDesktop.font_bold().get_string_size(menu.title, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x
 			assert_lt(title_end, r.position.x, "%s STEP%d: clear of the title text" % [locale, step])
 
 func test_the_guide_button_hides_with_the_top_bar_on_test_battle_and_save_screens() -> void:
@@ -165,10 +166,11 @@ func test_status_edit_opens_the_page_for_its_tab() -> void:
 	var party := main._step_views[3] as RBMCreatorStep5Party
 	party.select_character("hero")
 	party.open_status_sheet()
-	assert_eq(await _press_guide(main), "make_status_skills")
-	await _close_guide(main)
-	party._on_tab_selected(RBMCreatorStep5Party.TAB_PERFORMANCE)
+	# 2026-12-21（試作 14）: 「強さ」から開く
 	assert_eq(await _press_guide(main), "make_status_stats")
+	await _close_guide(main)
+	party._on_tab_selected(RBMCreatorStep5Party.TAB_SKILLS)
+	assert_eq(await _press_guide(main), "make_status_skills")
 	await _close_guide(main)
 	assert_true(party.is_status_sheet_open(), "closing the guide keeps the status sheet open")
 

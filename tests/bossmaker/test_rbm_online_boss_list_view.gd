@@ -100,7 +100,7 @@ func test_refresh_populates_one_row_per_boss() -> void:
 	})
 	var view := _view_with(api)
 
-	await view.refresh()
+	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	assert_eq(view._rows_container.get_child_count(), 2)
 	assert_eq(view._status_label.text, "")
 
@@ -131,7 +131,7 @@ func test_selecting_a_row_emits_boss_selected_with_a_battle_ready_draft() -> voi
 	var received: Array = []
 	view.boss_selected.connect(func(boss_id, draft, boss_name, author_name): received.append([boss_id, draft, boss_name, author_name]))
 	# 一覧を開くと一番上のボスを選んだ状態になる（2026-12-11 案B）。選ぶ処理は行を押した時と同じ。
-	await view.refresh()
+	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	await wait_process_frames(1)
 
 	var row: Button = view._rows_container.get_child(0)
@@ -162,11 +162,22 @@ func test_back_requested_signal_fires_on_back_button_press() -> void:
 # およびlist-bossesへの受け渡し。
 # ---------------------------------------------------------------------------
 
-func test_default_state_is_online_category_with_no_mode_filter() -> void:
+## 2026-12-21（ユーザー決定「挑戦画面 案A ゲーム屋の棚」）: 吊り看板は SIMPLE／HARDCORE だけ（「すべて」は無い）。棚は SIMPLE・人気で始まる。
+func test_the_shelf_starts_on_simple_and_the_popular_tab() -> void:
 	var api := _fake_api()
 	var view := _view_with(api)
-	assert_eq(view.current_mode(), "")
-	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_ONLINE)
+	assert_eq(view.current_mode(), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
+	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_POPULAR)
+	assert_null(view.find_child("OnlineListModeAll", true, false), "no sign for both modes at once")
+
+## 前の呼び方（mode=""）は SIMPLE で開く。モードを決めずに両方を混ぜて出すことは無い。
+func test_an_empty_mode_opens_the_simple_shelf() -> void:
+	var api := _fake_api()
+	api.configure_list_response({"ok": true, "bosses": []})
+	var view := _view_with(api)
+	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	assert_eq(view.current_mode(), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
+	assert_eq(str(api.list_calls[0]["mode"]), RBMCreatorDraft.CREATOR_MODE_SIMPLE)
 
 func test_refresh_with_passes_mode_through_to_the_api_adapter() -> void:
 	var api := _fake_api()
@@ -457,15 +468,13 @@ func test_popular_rows_show_the_rank_and_the_number_of_challengers() -> void:
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_POPULAR, "人気")
 
-	var people := TranslationServer.translate("%d人")
+	var people := TranslationServer.translate("挑戦 %s")
+	var clear := TranslationServer.translate("クリア %s")
 	assert_eq(_card_texts(view, "RankBadge"), ["1", "2"])
 	assert_eq(_card_texts(view, "NameLabel"), ["ボスA", "ボスB"])
-	assert_eq(_card_texts(view, "AuthorLabel"), [TranslationServer.translate("by %s") % "AAA", TranslationServer.translate("by %s") % "BBB"])
-	assert_eq(_card_texts(view, "ChallengersValue"), [people % 128, people % 104])
-	assert_eq(_card_texts(view, "ClearRateValue"), ["25.0%", "12.5%"])
-	var first: Label = view._rows_container.get_child(0).find_child("ChallengersValue", true, false)
-	var other: Label = view._rows_container.get_child(0).find_child("ClearRateValue", true, false)
-	assert_gt(first.get_theme_font_size("font_size"), other.get_theme_font_size("font_size"), "popular emphasizes the number of challengers")
+	assert_eq(_card_texts(view, "ChallengersValue"), [people % "128", people % "104"], "the price tag shows how many people tried it")
+	assert_eq(_card_texts(view, "ClearRateValue"), [clear % "25.0%", clear % "12.5%"])
+	assert_eq(view.category_description(RBMOnlineBossListView.CATEGORY_POPULAR), TranslationServer.translate("挑戦した人が多い順"), "the tab says what the order is")
 	assert_eq(view._rows_container.get_child(0).name, "OnlineBossRow_a", "rows keep their names (selection is unchanged)")
 
 func test_high_difficulty_rows_show_the_rank_and_the_plain_clear_rate_not_the_corrected_one() -> void:
@@ -478,10 +487,9 @@ func test_high_difficulty_rows_show_the_rank_and_the_plain_clear_rate_not_the_co
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY, "高難度")
 
 	assert_eq(_card_texts(view, "RankBadge"), ["1", "2"])
-	assert_eq(_card_texts(view, "ClearRateValue"), ["12.0%", "18.0%"])
-	var rate: Label = view._rows_container.get_child(0).find_child("ClearRateValue", true, false)
-	var people: Label = view._rows_container.get_child(0).find_child("ChallengersValue", true, false)
-	assert_gt(rate.get_theme_font_size("font_size"), people.get_theme_font_size("font_size"), "high difficulty emphasizes the clear rate")
+	var clear := TranslationServer.translate("クリア %s")
+	assert_eq(_card_texts(view, "ClearRateValue"), [clear % "12.0%", clear % "18.0%"])
+	assert_eq(view.category_description(RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY), TranslationServer.translate("クリア率が低い順"), "the tab says what the order is")
 	# 補正クリア率 (3+1)/(25+2)=14.8% はどこにも出さない
 	assert_false(_all_card_texts(view).contains("14.8"))
 
@@ -492,10 +500,10 @@ func test_ranking_rows_from_a_server_without_numbers_show_the_rank_only() -> voi
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_POPULAR, "人気")
 	assert_eq(_card_texts(view, "RankBadge"), ["1"])
-	assert_eq([_card_texts(view, "ChallengersValue"), _card_texts(view, "ClearRateValue")], [["—"], ["—"]], "no misleading 0 challengers")
+	assert_eq([_card_texts(view, "ChallengersValue"), _card_texts(view, "ClearRateValue")], [[TranslationServer.translate("挑戦 %s") % "--"], [TranslationServer.translate("クリア %s") % "--"]], "no misleading 0 challengers")
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY, "高難度")
 	assert_eq(_card_texts(view, "RankBadge"), ["1"])
-	assert_eq([_card_texts(view, "ChallengersValue"), _card_texts(view, "ClearRateValue")], [["—"], ["—"]], "no misleading 0% clear rate")
+	assert_eq([_card_texts(view, "ChallengersValue"), _card_texts(view, "ClearRateValue")], [[TranslationServer.translate("挑戦 %s") % "--"], [TranslationServer.translate("クリア %s") % "--"]], "no misleading 0% clear rate")
 
 func test_online_and_new_rows_have_no_rank_but_show_the_numbers() -> void:
 	var api := _fake_api()
@@ -507,8 +515,9 @@ func test_online_and_new_rows_have_no_rank_but_show_the_numbers() -> void:
 	for category in [RBMOnlineBossListView.CATEGORY_ONLINE, RBMOnlineBossListView.CATEGORY_NEW]:
 		await view.refresh_with("", category, "一覧")
 		assert_eq(_card_texts(view, "RankBadge"), ["<none>", "<none>"], category)
-		assert_eq(_card_texts(view, "ChallengersValue"), [TranslationServer.translate("%d人") % 128, TranslationServer.translate("%d人") % 0], category)
-		assert_eq(_card_texts(view, "ClearRateValue"), ["12.5%", "—"], "%s: nobody has challenged yet -> no rate, not 0%%" % category)
+		assert_eq(_card_texts(view, "ChallengersValue"), [TranslationServer.translate("挑戦 %s") % "128", TranslationServer.translate("挑戦 %s") % "0"], category)
+		var clear := TranslationServer.translate("クリア %s")
+		assert_eq(_card_texts(view, "ClearRateValue"), [clear % "12.5%", clear % "--"], "%s: nobody has challenged yet -> no rate, not 0%%" % category)
 
 func test_a_failed_ranking_fetch_shows_the_error_and_no_rows() -> void:
 	var api := _fake_api()
@@ -538,15 +547,17 @@ func test_the_list_fills_its_parent_so_the_rows_are_visible() -> void:
 	await get_tree().process_frame
 
 	assert_eq(view.size, host.size, "the list covers the whole challenge screen")
-	var scroll: ScrollContainer = view.find_child("OnlineListScroll", true, false)
-	assert_gt(scroll.size.y, 300.0, "the list area has a real height")
+	assert_eq(view._rows_container.size, host.size, "the shelf area has a real size")
 	var row: Control = view._rows_container.get_child(0)
-	assert_true(scroll.get_global_rect().encloses(row.get_global_rect()), "the first row is inside the visible list area")
+	assert_true(row.is_visible_in_tree())
+	assert_true(host.get_global_rect().encloses(row.get_global_rect()), "the first cassette stands inside the screen")
+	assert_gte(row.get_global_rect().position.y, float(RBMOnlineBossListView.SHELF_Y - 8) * RBMDesktop.K, "and on the shelf, below the signs and tabs")
 
 # ---------------------------------------------------------------------------
 # 2026-10 — 「オンライン」は公開中の全ボスを見て回る入口。最初の20件に続けて、
-# 「さらに表示」で次の20件を一覧の末尾へ足す(サーバーのnext_cursorで続きを取る)。
-# 「新着」は最新20件だけで続きは読まない。人気/高難度/未挑戦にも「さらに表示」は無い。
+# 次の20件を棚の末尾へ足す(サーバーのnext_cursorで続きを取る)。2026-12-21: 「さらに表示」の代わりに、棚は10本ずつの
+# ページで、右の矢印が次のページ（読んだ分の最後なら続きの20件を読んでから進む）。
+# 「新着」は最新20件だけで続きは読まない。人気/高難度/未挑戦も同じ。
 # ---------------------------------------------------------------------------
 
 ## <prefix>-<first>〜のcount件。
@@ -582,8 +593,16 @@ func _row_ids(view: RBMOnlineBossListView) -> Array:
 			ids.append(str(row.name).trim_prefix("OnlineBossRow_"))
 	return ids
 
-func _load_more_button(view: RBMOnlineBossListView) -> Button:
-	return view.find_child("OnlineListLoadMoreButton", true, false)
+func _next_page_button(view: RBMOnlineBossListView) -> Button:
+	return view.find_child("OnlineListNextPageButton", true, false)
+
+## 棚に今見えているカセットの boss_id（今のページの10本まで）。
+func _visible_ids(view: RBMOnlineBossListView) -> Array:
+	var ids := []
+	for row in view._rows_container.get_children():
+		if (row as Control).visible and not row.is_queued_for_deletion():
+			ids.append(str(row.name).trim_prefix("OnlineBossRow_"))
+	return ids
 
 func _cursors(api: RBMFakeBossApiAdapter) -> Array:
 	return api.list_calls.map(func(call): return call["cursor"])
@@ -594,7 +613,7 @@ func _wait_until_idle(view: RBMOnlineBossListView) -> void:
 			return
 		await get_tree().process_frame
 
-func test_online_shows_the_first_20_and_a_show_more_button_when_more_exist() -> void:
+func test_online_reads_the_first_20_and_shows_10_per_page() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	var view := _view_with(api)
@@ -603,10 +622,20 @@ func test_online_shows_the_first_20_and_a_show_more_button_when_more_exist() -> 
 	assert_eq(_row_ids(view), _ids("b", 0, 20))
 	assert_eq(_cursors(api), [""], "the first page is asked for without a cursor")
 	assert_eq(int(api.list_calls[0]["limit"]), 20)
-	var button := _load_more_button(view)
-	assert_true(button.visible, "more exists -> show more is shown")
+	assert_eq(_visible_ids(view), _ids("b", 0, 10), "two shelves of five")
+	assert_eq(view._page_label.text, TranslationServer.translate("%d / %d ページ") % [1, 2])
+	assert_true((view.find_child("OnlineListPrevPageButton", true, false) as Button).disabled, "nothing before the first page")
+	var button := _next_page_button(view)
+	assert_true(button.visible)
 	assert_false(button.disabled)
-	assert_eq(button.text, TranslationServer.translate("さらに表示"))
+
+	button.pressed.emit()
+	await get_tree().process_frame
+	assert_eq(_visible_ids(view), _ids("b", 10, 10), "the next ten were already read")
+	assert_eq(_cursors(api), [""], "so nothing is asked from the server")
+	assert_false(button.disabled, "more exists on the server -> the arrow stays")
+	(view.find_child("OnlineListPrevPageButton", true, false) as Button).pressed.emit()
+	assert_eq(_visible_ids(view), _ids("b", 0, 10), "and back")
 
 func test_show_more_appends_the_next_20_below_the_rows_already_shown() -> void:
 	var api := _fake_api()
@@ -621,17 +650,21 @@ func test_show_more_appends_the_next_20_below_the_rows_already_shown() -> void:
 	assert_eq(_cursors(api), ["", "c1"], "the next page is asked for with the cursor the server returned")
 	assert_eq(str(api.list_calls[1]["mode"]), RBMCreatorDraft.CREATOR_MODE_SIMPLE, "the next page keeps the mode")
 	assert_eq(int(api.list_calls[1]["limit"]), 20)
-	assert_true(_load_more_button(view).visible)
+	assert_eq(view.page_count(), 4)
 
-func test_pressing_the_show_more_button_loads_the_next_page() -> void:
+func test_the_next_page_arrow_on_the_last_read_page_reads_the_next_20() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	view.show_page(1)
 
-	_load_more_button(view).pressed.emit()
+	_next_page_button(view).pressed.emit()
 	await _wait_until_idle(view)
+	await get_tree().process_frame
 	assert_eq(_row_ids(view), _ids("b", 0, 40))
+	assert_eq(view.current_page(), 2, "and goes on to the page that was read")
+	assert_eq(_visible_ids(view), _ids("b", 20, 10))
 
 func test_show_more_never_adds_a_boss_that_is_already_shown() -> void:
 	var api := _fake_api()
@@ -650,7 +683,8 @@ func test_show_more_never_adds_a_boss_that_is_already_shown() -> void:
 		unique[id] = true
 	assert_eq(unique.size(), ids.size())
 
-func test_show_more_disappears_after_the_last_page() -> void:
+## 最後のページへ進んだ時、右の矢印は押せない（読む続きが無い）。
+func test_the_next_page_arrow_stops_after_the_last_page() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	var view := _view_with(api)
@@ -659,32 +693,37 @@ func test_show_more_disappears_after_the_last_page() -> void:
 	await view.load_more()
 
 	assert_eq(_row_ids(view), _ids("b", 0, 45), "all 45 bosses: 20 + 20 + 5")
-	assert_false(_load_more_button(view).visible, "nothing more -> show more is hidden")
+	view.show_page(view.page_count() - 1)
+	assert_eq(_visible_ids(view), _ids("b", 40, 5))
+	assert_true(_next_page_button(view).disabled, "nothing more -> the arrow stops")
 	await view.load_more()
 	assert_eq(_cursors(api), ["", "c1", "c2"], "no request past the last page")
 
-func test_online_from_a_server_without_paging_fields_shows_no_show_more() -> void:
+func test_online_from_a_server_without_paging_fields_has_no_page_after_the_first_20() -> void:
 	var api := _fake_api()
 	api.configure_list_response({"ok": true, "bosses": _bosses("b", 0, 20)})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 
 	assert_eq(_row_ids(view).size(), 20)
-	assert_false(_load_more_button(view).visible, "an older list-bosses (no has_more) means no more pages")
+	view.show_page(1)
+	assert_true(_next_page_button(view).disabled, "an older list-bosses (no has_more) means no more pages")
 
-func test_new_category_shows_only_the_newest_20_and_never_a_show_more_button() -> void:
+func test_new_category_shows_only_the_newest_20_and_never_reads_more() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	var view := _view_with(api)
 	await view.refresh_with(RBMCreatorDraft.CREATOR_MODE_ADVANCED, RBMOnlineBossListView.CATEGORY_NEW, "新着")
 
 	assert_eq(_row_ids(view), _ids("b", 0, 20))
-	assert_false(_load_more_button(view).visible, "the new category has no show more even when the server has more")
+	view.show_page(1)
+	assert_true(_next_page_button(view).disabled, "the new category stops at 20 even when the server has more")
 	await view.load_more()
+	await view.next_page()
 	assert_eq(_cursors(api), [""], "the new category never asks for the next page")
 	assert_eq(str(api.list_calls[0]["mode"]), RBMCreatorDraft.CREATOR_MODE_ADVANCED, "the new category keeps the mode")
 
-func test_ranking_and_unchallenged_categories_never_show_the_show_more_button() -> void:
+func test_ranking_and_unchallenged_categories_never_read_past_the_first_20() -> void:
 	var api := _fake_api()
 	api.configure_list_popular_response({"ok": true, "bosses": _bosses("p", 0, 20), "has_more": true, "next_cursor": "x"})
 	api.configure_list_hard_response({"ok": true, "bosses": _bosses("h", 0, 20), "has_more": true, "next_cursor": "x"})
@@ -693,13 +732,15 @@ func test_ranking_and_unchallenged_categories_never_show_the_show_more_button() 
 	var view := _view_with_recorder(api, recorder_api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_POPULAR, "人気")
 	assert_eq(_row_ids(view).size(), 20)
-	assert_false(_load_more_button(view).visible)
+	view.show_page(1)
+	assert_true(_next_page_button(view).disabled)
 	await get_tree().process_frame
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY, "高難度")
 	assert_eq(_row_ids(view).size(), 20)
-	assert_false(_load_more_button(view).visible)
+	view.show_page(1)
+	assert_true(_next_page_button(view).disabled)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_UNCHALLENGED, "未挑戦")
-	assert_false(_load_more_button(view).visible)
+	assert_true(_next_page_button(view).disabled)
 	await view.load_more()
 	assert_eq(api.list_calls.size(), 0, "none of these categories pages through list-bosses")
 	_assert_no_real_steam_and_no_ticket(view)
@@ -731,13 +772,13 @@ func test_a_failed_show_more_keeps_the_rows_and_can_be_retried() -> void:
 	await view.load_more()
 
 	assert_eq(_row_ids(view), _ids("b", 0, 20), "the rows already shown stay")
-	assert_true(view._more_error_label.visible, "the failure is shown right above show more")
+	assert_true(view._more_error_label.visible, "the failure is shown under the shelves")
 	assert_true(view._more_error_label.text.contains("network_error"))
 	assert_eq(view._status_label.text, "", "the list itself is still there, so no list-level message")
-	var button := _load_more_button(view)
-	assert_true(button.visible, "show more stays so it can be retried")
-	assert_false(button.disabled)
-	assert_eq(button.text, TranslationServer.translate("さらに表示"))
+	view.show_page(1)
+	var button := _next_page_button(view)
+	assert_true(button.visible)
+	assert_false(button.disabled, "the arrow stays so it can be retried")
 
 	api.configure_list_pages({
 		"": _page(_bosses("b", 0, 20), "c1"),
@@ -747,7 +788,8 @@ func test_a_failed_show_more_keeps_the_rows_and_can_be_retried() -> void:
 	assert_eq(_cursors(api), ["", "c1", "c1"], "the retry asks for the same next page")
 	assert_eq(_row_ids(view), _ids("b", 0, 25))
 	assert_false(view._more_error_label.visible, "the failure line goes away once it works")
-	assert_false(button.visible)
+	view.show_page(2)
+	assert_true(button.disabled, "25 bosses: the third page is the last")
 
 func test_show_more_cannot_be_pressed_twice_while_loading() -> void:
 	RBMLoadingState.reset_for_testing()
@@ -757,10 +799,10 @@ func test_show_more_cannot_be_pressed_twice_while_loading() -> void:
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	api.list_delay_frames = 3
 
-	var button := _load_more_button(view)
+	view.show_page(1)
+	var button := _next_page_button(view)
 	button.pressed.emit()
 	assert_true(button.disabled, "disabled while the next page is loading")
-	assert_eq(button.text, TranslationServer.translate("読み込み中..."))
 	assert_true(RBMLoadingState.active_operation_ids().has(RBMOnlineBossListView.LOADING_OP_MORE), "the shared loading state knows")
 	button.pressed.emit()
 	view.load_more()
@@ -768,6 +810,8 @@ func test_show_more_cannot_be_pressed_twice_while_loading() -> void:
 
 	await _wait_until_idle(view)
 	assert_eq(_row_ids(view), _ids("b", 0, 40), "the page was added once")
+	await get_tree().process_frame
+	assert_eq(view.current_page(), 2, "one press moves one page")
 	assert_false(button.disabled)
 	assert_false(RBMLoadingState.is_loading())
 	RBMLoadingState.reset_for_testing()
@@ -790,7 +834,7 @@ func test_leaving_online_while_show_more_is_loading_drops_its_result() -> void:
 		await get_tree().process_frame
 	assert_eq(_cursors(api), ["", "c1", ""])
 	assert_eq(_row_ids(view), _ids("b", 0, 20), "the new category shows its own 20 rows, not the online page that was loading")
-	assert_false(_load_more_button(view).visible)
+	assert_eq(view.page_count(), 2)
 
 func test_switching_mode_while_the_first_page_is_loading_never_mixes_modes() -> void:
 	var api := _fake_api()
@@ -832,7 +876,7 @@ func test_new_rows_show_the_publish_date_and_online_rows_do_not() -> void:
 	assert_true(date.begins_with("2026/"), "sanity: %s" % date)
 
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_NEW, "新着")
-	assert_eq(_card_texts(view, "DateLabel"), [date])
+	assert_eq(_card_texts(view, "DateLabel"), [date.substr(5)], "the price tag has no room for the year: month/day")
 	assert_eq(_card_texts(view, "NameLabel"), ["ボスA"])
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	assert_eq(_card_texts(view, "DateLabel"), ["<none>"], "only the new category shows the date")
@@ -840,7 +884,7 @@ func test_new_rows_show_the_publish_date_and_online_rows_do_not() -> void:
 ## 2026-10 実画面で発見: 「さらに表示」で下まで読んでからモード/カテゴリを切り替えると、
 ## 新しい一覧が前のスクロール位置(途中)から表示された。取り直したら先頭から見せ、
 ## 「さらに表示」では読んでいた位置を動かさない。
-func test_refreshing_scrolls_back_to_the_top_but_show_more_keeps_the_position() -> void:
+func test_refreshing_goes_back_to_the_first_page_but_reading_more_keeps_the_page() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	var host := Control.new()
@@ -851,25 +895,21 @@ func test_refreshing_scrolls_back_to_the_top_but_show_more_keeps_the_position() 
 	host.add_child(view)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	await view.load_more()
-	await get_tree().process_frame
-	var scroll: ScrollContainer = view.find_child("OnlineListScroll", true, false)
-	scroll.scroll_vertical = 600
-	await get_tree().process_frame
-	assert_eq(scroll.scroll_vertical, 600, "sanity: 40 rows are taller than the list area")
+	view.show_page(2)
+	assert_eq(view.current_page(), 2, "sanity: 40 cassettes are more than one page")
 
 	await view.load_more()
-	await get_tree().process_frame
-	assert_eq(scroll.scroll_vertical, 600, "show more appends below without moving the rows being read")
+	assert_eq(view.current_page(), 2, "reading more adds behind without moving the page being read")
+	assert_eq(_visible_ids(view), _ids("b", 20, 10))
 
 	await view.refresh_with(RBMCreatorDraft.CREATOR_MODE_ADVANCED, RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	await get_tree().process_frame
-	assert_eq(scroll.scroll_vertical, 0, "a mode switch starts the new list from the top")
+	assert_eq(view.current_page(), 0, "a mode switch starts the new shelf from the first page")
+	assert_eq(_visible_ids(view), _ids("b", 0, 10))
 
 # ---------------------------------------------------------------------------
-# 2026-10 — 2カラムの画面(左: ボスカード / 右: 選択中ボスの詳細)。自動では選ばず、右は
-# 「左の一覧からボスを選択してください」。カードを選ぶと詳細を取得して右に出し、右の
-# 「挑戦する」でchallenge_requestedを出す。モード切替(すべて/SIMPLE/HARDCORE)は一覧を
-# 先頭から取り直す。一覧が無い時(取得中・空・失敗)は右に案内を出さない。
+# 2026-12-21（ユーザー決定「挑戦画面 案A ゲーム屋の棚」） — 棚のカセットを押すと「はこのうら」（ボスの詳細）が開き、
+# 「このカセットで挑戦する」でchallenge_requestedを出す。棚を開いた時は一番左上のカセットに印（黄色の枠）だけ付け、
+# 箱は押すまで開かない（詳細の通信もしない）。看板（SIMPLE/HARDCORE）は棚を先頭から取り直す。
 # ---------------------------------------------------------------------------
 
 ## 公開できる(クリアチェック済みの)ボスのpayload。
@@ -910,7 +950,7 @@ func _card(view: RBMOnlineBossListView, boss_id: String) -> RBMOnlineBossCard:
 	return view._rows_container.get_node_or_null("OnlineBossRow_%s" % boss_id) as RBMOnlineBossCard
 
 ## 2026-12-11 ユーザーが案Bを採用: 一覧を開いた時は一番上のボスを選んだ状態で、右に詳細を出す（前は右半分が空）。戦闘は始めない。
-func test_the_first_boss_is_selected_automatically_and_its_details_show() -> void:
+func test_the_first_cassette_is_marked_and_the_box_opens_only_when_pressed() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
 	var requested := []
@@ -918,41 +958,72 @@ func test_the_first_boss_is_selected_automatically_and_its_details_show() -> voi
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	await get_tree().process_frame
 
+	assert_true(_card(view, "a").is_selected(), "the first cassette has the yellow frame")
+	assert_false(_card(view, "b").is_selected())
+	assert_false(view.is_detail_open(), "the box stays closed")
+	assert_eq(api.get_calls, [], "nothing is fetched until a cassette is pressed")
+	assert_eq(view._count_label.text, "", "the loading line is gone")
+
+	_card(view, "a").pressed.emit()
+	await get_tree().process_frame
+	assert_true(view.is_detail_open())
 	assert_eq(view.selected_boss_id(), "a")
-	assert_eq(api.get_calls, ["a"], "only the first boss is fetched")
-	assert_null(_detail_node(view, "DetailHint"), "the right side is not empty")
+	assert_eq(api.get_calls, ["a"], "only the pressed boss is fetched")
 	assert_eq(_detail_text(view, "DetailBossName"), "ボスA")
 	assert_not_null(_detail_node(view, "DetailChallengeButton"))
-	assert_true(_card(view, "a").is_selected())
-	assert_false(_card(view, "b").is_selected())
-	assert_eq(requested.size(), 0, "opening the list does not start a battle")
-	assert_eq(view._count_label.text, TranslationServer.translate("%d件表示中") % 2)
+	assert_eq(requested.size(), 0, "opening the box does not start a battle")
+
+	(_detail_node(view, "DetailBackButton") as Button).pressed.emit()
+	assert_false(view.is_detail_open(), "back on the shelf")
+	assert_true(_card(view, "a").is_selected(), "the cassette that was opened keeps its mark")
+
+## 「前の」「次の」で、箱を閉じずに棚の隣のカセットへ移れる。「1 / 2」で場所が分かる。
+func test_the_box_steps_to_the_next_and_previous_cassette() -> void:
+	var api := _api_with_two_bosses()
+	var view := _view_with(api)
+	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
+	_card(view, "a").pressed.emit()
+	await get_tree().process_frame
+	assert_eq(_detail_text(view, "DetailNavLabel"), "1 / 2")
+	assert_true((_detail_node(view, "DetailPrevButton") as Button).disabled)
+	(_detail_node(view, "DetailNextButton") as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_eq(view.selected_boss_id(), "b")
+	assert_eq(_detail_text(view, "DetailBossName"), "ボスB")
+	assert_eq(_detail_text(view, "DetailNavLabel"), "2 / 2")
+	assert_true(_card(view, "b").is_selected(), "the mark on the shelf follows")
+	assert_true((_detail_node(view, "DetailNextButton") as Button).disabled)
+	(_detail_node(view, "DetailPrevButton") as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_eq(view.selected_boss_id(), "a")
 
 func test_picking_a_card_shows_its_details_and_selects_only_that_card() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	await get_tree().process_frame  # 一番上（A）が自動で選ばれた後に、もう1枚（B）を選ぶ
+	await get_tree().process_frame
 	var received := []
 	view.boss_selected.connect(func(boss_id, draft, boss_name, author_name): received.append([boss_id, draft, boss_name, author_name]))
 
 	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 
-	assert_eq(api.get_calls, ["a", "b"])
+	assert_eq(api.get_calls, ["b"])
 	assert_eq(view.selected_boss_id(), "b")
 	assert_true(_card(view, "b").is_selected())
 	assert_false(_card(view, "a").is_selected())
 	assert_eq(_detail_text(view, "DetailBossName"), "ボスB", "the name of the picked card")
-	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("by %s") % "BBB")
-	assert_eq(_detail_text(view, "DetailPublishedValue"), RBMOnlineBossListView._published_date_text("2026-09-29T03:00:00+00:00", int(Time.get_time_zone_from_system().get("bias", 0))))
-	assert_eq(_detail_text(view, "DetailWinConditionValue"), TranslationServer.translate("ボスのHPを0にする"))
+	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("作 %s") % "BBB")
+	assert_eq(_detail_text(view, "DetailPublishedValue"), TranslationServer.translate("公開日 %s") % RBMOnlineBossListView._published_date_text("2026-09-29T03:00:00+00:00", int(Time.get_time_zone_from_system().get("bias", 0))))
+	assert_eq(_detail_text(view, "DetailWinConditionValue"), TranslationServer.translate("ボスを撃破"))
 	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
-	assert_eq(_detail_text(view, "DetailClearCheck"), TranslationServer.translate("✓ クリアチェック済み"))
+	assert_eq(_detail_text(view, "DetailClearCheck"), TranslationServer.translate("済み"))
+	assert_eq(_detail_text(view, "DetailChallengersValue"), "4")
+	assert_eq(_detail_text(view, "DetailClearRateValue"), "50.0%")
+	assert_eq(_detail_text(view, "DetailModeTag"), "SIMPLE")
 	assert_not_null(_detail_node(view, "DetailPartyChip_hero"))
 	assert_not_null(_detail_node(view, "DetailPartyChip_healer"))
-	assert_null(_detail_node(view, "DetailHint"))
 	var go := _detail_node(view, "DetailChallengeButton") as Button
 	assert_not_null(go)
 	assert_false(go.disabled)
@@ -960,16 +1031,21 @@ func test_picking_a_card_shows_its_details_and_selects_only_that_card() -> void:
 	assert_eq(received[0][0], "b")
 	assert_true(received[0][1] is RBMCreatorDraft)
 
-func test_the_stage_uses_the_same_battle_background_as_the_challenge() -> void:
-	var api := _api_with_two_bosses(_published_payload("昼の竜", "appearance_dragon", "day"))
+## 左に出ているのは棚と同じボスのカセット（見た目・名前・モード）。挑戦の入りの演出は、ここからゲーム機へ飛ぶ。
+func test_the_box_shows_the_cassette_of_the_picked_boss() -> void:
+	var api := _api_with_two_bosses()
 	var view := _view_with(api)
+	assert_null(view.detail_cassette(), "no cassette in hand while the box is closed")
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	_card(view, "a").pressed.emit()
+	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 
-	var background := _detail_node(view, "DetailStageBackground") as TextureRect
-	assert_eq(background.texture, RBMBattleBackgrounds.texture_for("dragon", "day"), "boss background if there is one, else the author's day/night courtyard")
-	assert_not_null((_detail_node(view, "DetailStageBoss") as TextureRect).texture, "the boss stands on the stage")
+	var cart := view.detail_cassette()
+	assert_not_null(cart)
+	assert_eq(cart, _detail_node(view, "DetailCassette"))
+	assert_eq([cart.boss_id, cart.boss_name, cart.mode], ["golem", "ボスB", "SIMPLE"])
+	view.close_detail()
+	assert_null(view.detail_cassette())
 
 func test_hidden_challenge_info_stays_hidden_in_the_details() -> void:
 	var payload := _published_payload("秘密のボス")
@@ -983,9 +1059,10 @@ func test_hidden_challenge_info_stays_hidden_in_the_details() -> void:
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
 
-	assert_eq(_detail_text(view, "DetailBossHpValue"), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailWinConditionValue"), TranslationServer.translate("非公開"))
+	var secret := TranslationServer.translate("ひみつ")
+	assert_eq(_detail_text(view, "DetailBossHpValue"), secret)
+	assert_eq(_detail_text(view, "DetailWeakValue"), secret)
+	assert_eq(_detail_text(view, "DetailWinConditionValue"), secret)
 
 func test_the_author_message_shows_the_draft_notes_or_none() -> void:
 	var view := _view_with(_fake_api())
@@ -997,7 +1074,8 @@ func test_the_author_message_shows_the_draft_notes_or_none() -> void:
 	view._detail.show_boss({"boss_name": "メッセージ確認"}, draft)
 	assert_eq(_detail_text(view, "DetailMessage"), "居合の構えに注意。")
 
-# 2026-12-10: 作者メッセージを折り返して全文を出す。長い時は枠を伸ばし、詳細の欄を縦に送れる（見切れの修正）
+# 2026-12-10: 作者メッセージを折り返して全文を出す（見切れの修正）。2026-12-21（ユーザー「作者メッセージが長くなったときは
+# スクロールできるようにしてね」）: 長い時は、メッセージの欄の中を縦に送れる。
 
 func _long_message() -> String:
 	return "少女が倒れると、亡霊は祈りを喰らって力を取り戻します。かばって、守って。3ターンごとの嘆きの声にも気をつけて。".repeat(4).left(RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH)
@@ -1010,58 +1088,53 @@ func _message_draft(boss_name: String, notes: String) -> RBMCreatorDraft:
 	draft.set_author_notes(notes)
 	return draft
 
-func test_a_long_author_message_wraps_and_the_details_scroll_to_show_all_of_it() -> void:
+func test_a_long_author_message_wraps_and_scrolls_inside_its_box_to_show_all_of_it() -> void:
 	var view := _view_with(_fake_api())
 	view._detail.show_boss({"boss_name": "長いメッセージ", "id": "long"}, _message_draft("長いメッセージ", _long_message()))
+	view._detail.visible = true
 	await get_tree().process_frame
-	var box := _detail_node(view, "DetailMessageBox") as Control
+	await get_tree().process_frame
+	var scroll := _detail_node(view, "DetailScroll") as ScrollContainer
 	var message := _detail_node(view, "DetailMessage") as Label
 	assert_eq(message.text, _long_message(), "the whole message, nothing cut")
 	assert_eq(message.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
 	assert_eq(message.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "no … at the end")
-	assert_lte(message.position.x + message.size.x, box.size.x, "wraps inside the box instead of running past its right edge")
 	assert_gt(message.get_line_count(), 2, "wrapped onto several lines")
-	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "every line fits in the box")
-	assert_lte(message.position.y + message.size.y, box.size.y, "the lines stay inside the box")
-	assert_gt(box.size.y, RBMOnlineBossDetailPanel.MESSAGE_BOX_MIN_HEIGHT, "the box grows to the whole message")
-	var title := _detail_node(view, "DetailPartyNote") as Control
-	assert_gt(title.position.y, box.position.y + box.size.y, "the party title moves below the message")
-	var chip := _detail_node(view, "DetailPartyChip_hero") as Control
-	assert_gt(chip.position.y, title.position.y, "the party chips stay below their title")
-	var go := _detail_node(view, "DetailChallengeButton") as Control
-	assert_gt(go.position.y, chip.position.y + chip.size.y, "the challenge button stays below the party")
+	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "every line is laid out")
 	assert_true(view._detail.needs_scroll())
-	var content := _detail_node(view, "DetailContent") as Control
-	assert_gte(content.custom_minimum_size.y, go.position.y + go.size.y + 8.0, "scrolling reaches the challenge button")
-	var scroll := _detail_node(view, "DetailScroll") as ScrollContainer
+	assert_true(scroll.get_v_scroll_bar().visible, "the scrollbar shows")
+	assert_lte(message.get_global_rect().end.x, scroll.get_v_scroll_bar().get_global_rect().position.x, "the text stays clear of the scrollbar")
+	assert_eq(_detail_text(view, "DetailMessageHint"), TranslationServer.translate("スクロールで続きが読めます"))
+	var frame := Rect2(Vector2(RBMOnlineBossDetailPanel.MESSAGE_RECT.position) * RBMDesktop.K, Vector2(RBMOnlineBossDetailPanel.MESSAGE_RECT.size) * RBMDesktop.K)
+	assert_true(frame.encloses(Rect2(scroll.position, scroll.size)), "scrolling happens inside the message box; the rest of the page stays put")
 	scroll.scroll_vertical = 100000
 	await get_tree().process_frame
-	assert_gt(scroll.scroll_vertical, 0, "the details scroll down")
-	var next := _detail_node(view, "DetailNextPageButton") as Control
-	assert_lte(next.position.x + next.size.x, view._detail._width() - view._detail._scrollbar_width(), "the page arrow stays clear of the scrollbar")
+	assert_almost_eq(float(scroll.scroll_vertical), message.size.y - scroll.size.y, 1.0, "scrolls to the very last line")
+	var go := _detail_node(view, "DetailChallengeButton") as Control
+	assert_lte(go.position.y + go.size.y, view._detail.size.y, "the challenge button is always on the screen")
 	view._detail.show_boss({"boss_name": "短い", "id": "short"}, _message_draft("短い", "居合の構えに注意。"))
 	await get_tree().process_frame
-	assert_eq(scroll.scroll_vertical, 0, "another boss starts at the top")
+	assert_eq((_detail_node(view, "DetailScroll") as ScrollContainer).scroll_vertical, 0, "another boss starts at the top")
 
 func test_a_message_with_line_breaks_shows_every_line() -> void:
 	var view := _view_with(_fake_api())
 	var notes := "1行目\n2行目\n3行目\n4行目\n5行目"
 	view._detail.show_boss({"boss_name": "改行", "id": "lines"}, _message_draft("改行", notes))
+	view._detail.visible = true
+	await get_tree().process_frame
 	await get_tree().process_frame
 	var message := _detail_node(view, "DetailMessage") as Label
 	assert_eq(message.text, notes)
 	assert_eq(message.get_line_count(), 5)
 	assert_gte(message.size.y, message.get_combined_minimum_size().y - 0.5, "all five lines fit")
 
-func test_a_short_author_message_keeps_the_layout_and_needs_no_scroll() -> void:
+func test_a_short_author_message_needs_no_scroll() -> void:
 	var view := _view_with(_fake_api())
 	view._detail.show_boss({"boss_name": "短い", "id": "short"}, _message_draft("短い", "居合の構えに注意。"))
+	view._detail.visible = true
 	await get_tree().process_frame
-	assert_eq((_detail_node(view, "DetailMessageBox") as Control).size.y, RBMOnlineBossDetailPanel.MESSAGE_BOX_MIN_HEIGHT)
-	assert_eq((_detail_node(view, "DetailPartyChip_hero") as Control).position.y, 440.0, "the party stays where it was")
-	assert_eq((_detail_node(view, "DetailChallengeButton") as Control).position.y, view._detail._height() - 66.0, "the challenge button stays where it was")
 	assert_false(view._detail.needs_scroll())
-	assert_eq((_detail_node(view, "DetailContent") as Control).custom_minimum_size.y, view._detail._height(), "nothing to scroll")
+	assert_null(_detail_node(view, "DetailMessageHint"), "no hint about scrolling")
 	assert_false((_detail_node(view, "DetailScroll") as ScrollContainer).get_v_scroll_bar().visible, "no scrollbar")
 
 func test_while_the_details_load_the_card_info_shows_and_the_challenge_button_waits() -> void:
@@ -1074,8 +1147,8 @@ func test_while_the_details_load_the_card_info_shows_and_the_challenge_button_wa
 	_card(view, "b").pressed.emit()
 	assert_not_null(_detail_node(view, "DetailLoading"))
 	assert_eq(_detail_text(view, "DetailBossName"), "ボスB", "the name from the list shows right away")
-	var waiting := _detail_node(view, "DetailChallengeButton") as Button
-	assert_true(waiting.disabled, "cannot challenge before the details arrive")
+	assert_null(_detail_node(view, "DetailChallengeButton"), "cannot challenge before the details arrive")
+	assert_false((_detail_node(view, "DetailBackButton") as Button).disabled, "but can go back to the shelf")
 	assert_true(RBMLoadingState.active_operation_ids().has(RBMOnlineBossListView.LOADING_OP_DETAIL))
 
 	await _wait_until_idle(view)
@@ -1111,7 +1184,8 @@ func test_a_failed_detail_fetch_shows_the_error_and_picking_again_retries() -> v
 	api.configure_get_response({"ok": false, "error_kind": "not_found", "message": "gone"})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	await get_tree().process_frame  # 一番上（A）を自動で選んで取りに行き、失敗する
+	_card(view, "a").pressed.emit()
+	await get_tree().process_frame
 
 	assert_eq(view.selected_boss_id(), "a")
 	assert_true(_detail_text(view, "DetailError").contains("not_found"))
@@ -1149,8 +1223,8 @@ func test_refreshing_drops_the_selection_and_picks_the_first_boss_again() -> voi
 
 	await view.refresh()
 	await get_tree().process_frame
-	assert_eq(view.selected_boss_id(), "a", "the old pick is dropped; the new list opens on its first boss")
-	assert_null(_detail_node(view, "DetailHint"))
+	assert_eq(view.selected_boss_id(), "", "the old pick is dropped")
+	assert_false(view.is_detail_open(), "and its box is closed; the new shelf starts from its first cassette")
 	assert_true(_card(view, "a").is_selected())
 	assert_false(_card(view, "b").is_selected())
 
@@ -1161,8 +1235,9 @@ func test_the_mode_switch_refetches_from_the_top_in_the_same_category() -> void:
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	await view.load_more()
 	var hardcore: Button = view.find_child("OnlineListModeHardcore", true, false)
-	var all: Button = view.find_child("OnlineListModeAll", true, false)
-	assert_eq((all.get_theme_stylebox("normal") as StyleBoxFlat).border_color, RBMChallengeListStyle.ACCENT, "すべて is active at first")
+	var simple: Button = view.find_child("OnlineListModeSimple", true, false)
+	assert_true(simple.get("on"), "the SIMPLE sign is lit at first")
+	assert_false(hardcore.get("on"))
 
 	hardcore.pressed.emit()
 	await _wait_until_idle(view)
@@ -1170,10 +1245,13 @@ func test_the_mode_switch_refetches_from_the_top_in_the_same_category() -> void:
 	assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_ONLINE)
 	assert_eq(api.list_calls[api.list_calls.size() - 1], {"limit": 20, "mode": RBMCreatorDraft.CREATOR_MODE_ADVANCED, "cursor": ""})
 	assert_eq(_row_ids(view).size(), 20, "from the top again")
-	assert_eq((hardcore.get_theme_stylebox("normal") as StyleBoxFlat).border_color, RBMChallengeListStyle.ACCENT)
-	assert_ne((all.get_theme_stylebox("normal") as StyleBoxFlat).border_color, RBMChallengeListStyle.ACCENT)
+	assert_true(hardcore.get("on"))
+	assert_false(simple.get("on"))
+	var sent := api.list_calls.size()
+	hardcore.pressed.emit()
+	assert_eq(api.list_calls.size(), sent, "pressing the lit sign again asks for nothing")
 
-func test_while_the_list_loads_placeholder_cards_show_and_the_right_side_has_no_hint() -> void:
+func test_while_the_list_loads_empty_boxes_show_on_the_shelf() -> void:
 	var api := _fake_api()
 	_three_pages(api)
 	api.list_delay_frames = 3
@@ -1182,11 +1260,11 @@ func test_while_the_list_loads_placeholder_cards_show_and_the_right_side_has_no_
 
 	assert_true(view._skeleton_container.visible)
 	assert_eq(view._count_label.text, TranslationServer.translate("読み込み中..."))
-	assert_null(_detail_node(view, "DetailHint"), "nothing to pick yet")
+	assert_false(view.is_detail_open())
 	await _wait_until_idle(view)
 	assert_false(view._skeleton_container.visible)
-	assert_eq(view.selected_boss_id(), "b-00", "after loading, the first boss is picked (2026-12-11 案B)")
-	assert_null(_detail_node(view, "DetailHint"))
+	assert_eq(view._count_label.text, "")
+	assert_true(_card(view, "b-00").is_selected(), "after loading, the first cassette is marked")
 
 func test_an_empty_list_shows_the_message_without_retry_or_hint() -> void:
 	var api := _fake_api()
@@ -1197,7 +1275,13 @@ func test_an_empty_list_shows_the_message_without_retry_or_hint() -> void:
 	assert_eq(view._status_label.text, TranslationServer.translate("公開されているボスはまだありません。"))
 	assert_false(view._retry_button.visible)
 	assert_false(view._status_title_label.visible)
-	assert_null(_detail_node(view, "DetailHint"))
+	assert_true(view._status_panel.visible)
+	assert_true(view._create_button.visible, "an empty shelf offers to make the first cassette")
+	assert_true(view._status_panel.get_rect().encloses(Rect2(view._status_panel.position + view._create_button.position, view._create_button.size)))
+	watch_signals(view)
+	view._create_button.pressed.emit()
+	assert_signal_emitted(view, "create_requested")
+	assert_false(view.is_detail_open())
 
 func test_a_failed_list_offers_try_again_which_refetches() -> void:
 	var api := _fake_api()
@@ -1208,7 +1292,7 @@ func test_a_failed_list_offers_try_again_which_refetches() -> void:
 	assert_eq(view._status_title_label.text, TranslationServer.translate("一覧を取得できませんでした"))
 	assert_true(view._status_label.text.contains("network_error"))
 	assert_true(view._retry_button.visible)
-	assert_null(_detail_node(view, "DetailHint"))
+	assert_true(view._status_panel.get_rect().encloses(Rect2(view._status_panel.position + view._retry_button.position, view._retry_button.size)), "the button sits on the note")
 
 	api.configure_list_response({"ok": true, "bosses": _bosses("b", 0, 3)})
 	view._retry_button.pressed.emit()
@@ -1217,6 +1301,7 @@ func test_a_failed_list_offers_try_again_which_refetches() -> void:
 	assert_eq(_row_ids(view), _ids("b", 0, 3))
 	assert_false(view._retry_button.visible)
 	assert_eq(view._status_label.text, "")
+	assert_false(view._status_panel.visible, "the note is taken down")
 
 func test_show_more_waits_for_a_detail_fetch_instead_of_being_dropped() -> void:
 	var api := _fake_api()
@@ -1228,7 +1313,7 @@ func test_show_more_waits_for_a_detail_fetch_instead_of_being_dropped() -> void:
 
 	_card(view, "b-01").pressed.emit()  # 自動で選んだ一番上（b-00）とは別のボスを選び、その詳細を取りに行っている間
 	view.load_more()
-	assert_true(_load_more_button(view).disabled, "show more already shows that it is loading")
+	assert_true(_next_page_button(view).disabled, "the arrow already shows that it is loading")
 	assert_eq(_cursors(api), [""], "but it waits for the detail request in flight")
 	for i in range(30):
 		if api.list_calls.size() >= 2 and not view._list_busy:
@@ -1239,34 +1324,30 @@ func test_show_more_waits_for_a_detail_fetch_instead_of_being_dropped() -> void:
 	assert_eq(view.selected_boss_id(), "b-01", "the selection survives show more")
 	assert_true(_card(view, "b-01").is_selected())
 
-func test_cards_show_the_boss_thumbnail_from_the_appearance() -> void:
+func test_the_cassettes_show_the_boss_name_and_mode_on_the_label() -> void:
 	var api := _api_with_two_bosses()
 	api.configure_list_response({"ok": true, "bosses": [
-		{"id": "a", "boss_name": "竜", "author_name": "A", "appearance_id": "appearance_dragon"},
+		{"id": "a", "boss_name": "竜", "author_name": "A", "appearance_id": "appearance_dragon", "creator_mode": "advanced"},
 		{"id": "n", "boss_name": "外見なし", "author_name": "A"},
 	]})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	assert_not_null((_card(view, "a").find_child("ThumbnailSprite", true, false) as TextureRect).texture)
-	assert_null((_card(view, "n").find_child("ThumbnailSprite", true, false) as TextureRect).texture, "an unknown appearance shows the empty frame")
+	var a := _card(view, "a").get_node("Cassette") as RBMCassette
+	assert_eq([a.boss_id, a.boss_name, a.mode], ["dragon", "竜", "HARDCORE"])
+	var n := _card(view, "n").get_node("Cassette") as RBMCassette
+	assert_eq([n.boss_id, n.boss_name, n.mode], ["", "外見なし", "SIMPLE"], "an unknown appearance shows an empty label")
 
-func test_card_hover_selection_and_focus_look_different() -> void:
+func test_selection_and_focus_look_different() -> void:
 	var api := _api_with_two_bosses()
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	var card := _card(view, "b")
-	var normal := card.get_theme_stylebox("normal") as StyleBoxFlat
-	var hover := card.get_theme_stylebox("hover") as StyleBoxFlat
-	var focus := card.get_theme_stylebox("focus") as StyleBoxFlat
-	assert_ne(hover.bg_color, normal.bg_color, "hover is a little brighter")
-	assert_eq(hover.border_color, Color(RBMChallengeListStyle.SILVER, 0.55), "hover has a silver edge")
-	assert_false(focus.draw_center)
-	assert_gt(focus.expand_margin_left, 0.0, "the keyboard/pad focus ring sits outside the card")
+	assert_false(card.is_selected())
+	assert_true(card.get_theme_stylebox("focus") is StyleBoxTexture, "the keyboard/pad focus ring is drawn")
+	assert_true(card.get_theme_stylebox("normal") is StyleBoxEmpty, "the frame is drawn by the card itself")
 	card.set_selected(true)
-	var selected := card.get_theme_stylebox("normal") as StyleBoxFlat
-	assert_eq(selected.border_color, Color(RBMChallengeListStyle.ACCENT, 0.75), "selected has the blue edge")
-	assert_gt(selected.shadow_size, 0, "and a soft glow")
-	assert_true((card.find_child("SelectedBar", true, false) as CanvasItem).visible)
+	assert_true(card.is_selected(), "the yellow frame")
+	assert_eq(card.focus_mode, Control.FOCUS_ALL)
 
 func test_the_title_is_the_category_name() -> void:
 	assert_eq(RBMOnlineBossListView.category_title(RBMOnlineBossListView.CATEGORY_ONLINE), TranslationServer.translate("オンライン"))
@@ -1274,7 +1355,7 @@ func test_the_title_is_the_category_name() -> void:
 
 # ---------------------------------------------------------------------------
 # 2026-10(ユーザー確定仕様) — 作者メッセージ(author_notes)はオンライン公開データに含め、右の詳細に出す。
-# 未設定なら「（なし）」。一覧のカードには出さない。
+# 未設定なら「（なし）」。棚のカセットには出さない。
 # ---------------------------------------------------------------------------
 
 func _payload_with_message(message: String) -> Dictionary:
@@ -1310,7 +1391,8 @@ func test_an_online_boss_without_an_author_message_shows_none() -> void:
 	assert_eq(_detail_text(view, "DetailMessage"), TranslationServer.translate("（なし）"))
 
 # ---------------------------------------------------------------------------
-# 2026-10-28: 右側の詳細のページ送り（1=基本情報、2=詳細情報）と情報公開設定
+# 2026-10-28: 詳細の2ページ目と情報公開設定。2026-12-21: 「はこのうら」の「くわしく見る」で、紙の下の段が HP・ATK・SPD と
+# ボスの技の一覧に替わる（「もとにもどす」で戻る）。
 
 func _skills_text(view: RBMOnlineBossListView) -> String:
 	var lines: Array = []
@@ -1327,28 +1409,22 @@ func test_the_detail_page_shows_every_public_item_and_comes_back() -> void:
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(view._detail.current_page(), 1)
-	assert_null(_detail_node(view, "DetailPrevPageButton"))
-	var next := _detail_node(view, "DetailNextPageButton") as Button
-	assert_not_null(next, "a right arrow at the right edge")
-	assert_almost_eq(next.position.y + next.size.y / 2.0, view._detail._height() / 2.0, 1.0, "vertically centered")
-	assert_gt(next.position.x, view._detail._width() - 60.0, "at the right edge")
-	next.pressed.emit()
+	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
+	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
+	assert_eq(_detail_text(view, "DetailResistValue"), TranslationServer.translate("なし"))
+	var more := _detail_node(view, "DetailMoreButton") as Button
+	assert_eq(more.text, TranslationServer.translate("くわしく見る"))
+	more.pressed.emit()
 	assert_eq(view._detail.current_page(), 2)
-	assert_null(_detail_node(view, "DetailNextPageButton"))
 	assert_null(_detail_node(view, "DetailMessage"), "page 1 contents are gone")
 	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4,800")
 	assert_eq(_detail_text(view, "DetailStatValue_atk"), "100")
 	assert_eq(_detail_text(view, "DetailStatValue_spd"), "50")
-	assert_eq(_detail_text(view, "DetailPage2Weak"), TranslationServer.translate("氷"))
-	assert_eq(_detail_text(view, "DetailPage2Resist"), TranslationServer.translate("なし"))
-	assert_eq(_detail_text(view, "DetailPage2WinCondition"), TranslationServer.translate("ボスのHPを0にする"))
-	assert_null(_detail_node(view, "DetailPage2SpecialCondition"), "「特殊条件」の行は無い（2026-10-29 ユーザー確定）")
 	assert_string_contains(_skills_text(view), "斬撃")
+	assert_eq(_detail_text(view, "DetailBossName"), "ボスA", "the top of the box stays")
 	assert_not_null(_detail_node(view, "DetailChallengeButton"), "challenge stays reachable")
-	var back := _detail_node(view, "DetailPrevPageButton") as Button
-	assert_not_null(back, "a left arrow to go back")
-	assert_lt(back.position.x, 20.0)
-	back.pressed.emit()
+	assert_eq(more.text, TranslationServer.translate("もとにもどす"))
+	more.pressed.emit()
 	assert_eq(view._detail.current_page(), 1)
 	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 
@@ -1361,19 +1437,20 @@ func test_hidden_items_never_appear_on_the_detail_page() -> void:
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
-	view._detail.show_page(2)
-	for key in ["hp", "atk", "spd"]:
-		assert_eq(_detail_text(view, "DetailStatValue_%s" % key), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailPage2Weak"), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailPage2Resist"), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailPage2WinCondition"), TranslationServer.translate("非公開"))
-	assert_null(_detail_node(view, "DetailPage2SpecialCondition"))
-	assert_eq(_skills_text(view), TranslationServer.translate("非公開"))
-	# 値そのものがどの文字にも出ていない。
+	var secret_text := TranslationServer.translate("ひみつ")
+	for node_name in ["DetailBossHpValue", "DetailWeakValue", "DetailResistValue", "DetailWinConditionValue", "DetailActionsValue"]:
+		assert_eq(_detail_text(view, node_name), secret_text, node_name)
+	# 値そのものがどの文字にも出ていない（両方のページ。挑戦した人・クリア率・公開日・公開ID は秘密にできる項目ではない）。
 	var all_text := ""
-	for node in view._detail.find_children("*", "Label", true, false):
-		all_text += (node as Label).text + "\n"
-	for secret in ["4800", "100", "50", "斬撃", TranslationServer.translate("氷")]:
+	for page in [1, 2]:
+		view._detail.show_page(page)
+		for node in view._detail.find_children("*", "Label", true, false):
+			if not str(node.name) in ["DetailClearRateValue", "DetailChallengersValue", "DetailPublishedValue", "DetailPublicId"]:
+				all_text += (node as Label).text + "\n"
+	for key in ["hp", "atk", "spd"]:
+		assert_eq(_detail_text(view, "DetailStatValue_%s" % key), secret_text)
+	assert_eq(_skills_text(view), secret_text)
+	for secret in ["4800", "4,800", "100", "50", "斬撃", TranslationServer.translate("氷")]:
 		assert_false(all_text.contains(secret), "hidden value %s must not be shown" % secret)
 
 func test_some_public_items_only_still_lays_out_and_mixes_correctly() -> void:
@@ -1385,12 +1462,13 @@ func test_some_public_items_only_still_lays_out_and_mixes_correctly() -> void:
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
+	assert_eq(_detail_text(view, "DetailResistValue"), TranslationServer.translate("ひみつ"))
+	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
 	view._detail.show_page(2)
 	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4,800")
-	assert_eq(_detail_text(view, "DetailStatValue_atk"), TranslationServer.translate("？？？"))
-	assert_eq(_detail_text(view, "DetailPage2Resist"), TranslationServer.translate("？？？"))
-	assert_eq(_skills_text(view), TranslationServer.translate("非公開"))
-	var box := _detail_node(view, "DetailSkillsBox") as Control
+	assert_eq(_detail_text(view, "DetailStatValue_atk"), TranslationServer.translate("ひみつ"))
+	assert_eq(_skills_text(view), TranslationServer.translate("ひみつ"))
+	var box := _detail_node(view, "DetailSkillsScroll") as Control
 	var go := _detail_node(view, "DetailChallengeButton") as Control
 	assert_lt(box.position.y + box.size.y, go.position.y, "the skills box stays above the challenge button")
 
@@ -1404,8 +1482,7 @@ func test_choosing_another_boss_returns_to_the_basic_page() -> void:
 	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(view._detail.current_page(), 1)
-	assert_not_null(_detail_node(view, "DetailNextPageButton"))
-	assert_null(_detail_node(view, "DetailPrevPageButton"))
+	assert_eq((_detail_node(view, "DetailMoreButton") as Button).text, TranslationServer.translate("くわしく見る"))
 
 func test_the_saved_boss_panel_has_no_detail_page() -> void:
 	var panel := RBMSavedBossDetailPanel.new()
@@ -1413,12 +1490,10 @@ func test_the_saved_boss_panel_has_no_detail_page() -> void:
 	var draft := RBMCreatorDraft.new()
 	draft.boss_name = "自分のボス"
 	panel.show_boss({"boss_name": "自分のボス"}, draft)
-	assert_null(panel.find_child("DetailNextPageButton", true, false))
-	panel.show_page(2)
-	assert_eq(panel.current_page(), 1)
+	assert_null(panel.find_child("DetailMoreButton", true, false), "the owner can open the boss itself")
 
 ## 2026-12-07: 作者名の横に、作者が選んだアカウントの画像（一覧の行の author_avatar）。選んでいない・前のサーバーの行は初期のアイコン。
-func test_cards_and_the_detail_show_the_author_picture() -> void:
+func test_the_detail_shows_the_author_picture() -> void:
 	var api := _fake_api()
 	api.configure_list_response({"ok": true, "bosses": [
 		{"id": "a", "boss_name": "ボスA", "author_name": "AAA", "author_avatar": "lion", "published_at": "2026-09-30T03:00:00+00:00", "creator_mode": "advanced", "appearance_id": "appearance_dragon"},
@@ -1427,14 +1502,12 @@ func test_cards_and_the_detail_show_the_author_picture() -> void:
 	api.configure_get_response({"ok": true, "boss": {"id": "x", "boss_name": "", "author_name": "", "revision": 1, "payload": _published_payload("詳細ボス")}})
 	var view := _view_with(api)
 	await view.refresh_with("", RBMOnlineBossListView.CATEGORY_ONLINE, "オンライン")
-	var pic_a := _card(view, "a").find_child("AuthorAvatar", true, false).get_node("Picture") as TextureRect
-	var pic_b := _card(view, "b").find_child("AuthorAvatar", true, false).get_node("Picture") as TextureRect
-	assert_eq(pic_a.texture, RBMAvatar.texture("lion"), "the lion's face")
-	assert_eq(pic_b.texture, RBMAvatar.default_texture(), "no picture: the default icon")
-	var author := _card(view, "a").find_child("AuthorLabel", true, false) as Label
-	assert_gt(author.position.x, _card(view, "a").find_child("AuthorAvatar", true, false).position.x + 19.0, "the name sits right of the picture")
 	_card(view, "a").pressed.emit()
 	await get_tree().process_frame
 	var detail_pic := _detail_node(view, "DetailAuthorAvatar").get_node("Picture") as TextureRect
-	assert_eq(detail_pic.texture, RBMAvatar.texture("lion"))
-	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("by %s") % "AAA")
+	assert_eq(detail_pic.texture, RBMAvatar.texture("lion"), "the lion's face")
+	assert_eq(_detail_text(view, "DetailAuthor"), TranslationServer.translate("作 %s") % "AAA")
+	assert_gt((_detail_node(view, "DetailAuthor") as Control).position.x, (_detail_node(view, "DetailAuthorAvatar") as Control).get_rect().end.x, "the name sits right of the picture")
+	_card(view, "b").pressed.emit()
+	await get_tree().process_frame
+	assert_eq((_detail_node(view, "DetailAuthorAvatar").get_node("Picture") as TextureRect).texture, RBMAvatar.default_texture(), "no picture: the default icon")

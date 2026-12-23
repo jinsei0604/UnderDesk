@@ -216,8 +216,8 @@ func test_step7_shows_clear_check_completed_after_success() -> void:
 	assert_true(creator._steps_root.visible)
 	var step7: RBMCreatorStep7Summary = creator._step_views[4]
 	step7.refresh()
-	assert_eq(step7._clear_check_status_label.text, "達成済み")
-	assert_eq(step7._clear_check_button.text, "クリアチェックを開始", "the button itself always keeps the same label; achievement is shown by the status label")
+	assert_eq(step7._clear_check_status_label.text, "できました")
+	assert_eq(step7._clear_check_button.text, "クリアチェックを始める", "the button itself always keeps the same label; achievement is shown by the status label")
 	await get_tree().process_frame # drain queued UI-rebuild frees (remove_child+queue_free, see rbm_battle_ui_kit.gd) before GUT's orphan check; real gameplay always gets this frame naturally
 
 func test_clear_check_defeat_does_not_record_success() -> void:

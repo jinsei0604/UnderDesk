@@ -130,6 +130,10 @@ func setup(p_draft: RBMCreatorDraft, show_save_cancel_buttons: bool = true) -> v
 func current_action_data() -> Dictionary:
 	return _editor_action_data()
 
+## 上の見出し（「行動を作る」など）を出すか。外側の紙が帯の見出しを持つ時は隠す。
+func set_title_visible(is_visible: bool) -> void:
+	_title_label.visible = is_visible
+
 ## HARDCORE Creator新STEP3が、同じ1つのフォームインスタンスを文脈
 ## （新規作成/性能編集/ランダム候補新規作成）に応じて保存ボタン付き・
 ## 無しの両方で使い回すための動的切替（setup()時の固定値だけでは足りない
@@ -186,6 +190,8 @@ func _build_ui() -> void:
 	# 両ブロックが開いた状態で見えてしまうため)。
 	_refresh_awakening_toggle_visibility()
 
+	_apply_desktop_layout(column)
+
 	_actions_row = HBoxContainer.new()
 	column.add_child(_actions_row)
 	var save_button := Button.new()
@@ -199,6 +205,148 @@ func _build_ui() -> void:
 	cancel_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
 	cancel_button.pressed.connect(_on_cancel_pressed)
 	_actions_row.add_child(cancel_button)
+	_actions_row.add_theme_constant_override("separation", 16)
+	RBMDesktop.style_button(save_button, "main")
+	RBMDesktop.style_button(cancel_button, "sub")
+	RBMDesktopControls.mark(_actions_row)
+
+## 2026-12-21「パソコンとカセットの世界」（試作 07・09）: 紙の設定の見た目。元の入力（OptionButton・つまみ）は
+## 隠して残し、押して選ぶ札・丸いシール・％の数字の欄を表に出す（値はこれまでどおり元の入力が持つ）。
+func _apply_desktop_layout(column: VBoxContainer) -> void:
+	column.add_theme_constant_override("separation", 14)
+	RBMDesktop.style_label(_title_label, RBMDesktop.INK, true)
+	for row in column.find_children("*", "HBoxContainer", true, false):
+		var hb := row as HBoxContainer
+		hb.add_theme_constant_override("separation", 12)
+		if hb.get_child_count() > 0 and hb.get_child(0) is Label:
+			RBMDesktopControls.row_caption(hb.get_child(0) as Label)
+	for slider in column.find_children("*", "HSlider", true, false):
+		(slider as Control).visible = false
+	for spin in column.find_children("*", "SpinBox", true, false):
+		RBMCreatorStep2Stats.style_dot_spin(spin as SpinBox)
+		(spin as Control).custom_minimum_size = Vector2(150, 44)
+	_name_edit.custom_minimum_size.y = 44
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 種類・対象・回復の方式は横並びの札、属性は丸いシール
+	_mirror_with(_type_option, RBMDesktopControls.OptionSegments.new(_type_option, RBMDesktop.RED, RBMDesktop.SIZE, 16.0, {}, [TYPE_IDS.find(ATTACK), TYPE_IDS.find(ATK_SELF_BUFF), TYPE_IDS.find(SELF_HEAL)]), "ActionTypeSegments")
+	_mirror_with(_attack_target_option, RBMDesktopControls.OptionSegments.new(_attack_target_option, RBMDesktop.RED), "AttackTargetSegments")
+	_mirror_with(_attack_attribute_option, RBMDesktopControls.OptionSeals.new(_attack_attribute_option, RBMDefinitionLoader.VALID_ATTRIBUTES), "AttackAttributeSeals")
+	_mirror_with(_self_heal_mode_option, RBMDesktopControls.OptionSegments.new(_self_heal_mode_option, RBMDesktop.RED), "SelfHealModeSegments")
+	_mirror_with(_awakening_heal_mode_option, RBMDesktopControls.OptionSegments.new(_awakening_heal_mode_option, RBMDesktopControls.SEG_PURPLE, RBMDesktop.SIZE if TranslationServer.get_locale().begins_with("ja") else RBMDesktop.SIZE_SMALL, 14.0, {tr("最大HP割合"): tr("最大HPの割合"), tr("固定値"): tr("決まった量")}, [1, 0]), "AwakeningHealModeSegments")
+	# ATK倍率は％の数字（1.0＝100%）、右に基準ダメージ
+	var percent := RBMDesktopControls.percent_mirror(_attack_multiplier_spin, "AttackMultiplierPercentSpin")
+	RBMCreatorStep2Stats.style_dot_spin(percent)
+	percent.custom_minimum_size = Vector2(176, 44)
+	RBMDesktopControls.unit(percent, "%")
+	_mirror_with(_attack_multiplier_spin, percent, "")
+	_attack_preview_label.reparent(_attack_multiplier_spin.get_parent())
+	RBMDesktop.style_label(_attack_preview_label, RBMDesktop.RED, true)
+	_attack_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 強化の倍率は「倍」
+	RBMDesktopControls.unit(_atk_buff_multiplier_spin, tr("倍"))
+	RBMDesktopControls.unit(_self_heal_percent_spin, "%")
+	for preview in [_self_heal_fixed_preview_label, _self_heal_percent_preview_label, _atk_buff_preview_label,
+			_awakening_buff_preview_label, _awakening_heal_fixed_preview_label, _awakening_heal_percent_preview_label]:
+		RBMDesktop.style_label(preview as Label, RBMDesktop.GRAY, false, true)
+	for b in [_awakening_add_buff_button, _awakening_add_heal_button]:
+		RBMDesktop.style_button(b as Button, "sub")
+	for b in [_awakening_remove_buff_button, _awakening_remove_heal_button]:
+		RBMDesktop.style_button(b as Button, "sub", RBMDesktop.SIZE_SMALL)
+		(b as Control).size_flags_horizontal = Control.SIZE_SHRINK_END
+	_name_edit.add_theme_font_override("font", RBMDesktop.font_regular())
+	_name_edit.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	# 覚醒: 「自己強化」「HP回復」の小見出し（左に紫の線）。全体の見出し「覚醒の設定」は外側の帯が持つので隠す
+	(_awakening_fields.get_node("AwakeningHeading") as Control).visible = false
+	for pair in [[_awakening_buff_block, tr("自己強化"), "AwakeningBuffHeading"], [_awakening_heal_block, tr("HP回復"), "AwakeningHealHeading"]]:
+		var heading := Label.new()
+		heading.name = pair[2]
+		heading.text = pair[1]
+		RBMCreatorStep4ActionPatterns._condition_heading(heading)
+		(pair[0] as Control).add_child(heading)
+		(pair[0] as Control).move_child(heading, 0)
+	_arrange_awakening()
+	RBMDesktopControls.mark(column)
+
+## 覚醒の紙（試作 09）: 「ATK [1.5倍] 続くターン [3] ×」「[最大HPの割合|決まった量] [20%] ×」を1行ずつにする。
+func _arrange_awakening() -> void:
+	_awakening_fields.add_theme_constant_override("separation", 10)
+	for block in [_awakening_buff_block, _awakening_heal_block]:
+		(block as BoxContainer).add_theme_constant_override("separation", 6)
+	for spin in [_awakening_buff_multiplier_spin, _awakening_buff_duration_spin, _awakening_heal_fixed_spin, _awakening_heal_percent_spin]:
+		RBMCreatorStep2Stats.style_dot_spin(spin as SpinBox, true)
+		(spin as Control).custom_minimum_size = Vector2(128, 42)
+	RBMDesktopControls.unit(_awakening_buff_multiplier_spin, tr("倍"))
+	RBMDesktopControls.unit(_awakening_heal_percent_spin, "%")
+	var buff_row := _awakening_row(_awakening_buff_block, "AwakeningBuffRow", _awakening_buff_preview_label)
+	var old_rows: Array = [_awakening_buff_multiplier_spin.get_parent(), _awakening_buff_duration_spin.get_parent(), _awakening_heal_mode_option.get_parent(), _awakening_heal_fixed_spin.get_parent(), _awakening_heal_percent_spin.get_parent()]
+	_awakening_word(buff_row, "ATK")
+	_awakening_buff_multiplier_spin.reparent(buff_row, false)
+	_awakening_word(buff_row, tr("続くターン"))
+	_awakening_buff_duration_spin.reparent(buff_row, false)
+	_awakening_remove(buff_row, _awakening_remove_buff_button)
+	var heal_row := _awakening_row(_awakening_heal_block, "AwakeningHealRow", _awakening_heal_fixed_preview_label)
+	(_awakening_heal_block.find_child("AwakeningHealModeSegments", true, false) as Control).reparent(heal_row, false)
+	_awakening_heal_fixed_spin.reparent(heal_row, false)
+	_awakening_heal_percent_spin.reparent(heal_row, false)
+	_awakening_remove(heal_row, _awakening_remove_heal_button)
+	for row in old_rows:
+		(row as Control).visible = false
+	# 強化後ATK 225（数字は赤）
+	var after := HBoxContainer.new()
+	after.name = "AwakeningBuffAfterRow"
+	after.add_theme_constant_override("separation", 14)
+	_awakening_buff_block.add_child(after)
+	_awakening_buff_block.move_child(after, buff_row.get_index() + 1)
+	var after_caption := Label.new()
+	after_caption.text = tr("強化後ATK")
+	RBMDesktop.style_label(after_caption, RBMDesktop.GRAY, false, true)
+	after.add_child(after_caption)
+	_awakening_buff_preview_label.reparent(after, false)
+	RBMDesktop.style_label(_awakening_buff_preview_label, RBMDesktop.RED, false, true)
+
+func _awakening_row(block: Control, node_name: String, before: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = node_name
+	row.add_theme_constant_override("separation", 10)
+	block.add_child(row)
+	block.move_child(row, before.get_index())
+	return row
+
+func _awakening_word(row: HBoxContainer, text: String) -> void:
+	var word := Label.new()
+	word.text = text
+	word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	RBMDesktop.style_label(word, RBMDesktop.INK, false)
+	row.add_child(word)
+
+## 行の右の端の「×」（その効果を外す）。
+func _awakening_remove(row: HBoxContainer, button: Button) -> void:
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(space)
+	button.reparent(row, false)
+	RBMDesktopControls.cross_button(button)
+
+## 元の入力 source を隠し、同じ行の source の場所に表の部品 shown を入れる。
+func _mirror_with(source: Control, shown: Control, node_name: String) -> void:
+	if not node_name.is_empty():
+		shown.name = node_name
+	var parent := source.get_parent()
+	parent.add_child(shown)
+	parent.move_child(shown, source.get_index())
+	source.visible = false
+
+## 回復の方式で、使う方の数字の行だけを出す（使わない方は隠す。値は元のまま）。
+func _show_heal_rows(fixed_spin: SpinBox, fixed_preview: Label, percent_spin: SpinBox, percent_preview: Label, percent_mode: bool) -> void:
+	if fixed_spin.get_parent() == percent_spin.get_parent():  # 覚醒: 同じ行に並ぶので、数字の欄だけを入れ替える
+		fixed_spin.visible = not percent_mode
+		percent_spin.visible = percent_mode
+	else:
+		fixed_spin.get_parent().visible = not percent_mode
+		percent_spin.get_parent().visible = percent_mode
+	fixed_preview.visible = not percent_mode
+	percent_preview.visible = percent_mode
 
 func _build_attack_fields(parent: Control) -> void:
 	_attack_fields = VBoxContainer.new()
@@ -550,6 +698,7 @@ func _on_awakening_heal_mode_selected(index: int) -> void:
 	_awakening_heal_fixed_spin.editable = not percent_mode
 	_awakening_heal_percent_slider.editable = percent_mode
 	_awakening_heal_percent_spin.editable = percent_mode
+	_show_heal_rows(_awakening_heal_fixed_spin, _awakening_heal_fixed_preview_label, _awakening_heal_percent_spin, _awakening_heal_percent_preview_label, percent_mode)
 
 func _on_paired_value_changed(v: float, paired: Range, preview_key: String) -> void:
 	if _syncing:
@@ -582,6 +731,7 @@ func open_for_new(title: String = "") -> void:
 	# ——新規作成は常に4種類すべてから自由に選べる状態で始まる。
 	for i in range(3):
 		_type_option.set_item_disabled(i, false)
+	_type_option.get_parent().visible = true
 	# GDScriptのデフォルト引数値は定数式に限られるためtr()を直接は書けない
 	# ——空文字を「未指定」の目印にし、ここで初めてtr()を評価する。
 	_title_label.text = title if not title.is_empty() else tr("行動を作る")
@@ -593,6 +743,7 @@ func open_for_editing(skill_id: String, title: String = "") -> void:
 	if skill.is_empty():
 		return
 	_editing_skill_id = skill_id
+	_type_option.get_parent().visible = true
 	_title_label.text = title if not title.is_empty() else tr("行動を編集")
 	_load_from_skill(skill)
 	visible = true
@@ -667,6 +818,7 @@ func _on_type_selected(index: int) -> void:
 func lock_to_awakening_type() -> void:
 	for i in range(3):
 		_type_option.set_item_disabled(i, true)
+	_type_option.get_parent().visible = false  # 覚醒しか選べないので「種類」の行は出さない
 
 func _on_heal_mode_selected(index: int) -> void:
 	var percent_mode := index == 1
@@ -674,6 +826,7 @@ func _on_heal_mode_selected(index: int) -> void:
 	_self_heal_fixed_spin.editable = not percent_mode
 	_self_heal_percent_slider.editable = percent_mode
 	_self_heal_percent_spin.editable = percent_mode
+	_show_heal_rows(_self_heal_fixed_spin, _self_heal_fixed_preview_label, _self_heal_percent_spin, _self_heal_percent_preview_label, percent_mode)
 
 func _on_cancel_pressed() -> void:
 	visible = false
@@ -755,9 +908,9 @@ func _refresh_atk_buff_preview() -> void:
 ## heal_amount()等、標準ATK自己強化/自己回復と全く同じ計算関数を再利用する。
 func _refresh_awakening_previews() -> void:
 	var buff_skill := {"buff_multiplier": _awakening_buff_multiplier_spin.value}
-	_awakening_buff_preview_label.text = tr("強化後ATK: %d") % draft.buffed_atk_preview(buff_skill)
+	_awakening_buff_preview_label.text = str(draft.buffed_atk_preview(buff_skill))
 	var fixed_skill := {"heal_mode": "fixed", "heal_fixed_amount": int(_awakening_heal_fixed_spin.value)}
-	_awakening_heal_fixed_preview_label.text = tr("最大HPの%.1f%%相当") % draft.heal_percent_of_current_max_hp(fixed_skill)
+	_awakening_heal_fixed_preview_label.text = tr("%d を回復（最大HPの%.1f%%）") % [int(_awakening_heal_fixed_spin.value), draft.heal_percent_of_current_max_hp(fixed_skill)]
 	var percent_skill := {"heal_mode": "percent", "heal_percent": _awakening_heal_percent_spin.value}
-	_awakening_heal_percent_preview_label.text = tr("%d HP回復") % draft.resolved_heal_amount(percent_skill)
+	_awakening_heal_percent_preview_label.text = tr("最大HPの%s%%（%d）を回復") % [RBMCreatorStep4Actions.percent_text(_awakening_heal_percent_spin.value).trim_suffix("%"), draft.resolved_heal_amount(percent_skill)]
 

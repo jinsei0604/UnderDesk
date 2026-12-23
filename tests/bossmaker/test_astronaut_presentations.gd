@@ -155,9 +155,10 @@ func test_picker_name_art_and_awakening_are_available() -> void:
 	add_child_autofree(picker)
 	picker.open("appearance_astronaut")
 	await get_tree().process_frame
-	var label = picker.find_child("AppearanceName_appearance_astronaut",true,false)
-	assert_not_null(label)
-	assert_eq(label.text,"宇宙飛行士")
+	var seal = picker.find_child("Appearance_appearance_astronaut",true,false)
+	assert_not_null(seal)
+	assert_eq(seal.shown_name(),"宇宙飛行士")
+	assert_eq(picker.find_child("ProfileBossName",true,false).text,"宇宙飛行士")
 	var seen: Array = []
 	picker.confirmed.connect(func(id): seen.append(id))
 	picker.find_child("Appearance_appearance_astronaut",true,false).pressed.emit()

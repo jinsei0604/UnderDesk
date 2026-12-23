@@ -6,7 +6,9 @@ extends GutTest
 ## スクロールしない。使用可能スキル・性能調整は「ステータス編集」で重ねて開き、長い一覧はその中（タブ領域、
 ## 最小160px）だけがスクロールする。使用可能スキルの操作ボタン（編集 / 決定・キャンセル）はどのスクロールにも
 ## 入れず、タブ領域の下に常に表示する。横スクロールは無し。
-## （以前の版: STEP4全体を縦スクロールで包み、キャラクター追加欄を開いた時だけ全体がスクロールしていた。）
+## 2026-12-21（試作 13〜15）: 編成は4つの札・右に選んだ人の紙・下に控えの札。「ステータス編集」は画面いっぱいの紙で、
+## 「強さ」「使える技」の一覧だけがその中でスクロールし（収まる時は動かない）、下の「やめる」「決定」は最初から見えている。
+## 下の段は 戻る・次へ（StepNavRow）。「作成を終了」は上の帯へ移った。
 
 const PARTY := ["hero", "butler", "samurai", "healer"]
 
@@ -69,7 +71,7 @@ func _press(node: Node, button_name: String) -> void:
 	await _frames(2)
 
 func _footer_rect(main: RBMCreatorMain) -> Rect2:
-	return main._nav_row.get_global_rect().merge(main._exit_button.get_global_rect())
+	return main._nav_row.get_global_rect()
 
 ## 表示中のSTEP4の部品のうち、実際に見える部分（祖先のScrollContainer・切り取る部品で切り取った
 ## 範囲）が下部の帯へ入り込んでいるものの名前。
@@ -97,14 +99,50 @@ func _assert_above_footer(party: RBMCreatorStep5Party, main: RBMCreatorMain, lab
 		assert_eq((scroll as ScrollContainer).scroll_horizontal, 0, "%s: 横には動かないこと" % label)
 		assert_eq((scroll as ScrollContainer).horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "%s: 横スクロールは無し" % label)
 
-func _actions_bar(party: RBMCreatorStep5Party) -> Control:
-	return party.find_child("SkillsTabActionsBar", true, false) as Control
+## 「ステータス編集」の紙の下の段（「やめる」「決定」）。
+func _sheet_buttons_rect(party: RBMCreatorStep5Party) -> Rect2:
+	var close := party.find_child("StatusEditCloseButton", true, false) as Control
+	var confirm := party.find_child("StatusEditConfirmButton", true, false) as Control
+	return close.get_global_rect().merge(confirm.get_global_rect())
 
-## タブ領域の高さ。使用可能スキルタブでは一覧(スクロール)・間の余白・下の操作ボタン行を合わせた高さ。
-func _tab_area_height(party: RBMCreatorStep5Party) -> float:
-	if _actions_bar(party).is_visible_in_tree():
-		return _tab(party).size.y + RBMCreatorStep5Party.CONTENT_BOTTOM_MARGIN_PX + (party.find_child("SkillsTabActions", true, false) as Control).size.y
-	return _tab(party).size.y
+## 「ステータス編集」の紙が画面の中に収まり、一覧がその中・下のボタンより上にあること。
+func _assert_sheet_layout(party: RBMCreatorStep5Party, label: String) -> void:
+	assert_true(party.is_status_sheet_open(), "%s: ステータス編集が開いていること" % label)
+	var sheet := party.find_child("StatusEditSheet", true, false) as Control
+	assert_true(Rect2(0, 0, 1280, 720).encloses(sheet.get_global_rect()), "%s: 紙が画面の中" % label)
+	var buttons := _sheet_buttons_rect(party)
+	assert_true(sheet.get_global_rect().encloses(buttons), "%s: 「やめる」「決定」が紙の中" % label)
+	var tab := _tab(party)
+	assert_true(sheet.get_global_rect().encloses(tab.get_global_rect()), "%s: 一覧が紙の中" % label)
+	assert_lte(tab.get_global_rect().end.y, buttons.position.y + 0.5, "%s: 一覧は下のボタンより上で終わること" % label)
+	assert_gte(tab.size.y, RBMCreatorStep5Party.TAB_SCROLL_MIN_HEIGHT_PX - 0.5, "%s: 一覧は最小の高さを保つこと" % label)
+	assert_eq(tab.scroll_horizontal, 0, "%s: 横には動かないこと" % label)
+	assert_eq(tab.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "%s: 横スクロールは無し" % label)
+	for button_name in ["StatusEditCloseButton", "StatusEditConfirmButton", "PerformanceTabButton", "SkillsTabButton"]:
+		var button := party.find_child(button_name, true, false) as Control
+		assert_true(button.is_visible_in_tree(), "%s: %s が見える" % [label, button_name])
+		assert_true(sheet.get_global_rect().encloses(button.get_global_rect()), "%s: %s が紙の中" % [label, button_name])
+		var ancestor := button.get_parent()
+		while ancestor != null and ancestor != party:
+			assert_false(ancestor is ScrollContainer, "%s: %sはスクロールの中に入れないこと" % [label, button_name])
+			ancestor = ancestor.get_parent()
+
+## 一覧の最後の行まで（必要ならスクロールして）見えること。
+func _assert_last_row_reachable(party: RBMCreatorStep5Party, pattern: String, label: String) -> void:
+	var tab := _tab(party)
+	var last: Control = null
+	for node in party._tab_content.find_children(pattern, "", true, false):
+		var c := node as Control
+		if c != null and c.is_visible_in_tree() and (last == null or c.get_global_rect().end.y > last.get_global_rect().end.y):
+			last = c
+	assert_not_null(last, "%s: 一覧の行がある" % label)
+	if last == null:
+		return
+	if _range(tab) > 0.0:
+		tab.scroll_vertical = int(ceil(tab.get_v_scroll_bar().max_value))
+		await _frames(2)
+		assert_gt(tab.scroll_vertical, 0, "%s: 一覧の中でスクロールできる" % label)
+	assert_true(tab.get_global_rect().grow(0.5).encloses(last.get_global_rect()), "%s: 最後の行まで一覧の中で見えること" % label)
 
 ## 操作ボタンがどのScrollContainerにも入っておらず、最初から全体が見え、下部の帯より上にあること。
 func _assert_action_always_visible(party: RBMCreatorStep5Party, main: RBMCreatorMain, button_name: String, label: String) -> void:
@@ -130,7 +168,7 @@ func test_formation_bench_and_sheet_fit_above_the_footer() -> void:
 			var party := await _open_step4(root, mode, ids, false)
 			var label := "%s %d人" % [mode, ids.size()]
 			_assert_above_footer(party, _main(root), label)
-			for button_name in ["StatusEditButton", "RemoveCharacterButton_hero", "SelectCharacterButton_tank"]:
+			for button_name in ["StatusEditButton", "RemoveCharacterButton_hero", "SelectCharacterButton_tank", "FormationSlot_0", "FormationSlot_%d" % (ids.size() - 1)]:
 				_assert_action_always_visible(party, _main(root), button_name, label)
 			party.select_character("tank")
 			await _frames(2)
@@ -140,46 +178,29 @@ func test_normal_state_fits_without_scrolling_the_whole_step() -> void:
 	var root := await _make_root()
 	for mode in ["simple", "advanced"]:
 		var party := await _open_step4(root, mode, PARTY)
-		assert_true(party.is_status_sheet_open(), "%s: ステータス編集が開いていること" % mode)
-		_assert_above_footer(party, _main(root), mode)
-		assert_true(_tab_area_height(party) >= RBMCreatorStep5Party.TAB_SCROLL_MIN_HEIGHT_PX - 0.5, "%s: タブ領域(一覧+操作ボタン)は最小の高さを保つこと" % mode)
-		_assert_action_always_visible(party, _main(root), "EditPartySkillsButton_hero", "%s 通常" % mode)
-		_assert_action_always_visible(party, _main(root), "StatusEditCloseButton", "%s 通常" % mode)
-		await _press(party, "PerformanceTabButton")
-		_assert_above_footer(party, _main(root), "%s 性能調整" % mode)
-		assert_false(_actions_bar(party).is_visible_in_tree(), "%s: 性能調整タブには使用可能スキルの操作ボタン行を出さないこと" % mode)
-		assert_true(_tab(party).size.y >= RBMCreatorStep5Party.TAB_SCROLL_MIN_HEIGHT_PX - 0.5, "%s: 性能調整のタブ領域は最小の高さを保つこと" % mode)
-		assert_gt(_range(_tab(party)), 0.0, "%s: 長い性能調整は内側でスクロールできること" % mode)
+		_assert_sheet_layout(party, "%s 強さ" % mode)
+		await _assert_last_row_reachable(party, "CharacterSkillCard_*", "%s 強さ" % mode)
 		await _press(party, "SkillsTabButton")
+		_assert_sheet_layout(party, "%s 使える技" % mode)
+		await _assert_last_row_reachable(party, "SkillAllowRow_*", "%s 使える技" % mode)
+		await _press(party, "PerformanceTabButton")
+		await _press(party, "StatusEditConfirmButton")
+		assert_false(party.is_status_sheet_open(), "%s: 「決定」で閉じる" % mode)
+		_assert_above_footer(party, _main(root), "%s 閉じた後" % mode)
 
-## スキル編集: 決定/キャンセルは入った直後から見え、一覧だけがその上でスクロールし、
+## 使える技: 「やめる」「決定」は開いた直後から見え、一覧だけがその上でスクロールし、
 ## 一覧を最後までスクロールしてもボタンは動かない。
 func test_skills_edit_buttons_are_shown_from_the_start_and_only_the_list_scrolls() -> void:
 	var root := await _make_root()
 	for mode in ["simple", "advanced"]:
 		var party := await _open_step4(root, mode, PARTY)
-		await _press(party, "EditPartySkillsButton_hero")
-		var tab := _tab(party)
-		var before := {}
-		for button_name in ["ConfirmPartySkillsButton_hero", "CancelPartySkillsButton_hero"]:
-			_assert_action_always_visible(party, _main(root), button_name, "%s スキル編集(直後)" % mode)
-			before[button_name] = (party.find_child(button_name, true, false) as Control).get_global_rect()
-		var last_check: Control = null
-		for node in party._tab_content.find_children("SkillCheck_hero_*", "", true, false):
-			if last_check == null or (node as Control).get_global_rect().end.y > last_check.get_global_rect().end.y:
-				last_check = node as Control
-		assert_not_null(last_check)
-		# 2026-10-17 案C: ステータス編集は重ねて開き、タブ領域が以前より広い。一覧が収まる時は最初から最後の
-		# スキルまで見え、収まらない時は一覧だけをスクロールして届く（どちらでも最後まで届くことを確かめる）。
-		if _range(tab) > 0.0:
-			tab.scroll_vertical = int(ceil(tab.get_v_scroll_bar().max_value))
-			await _frames(2)
-			assert_gt(tab.scroll_vertical, 0)
-		assert_true(tab.get_global_rect().encloses(last_check.get_global_rect()), "%s: 最後のスキルまで一覧の中で見えること" % mode)
-		for button_name in before:
-			assert_eq((party.find_child(button_name, true, false) as Control).get_global_rect(), before[button_name], "%s: %sは一覧をスクロールしても同じ位置に表示されたままであること" % [mode, button_name])
-		_assert_above_footer(party, _main(root), "%s スキル編集" % mode)
-		await _press(party, "CancelPartySkillsButton_hero")
+		await _press(party, "SkillsTabButton")
+		_assert_sheet_layout(party, "%s 使える技(直後)" % mode)
+		var before := _sheet_buttons_rect(party)
+		await _assert_last_row_reachable(party, "SkillCheck_hero_*", "%s 使える技" % mode)
+		assert_eq(_sheet_buttons_rect(party), before, "%s: 「やめる」「決定」は一覧をスクロールしても同じ位置に表示されたままであること" % mode)
+		await _press(party, "StatusEditCloseButton")
+		_assert_above_footer(party, _main(root), "%s 閉じた後" % mode)
 
 ## 全員を調整済み（CUSTOM）にしても、仲間の札・編集のボタンは画面全体を動かさずに見える。
 func test_customized_members_keep_the_edit_button_visible_without_scrolling_the_whole_step() -> void:
@@ -200,10 +221,11 @@ func test_customized_members_keep_the_edit_button_visible_without_scrolling_the_
 	await _frames(2)
 	for id in ["hero", "butler", "tank", "healer"]:
 		assert_not_null(party.find_child("CustomBadgeLabel_%s" % id, true, false), "%s: 調整済みの印を出すこと" % id)
-	assert_eq((party.find_child("SheetStat_hp", true, false) as Label).text, "1500", "人物の札の能力は調整後の値")
-	await _press(party, "StatusEditButton")
-	_assert_action_always_visible(party, main, "EditPartySkillsButton_hero", "HARDCORE CUSTOM")
+	_assert_action_always_visible(party, main, "StatusEditButton", "HARDCORE CUSTOM")
 	_assert_above_footer(party, main, "HARDCORE CUSTOM")
+	await _press(party, "StatusEditButton")
+	_assert_sheet_layout(party, "HARDCORE CUSTOM")
+	assert_eq((party.find_child("AllyStatOverrideSpin_hero_hp", true, false) as SpinBox).value, 1500.0, "ステータス編集の能力は調整後の値")
 
 func _wheel(down: bool) -> InputEventMouseButton:
 	var event := InputEventMouseButton.new()
@@ -218,8 +240,11 @@ func test_tab_wheel_moves_40px_per_notch_and_stops_at_the_ends() -> void:
 	var party := await _open_step4(root, "advanced", PARTY)
 	await _press(party, "PerformanceTabButton")
 	var tab := _tab(party)
+	# 2026-12-21: 今の表は1画面に収まるので、一覧の枠を低くして、収まらない時の動きを確かめる
+	tab.size = Vector2(tab.size.x, RBMCreatorStep5Party.TAB_SCROLL_MIN_HEIGHT_PX)
+	await _frames(2)
 	var bottom := int(_range(tab))
-	assert_gt(bottom, 80, "sanity: the HARDCORE performance tab is long")
+	assert_gt(bottom, 80, "sanity: 低い枠では一覧がはみ出す")
 	assert_eq(RBMCreatorStep5Party.TAB_SCROLL_WHEEL_STEP_PX, 40.0)
 	tab.scroll_vertical = 0
 	party._on_tab_scroll_gui_input(_wheel(true), tab)

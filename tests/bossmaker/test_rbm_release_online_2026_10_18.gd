@@ -135,13 +135,20 @@ func test_the_save_window_title_says_saved_after_saving() -> void:
 	main.press_save()
 	await get_tree().process_frame
 	var view: Control = main._save_view
-	var title := view.find_child("SaveBossWindow", true, false).find_child("WindowTitle", false, false) as Label
-	assert_eq(title.text, "保存するボス", "保存の前")
+	# 2026-12-21（試作 17b）: 右の大きな見出しが「保存」→「保存しました」に変わる
+	var before := view.find_child("SaveTitleLabel", true, false) as Label
+	var after := view.find_child("SaveSuccessTitleLabel", true, false) as Label
+	assert_true(before.is_visible_in_tree(), "保存の前")
+	assert_eq(before.text, "保存")
+	assert_false(after.is_visible_in_tree())
 	view._do_save_new()
 	await get_tree().process_frame
-	assert_eq(title.text, "保存したボス", "保存した後")
+	assert_true(after.is_visible_in_tree(), "保存した後")
+	assert_eq(after.text, "保存しました")
+	assert_false(before.is_visible_in_tree())
 	view.open()
-	assert_eq(title.text, "保存するボス", "もう一度開いたら元に戻る")
+	assert_true(before.is_visible_in_tree(), "もう一度開いたら元に戻る")
+	assert_false(after.is_visible_in_tree())
 
 # =============================================================================
 # 配布版の保存先（2026-10-20）: 書き出した版だけ製品版の名前のフォルダ。エディター・テストは今までどおり

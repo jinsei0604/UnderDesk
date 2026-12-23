@@ -8,7 +8,7 @@ var locale := "ja"
 
 ## 勇者の長い技の名前（日本語は翻訳の元の文字、英語はその訳）
 func _long_skill_name() -> String:
-	return TranslationServer.translate("炎属性高威力単体攻撃")
+	return TranslationServer.translate("炎属性必殺技")
 
 func _run() -> void:
 	var user_args := OS.get_cmdline_user_args()

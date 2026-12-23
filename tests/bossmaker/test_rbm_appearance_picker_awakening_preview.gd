@@ -1,8 +1,8 @@
 extends GutTest
 
 ## RPG BOSS MAKER — ボス選択画面(RBMCreatorAppearancePicker)の回帰テスト。
-## 2026-10-28 ユーザー承認の作り直し: 左にボスの一覧（カードを押すと選ぶだけ）、右にプロフィール（立ち絵・特徴・
-## 覚醒できるボスだけ「覚醒後を見る」／「通常に戻す」・単体／全体攻撃のプレビュー枠・「このボスにする」で決定）。
+## 2026-12-21 ユーザー承認の「動きを見て選ぶ」（パソコンとカセットの世界、試作 04）: 左にボスのシール（押すと選ぶだけ）、
+## 真ん中にプレビュー動画（単体攻撃／全体攻撃・覚醒できるボスだけ通常の姿／覚醒後の姿）、右に名前・特徴・「このボスにする」。
 ##
 ## RBMCreatorAppearanceCatalog.ENTRIESはGodotのconstとして実行時読み取り専用のため、覚醒後アセットが無い場合などの
 ## 構造テストは picker._build_card() へその場限りの fixture Dictionary を直接渡して確かめる（実在の id と衝突しない
@@ -22,31 +22,47 @@ func _new_picker() -> RBMCreatorAppearancePicker:
 func _find(node: Node, name: String) -> Node:
 	return node.find_child(name, true, false)
 
+func _seal(picker: RBMCreatorAppearancePicker, id: String) -> RBMCreatorStep1Basic.AppearanceSeal:
+	return _find(picker, "Appearance_%s" % id) as RBMCreatorStep1Basic.AppearanceSeal
+
 # ---------------------------------------------------------------------------
 # 一覧: 全ボス・同じ大きさの絵の枠・ドット絵はぼかさない・スクロール
 # ---------------------------------------------------------------------------
 
+func seal_background_width() -> int:
+	return RBMCreatorStep1Basic.AppearanceSeal.BACKGROUNDS.get_width()
+
 func test_thumbnails_share_one_box_size_and_use_nearest_filter() -> void:
 	var picker := _new_picker()
+	await get_tree().process_frame
 	var sizes: Array = []
 	for entry in RBMCreatorAppearanceCatalog.all():
 		var id := str(entry["id"])
-		var area: Control = _find(picker, "AppearancePreviewArea_%s" % id)
-		assert_not_null(area)
-		sizes.append(area.size)
-		var thumb: TextureRect = _find(picker, "AppearancePreview_%s" % id)
-		assert_not_null(thumb.texture, "%s shows its image" % id)
-		assert_eq(thumb.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "pixel art must never be smoothed")
+		var seal := _seal(picker, id)
+		assert_not_null(seal)
+		sizes.append(seal.size)
+		var boss := RBMVisualAssets.boss_asset(id)
+		assert_not_null(RBMAvatar.texture(boss), "%s shows its face" % id)
+		assert_true(seal.BACKGROUND_ORDER.has(boss), "%s shows its own battlefield behind the face" % id)
+		assert_eq(seal.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "pixel art must never be smoothed")
+	assert_eq(seal_background_width(), RBMCreatorStep1Basic.AppearanceSeal.BACKGROUND_ORDER.size() * 42, "one background per boss")
 	for s in sizes:
-		assert_eq(s, sizes[0], "every boss card shares one thumbnail box size")
+		assert_eq(s, sizes[0], "every sticker has the same size")
 
-func test_the_list_has_every_boss_in_one_scrolling_column() -> void:
+func test_the_list_has_every_boss_in_three_columns_that_all_fit() -> void:
 	var picker := _new_picker()
 	var grid: GridContainer = _find(picker, "AppearanceGrid")
-	assert_eq(grid.columns, 1, "the boss list is a single column")
+	assert_eq(grid.columns, 3, "three stickers in a row (approved mock)")
 	assert_eq(grid.get_child_count(), RBMCreatorAppearanceCatalog.all().size())
-	assert_true(grid.get_parent() is ScrollContainer, "the list scrolls when bosses are added")
-	assert_eq((grid.get_parent() as ScrollContainer).horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED)
+	var scroll := _find(picker, "GridScroll") as ScrollContainer
+	assert_true(scroll.is_ancestor_of(grid), "the list scrolls when bosses are added")
+	assert_eq(scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED)
+	for i in range(3):
+		await get_tree().process_frame
+	assert_false(scroll.get_v_scroll_bar().visible, "all the bosses of today fit without scrolling")
+	for entry in RBMCreatorAppearanceCatalog.all():
+		var rect := _seal(picker, str(entry["id"])).get_global_rect().grow(4)
+		assert_true(scroll.get_global_rect().encloses(rect), "%s and its red frame are not cut off" % entry["id"])
 
 func test_picker_root_expands_to_fill_available_vertical_space() -> void:
 	var picker := _new_picker()
@@ -54,9 +70,16 @@ func test_picker_root_expands_to_fill_available_vertical_space() -> void:
 
 func test_boss_name_labels_are_present_and_readable() -> void:
 	var picker := _new_picker()
-	var label: Label = _find(picker, "AppearanceName_appearance_dragon")
-	assert_not_null(label)
-	assert_eq(label.text, tr("竜"))
+	var font := RBMDesktop.font_small()
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		for entry in RBMCreatorAppearanceCatalog.all():
+			var seal := _seal(picker, str(entry["id"]))
+			assert_ne(seal.shown_name(), "")
+			assert_lte(font.get_string_size(seal.shown_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x, 100.0, "%s: the name fits under the face (%s)" % [entry["id"], locale])
+	TranslationServer.set_locale("ja")
+	assert_eq(_seal(picker, "appearance_dragon").shown_name(), "竜")
+	assert_eq(_seal(picker, "appearance_musha").tooltip_text, "朽ちた機械武者", "the full name stays in the tooltip")
 
 # ---------------------------------------------------------------------------
 # 選ぶ（カード）と決める（このボスにする）
@@ -73,7 +96,10 @@ func test_clicking_a_card_selects_it_and_shows_its_profile_without_confirming() 
 	assert_true((_find(picker, "Appearance_appearance_dragon") as Button).button_pressed)
 	assert_false((_find(picker, "Appearance_appearance_slime") as Button).button_pressed, "single selection highlight")
 	assert_eq((_find(picker, "ProfileBossName") as Label).text, tr("竜"))
-	assert_not_null((_find(picker, "ProfileBossSprite") as TextureRect).texture)
+	assert_eq((_find(picker, "ProfileDescription") as Label).text, tr("大きな翼を持つ緑の竜"))
+	assert_true((_find(picker, "ProfileFeatures") as Label).text.contains(tr("炎の息で焼き払う")))
+	assert_eq((_find(picker, "ProfileAwakenedArt") as RBMCreatorStep4ActionPatterns.AwakenedArt).boss, "dragon")
+	assert_true(picker._video.current_path.ends_with("dragon_all.ogv"), "its own movie plays")
 
 func test_the_confirm_button_confirms_the_selected_boss_only() -> void:
 	var picker := _new_picker()
@@ -126,7 +152,7 @@ func test_back_on_a_new_boss_keeps_the_last_viewed_boss_selected() -> void:
 	assert_eq(picker.selected_appearance_id(), "appearance_wolf")
 	assert_true((_find(picker, "Appearance_appearance_wolf") as Button).button_pressed, "its card stays highlighted")
 	assert_eq((_find(picker, "ProfileBossName") as Label).text, tr("狼"))
-	assert_eq((_find(picker, "SelectedBossLabel") as Label).text, tr("選択中：%s") % tr("狼"))
+	assert_true(_seal(picker, "appearance_wolf").selected, "its red frame stays")
 	(_find(picker, "ConfirmAppearanceButton") as Button).pressed.emit()
 	assert_eq(confirmed_ids, ["appearance_wolf"], "このボスにする confirms the boss the profile shows")
 
@@ -153,56 +179,53 @@ func test_only_awakening_bosses_show_the_badge_and_the_profile_toggle() -> void:
 	for entry in RBMCreatorAppearanceCatalog.all():
 		var id := str(entry["id"])
 		picker.select(id)
-		if id in AWAKENING_IDS:
-			assert_not_null(_find(picker, "AwakeningCapableBadge_%s" % id))
-			assert_true(toggle.visible, "%s can show its awakened form" % id)
+		var can := id in AWAKENING_IDS
+		assert_eq(_seal(picker, id).awakens, can, "%s: the star on the sticker" % id)
+		assert_eq((_find(picker, "ProfileStateTag") as TextureRect).visible, can, "%s: the star by the name" % id)
+		assert_eq(toggle.visible, can, "%s: the awakened form switch" % id)
+		assert_eq((_find(picker, "ProfileAwakenedArt") as Control).visible, can, "%s: the awakened picture" % id)
+		assert_eq((_find(picker, "ProfileNoAwakening") as Label).visible, not can, "%s: the line that says there is none" % id)
+		if can:
 			assert_false(toggle.disabled)
-		else:
-			assert_null(_find(picker, "AwakeningCapableBadge_%s" % id))
-			assert_false(toggle.visible, "%s has no awakened form" % id)
 
 func test_the_toggle_switches_the_profile_and_previews_to_awakened_and_back() -> void:
 	var picker := _new_picker()
 	picker.open("appearance_dragon")
-	var toggle: Button = _find(picker, "AwakenedPreviewToggle")
-	var sprite: TextureRect = _find(picker, "ProfileBossSprite")
-	var normal_texture := sprite.texture
-	assert_eq(toggle.text, tr("覚醒後を見る"))
-	assert_eq((_find(picker, "PreviewTitle") as Label).text, tr("攻撃のプレビュー"))
-	toggle.pressed.emit()
+	var awakened: Button = _find(picker, "AwakenedPreviewToggle")
+	var normal: Button = _find(picker, "NormalPreviewToggle")
+	var features: Label = _find(picker, "ProfileFeatures")
+	var normal_text := features.text
+	assert_eq([normal.text, awakened.text], [tr("通常の姿"), tr("覚醒後の姿")])
+	assert_true(normal.button_pressed)
+	assert_eq((_find(picker, "PreviewCaption") as Label).text, tr("全体攻撃"))
+	awakened.pressed.emit()
 	assert_true(picker.is_showing_awakened("appearance_dragon"))
-	assert_eq(toggle.text, tr("通常に戻す"))
-	assert_ne(sprite.texture, normal_texture, "the awakened art is shown")
-	assert_eq((_find(picker, "ProfileBossName") as Label).text, tr("%s（覚醒後）") % tr("竜"))
-	assert_eq((_find(picker, "PreviewTitle") as Label).text, tr("覚醒後の攻撃のプレビュー"))
-	var captions: Array = []
-	for frame_name in ["SingleAttackPreview", "AllAttackPreview"]:
-		captions.append((_find(_find(picker, frame_name), "PreviewCaption") as Label).text)
-	assert_eq(captions, [tr("覚醒後の単体攻撃"), tr("覚醒後の全体攻撃")])
-	toggle.pressed.emit()
+	assert_true(awakened.button_pressed)
+	assert_false(normal.button_pressed)
+	assert_ne(features.text, normal_text, "the traits become those of the awakened form")
+	assert_eq((_find(picker, "PreviewCaption") as Label).text, tr("覚醒後の全体攻撃"))
+	(_find(picker, "SingleAttackButton") as Button).pressed.emit()
+	assert_eq((_find(picker, "PreviewCaption") as Label).text, tr("覚醒後の単体攻撃"))
+	normal.pressed.emit()
 	assert_false(picker.is_showing_awakened("appearance_dragon"))
-	assert_eq(sprite.texture, normal_texture)
+	assert_true(normal.button_pressed)
+	assert_eq(features.text, normal_text)
+	assert_eq((_find(picker, "PreviewCaption") as Label).text, tr("単体攻撃"), "the chosen attack stays")
 
 ## 2026-10-29: 竜の通常の単体攻撃・全体攻撃の動画を足した。2026-11-16: 覚醒後の竜も録った（準備中の表示は出ない）。
 func test_dragon_plays_its_normal_and_awakened_previews() -> void:
 	var picker := _new_picker()
 	picker.open("appearance_dragon")
-	var expected := ["dragon_single.ogv", "dragon_all.ogv"]
-	var frame_names := ["SingleAttackPreview", "AllAttackPreview"]
-	for i in range(2):
-		var frame := _find(picker, frame_names[i])
-		assert_not_null(frame)
-		assert_false((_find(frame, "PreviewPending") as Label).visible, "dragon now has its normal recordings")
-		var players := frame.find_children("*", "VideoStreamPlayer", true, false)
-		assert_eq(players.size(), 1)
-		assert_true(str(picker._preview_videos[i].current_path).ends_with(expected[i]), str(picker._preview_videos[i].current_path))
-		assert_eq(frame.find_children("*", "SubViewport", true, false).size(), 0)
-	picker._on_preview_toggle_pressed("appearance_dragon")
-	for i in range(2):
-		var frame := _find(picker, frame_names[i])
-		assert_false((_find(frame, "PreviewPending") as Label).visible, "the awakened dragon is recorded too")
-	assert_true(str(picker._preview_videos[0].current_path).ends_with("dragon_awakened_single.ogv"))
-	assert_true(str(picker._preview_videos[1].current_path).ends_with("dragon_awakened_all.ogv"))
+	assert_eq(picker.find_children("*", "VideoStreamPlayer", true, false).size(), 1, "one movie plays at a time")
+	assert_eq(picker.find_children("*", "SubViewport", true, false).size(), 0)
+	var expected := {"single": ["dragon_single.ogv", "dragon_awakened_single.ogv"], "all": ["dragon_all.ogv", "dragon_awakened_all.ogv"]}
+	for awakened in [false, true]:
+		picker._set_form("appearance_dragon", awakened)
+		for kind in expected:
+			(_find(picker, "SingleAttackButton" if kind == "single" else "AllAttackButton") as Button).pressed.emit()
+			assert_eq(picker.shown_attack(), kind)
+			assert_false((_find(picker, "PreviewPending") as Label).visible, "the dragon has all its recordings")
+			assert_true(str(picker._video.current_path).ends_with("/" + expected[kind][int(awakened)]), str(picker._video.current_path))
 
 func test_toggle_never_confirms_and_never_changes_the_selection() -> void:
 	var picker := _new_picker()
@@ -224,9 +247,9 @@ func test_each_boss_keeps_its_own_preview_state_and_reopening_resets_all() -> vo
 	picker._on_preview_toggle_pressed("appearance_dragon")
 	picker.select("appearance_musha")
 	assert_false(picker.is_showing_awakened("appearance_musha"), "another boss is unaffected")
-	assert_eq((_find(picker, "AwakenedPreviewToggle") as Button).text, tr("覚醒後を見る"))
+	assert_false((_find(picker, "AwakenedPreviewToggle") as Button).button_pressed)
 	picker.select("appearance_dragon")
-	assert_eq((_find(picker, "AwakenedPreviewToggle") as Button).text, tr("通常に戻す"))
+	assert_true((_find(picker, "AwakenedPreviewToggle") as Button).button_pressed)
 	picker.open("appearance_dragon")
 	assert_false(picker.is_showing_awakened("appearance_dragon"), "reopening the screen resets every boss to its normal preview")
 
@@ -238,9 +261,7 @@ func test_fixture_supporting_appearance_shows_badge_and_a_disabled_toggle_withou
 	var picker := _new_picker()
 	var grid: GridContainer = _find(picker, "AppearanceGrid")
 	picker._build_card(grid, {"id": "appearance_test_fixture", "name": "Fixture", "supports_awakening": true})
-	var badge: Label = _find(picker, "AwakeningCapableBadge_appearance_test_fixture")
-	assert_not_null(badge, "supports_awakening=true must show the badge")
-	assert_eq(badge.text, tr("覚醒あり"))
+	assert_true(_seal(picker, "appearance_test_fixture").awakens, "supports_awakening=true must show the star")
 	picker.select("appearance_test_fixture")
 	var toggle: Button = _find(picker, "AwakenedPreviewToggle")
 	assert_true(toggle.visible)
@@ -253,12 +274,32 @@ func test_fixture_non_supporting_or_missing_key_shows_no_badge_and_no_toggle() -
 	picker._build_card(grid, {"id": "appearance_test_fixture_off", "name": "FixtureOff", "supports_awakening": false})
 	picker._build_card(grid, {"id": "appearance_test_fixture_missing", "name": "FixtureMissing"})
 	for id in ["appearance_test_fixture_off", "appearance_test_fixture_missing"]:
-		assert_null(_find(picker, "AwakeningCapableBadge_%s" % id))
+		assert_false(_seal(picker, id).awakens)
 		picker.select(id)
 		assert_false((_find(picker, "AwakenedPreviewToggle") as Button).visible)
 
 func test_card_contents_do_not_block_the_card_click() -> void:
 	var picker := _new_picker()
 	var card: Button = _find(picker, "Appearance_appearance_dragon")
+	assert_eq(card.mouse_filter, Control.MOUSE_FILTER_STOP, "the sticker itself takes the click")
 	for node in card.find_children("*", "Control", true, false):
 		assert_eq((node as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s must let the click reach the card" % node.name)
+
+## 2026-12-21 試作 04: 右の紙の字は、どのボス・どちらの言語でも決まった行に収まる（下の物に重ならない）。
+func test_every_text_on_the_right_paper_fits_in_both_languages() -> void:
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var picker := _new_picker()
+		var small := RBMDesktop.font_small()
+		for entry in RBMCreatorAppearanceCatalog.all():
+			var id := str(entry["id"])
+			for awakened in [false, true]:
+				picker._set_form(id, awakened)
+				picker.select(id)
+				for label_name in ["ProfileDescription", "ProfileFeatures", "ProfileAwakenedCaption"]:
+					var label := _find(picker, label_name) as Label
+					var lines := label.text.split("\n")
+					assert_lte(lines.size(), 2, "%s %s" % [id, label_name])
+					for line in lines:
+						assert_lte(small.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x, label.size.x, "%s %s: %s" % [locale, id, line])
+	TranslationServer.set_locale("ja")

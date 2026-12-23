@@ -34,195 +34,280 @@ var _appearance_preview_swatch: TextureRect
 var _editing_name := false
 ## 名前が空のまま「次へ」を押した時の一言（PX-09、2026-10-18）。名前を決めると消える。
 var _name_required_label: Label
-const NAME_REQUIRED_COLOR := Color("e07a6a")
+var _name_count_label: Label
+var _seal_grid: GridContainer
+var _seals: Dictionary = {}  # appearance_id -> AppearanceSeal
+var _awakening_note: HBoxContainer
 
-## 実機プレイ改善①§12: RBMGameRootと同じ理由・同じ技法。columnの識別
-## （view.get_child(0)としての位置づけ）は変えず、column自身のアンカー
-## だけを変更する——column.size.y/global_position.yは既存どおり内容量に
-## 応じた自然な値のまま（STEP画面のcontent_bottom<nav_top判定など、既存の
-## 縦方向レイアウト前提には一切影響しない）。
-const CONTENT_SIDE_MARGIN_PX := 80.0
-## UI再配色パス: 左STEPナビ/右BOSS PROFILEと上端を揃えるため40→0に変更。
-const CONTENT_TOP_MARGIN_PX := 0.0
-
-## 実機プレイ改善② item3: LineEditはHSliderと同じ理由（RBMCreatorStep2Stats
-## のCREATOR_SLIDER_MIN_SIZEのコメント参照）でcustom_minimum_sizeを持たない
-## 限りテーマ既定の最小サイズ（実測8×16px相当）まで潰れ、MAX_BOSS_NAME_LENGTH
-## (20文字)近くまで入力すると文字が見切れる。20文字（全角混在を想定）を
-## 快適に編集できるだけの固定幅を明示的に与える——入力中に伸縮する方式では
-## なく、既存のLineEdit横スクロール挙動（最大文字数超の入力自体は
-## max_lengthが引き続き防ぐ）と組み合わせる。
-const BOSS_NAME_EDIT_MIN_SIZE := Vector2(360.0, 32.0)
 ## 2026-12-08: 360 の固定幅だと、入力中の行（欄＋文字数＋決定＋キャンセル）が中央の枠より広く、カードが右へ広がっていた
 ## （日本語で約57・英語で約77ドット。英語は BOSS PROFILE に重なった）。欄を残りの幅いっぱいに広げ、最小はこの幅にする
 ## （中央の枠の中で、日本語なら全角20文字＝約320ドットが入る幅になる）。
 const BOSS_NAME_EDIT_FLOOR_SIZE := Vector2(240.0, 32.0)
-
-## 実機確認後の最終UI修正: 将来TextureRectへ差し替えてもカード全体を
-## 作り直さずに済む、4:3の大きなプレビュー領域を最初から確保する。
-const APPEARANCE_PREVIEW_MIN_SIZE := Vector2(400.0, 300.0)
-## 2026-12-08: 英語では右のボタン（Change Appearance）が長く、400 の見本と並べると中央の枠から約77ドットはみ出して
-## BOSS PROFILE に重なっていた。入りきらない時だけ、見本を4:3のまま小さくする（下限は幅320＝高さ240。日本語は 400×300 のまま）。
-const APPEARANCE_PREVIEW_FLOOR_WIDTH := 320.0
-const APPEARANCE_PREVIEW_ROW_SEPARATION := 24
-## 日本語の画面は前から、カードが中央の枠の右の余白へ16ドット出ていた（BOSS PROFILE までは約68ドット空く）。この見た目を変えないよう、
-## 見本の大きさを決める時は、この右端までを使ってよいとする。
-const CONTENT_RIGHT_ALLOWANCE_PX := 16.0
-## Creator本体UI刷新（2026-09-04）§2/§8: 旧値（暖色の茶灰色）は新しい
-## 濃紺/青灰色パレットから明確に浮いていたため、RBMCreatorUiKit.
-## AppearancePreviewFrame（プレビュー領域自体の暗い紺の地）と調和する、
-## わずかに明るい中立の青灰色へ差し替えた。RBMCreatorAppearanceCatalog.
-## placeholder_color()（選択済み外見ごとの識別用・意図的に鮮やかなHSV
-## 配色、§4によりゲームデータとして無改修）とは別物。
-const APPEARANCE_SWATCH_EMPTY_COLOR := Color("#232b38")
 
 func setup(p_draft: RBMCreatorDraft, p_main: Node) -> void:
 	draft = p_draft
 	main = p_main
 	_build_ui()
 
+## 2026-12-21（パソコンとカセットの世界、試作の 03 STEP1）: 上に「ボスの名前」の紙（ラベルに印刷されます・文字数）、
+## 下に「ボスの外見」の紙（左に15体のシール、右に選んだボスの絵・説明・覚醒の印・「動きを見て選ぶ」）。
+## シールを押すとすぐ外見が決まり、左のカセットのラベルに貼られる。「動きを見て選ぶ」は今までの外見選択（動画つき）を開く。
 func _build_ui() -> void:
 	var column := VBoxContainer.new()
-	column.anchor_right = 1.0
-	column.offset_left = CONTENT_SIDE_MARGIN_PX
-	column.offset_right = -CONTENT_SIDE_MARGIN_PX
-	column.offset_top = CONTENT_TOP_MARGIN_PX
-	## Creator本体UI刷新（2026-09-04）§1「十分な余白」: 旧実装は既定の
-	## VBoxContainer separation（実質ほぼ隙間なし）のまま2枚のカードを
-	## 積んでいた。カード同士がくっついて見えないよう、明示的な間隔を持たせる。
-	column.add_theme_constant_override("separation", 24)
+	column.name = "Step1Column"
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	column.offset_right = -6
+	column.add_theme_constant_override("separation", 16)
 	add_child(column)
 
 	_build_name_card(column)
 	_build_appearance_card(column)
-	resized.connect(_fit_appearance_preview)
-	_fit_appearance_preview.call_deferred()
-	# 名前が空の時の一言は、この画面を離れたら消す（次に新しいボスを作る時に残らないように）
 	visibility_changed.connect(func():
 		if not is_visible_in_tree():
 			_name_required_label.visible = false)
 
-## 外見の見本の大きさを、中央の枠に入る大きさにする（入る時は 400×300 のまま。入らない時だけ4:3のまま小さく）。
-## 中央の枠の幅＝この画面の幅から左右の余白を引いたもの（右は CONTENT_RIGHT_ALLOWANCE_PX まで使ってよい）。カードの内側の余白・見本と右の列の間・右の列の最小の幅を引いて決める。
-func _fit_appearance_preview() -> void:
-	if _appearance_preview_aspect == null or _appearance_card == null or size.x <= 0.0:
-		return
-	var panel := _appearance_card.get_theme_stylebox("panel")
-	var padding := panel.get_minimum_size().x if panel != null else 0.0
-	var available := size.x - CONTENT_SIDE_MARGIN_PX * 2.0 + CONTENT_RIGHT_ALLOWANCE_PX - padding - APPEARANCE_PREVIEW_ROW_SEPARATION - _appearance_info_column.get_combined_minimum_size().x
-	var width := clampf(floorf(available), APPEARANCE_PREVIEW_FLOOR_WIDTH, APPEARANCE_PREVIEW_MIN_SIZE.x)
-	var fitted := Vector2(width, roundf(width * APPEARANCE_PREVIEW_MIN_SIZE.y / APPEARANCE_PREVIEW_MIN_SIZE.x))
-	if _appearance_preview_aspect.custom_minimum_size != fitted:
-		_appearance_preview_aspect.custom_minimum_size = fitted
+## 見出しの行（左に色の短い帯、太字の見出し、小さな灰色の説明、右に小さな数）。
+static func paper_heading(parent: Control, title: String, hint: String, bar: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "PaperHeading"
+	row.add_theme_constant_override("separation", 16)
+	parent.add_child(row)
+	var accent := ColorRect.new()
+	accent.color = bar
+	accent.custom_minimum_size = Vector2(8, 28)
+	accent.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(accent)
+	var label := Label.new()
+	label.text = title
+	RBMDesktop.style_label(label, RBMDesktop.INK, true)
+	row.add_child(label)
+	var sub := Label.new()
+	sub.name = "PaperHeadingHint"
+	sub.text = hint
+	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	RBMDesktop.style_label(sub, RBMDesktop.GRAY, false, true)
+	row.add_child(sub)
+	for c in row.get_children():
+		c.set_meta("desktop_styles", true)
+	return row
 
 func _build_name_card(parent: Control) -> void:
 	var card := PanelContainer.new()
 	card.name = "NameCard"
+	card.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	card.set_meta("desktop_styles", true)
 	parent.add_child(card)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 0)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 20)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	card.add_child(margin)
 	var card_column := VBoxContainer.new()
-	card_column.add_theme_constant_override("separation", 10)
-	card.add_child(card_column)
+	card_column.add_theme_constant_override("separation", 8)
+	margin.add_child(card_column)
 
-	## Creator本体UI刷新（2026-09-04）§6: セクション見出しは本文より一段
-	## 大きく、左に小さな銀アクセント（RBMCreatorUiKit.build_section_title()、
-	## 今後の他STEPでも再利用する共通ヘルパー）。
-	card_column.add_child(RBMCreatorUiKit.build_section_title(tr("ボス名")))
+	var heading := paper_heading(card_column, tr("ボスの名前"), tr("ラベルに印刷されます"), RBMDesktop.RED)
+	_name_count_label = Label.new()
+	_name_count_label.name = "NameCountLabel"
+	_name_count_label.add_theme_font_override("font", RBMDesktop.dot_font())
+	_name_count_label.add_theme_font_size_override("font_size", RBMDesktop.DOT_SIZE)
+	_name_count_label.add_theme_color_override("font_color", RBMDesktop.GRAY)
+	_name_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_name_count_label.set_meta("desktop_styles", true)
+	heading.add_child(_name_count_label)
 
-	## §7: 左に現在の名前、右に操作ボタン、という横方向の構成。
-	## _name_display_labelをSIZE_EXPAND_FILLにして残り幅を占有させることで、
-	## ボタンをカード右端へ押し出す（添付デザインの左右分割そのもの——
-	## ボタン自身のtext/node名は既存回帰テストの厳密一致対象のため無改修）。
+	var body := MarginContainer.new()
+	body.add_theme_constant_override("margin_left", 20)
+	card_column.add_child(body)
+	var rows := VBoxContainer.new()
+	body.add_child(rows)
+
 	_name_normal_row = HBoxContainer.new()
 	_name_normal_row.name = "NameNormalRow"
-	card_column.add_child(_name_normal_row)
+	_name_normal_row.add_theme_constant_override("separation", 20)
+	rows.add_child(_name_normal_row)
+	var shown := PanelContainer.new()
+	shown.name = "NameDisplayField"
+	shown.add_theme_stylebox_override("panel", RBMDesktop.inset_box(RBMDesktop.FIELD, 14.0, 2.0))
+	shown.set_meta("desktop_styles", true)
+	shown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shown.custom_minimum_size = Vector2(0, 56)
+	shown.mouse_filter = Control.MOUSE_FILTER_STOP
+	shown.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_on_edit_name_pressed())
+	_name_normal_row.add_child(shown)
 	_name_display_label = Label.new()
 	_name_display_label.name = "NameDisplayLabel"
 	_name_display_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_display_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_name_normal_row.add_child(_name_display_label)
+	_name_display_label.clip_text = true
+	_name_display_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_name_display_label.set_meta("desktop_styles", true)
+	shown.add_child(_name_display_label)
 	_edit_name_button = Button.new()
 	_edit_name_button.name = "EditNameButton"
 	_edit_name_button.pressed.connect(_on_edit_name_pressed)
+	_edit_name_button.custom_minimum_size = Vector2(176, 48)
+	_edit_name_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	RBMDesktop.style_button(_edit_name_button, "sub")
+	_edit_name_button.set_meta("desktop_styles", true)
 	_name_normal_row.add_child(_edit_name_button)
 
 	_name_edit_row = HBoxContainer.new()
 	_name_edit_row.name = "NameEditRow"
 	_name_edit_row.visible = false
-	card_column.add_child(_name_edit_row)
+	_name_edit_row.add_theme_constant_override("separation", 12)
+	rows.add_child(_name_edit_row)
+	# 入力欄: へこんだ枠は表示の欄（NameDisplayField）と同じ高さの板に描き、LineEdit はその中（48px の字の LineEdit は
+	# 枠より8px高くなり、入力を始めた瞬間に下の紙が動いてしまうため）。
+	var edit_field := PanelContainer.new()
+	edit_field.name = "NameEditField"
+	edit_field.custom_minimum_size = Vector2(BOSS_NAME_EDIT_FLOOR_SIZE.x, 57)
+	edit_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit_field.add_theme_stylebox_override("panel", RBMDesktop.inset_box(RBMDesktop.FIELD, 0.0, 0.0))
+	edit_field.set_meta("desktop_styles", true)
+	_name_edit_row.add_child(edit_field)
+	var edit_holder := Control.new()
+	edit_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_field.add_child(edit_holder)
 	_name_edit = LineEdit.new()
 	_name_edit.name = "BossNameEdit"
-	_name_edit.custom_minimum_size = BOSS_NAME_EDIT_FLOOR_SIZE
-	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_name_edit.offset_top = -4
+	_name_edit.offset_bottom = 4
 	_name_edit.max_length = RBMCreatorDraft.MAX_BOSS_NAME_LENGTH
+	for state in ["normal", "focus", "read_only"]:
+		var empty := StyleBoxEmpty.new()
+		empty.content_margin_left = 14
+		empty.content_margin_right = 14
+		_name_edit.add_theme_stylebox_override(state, empty)
+	_name_edit.set_meta("desktop_styles", true)
 	_name_edit.text_changed.connect(_on_name_edit_text_changed)
-	# Enter で決定、Esc でキャンセル（PX-08、2026-10-18）
 	_name_edit.text_submitted.connect(func(_text: String): _on_confirm_name_pressed())
 	_name_edit.gui_input.connect(_on_name_edit_gui_input)
-	_name_edit_row.add_child(_name_edit)
+	edit_holder.add_child(_name_edit)
 	_char_count_label = Label.new()
 	_char_count_label.name = "CharCountLabel"
+	_char_count_label.visible = false
 	_name_edit_row.add_child(_char_count_label)
 	var confirm_button := Button.new()
 	confirm_button.name = "ConfirmNameButton"
 	confirm_button.text = tr("決定")
+	confirm_button.custom_minimum_size = Vector2(120, 48)
+	confirm_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	confirm_button.pressed.connect(_on_confirm_name_pressed)
+	RBMDesktop.style_button(confirm_button, "sub")
+	confirm_button.set_meta("desktop_styles", true)
 	_name_edit_row.add_child(confirm_button)
 	var cancel_button := Button.new()
 	cancel_button.name = "CancelNameButton"
 	cancel_button.text = tr("キャンセル")
+	cancel_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cancel_button.custom_minimum_size = Vector2(0, 48)
 	cancel_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
 	cancel_button.pressed.connect(_on_cancel_name_pressed)
+	RBMDesktop.style_button(cancel_button, "sub", RBMDesktop.SIZE_SMALL)
+	cancel_button.set_meta("desktop_styles", true)
 	_name_edit_row.add_child(cancel_button)
 
 	_name_required_label = Label.new()
 	_name_required_label.name = "NameRequiredLabel"
 	_name_required_label.text = tr("ボス名を入力してください")
-	_name_required_label.add_theme_color_override("font_color", NAME_REQUIRED_COLOR)
+	RBMDesktop.style_label(_name_required_label, RBMDesktop.RED, false, true)
+	_name_required_label.set_meta("desktop_styles", true)
 	_name_required_label.visible = false
-	card_column.add_child(_name_required_label)
+	rows.add_child(_name_required_label)
+	_update_name_font()
 
-## Creator本体UI刷新（2026-09-04）§8: ボスイラスト表示領域をこのセクション
-## の主役にする。旧実装は「プレビュー→説明文→ボタン」の縦積みで、プレビュー
-## が単なる仮領域の1要素に見えていた——プレビューを左、説明文＋「外見を
-## 変更」ボタンを右（プレビューと同じ高さの範囲で縦中央寄せ）に配置する
-## 横並びへ変更し、「プレビュー領域の右側」（§8）という配置をそのまま
-## 実現する。ノード名・親子の役割（_appearance_preview_surfaceが
-## _appearance_preview_aspectの子である等、既存回帰テストが検証する構造）
-## は一切変更していない——追加したのはpreview_row/info_columnという
-## 2つの新しいレイアウト用コンテナのみ。
+## 名前の字: 欄に入るなら 48px（試作の 24）、入らなければ 24px。
+func _update_name_font() -> void:
+	var text := _name_edit.text if _editing_name else draft.boss_name if draft != null else ""
+	var big := RBMDesktop.text_width(text) * 2 <= 280
+	for c in [_name_display_label, _name_edit]:
+		c.add_theme_font_override("font", RBMDesktop.font_bold())
+		c.add_theme_font_size_override("font_size", RBMDesktop.SIZE_BIG if big else RBMDesktop.SIZE)
+		c.add_theme_color_override("font_color", RBMDesktop.INK)
+
 func _build_appearance_card(parent: Control) -> void:
 	var card := PanelContainer.new()
 	card.name = "AppearanceCard"
 	_appearance_card = card
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	card.set_meta("desktop_styles", true)
 	parent.add_child(card)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	card.add_child(margin)
 	var card_column := VBoxContainer.new()
-	card_column.add_theme_constant_override("separation", 12)
-	card.add_child(card_column)
+	card_column.add_theme_constant_override("separation", 8)
+	margin.add_child(card_column)
+	paper_heading(card_column, tr("ボスの外見"), tr("シールを選ぶと左のカセットに貼られます"), RBMDesktop.RED)
 
-	card_column.add_child(RBMCreatorUiKit.build_section_title(tr("外見")))
+	var body := HBoxContainer.new()
+	body.name = "AppearanceBody"
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
+	card_column.add_child(body)
+	var left_pad := Control.new()
+	left_pad.custom_minimum_size = Vector2(0, 0)
+	body.add_child(left_pad)
 
-	var preview_row := HBoxContainer.new()
-	preview_row.name = "AppearancePreviewRow"
-	preview_row.add_theme_constant_override("separation", APPEARANCE_PREVIEW_ROW_SEPARATION)
-	card_column.add_child(preview_row)
+	var grid_bg := PanelContainer.new()
+	grid_bg.name = "AppearanceSealSheet"
+	var sheet := StyleBoxFlat.new()
+	sheet.bg_color = Color("dfe9ec")
+	sheet.content_margin_left = 10
+	sheet.content_margin_right = 10
+	sheet.content_margin_top = 8
+	sheet.content_margin_bottom = 8
+	grid_bg.add_theme_stylebox_override("panel", sheet)
+	grid_bg.set_meta("desktop_styles", true)
+	body.add_child(grid_bg)
+	_seal_grid = GridContainer.new()
+	_seal_grid.name = "AppearanceSealGrid"
+	_seal_grid.columns = 5
+	_seal_grid.add_theme_constant_override("h_separation", 10)
+	_seal_grid.add_theme_constant_override("v_separation", 8)
+	grid_bg.add_child(_seal_grid)
+	for entry in RBMCreatorAppearanceCatalog.all():
+		var seal := AppearanceSeal.new()
+		seal.appearance_id = str(entry["id"])
+		seal.name = "AppearanceSeal_%s" % seal.appearance_id
+		seal.pressed.connect(_on_seal_pressed.bind(seal.appearance_id))
+		_seal_grid.add_child(seal)
+		_seals[seal.appearance_id] = seal
+
+	var info_column := VBoxContainer.new()
+	info_column.name = "AppearanceInfoColumn"
+	_appearance_info_column = info_column
+	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_column.add_theme_constant_override("separation", 8)
+	body.add_child(info_column)
 
 	_appearance_preview_aspect = AspectRatioContainer.new()
 	_appearance_preview_aspect.name = "AppearancePreviewAspect"
-	_appearance_preview_aspect.custom_minimum_size = APPEARANCE_PREVIEW_MIN_SIZE
-	_appearance_preview_aspect.ratio = 4.0 / 3.0
+	_appearance_preview_aspect.custom_minimum_size = Vector2(244, 192)
+	_appearance_preview_aspect.ratio = 244.0 / 192.0
 	_appearance_preview_aspect.stretch_mode = AspectRatioContainer.STRETCH_FIT
-	preview_row.add_child(_appearance_preview_aspect)
-
-	## 「ボスプレビュー領域」として認識できる見た目（暗い紺の地＋細い枠＋
-	## 四隅の短い銀コーナーライン）はRBMCreatorUiKit.AppearancePreviewFrame
-	## （共通描画クラス）が担う——中身（ColorRect/placeholder、将来の
-	## TextureRect）はこれまでどおりこの上に子として重ねる。
-	_appearance_preview_surface = RBMCreatorUiKit.AppearancePreviewFrame.new()
+	info_column.add_child(_appearance_preview_aspect)
+	_appearance_preview_surface = AppearanceStage.new()
 	_appearance_preview_surface.name = "AppearancePreviewSurface"
 	_appearance_preview_aspect.add_child(_appearance_preview_surface)
 	_appearance_preview_swatch = TextureRect.new()
 	_appearance_preview_swatch.name = "AppearancePreviewSwatch"
 	_appearance_preview_swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_appearance_preview_swatch.offset_left = 4
+	_appearance_preview_swatch.offset_top = 4
+	_appearance_preview_swatch.offset_right = -4
+	_appearance_preview_swatch.offset_bottom = -8
 	_appearance_preview_swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_appearance_preview_swatch.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_appearance_preview_swatch.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -235,30 +320,174 @@ func _build_appearance_card(parent: Control) -> void:
 	_appearance_preview_surface.add_child(placeholder_center)
 	var placeholder_label := Label.new()
 	placeholder_label.name = "AppearancePreviewPlaceholderLabel"
-	placeholder_label.text = tr("ボスイラスト表示領域")
+	placeholder_label.text = tr("シールを選んでください")
+	RBMDesktop.style_label(placeholder_label, Color("cfe8da"), false, true)
+	placeholder_label.set_meta("desktop_styles", true)
 	placeholder_center.add_child(placeholder_label)
-
-	var info_column := VBoxContainer.new()
-	info_column.name = "AppearanceInfoColumn"
-	_appearance_info_column = info_column
-	info_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	## UI再配色パス: 左右STEPナビ/BOSS PROFILE幅の底上げで中央エリアが
-	## 少し狭くなった分、外見名が長い場合にカード外へはみ出さないよう、
-	## 残り幅いっぱいへ広げてから折り返す(SIZE_EXPAND_FILL+autowrap)。
-	info_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_column.add_theme_constant_override("separation", 12)
-	preview_row.add_child(info_column)
 
 	_appearance_preview_label = Label.new()
 	_appearance_preview_label.name = "AppearancePreviewLabel"
 	_appearance_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_appearance_preview_label.custom_minimum_size = Vector2(244, 0)
+	RBMDesktop.style_label(_appearance_preview_label, RBMDesktop.INK, false, true)
+	_appearance_preview_label.set_meta("desktop_styles", true)
 	info_column.add_child(_appearance_preview_label)
+	_awakening_note = HBoxContainer.new()
+	_awakening_note.name = "AppearanceAwakeningNote"
+	_awakening_note.add_theme_constant_override("separation", 6)
+	info_column.add_child(_awakening_note)
+	var star := TextureRect.new()
+	star.texture = AppearanceSeal.star_texture()
+	star.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	star.set_meta("desktop_styles", true)
+	_awakening_note.add_child(star)
+	var note := Label.new()
+	note.text = tr("覚醒の姿がある")
+	RBMDesktop.style_label(note, RBMDesktop.GRAY, false, true)
+	note.set_meta("desktop_styles", true)
+	_awakening_note.add_child(note)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_column.add_child(spacer)
 
 	_appearance_button = Button.new()
 	_appearance_button.name = "AppearanceButton"
-	_appearance_button.text = tr("外見を変更")
+	_appearance_button.text = tr("動きを見て選ぶ")
 	_appearance_button.pressed.connect(_on_appearance_button_pressed)
+	RBMDesktop.style_button(_appearance_button, "dark", RBMDesktop.SIZE, 4.0)  # 英語でも紙の幅（日本語と同じ）に収まる余白
+	_appearance_button.icon = RBMDesktop.icon_texture("play", Color("fff6e0"))
+	_appearance_button.add_theme_constant_override("h_separation", 8)  # 英語でも紙の幅に収まる間
+	RBMDesktop.icon_beside_text(_appearance_button)
+	_appearance_button.custom_minimum_size = Vector2(0, 52)
+	_appearance_button.set_meta("desktop_styles", true)
 	info_column.add_child(_appearance_button)
+
+func _on_seal_pressed(appearance_id: String) -> void:
+	if draft.appearance_id == appearance_id:
+		return
+	preload("res://src/bossmaker/rbm_audio.gd").cue(self, "ui_select")
+	main._on_appearance_confirmed(appearance_id)
+
+## 外見のシール（試作の 03: 白い角丸の札に顔の切り出し、下に名前、覚醒の姿があれば右上に星、選んだ物は赤い縁）。
+class AppearanceSeal:
+	extends Button
+	## 狭い札の短い名（試作の BS）。日本語の時だけ。英語は字の大きさで合わせる。
+	const SHORT_NAMES := {"appearance_musha": "機械武者", "appearance_flower": "カラー", "appearance_lava": "番人", "appearance_clock": "給仕長"}
+	const SHORT_NAMES_EN := {"appearance_musha": "Warrior", "appearance_gentleman": "Gentleman", "appearance_lion": "Beast", "appearance_flower": "Calla", "appearance_lava": "Warden", "appearance_clock": "Steward", "appearance_plush": "Teddy", "appearance_hero_boss": "Hero"}
+	## 顔の後ろの戦闘背景（1体 42×32 を横に並べた1枚。それぞれの戦闘背景の (200, 90) から切り出した物、試作の face()）。
+	const BACKGROUNDS := preload("res://assets_bossmaker/ui/cassette/face_backgrounds.png")
+	const BACKGROUND_ORDER := ["slime", "wolf", "knight", "dragon", "ghost", "golem", "musha", "astronaut", "gentleman", "plush", "hero_boss", "lion", "flower", "lava", "clock"]
+	var appearance_id := "":
+		set(v):
+			appearance_id = v
+			awakens = RBMCreatorAppearanceCatalog.supports_awakening(v)
+			queue_redraw()
+	## 覚醒の姿があるボス（右上の星）。
+	var awakens := false
+	var selected := false:
+		set(v):
+			selected = v
+			queue_redraw()
+	## 小さい方（「動きを見て選ぶ」の一覧、試作 04）。
+	var compact := false:
+		set(v):
+			compact = v
+			custom_minimum_size = Vector2(92, 94) if v else Vector2(96, 100)
+			queue_redraw()
+	static var _star: Texture2D
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(96, 100)
+		focus_mode = Control.FOCUS_ALL
+		flat = true
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_meta("desktop_styles", true)
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			add_theme_stylebox_override(state, empty)
+		add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	static func star_texture() -> Texture2D:
+		if _star == null:
+			var p := RBMDesktop.Pix.new(13, 13)
+			for y in range(13):
+				for x in range(13):
+					var d := Vector2(x - 6, y - 6).length()
+					if d <= 6.3:
+						p.r(x, y, 1, 1, RBMDesktop.YELLOW)
+			var rows: Array = RBMDesktop.Glyphs.ICONS["star"]
+			for j in range(rows.size()):
+				for i in range(String(rows[j]).length()):
+					if String(rows[j])[i] == "#":
+						p.r(2 + i, 2 + j, 1, 1, RBMDesktop.INK)
+			_star = ImageTexture.create_from_image(p.scaled())
+		return _star
+
+	func _draw() -> void:
+		var boss := RBMVisualAssets.boss_asset(appearance_id)
+		var hot := is_hovered() or has_focus()
+		var w := 46 if compact else 48
+		var h := 47 if compact else 50
+		if selected:
+			RBMDesktop.round_rect(self, -2, -2, w + 4, h + 4, RBMDesktop.RED, 2)
+		if not compact:
+			RBMDesktop.round_rect(self, 2, 2, 46, 48, Color(60 / 255.0, 80 / 255.0, 90 / 255.0, 0.3), 2)
+		RBMDesktop.round_rect(self, 0, 0, w, h, Color("fffdf6") if hot and not selected else Color.WHITE, 2)
+		var face_rect := Rect2(3, 3, 40, 29) if compact else Rect2(3, 3, 42, 32)
+		var place := BACKGROUND_ORDER.find(boss)
+		if place >= 0:
+			draw_texture_rect_region(BACKGROUNDS, Rect2(face_rect.position * 2, face_rect.size * 2), Rect2(Vector2(place * 42, 0), face_rect.size))
+		var avatar := RBMAvatar.texture(boss) if boss != "" else null
+		if avatar != null:
+			var iw := avatar.get_width()
+			var ih := avatar.get_height()
+			var sw := float(iw)
+			var sh := float(ih)
+			if face_rect.size.x / face_rect.size.y > float(iw) / float(ih):
+				sh = iw * face_rect.size.y / face_rect.size.x
+			else:
+				sw = ih * face_rect.size.x / face_rect.size.y
+			draw_texture_rect_region(avatar, Rect2(face_rect.position * 2, face_rect.size * 2), Rect2((iw - sw) / 2.0, (ih - sh) / 2.0, sw, sh))
+		# 5文字（試作で1ドットはみ出す名）も切らずに出す。英語の長い名は小さい字の幅で切る。
+		RBMDesktop.draw_text(self, -2, 35 if compact else 38, shown_name(), 10, RBMDesktop.INK, false, HORIZONTAL_ALIGNMENT_CENTER, w + 4)
+		if awakens:
+			draw_texture(star_texture(), Vector2(w - 12, 0) * 2)
+
+	## 札に出している名（狭いので短い名のことがある。全部の名はヒントに出る）。
+	func shown_name() -> String:
+		var full := RBMCreatorAppearanceCatalog.display_name(appearance_id)
+		var short: Dictionary = SHORT_NAMES if TranslationServer.get_locale().begins_with("ja") else SHORT_NAMES_EN
+		return str(short.get(appearance_id, full))
+
+## 選んだボスの絵の台（戦闘背景の一部の上にボス、試作の R(494,140,122,96,CI) と BG）。
+class AppearanceStage:
+	extends Control
+	## 背景は boss を決めた時に読む（描く途中で初めて読んだ絵は、その回だけ白く出た）。
+	var boss := "":
+		set(v):
+			if boss == v:
+				return
+			boss = v
+			_bg = RBMCassette._load(RBMCassette.BG_DIR + boss + "/background.png") if boss != "" else null
+			queue_redraw()
+	var _bg: Texture2D
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_meta("desktop_styles", true)
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), RBMDesktop.INK)
+		var inner := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+		var bg := _bg
+		if bg != null:
+			var k := bg.get_width() / 640.0
+			var src_size := inner.size / 2.0 * k
+			draw_texture_rect_region(bg, inner, Rect2(Vector2(250, 80) * k, src_size))
+			RBMDesktop.ellipse(self, size.x / 4.0, size.y / 2.0 - 12, 44, 5, Color(0, 0, 0, 0.35))
+		else:
+			draw_rect(inner, Color("1d3a33"))
+
 
 func _on_edit_name_pressed() -> void:
 	_editing_name = true
@@ -280,6 +509,8 @@ func _on_name_edit_gui_input(event: InputEvent) -> void:
 ## 都度更新する）——「決定」を押すまでキャンセルで元へ戻せることの前提。
 func _on_name_edit_text_changed(value: String) -> void:
 	_char_count_label.text = "%d / %d" % [value.length(), RBMCreatorDraft.MAX_BOSS_NAME_LENGTH]
+	_name_count_label.text = "%d/%d" % [value.length(), RBMCreatorDraft.MAX_BOSS_NAME_LENGTH]
+	_update_name_font()
 
 func _on_confirm_name_pressed() -> void:
 	var typing := _name_edit.has_focus()
@@ -316,6 +547,11 @@ func set_boss_name(value: String) -> void:
 	# input, but this API is also used directly by tests/callers.
 	draft.boss_name = value.substr(0, RBMCreatorDraft.MAX_BOSS_NAME_LENGTH)
 	refresh()
+	# 「ラベルに印刷されます」のとおり、決めたその場で左のカセットと右上の名前も変える
+	# （2026-12-23: 次のページへ進むまで「無名」のままだった）
+	if main != null and is_instance_valid(main._boss_profile_panel):
+		main._boss_profile_panel.update(draft)
+		RBMDesktopCreator.refresh_title(main)
 
 func _on_appearance_button_pressed() -> void:
 	main.open_appearance_picker()
@@ -335,14 +571,30 @@ func refresh() -> void:
 	if not draft.boss_name.is_empty():
 		_name_required_label.visible = false
 
+	_name_count_label.text = "%d/%d" % [(_name_edit.text if _editing_name else draft.boss_name).length(), RBMCreatorDraft.MAX_BOSS_NAME_LENGTH]
+	_update_name_font()
+
+	# 2026-12-21: 選んだボスの説明（外見選択の画面のプロフィールの1行目）と、覚醒の姿があるかの印。
 	if draft.appearance_id.is_empty():
 		_appearance_preview_label.text = tr("（未選択）")
 		_appearance_preview_swatch.texture = null
 	else:
-		# 名前は次の行に出す（幅が狭く、「ゴ／ーレム」と名前の途中で折り返していた。PX-22、2026-10-18）
-		_appearance_preview_label.text = tr("現在の外見：%s") % ("\n" + RBMCreatorAppearanceCatalog.display_name(draft.appearance_id))
+		_appearance_preview_label.text = appearance_description(draft.appearance_id)
 		_appearance_preview_swatch.texture = VisualAssets.texture(VisualAssets.boss_asset(draft.appearance_id), 0)
+	_awakening_note.visible = RBMCreatorAppearanceCatalog.supports_awakening(draft.appearance_id)
+	(_appearance_preview_surface as AppearanceStage).boss = VisualAssets.boss_asset(draft.appearance_id)
+	_appearance_preview_surface.queue_redraw()
+	for id in _seals:
+		(_seals[id] as AppearanceSeal).selected = id == draft.appearance_id
 	_appearance_preview_surface.get_node("AppearancePreviewPlaceholderCenter").visible = _appearance_preview_swatch.texture == null
+
+## ボスの説明（例「大きな翼を持つ緑の竜」）。外見選択の画面と同じ文。
+static func appearance_description(appearance_id: String) -> String:
+	var features: Dictionary = RBMCreatorAppearancePicker.FEATURES.get(appearance_id, {})
+	var lines: Array = features.get("normal", [])
+	if lines.is_empty():
+		return RBMCreatorAppearanceCatalog.display_name(appearance_id)
+	return TranslationServer.translate(str(lines[0]))
 
 ## Esc（PX-13、2026-10-18）を、この STEP の中の画面が受け取ったら true（RBMCreatorMain が STEP を戻らない）。
 ## 名前の入力中ならキャンセルする。

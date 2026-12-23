@@ -14,6 +14,8 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	tree = scene_tree
 	output = directory
 	var sample_frames := 60 if "--smoke" in OS.get_cmdline_user_args() else 840
+	# 2026-12-23: 動画は1つずつ。--kind=single で単体攻撃（何も付けなければ全体攻撃）を全ボスで測る。
+	var kind_to_measure := "single" if "--kind=single" in OS.get_cmdline_user_args() else "all"
 	DirAccess.make_dir_recursive_absolute(output)
 	tree.root.content_scale_size = Vector2i(1280,720)
 	tree.root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
@@ -37,6 +39,7 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	await frames(5)
 	var picker: RBMCreatorAppearancePicker = main._appearance_picker
 	var selected_before := main.draft.appearance_id
+	picker.show_attack(kind_to_measure)
 	for resolution in [Vector2i(1280,720), Vector2i(1920,1080)]:
 		tree.root.size = resolution
 		await frames(10)
@@ -56,11 +59,11 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 					var now := Time.get_ticks_usec()
 					startup.append(float(now-startup_last)/1000.0)
 					startup_last = now
-				for video in picker._preview_videos:
+				for video in [picker._video]:
 					check(video.visible and video.player.is_playing(), tag + ": playing")
 					check(video.player.volume == 0.0, tag + ": muted")
 					check(video.player.get_video_texture() != null, tag + ": decoded texture")
-				var initial: float = picker._preview_videos[0].player.stream_position
+				var initial: float = picker._video.player.stream_position
 				var times: Array[float] = []
 				var last := Time.get_ticks_usec()
 				# 14 s covers the longest 12 s movie, including its peak and loop.
@@ -72,48 +75,52 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 				var total := 0.0
 				for t in times: total += t
 				samples.append({"id":tag,"frames":times.size(),"fps":float(sample_frames)*1000.0/total,"max_ms":times.max(),"over20":times.filter(func(t):return t>20).size(),"over33":times.filter(func(t):return t>33).size(),"select_ms":select_ms,"form_ms":form_ms,"startup_max_ms":startup.max()})
-				check(not is_equal_approx(initial,picker._preview_videos[0].player.stream_position), tag + ": playback advances")
+				check(not is_equal_approx(initial,picker._video.player.stream_position), tag + ": playback advances")
 				await shot(tag)
 				check(main.draft.appearance_id == selected_before, "Preview must not confirm the boss")
 			if picker.is_showing_awakened("appearance_"+boss): picker._on_preview_toggle_pressed("appearance_"+boss)
-	# Pause is keyboard accessible and freezes both previews.
+	# Pause is keyboard accessible and freezes the preview.
 	picker._preview_pause.grab_focus()
 	key(KEY_ENTER)
 	await frames(2)
-	var paused_at: Array = picker._preview_videos.map(func(v): return v.player.stream_position)
+	var paused_at: float = picker._video.player.stream_position
 	await frames(20)
-	for i in 2: check(is_equal_approx(paused_at[i], picker._preview_videos[i].player.stream_position), "pause freezes both movies")
+	check(is_equal_approx(paused_at, picker._video.player.stream_position), "pause freezes the movie")
 	key(KEY_ENTER)
 	await frames(10)
 	check(not picker._previews_paused, "keyboard resume")
 	# Observe a real end-to-start wrap while the picker remains open.
 	picker.select("appearance_slime")
 	var wraps := [0,0]
-	var previous := [0.0,0.0]
-	var deadline := Time.get_ticks_msec()+15000
-	while Time.get_ticks_msec()<deadline and (wraps[0]<2 or wraps[1]<2):
-		await tree.process_frame
-		for i in 2:
-			var pos: float = picker._preview_videos[i].player.stream_position
-			if pos < previous[i]-.1: wraps[i]+=1
-			previous[i]=pos
+	# 2026-12-23: 動画は1つずつ見せる（単体攻撃／全体攻撃を押して切り替える）ので、順に見る。
+	for i in 2:
+		picker.show_attack(["single", "all"][i])
+		var previous := 0.0
+		var deadline := Time.get_ticks_msec()+12000
+		while Time.get_ticks_msec()<deadline and wraps[i]<2:
+			await tree.process_frame
+			var pos: float = picker._video.player.stream_position
+			if pos < previous-.1: wraps[i]+=1
+			previous=pos
 	check(wraps[0]>=2 and wraps[1]>=2, "two natural loop boundaries for both clips")
 	# 2026-11-16: 全ボスに動画がある（準備中の表示は出ない）。
 	for boss in ["wolf", "knight", "golem", "gentleman", "plush"]:
 		picker.select("appearance_"+boss)
-		for v in picker._preview_videos: check(v.visible and not v.current_path.is_empty(), boss+": has video")
+		for kind in ["single", "all"]:
+			picker.show_attack(kind)
+			check(picker._video.visible and not picker._video.current_path.is_empty(), boss+": has video")
 	await shot("all_recorded")
 	# Back cancels; confirmation updates the existing draft; hiding stops playback.
 	picker._on_back_pressed()
 	await frames(4)
 	check(main.draft.appearance_id == selected_before,"back preserves draft")
-	for v in picker._preview_videos: check(not v.player.is_playing(),"closed picker stops playback")
+	check(not picker._video.player.is_playing(),"closed picker stops playback")
 	main.open_appearance_picker()
 	picker.select("appearance_musha")
 	picker._on_confirm_pressed()
 	await frames(4)
 	check(main.draft.appearance_id == "appearance_musha","confirmation uses existing flow")
-	for v in picker._preview_videos: check(not v.player.is_playing(),"confirmed picker stops playback")
+	check(not picker._video.player.is_playing(),"confirmed picker stops playback")
 	main.press_test_battle()
 	await frames(90)
 	await shot("test_battle")

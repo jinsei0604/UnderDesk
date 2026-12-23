@@ -139,12 +139,10 @@ func test_game_root_size_matches_viewport_exactly() -> void:
 	assert_eq(root.creator_entry.size, root.size, "creator_entry must receive the exact same size via its own FULL_RECT anchor to root")
 	assert_eq(root.challenge_entry.size, root.size, "challenge_entry must receive the exact same size via its own FULL_RECT anchor to root")
 
-## 見た目の刷新（2026-10、ユーザーが完成イメージで承認した「案A＋案C」）: TOP画面は城の扉の背景をやめ、
-## 図形だけの地の上に、左上の戻る・見出し・説明と、2枚の大きなカードを置く。ふだんは同じ幅（案A）、
-## 選んだ（マウスを重ねた・キーボードで選んだ）方が広く（720px）、もう一方が狭く（408px）なる（案C）。
-## 文字はすべてLabel/Buttonとして実在し（絵に焼き込まない）、2枚は重ならず、戻るは明確に小さい階層。
-## マウスは本物の入力（Viewport.push_input のマウス移動）で動かし、選択・幅・光り方を確かめる
-## （カードの上・カードの間の隙間・2枚の外。実際の画面での見え方は実GPU検証で確認）。
+## 2026-12-21（ユーザー決定「パソコンとカセットの世界」の試作 01）: 入口は、パソコンの地と上の帯の上に、同じ大きさの2枚の札
+## （左＝空のカセットとペン、右＝棚に並んだ保存したカセット）と、左下の「戻る」。札は大きさを変えず、マウスを重ねた・
+## キーボードで選んだ札の縁とボタンの面が明るくなる。文字はすべてLabel/Buttonとして実在し（絵に焼き込まない）、2枚は重ならない。
+## マウスは本物の入力（Viewport.push_input のマウス移動）で動かし、選択・光り方を確かめる。
 func test_creator_entry_top_screen_matches_the_approved_split_layout() -> void:
 	var root := await _make_root()
 	_btn(root, "CreateModeButton").pressed.emit()
@@ -153,8 +151,7 @@ func test_creator_entry_top_screen_matches_the_approved_split_layout() -> void:
 	var viewport := root.get_viewport_rect()
 	var entry: RBMCreatorEntry = root.creator_entry
 	var background: Control = entry.find_child("EntryBackground", true, false)
-	var title: Label = entry.find_child("EntryTitleLabel", true, false)
-	var description: Label = entry.find_child("EntryDescriptionLabel", true, false)
+	var bar: RBMDesktopParts.Bar = entry.find_child("EntryTitleBar", true, false)
 	var choice: RBMCreatorTopChoice = entry.find_child("EntryChoice", true, false)
 	var new_button := _btn(entry, "NewBossButton")
 	var edit_button := _btn(entry, "EditSavedBossButton")
@@ -162,82 +159,69 @@ func test_creator_entry_top_screen_matches_the_approved_split_layout() -> void:
 	var new_card := new_button as RBMCreatorTopChoice.Card
 	var edit_card := edit_button as RBMCreatorTopChoice.Card
 
-	assert_true(background is RBMMenuUi.Backdrop, "the top screen must use the drawn backdrop")
+	assert_true(background is RBMDesktopParts.Ground, "the top screen must use the desktop ground")
 	assert_true(background.is_visible_in_tree())
 	for node in entry._top_panel.find_children("*", "TextureRect", true, false):
 		var texture: Texture2D = (node as TextureRect).texture
 		assert_true(texture == null or not texture.resource_path.ends_with("creator_top_background.png"), "the castle door art must no longer be used")
-	assert_eq(title.text, "ボス戦を作成")
-	assert_eq(description.text, "新しく作るか、保存したボス戦を編集します")
+	assert_eq(bar.title, "ボス作成")
 	assert_eq(new_card.title_label.text, "新しいボス戦を作る")
 	assert_eq(edit_card.title_label.text, "保存したボス戦を編集")
-	assert_eq(new_card.cta.label.text, "作成を始める")
+	assert_eq(new_card.description_label.text, "空のカセットに、ボスを組み込みます。")
+	assert_eq(new_card.detail_label.text, "SIMPLE と HARDCORE から選べます。")
+	assert_eq(new_card.cta.label.text, "作りはじめる")
 	assert_eq(edit_card.cta.label.text, "一覧を開く")
 	assert_eq(back_button.text, "戻る")
 	assert_not_null(back_button.icon, "戻る矢印は共通ピクセルアイコンで表示")
-	# このテストの保存先は空なので、編集のカードは「まだありません」を出す（0件の状態）。
-	assert_true((edit_button.find_child("SavedEmptyLabel", true, false) as Label).visible)
-	assert_false((edit_button.find_child("SavedCountValue", true, false) as Label).visible)
+	# このテストの保存先は空なので、編集のカードは「まだありません」を出し、棚にはカセットが無い。
+	assert_eq((edit_button.find_child("SavedCountLabel", true, false) as Label).text, "保存したボス戦はまだありません。")
+	assert_eq((edit_card.art as RBMCreatorTopChoice.ShelfArt)._carts.filter(func(c): return c.visible).size(), 0)
 
-	# 視線の流れ: 見出し → 2枚のカード。戻るは左上（見出しの左、カードより上）。
-	assert_true(title.global_position.y + title.size.y < new_button.global_position.y, "title must precede the cards")
-	assert_true(back_button.get_global_rect().end.y < new_button.global_position.y, "back must sit above the cards")
-	assert_lt(back_button.global_position.x, title.global_position.x, "back must sit left of the title")
+	# 視線の流れ: 上の帯 → 2枚の札 → 左下の戻る。
+	assert_lte(bar.get_global_rect().end.y, new_button.global_position.y, "the bar must precede the cards")
+	assert_gte(back_button.global_position.y, new_button.get_global_rect().end.y, "back must sit below the cards")
 
-	# ふだん（どちらも選ばれていない）は同じ幅・同じ高さで左右に並び、重ならず、左右の余白も等しい。
+	# 同じ幅・同じ高さで左右に並び、重ならず、左右の余白も等しい。
 	assert_eq(choice.selected, RBMCreatorTopChoice.NONE)
+	assert_eq(new_button.size, RBMCreatorTopChoice.CARD_SIZE)
 	assert_eq(new_button.size, edit_button.size)
 	assert_almost_eq(new_button.global_position.y, edit_button.global_position.y, EPSILON)
 	assert_lt(new_button.global_position.x, edit_button.global_position.x, "new-boss card must sit on the left")
-	assert_false(new_button.get_global_rect().intersects(edit_button.get_global_rect()), "cards must not overlap")
+	assert_almost_eq(edit_button.global_position.x - new_button.get_global_rect().end.x, RBMCreatorTopChoice.GAP, EPSILON)
 	assert_almost_eq(new_button.global_position.x - viewport.position.x, viewport.end.x - edit_button.get_global_rect().end.x, EPSILON, "balanced side margins")
-	# 主な行動（新しく作る）の帯は、ふだんから光っている。
-	assert_eq(new_card.cta.lit, 1.0)
+	# 主な行動（新しく作る）の面は黄色、もう一方は青。どちらもふだんは静か。
+	assert_eq(new_card.cta.kind, "main")
+	assert_eq(edit_card.cta.kind, "blue")
+	assert_eq(new_card.cta.lit, 0.0)
 	assert_eq(edit_card.cta.lit, 0.0)
 
 	# 戻るはカードより明確に小さい階層。
 	assert_lt(back_button.size.x, new_button.size.x)
 	assert_lt(back_button.size.y, new_button.size.y)
-	for node in [title, description, new_button, edit_button, back_button]:
+	for node in [bar, new_button, edit_button, back_button]:
 		_assert_within_viewport(node, viewport, "CREATE top %s" % node.name)
 	_assert_card_text_fits(new_button)
 	_assert_card_text_fits(edit_button)
 
-	# マウスを重ねた方が広がる。0.22秒の ease-out（半分の時間で4分の3以上進む）。
-	_point(new_button.get_global_rect().get_center())
+	# マウスを重ねた札だけが明るくなる。大きさ・場所は変わらない。
+	var new_rect := new_button.get_global_rect()
+	var edit_rect := edit_button.get_global_rect()
+	_point(new_rect.get_center())
 	assert_eq(choice.selected, 0)
-	choice._process(RBMCreatorTopChoice.DURATION / 2.0)
-	assert_gt(new_button.size.x, 564.0 + (RBMCreatorTopChoice.WIDE - 564.0) * 0.75, "ease-out: most of the change happens early")
-	assert_lt(new_button.size.x, RBMCreatorTopChoice.WIDE)
-	choice._process(RBMCreatorTopChoice.DURATION)
-	assert_eq(new_button.size.x, RBMCreatorTopChoice.WIDE)
-	assert_eq(edit_button.size.x, RBMCreatorTopChoice.NARROW)
-	assert_almost_eq(edit_button.get_global_rect().end.x, choice.get_global_rect().end.x, EPSILON, "the pair keeps its outer edges while resizing")
-	assert_false(new_button.get_global_rect().intersects(edit_button.get_global_rect()))
 	assert_eq(new_card.glow, 1.0)
-	_assert_card_text_fits(new_button)
-	_assert_card_text_fits(edit_button)
-	# カードの間の隙間へ出ても選択はそのまま。2枚の外へ出ると元の同じ幅に戻る。
-	_point(Vector2(new_button.get_global_rect().end.x + RBMCreatorTopChoice.GAP / 2.0, new_button.get_global_rect().get_center().y))
-	assert_eq(choice.selected, 0, "the gap between the cards keeps the selection")
-	_point(Vector2(640, 700))
-	assert_eq(choice.selected, RBMCreatorTopChoice.NONE)
-	choice._process(RBMCreatorTopChoice.DURATION)
-	assert_eq(new_button.size, edit_button.size)
-
-	# 編集の方を選ぶと、編集が広がって光り、新しく作るの帯は消える。
-	_point(edit_button.get_global_rect().get_center())
-	choice._process(RBMCreatorTopChoice.DURATION)
-	assert_eq(edit_button.size.x, RBMCreatorTopChoice.WIDE)
-	assert_eq(new_button.size.x, RBMCreatorTopChoice.NARROW)
+	assert_eq(new_card.cta.lit, 1.0)
+	assert_eq(edit_card.glow, 0.0)
+	assert_eq(edit_card.cta.lit, 0.0)
+	_point(edit_rect.get_center())
+	assert_eq(choice.selected, 1)
 	assert_eq(edit_card.cta.lit, 1.0)
 	assert_eq(new_card.cta.lit, 0.0)
-	_assert_card_text_fits(new_button)
-	_assert_card_text_fits(edit_button)
+	assert_eq(new_button.get_global_rect(), new_rect, "the cards never move or resize")
+	assert_eq(edit_button.get_global_rect(), edit_rect)
 	_point(Vector2(640, 700))
-	choice._process(RBMCreatorTopChoice.DURATION)
+	assert_eq(choice.selected, RBMCreatorTopChoice.NONE)
 
-	# キーボードで選んだカードも広がる。マウスが外へ出ても、キーボードで選んでいる間はそのまま。
+	# キーボードで選んだ札も明るくなる。マウスが外へ出ても、キーボードで選んでいる間はそのまま。
 	new_button.grab_focus()
 	await get_tree().process_frame
 	assert_true(new_button.has_focus(), "cards must accept keyboard/gamepad focus")
@@ -247,7 +231,7 @@ func test_creator_entry_top_screen_matches_the_approved_split_layout() -> void:
 	assert_eq(choice.selected, 0)
 	new_button.release_focus()
 	await get_tree().process_frame
-	assert_eq(choice.selected, RBMCreatorTopChoice.NONE, "losing keyboard focus outside the cards returns to the even layout")
+	assert_eq(choice.selected, RBMCreatorTopChoice.NONE, "losing keyboard focus outside the cards returns to the quiet state")
 
 ## カードの中の見えている文字が、カードからはみ出さず、横に切れていないこと。
 func _assert_card_text_fits(card: Control) -> void:
@@ -422,10 +406,15 @@ func test_step3_long_action_editor_scrolls_to_bottom_without_overlapping_form_or
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_gt(scroll.scroll_vertical, 0, "実際に縦スクロール位置が移動すること")
-	var scroll_top := scroll.global_position.y
+	## 2026-12-21: 確定／やめるは下に固定（中身をどこまで送っても、いつも全体が見えて押せる）。
 	var scroll_bottom := scroll.global_position.y + scroll.size.y
-	assert_true(confirm_button.global_position.y >= scroll_top - EPSILON, "最下部へスクロールすると確定ボタンへアクセスできること")
-	assert_true(confirm_button.global_position.y + confirm_button.size.y <= scroll_bottom + EPSILON, "確定ボタン全体がScrollContainer内へ表示されること")
+	for button in [confirm_button, cancel_button]:
+		assert_false(scroll.is_ancestor_of(button), "確定・やめるはスクロール領域の外側に固定すること")
+		assert_true(button.is_visible_in_tree(), "いつも見えること")
+		assert_true(button.global_position.y >= scroll_bottom - EPSILON, "スクロールする中身と重ならないこと")
+		assert_true(Rect2(0, 0, 1280, 720).encloses(button.get_global_rect()), "ボタン全体が画面の中に表示されること")
+		if main._back_button.is_visible_in_tree():
+			assert_false(button.get_global_rect().intersects(main._back_button.get_global_rect()), "戻る/次へと重ならないこと")
 	assert_eq(main._back_button.global_position.y, nav_y_before, "中央をスクロールしても戻る/次への固定位置は動かないこと")
 
 # ---------------------------------------------------------------------------
@@ -439,42 +428,34 @@ func test_step3_long_action_editor_scrolls_to_bottom_without_overlapping_form_or
 func test_step5_summary_confirm_content_has_real_display_area_and_does_not_overlap_bottom_bar() -> void:
 	var main := await _new_creator_main()
 	var viewport: Rect2 = main.get_viewport_rect()
-	var viewport_bottom: float = viewport.position.y + viewport.size.y
-
 	main.go_to_step(RBMCreatorMain.STEP_COUNT)
 	await get_tree().process_frame
 	await get_tree().process_frame
-
 	var step5_summary: RBMCreatorStep7Summary = main._step_views[RBMCreatorMain.STEP_COUNT - 1]
 	assert_true(step5_summary.visible)
-
-	var scroll: Control = step5_summary._content.get_parent()
-	assert_true(scroll is ScrollContainer, "sanity: _content's parent must be the confirm screen's ScrollContainer")
-	assert_gt(scroll.size.y, MIN_LARGE_AREA_HEIGHT, "STEP5: the confirm-content ScrollContainer must have real display area, not collapse to ~0 (this was the 'ほぼ表示されていません' bug)")
-	assert_gt(step5_summary._content.get_child_count(), 0, "STEP5: confirm content must actually contain sections (作成内容/挑戦設定/動作確認/CLEAR CHECK)")
-
-	# §19: 下部バー（戻る/保存/公開）はScrollContainerの下端「以降」に配置
-	# されること——ScrollContainerの中身が長くても、下部バー自体はスクロール
-	# の外側＝ScrollContainer自身の下端よりさらに下に固定表示される。
-	var bottom_bar: Control = step5_summary._save_button.get_parent()
-	var scroll_bottom := scroll.global_position.y + scroll.size.y
-	assert_true(bottom_bar.global_position.y >= scroll_bottom - EPSILON, "STEP5: bottom bar top (%s) must be at/after the ScrollContainer's own bottom edge (%s)" % [bottom_bar.global_position.y, scroll_bottom])
-
-	# 下部バーの下端、および戻る/保存/公開の各ボタンがviewport内に収まって
-	# いること。
-	var bottom_bar_bottom := bottom_bar.global_position.y + bottom_bar.size.y
-	assert_true(bottom_bar_bottom <= viewport_bottom + EPSILON, "STEP5: bottom bar bottom (%s) must be within the viewport bottom (%s)" % [bottom_bar_bottom, viewport_bottom])
-	assert_gt(step5_summary._save_button.size.x, 0.0, "STEP5: 保存 button must have a real rect")
-	_assert_within_viewport(step5_summary._save_button, viewport, "STEP5 保存 button")
-	assert_gt(step5_summary._publish_online_button.size.x, 0.0, "STEP5: オンライン公開 button must have a real rect")
-	_assert_within_viewport(step5_summary._publish_online_button, viewport, "STEP5 オンライン公開 button")
-
-	# §19: TEST BATTLE/CLEAR CHECKは「動作確認」「CLEAR CHECK」セクションと
-	# してスクロール可能な_content内に実在すること（旧: 固定下部バー内）。
-	assert_true(scroll.is_ancestor_of(step5_summary._test_battle_button), "STEP5: TEST BATTLE button must live inside the scrollable content, not the fixed bottom bar")
-	assert_true(scroll.is_ancestor_of(step5_summary._clear_check_button), "STEP5: CLEAR CHECK button must live inside the scrollable content, not the fixed bottom bar")
-	assert_gt(step5_summary._test_battle_button.size.x, 0.0, "STEP5: TEST BATTLE button must have a real rect")
-	assert_gt(step5_summary._clear_check_button.size.x, 0.0, "STEP5: CLEAR CHECK button must have a real rect")
+	# 2026-12-21（試作 16）: 確認の画面はスクロールしない。作った内容・ためす・説明書の3枚の紙と、下の帯。
+	var bottom_bar := step5_summary.find_child("SummaryBottomBar", true, false) as Control
+	assert_not_null(bottom_bar)
+	var papers: Array[Control] = []
+	for paper_name in ["CreationContentPaper", "TryPaper", "ManualPaper"]:
+		var paper := step5_summary.find_child(paper_name, true, false) as Control
+		assert_not_null(paper, paper_name)
+		papers.append(paper)
+		assert_gt(paper.size.y, 100.0, "STEP5: %s must have real display area, not collapse to ~0 (this was the 'ほぼ表示されていません' bug)" % paper_name)
+		_assert_within_viewport(paper, viewport, "STEP5 " + paper_name)
+		assert_lte(paper.get_global_rect().end.y, bottom_bar.global_position.y + EPSILON, "STEP5: %s は下の帯に重ならない" % paper_name)
+	for a in range(papers.size()):
+		for b in range(a + 1, papers.size()):
+			assert_false(papers[a].get_global_rect().grow(-1.0).intersects(papers[b].get_global_rect().grow(-1.0)), "STEP5: 紙どうしは重ならない（%s・%s）" % [papers[a].name, papers[b].name])
+	assert_gt((papers[0] as Control).get_child_count(), 0, "STEP5: confirm content must actually contain sections")
+	assert_true(bottom_bar.get_global_rect().end.y <= viewport.end.y + EPSILON, "STEP5: bottom bar must be within the viewport bottom")
+	for pair in [[step5_summary._save_button, "保存"], [step5_summary._publish_online_button, "オンライン公開"], [step5_summary._test_battle_button, "TEST BATTLE"], [step5_summary._clear_check_button, "CLEAR CHECK"]]:
+		var button := pair[0] as Button
+		assert_true(button.is_visible_in_tree(), "STEP5: %s button is shown" % pair[1])
+		assert_gt(button.size.x, 0.0, "STEP5: %s button must have a real rect" % pair[1])
+		_assert_within_viewport(button, viewport, "STEP5 %s button" % pair[1])
+	assert_true(papers[1].is_ancestor_of(step5_summary._test_battle_button), "STEP5: TEST BATTLE は「ためす」の紙の中")
+	assert_true(papers[1].is_ancestor_of(step5_summary._clear_check_button), "STEP5: CLEAR CHECK は「ためす」の紙の中")
 
 # ---------------------------------------------------------------------------
 # CHALLENGE 挑戦確認画面 (§4 — 「Phase 1完成阻害問題」として指摘された画面)

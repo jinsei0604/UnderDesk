@@ -227,10 +227,11 @@ func test_escape_walks_back_from_the_challenge_list_to_home() -> void:
 	entry.enter_challenge()
 	entry._show_browse()
 	await _press_escape()
-	assert_true(entry._hub_view.visible, "一覧 → 挑戦トップ")
+	assert_true(entry._online_list_view.visible, "手元の一覧 → 棚")
+	assert_false(entry._list_panel.visible)
 	assert_signal_not_emitted(entry, "exit_requested")
 	await _press_escape()
-	assert_signal_emitted(entry, "exit_requested", "挑戦トップ → ホーム")
+	assert_signal_emitted(entry, "exit_requested", "棚 → ホーム")
 
 func test_escape_in_battle_closes_windows_then_asks_before_quitting() -> void:
 	var view := RBMChallengeBattleView.new()
@@ -276,10 +277,13 @@ func test_the_english_appearance_picker_shows_english_names() -> void:
 	picker.size = Vector2(1280, 720)
 	add_child_autofree(picker)
 	await get_tree().process_frame
-	var label := picker.find_child("AppearanceName_appearance_wolf", true, false) as Label
-	assert_not_null(label)
-	if label != null:
-		assert_eq(label.text, "Wolf")
+	var seal := picker.find_child("Appearance_appearance_wolf", true, false) as RBMCreatorStep1Basic.AppearanceSeal
+	assert_not_null(seal)
+	if seal != null:
+		assert_eq(seal.shown_name(), "Wolf")
+		assert_eq(seal.tooltip_text, "Wolf")
+	picker.select("appearance_wolf")
+	assert_eq((picker.find_child("ProfileBossName", true, false) as Label).text, "Wolf")
 	RBMLocale.set_locale(saved)
 
 # =============================================================================

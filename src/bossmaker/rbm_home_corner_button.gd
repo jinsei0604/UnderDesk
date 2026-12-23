@@ -28,6 +28,11 @@ static var _icons := {}
 
 ## アイコンの種類（person・note・gear・globe）
 var icon_kind := ""
+## 2026-12-21 パソコンの世界のホーム: 絵と字は子の RBMDesktopHome.IconArt が描く（ここでは何も描かない）。
+var desktop_look := false:
+	set(v):
+		desktop_look = v
+		queue_redraw()
 var _icon_tex: Texture2D
 
 ## slot: 右から何番目か（0 が一番右）
@@ -71,6 +76,8 @@ func _apply_style() -> void:
 
 ## 角の水色のかぎ・アイコン・文字（乗せた時・押した時はかぎとアイコンが明るく）
 func _draw() -> void:
+	if desktop_look:
+		return
 	var mode := get_draw_mode()
 	var lit := mode == DRAW_HOVER or mode == DRAW_PRESSED or mode == DRAW_HOVER_PRESSED
 	var off := mode == DRAW_DISABLED

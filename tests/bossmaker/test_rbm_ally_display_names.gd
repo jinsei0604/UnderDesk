@@ -64,16 +64,17 @@ func test_step4_party_card_and_header_use_the_new_name() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var party: RBMCreatorStep5Party = creator._step_views[3]
-	var card_button := creator.find_child("SelectCharacterButton_healer", true, false) as Button
+	var card_button := creator.find_child("FormationSlot_0", true, false) as Button
 	assert_not_null(card_button)
-	assert_eq((card_button.find_child("Name", true, false) as Label).text, "少女")
+	assert_eq((card_button.find_child("FormationName_0", true, false) as Label).text, "少女")
+	assert_eq((card_button.find_child("AttributeText", true, false) as Label).text, "雷")
 	assert_eq(party.selected_character_id(), "healer", "the only member is shown on the character sheet")
 	var sheet := creator.find_child("CharacterSheet", true, false) as Control
 	assert_eq((sheet.find_child("SheetName", true, false) as Label).text, "少女")
-	assert_eq((sheet.find_child("AttributeChip", true, false) as Label).text, "雷")
+	assert_eq((sheet.find_child("AttributeText", true, false) as Label).text, "雷")
 	party.open_status_sheet()
 	await get_tree().process_frame
-	var header := creator.find_child("SelectedCharacterHeaderLabel", true, false) as Label
-	assert_eq(header.text, "ステータス編集　少女")
+	var member := creator.find_child("StatusEditMember_healer", true, false) as Control
+	assert_true(member.find_children("*", "Label", true, false).any(func(l): return l.text == "少女"), "the member card in the status sheet uses the new name")
 	for node in party.find_children("*", "Label", true, false):
 		assert_false((node as Label).text.contains("ヒーラー"), "no role suffix in STEP4: %s" % (node as Label).text)

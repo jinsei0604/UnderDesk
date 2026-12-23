@@ -29,10 +29,15 @@ const TEST_DIR := "user://bossmaker_test_phase35_title_screen/stages"
 const HEADLESS_WINDOW_SIZE := Vector2(1280, 720)
 const EPSILON := 0.5
 
+var _saved_locale := "ja"
+
 func before_each() -> void:
+	_saved_locale = RBMLocale.current_locale()
+	RBMLocale.set_locale("ja")
 	RBMLocalStageRepository.set_stages_dir_for_testing(TEST_DIR)
 
 func after_each() -> void:
+	RBMLocale.set_locale(_saved_locale)
 	_remove_recursive(TEST_DIR)
 	RBMLocalStageRepository.set_stages_dir_for_testing("")
 	await get_tree().process_frame
@@ -151,10 +156,13 @@ func test_title_screen_primary_ui_stays_within_viewport_at_1280x720() -> void:
 	_assert_within_viewport(creator_monitor, viewport, "ボス作成 home monitor")
 	assert_null(root.find_child("TopMonitorBattlePreview", true, false), "the top battle loop was removed (2026-10-28)")
 
-	# 2026-10-28: 2枚のカードは画面の縦の中央に並ぶ（ユーザー承認）。
-	for monitor in [challenge_monitor, creator_monitor]:
-		var center_y: float = monitor.global_position.y + monitor.size.y * 0.5
-		assert_almost_eq(center_y, viewport.size.y * 0.5, 2.0, "%s must sit in the vertical center" % monitor.name)
+	# 2026-12-21（ホーム案A）: 2つの窓は、上の帯と下の「おしらせ」「つづき」の間に、同じ高さで並ぶ。
+	assert_eq(challenge_monitor.get_global_rect(), RBMDesktopHome.window_rect("challenge"))
+	assert_eq(creator_monitor.get_global_rect(), RBMDesktopHome.window_rect("create"))
+	assert_eq(challenge_monitor.global_position.y, creator_monitor.global_position.y, "同じ高さ")
+	var bar := _visible_control(root, "HomeDesktopBar")
+	assert_gte(challenge_monitor.global_position.y, bar.get_global_rect().end.y, "上の帯に重ならない")
+	assert_lte(challenge_monitor.get_global_rect().end.y, RBMDesktopHome.NEWS_WINDOW.position.y * RBMDesktopHome.K, "下の窓に重ならない")
 
 func _visible_control(node: Node, control_name: String) -> Control:
 	var found := node.find_child(control_name, true, false) as Control

@@ -86,7 +86,7 @@ var _defeat_context: Dictionary = {}
 var _demo_status: Dictionary = {}
 var _demo_prefetched: Dictionary = {}
 var _demo_gate_busy := false
-var _demo_dialog: AcceptDialog
+var _demo_dialog: RBMDesktopDialog
 ## オンラインのボスとの戦闘の結果を戦闘チケットで送る係と、今のアカウントの送信待ち（2026-10-23）。
 var _result_reporter: RBMBattleResultReporter
 var _result_outbox_instance: RBMBattleResultOutbox
@@ -133,18 +133,13 @@ var _selected_stage_id: String = ""
 ## 表示中のカードインスタンスへの参照（_refresh_list()のたびに作り直す）。
 var _card_by_stage_id: Dictionary = {}
 
-const STATUS_LABELS := {
-	"playable": "挑戦可能",
-	"clear_checked": "✓ クリアチェック済み",
-}
 
 func _ready() -> void:
 	_build_ui()
 	# 討伐記録は、挑戦トップが実際に画面に出た時だけ読む（起動時・タイトル画面では Steam に触れない）
 	visibility_changed.connect(func():
-		if is_visible_in_tree() and _hub_view.visible:
-			_refresh_defeat_record()
-			_hub_view.refresh_preview())
+		if is_visible_in_tree() and _online_list_view.visible:
+			_refresh_defeat_record())
 
 func _build_ui() -> void:
 	# Phase 3.5 UI統一§0/§5/§11: RBMCreatorEntryと同じ理由・同じ1行——
@@ -240,7 +235,10 @@ func _build_online_list_view() -> void:
 	_online_list_view.set_recorder_for_testing(_online_recorder())
 	_online_list_view.boss_selected.connect(_on_online_boss_selected)
 	_online_list_view.challenge_requested.connect(_on_online_challenge_requested)
-	_online_list_view.back_requested.connect(_on_back_to_hub_pressed)
+	# 2026-12-21: 棚の上の帯の「とじる」はホームへ（前の挑戦トップは通らない）。「ガイド」はオンラインのページを開く。
+	_online_list_view.back_requested.connect(_on_back_to_root_pressed)
+	_online_list_view.guide_requested.connect(_open_guide)
+	_online_list_view.create_requested.connect(func() -> void: create_requested.emit())
 	add_child(_online_list_view)
 
 ## オンライン版「未挑戦」(2026-09)実装に伴い、以後この画面で選択された
@@ -509,20 +507,39 @@ func _open_local_random() -> void:
 func _on_back_to_hub_pressed() -> void:
 	_show_hub()
 
-## Esc で戻る（PX-13、2026-10-18）: 挑戦トップ → ホーム、一覧 → 挑戦トップ。戦闘中は戦闘画面が自分で受ける。
+## Esc で戻る（PX-13、2026-10-18）: 棚 → ホーム、「はこのうら」→ 棚、手元の一覧 → 棚。戦闘中は戦闘画面が自分で受ける。
 func _unhandled_input(event: InputEvent) -> void:
 	if not Escape.pressed(self, event):
 		return
-	if _hub_view.visible:
+	if _guide != null and _guide.visible:
+		return # ガイドが自分で閉じる
+	if _online_list_view.visible:
+		Escape.consume(self)
+		if _online_list_view.is_detail_open():
+			_online_list_view.close_detail()
+		else:
+			_on_back_to_root_pressed()
+	elif _hub_view.visible:
 		Escape.consume(self)
 		# 挑戦トップの下のページでは、まず上のページへ戻る（2026-12-15）
 		if _hub_view.is_lower_page():
 			_hub_view.show_upper_page()
 		else:
 			_on_back_to_root_pressed()
-	elif _online_list_view.visible or _list_panel.visible:
+	elif _list_panel.visible:
 		Escape.consume(self)
 		_on_back_to_hub_pressed()
+
+## 棚の上の帯の「ガイド」: ホームの「ガイド」と同じガイド（RBMDemoGuide）を、オンラインのページで開く（最初に押した時に作る）。
+var _guide: RBMDemoGuide
+func _open_guide() -> void:
+	if _guide == null:
+		_guide = RBMDemoGuide.new()
+		add_child(_guide)
+		_guide.name = "ChallengeGuide"  # ホームのガイド（DemoGuide）と名前で取り違えないように
+		RBMDesktop.guard_focus(_guide, self)
+	move_child(_guide, get_child_count() - 1)
+	_guide.open_guide_at("online" if RBMEdition.is_demo() else "online_full")
 
 # ---------------------------------------------------------------------------
 # §2/§3/§5: 一覧・検索
@@ -636,19 +653,33 @@ func _on_challenge_requested(definition: Dictionary) -> void:
 		if _demo_gate_busy:
 			return
 		_demo_gate_busy = true
-		var allowed: bool = await _demo_challenge_gate(_confirm_view.stage_id)
+		var boss_id := _confirm_view.stage_id
+		var had_detail := _online_list_view.is_detail_open()
+		var allowed: bool = await _demo_challenge_gate(boss_id)
 		_demo_gate_busy = false
 		if not allowed:
 			return
-	# 戦闘開始前の登場演出（2026-10-16）: 実際の画面（演出を見せる窓）では、前の画面（ボスの確認）が古いモニターの電源を
-	# 切るように閉じ、暗い部屋にテレビが落ちてきて題の画面の「GAME START」が押されてから戦闘が見える（2026-12-16、
+		# 返事を待っている間に、ホームへ戻った・「はこのうら」を閉じた・別のカセットを選んだ時は、戦闘を始めない
+		if not is_visible_in_tree() or _confirm_view.stage_id != boss_id or (had_detail and not _online_list_view.is_detail_open()):
+			return
+	# 戦闘開始前の登場演出（2026-10-16）: 実際の画面（演出を見せる窓）では、選んだカセットがゲーム機に差し込まれ、テレビに
+	# 題の画面が映って「GAME START」が押されてから戦闘が見える（2026-12-21 カセットの世界、
 	# rbm_tv_entry.gd）。戦闘を始める手順は今までと同じで、登場演出を頼む（RBMEncounterDirector）。
 	if _battle_view.presentation_enabled and is_visible_in_tree():
 		var info := {"boss_name": _confirm_view._draft.boss_name if _confirm_view._draft != null else "",
 			"author": _confirm_view._draft.author_name if _confirm_view._draft != null else ""}
-		TvEntry.start(self, _start_challenge.bind(definition, info))
+		TvEntry.start(self, _start_challenge.bind(definition, info), _entry_cassette())
 		return
 	_start_challenge(definition, {})
+
+## 入りの演出で飛んでいくカセット（表示専用）: 見た目・名前・難易度と、「はこのうら」に出ているカセット（そこから飛び始める）。
+func _entry_cassette() -> Dictionary:
+	var draft: RBMCreatorDraft = _confirm_view._draft
+	if draft == null:
+		return {}
+	return {"boss": RBMVisualAssets.boss_asset(draft.appearance_id), "name": draft.boss_name,
+		"mode": "HARDCORE" if draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED else "SIMPLE",
+		"node": _online_list_view.detail_cassette()}
 
 ## 「挑戦する」の後の戦闘の開始（記録・背景・戦闘の開始・画面の切り替え）。encounter が空でなければ登場・勝利の演出を使う。
 func _start_challenge(definition: Dictionary, encounter: Dictionary) -> void:
@@ -783,26 +814,19 @@ func _show_demo_limit_notice() -> void:
 		tr("製品版では、さらに多くのボスに挑戦できます"),
 	])
 
-## 体験版の案内（閉じるだけ）。見た目はホームの確認と同じ紺＋水色。
+## 体験版の案内（閉じるだけ）。ホームの確認と同じ、パソコンの世界の窓。
 func _show_demo_notice(title_text: String, lines: Array) -> void:
-	var style = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 	if _demo_dialog == null:
-		_demo_dialog = AcceptDialog.new()
+		_demo_dialog = RBMDesktopDialog.new()
 		_demo_dialog.name = "DemoChallengeNotice"
-		_demo_dialog.exclusive = true
-		_demo_dialog.transient = true
-		_demo_dialog.borderless = true  # 標準の灰色のタイトルの帯を出さない（見出しは本文の先頭に入れる）
-		_demo_dialog.dialog_autowrap = true
-		_demo_dialog.min_size = Vector2i(600, 240)
-		_demo_dialog.add_theme_stylebox_override("panel", style._box(Color("091521"), style.CYAN_DIM, 1, -1, Vector4(24, 24, 24, 24)))
+		_demo_dialog.window_size.x = 412  # 「通信できなかったため、…」が1行に入る幅
+		_demo_dialog.fit_height = true
 		add_child(_demo_dialog)
-		style.label(_demo_dialog.get_label(), 17, style.TEXT)
-		style.button(_demo_dialog.get_ok_button(), 16)
-		_demo_dialog.get_ok_button().custom_minimum_size = Vector2(144, 44)
+		RBMDesktop.guard_focus(_demo_dialog, self)
 	_demo_dialog.title = title_text
 	_demo_dialog.ok_button_text = tr("閉じる")
-	_demo_dialog.dialog_text = "%s\n\n%s" % [title_text, "\n".join(lines)]
-	_demo_dialog.popup_centered(Vector2i(600, 240))
+	_demo_dialog.dialog_text = "\n".join(lines)
+	_demo_dialog.popup_centered()
 
 ## CHALLENGE UI再設計 §4-F/§10: 「クリア者数」記録——RBMChallengeBattleView
 ## 自身の勝敗判定ロジックには一切触れず、その一回性シグナルを観測するだけ。
@@ -853,7 +877,7 @@ func _record_defeat(context: Dictionary, clear_by_owner: Variant, hard_awarded: 
 		if context.get(key) is String:
 			info[key] = context[key]
 	_defeat_book().record_clear(str(context.boss_id), str(context.mode), rate, int(context.get("at", -1)), hard_awarded, info)
-	if is_visible_in_tree() and _hub_view.visible:
+	if is_visible_in_tree() and _online_list_view.visible:
 		_refresh_defeat_record()
 
 ## クリアの記録の応答から、難関ボス討伐に認定されているか（成功していて true の時だけ true）。
@@ -1013,25 +1037,22 @@ func _on_back_to_root_pressed() -> void:
 	exit_requested.emit()
 
 ## §5: 共通ルートがCHALLENGEへ入るたびに呼ぶ公開エントリポイント。
-## CHALLENGE UI再設計 §2: 「挑戦」を押すといきなり一覧/検索画面へ遷移させず、
-## 挑戦ハブを必ず表示する。
+## 2026-12-21（ユーザー決定「挑戦画面 案A ゲーム屋の棚」）: 前の挑戦トップは通らず、棚（RBMOnlineBossListView）を
+## 「人気」の札で開く。看板（SIMPLE／HARDCORE）は前に見ていた方のまま（初めては SIMPLE）。
 func enter_challenge() -> void:
-	# ホームから入った時は、いつも上のページ（SIMPLE／HARDCORE）から。一覧から戻った時は離れた時のページのまま。
-	_hub_view.show_upper_page(false)
 	_show_hub()
+	_open_online_category(_online_list_view.current_mode(), RBMOnlineBossListView.CATEGORY_POPULAR, "")
 
 # ---------------------------------------------------------------------------
 
+## 2026-12-21: 挑戦のいちばん上は棚。前の挑戦トップ（_hub_view）は画面に出さない（シグナルの経路とテストのために残す）。
+## 戻る先が「挑戦トップ」だった所（手元の一覧の「戻る」など）も棚へ戻る。届かなかった戦闘の結果の送り直し・難関の
+## 認定の受け取り（_refresh_defeat_record）は、前の挑戦トップと同じく棚が出た時に行う。
 func _show_hub() -> void:
-	_hub_view.visible = true
-	_online_list_view.visible = false
-	_list_panel.visible = false
-	_confirm_view.visible = false
-	_battle_view.visible = false
-	_update_battle_preparation()
+	_confirm_view.clear_selection() # 前に選んだボスの戦闘の素材を手放す（前の挑戦トップへ戻った時と同じ）
+	_show_online_browse()
 	if is_visible_in_tree():
 		_refresh_defeat_record()
-		_hub_view.refresh_preview()
 
 ## §7〜§17: 一覧と詳細は常に同時に表示される（旧_show_list/_show_confirmの
 ## 統合）——選択の有無はConfirmViewの空状態/詳細表示の切り替えでのみ表現し、

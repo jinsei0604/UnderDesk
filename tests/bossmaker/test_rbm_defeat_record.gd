@@ -262,7 +262,7 @@ func test_the_hub_no_longer_shows_the_record_and_the_account_page_does() -> void
 	for pair in [["StatSimple", "12"], ["StatHardcore", "3"], ["StatHard", "1"]]:
 		assert_eq((page.find_child(pair[0], true, false).find_child("ValueLabel", true, false) as Label).text, pair[1], pair[0])
 	var hard_value := page.find_child("StatHard", true, false).find_child("ValueLabel", true, false) as Label
-	assert_eq(hard_value.get_theme_color("font_color"), RBMChallengeListStyle.GOLD)
+	assert_eq(hard_value.get_theme_color("font_color"), Color("b98a14"))
 
 # ---------------------------------------------------------------------------
 # 2026-10-22: 自分が作ったボスは討伐記録に数えない。サーバー（挑戦・クリアの記録の応答の by_owner）を正とし、

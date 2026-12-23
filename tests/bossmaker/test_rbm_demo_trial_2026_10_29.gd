@@ -106,11 +106,11 @@ func _challenge(s: Dictionary, boss_id: String) -> bool:
 	return entry._battle_view.visible
 
 func _notice_visible(s: Dictionary) -> bool:
-	var dialog: AcceptDialog = (s.entry as RBMChallengeEntry)._demo_dialog
+	var dialog: RBMDesktopDialog = (s.entry as RBMChallengeEntry)._demo_dialog
 	return dialog != null and dialog.visible
 
 func _close_notice(s: Dictionary) -> void:
-	var dialog: AcceptDialog = (s.entry as RBMChallengeEntry)._demo_dialog
+	var dialog: RBMDesktopDialog = (s.entry as RBMChallengeEntry)._demo_dialog
 	if dialog != null:
 		dialog.hide()
 
@@ -180,13 +180,15 @@ func test_the_status_shows_unknown_when_it_cannot_be_read_never_zero() -> void:
 	api.demo_status_down = true
 	await entry._refresh_demo_challenge_status()
 	assert_eq((entry._online_list_view.find_child("DemoChallengeCountLabel", true, false) as Label).text, tr("オンライン挑戦　? / %d体") % 15)
-	assert_eq((entry._online_list_view.find_child("DemoChallengeNoteLabel", true, false) as Label).text, tr("通信できないため、残りの数を確認できません"))
+	assert_eq((entry._online_list_view.find_child("DemoChallengeNoteLabel", true, false) as Label).text, tr("残りの数は確認できません"))
+	assert_string_contains(entry._online_list_view._demo_meter.tooltip_text, tr("通信できないため、残りの数を確認できません"))
 	api.demo_status_down = false
 	for i in range(15):
 		api.demo_challenged_ids.append("old-%d" % i)
 	await entry._refresh_demo_challenge_status()
 	assert_eq((entry._online_list_view.find_child("DemoChallengeCountLabel", true, false) as Label).text, tr("オンライン挑戦　%d / %d体") % [15, 15])
-	assert_eq((entry._online_list_view.find_child("DemoChallengeNoteLabel", true, false) as Label).text, tr("挑戦済みのボスには引き続き挑戦できます"))
+	assert_eq((entry._online_list_view.find_child("DemoChallengeNoteLabel", true, false) as Label).text, tr("挑戦済みはまた遊べます"))
+	assert_string_contains(entry._online_list_view._demo_meter.tooltip_text, tr("挑戦済みのボスには引き続き挑戦できます"))
 
 func test_local_bosses_are_not_gated_or_counted() -> void:
 	var s := _setup(true)
@@ -262,9 +264,9 @@ func test_switching_the_language_relabels_the_guide_button_guide_and_welcome_bot
 		assert_eq((guide.find_child("DemoGuideCaption", true, false) as Label).text, "Trial Guide" if english else "体験版ガイド")
 		assert_eq((guide.find_child("DemoGuidePrevButton", true, false) as Button).text, "Previous" if english else "前へ")
 		assert_eq((guide.find_child("DemoGuideNextButton", true, false) as Button).text, "Next" if english else "次へ")
-		assert_eq((guide.find_child("DemoGuideCloseButton", true, false) as Button).text, "Close" if english else "閉じる")
+		assert_eq((guide.find_child("DemoGuideCloseButton", true, false) as Button).text, "Close" if english else "とじる")
 		assert_eq((guide.find_child("DemoGuideTitle", true, false) as Label).text, "How to Battle" if english else "戦闘の遊び方")
-		assert_eq((guide.find_child("DemoGuideSection_make", true, false) as Button).text, "Making Bosses" if english else "ボスの作り方")
+		assert_eq((guide.find_child("DemoGuideSection_make", true, false) as Button).text, "Making\nBosses" if english else "ボスの\n作り方", "the index tab breaks the name into two lines")
 		var welcome := root.find_child("DemoWelcome", true, false) as RBMDemoWelcome
 		assert_eq((welcome.find_child("DemoWelcomeTitle", true, false) as Label).text, "Welcome!" if english else "ようこそ！")
 		assert_eq((welcome.find_child("DemoWelcomeStartButton", true, false) as Button).text, "Start" if english else "はじめる")
@@ -283,8 +285,8 @@ func test_switching_the_language_relabels_the_full_version_guide() -> void:
 		assert_eq((root.find_child("DemoGuideButton", true, false) as Button).text, "Guide" if english else "ガイド", boot + "→" + other)
 		var guide := root.find_child("DemoGuide", true, false) as RBMDemoGuide
 		assert_eq((guide.find_child("DemoGuideCaption", true, false) as Label).text, "Guide" if english else "ガイド")
-		assert_eq((guide.find_child("DemoGuideSection_make", true, false) as Button).text, "Making SIMPLE" if english else "SIMPLE の作り方")
-		assert_eq((guide.find_child("DemoGuideSection_hard", true, false) as Button).text, "Making HARDCORE" if english else "HARDCORE の作り方")
+		assert_eq((guide.find_child("DemoGuideSection_make", true, false) as Button).text, "Making\nSIMPLE" if english else "SIMPLE\nの作り方")
+		assert_eq((guide.find_child("DemoGuideSection_hard", true, false) as Button).text, "Making\nHARDCORE" if english else "HARDCORE\nの作り方")
 		assert_null(guide.find_child("DemoGuideSection_trial", true, false), "no trial part in the full version")
 
 ## 2026-11-05: 製品版の「体験版から引き継ぐ」と確認の「引き継ぐ／あとで」も、言語を切り替えると今の言語になる。
@@ -299,7 +301,7 @@ func test_switching_the_language_relabels_the_carry_over_button_and_confirmation
 		await get_tree().process_frame
 		var english := other == "en"
 		assert_eq((root.find_child("DemoCarryOverButton", true, false) as Button).text, "Carry Over from Trial" if english else "体験版から引き継ぐ", boot + "→" + other)
-		var dialog := root.find_child("DemoCarryOverConfirmation", true, false) as ConfirmationDialog
+		var dialog := root.find_child("DemoCarryOverConfirmation", true, false) as RBMDesktopDialog
 		assert_eq(dialog.ok_button_text, "Carry Over" if english else "引き継ぐ")
 		assert_eq(dialog.cancel_button_text, "Later" if english else "あとで")
 		# 2026-11-24: 題名（無いと Godot の既定の英語「Please Confirm...」）と本文も今の言語（本文は翻訳表のキーと改行が違って日本語のままだった）
@@ -312,28 +314,26 @@ func test_switching_the_language_relabels_the_carry_over_button_and_confirmation
 
 ## 2026-11-05: 体験版のホームのボス作成のカードは HARDCORE の札を残し（製品版で遊べると知らせる）、横に「製品版で解放」を添える。
 ## 製品版のカードは今までどおり（添え書きなし・札は普通の濃さ）。
-func test_the_demo_home_card_keeps_hardcore_with_a_full_version_note_and_the_full_version_is_unchanged() -> void:
+## 2026-12-21（ホーム 案A）: ホームの窓にはモードの札を出さない（製品版も）。HARDCORE が製品版で遊べることは、
+## 「作り方を選ぶ」の札（製品版限定・製品版で利用できます）で知らせる。
+func test_hardcore_is_announced_as_a_full_version_mode_on_the_mode_choice_only_in_the_trial() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
 		RBMLocale.set_locale("ja")
 		var root := RBMGameRoot.new()
 		add_child_autofree(root)
 		await get_tree().process_frame
-		var tag := root.find_child("HardcoreTag", true, false) as Label
-		assert_not_null(tag, "HARDCORE stays on the card")
-		assert_eq(tag.text, "HARDCORE")
-		var note := root.find_child("HardcoreFullVersionNote", true, false) as Label
+		assert_null(root.find_child("HardcoreTag", true, false), "the home windows carry no mode tags")
+		root.creator_entry.enter_create()
+		root.creator_entry._on_new_pressed()
+		await get_tree().process_frame
+		var card := root.creator_entry.find_child("ChooseAdvancedModeButton", true, false) as Button
+		var tag := card.find_child("FullVersionOnlyTag", true, false) as Label
+		assert_eq(card.disabled, demo)
+		assert_eq(tag != null, demo)
 		if demo:
-			assert_not_null(note)
-			assert_eq(note.text, "製品版で解放")
-			assert_lt(tag.modulate.a, 1.0, "the tag is shown quieter in the trial")
-			assert_gt(note.position.x, tag.position.x + tag.get_combined_minimum_size().x, "the note sits right of the tag")
-			RBMLocale.set_locale("en")
-			await get_tree().process_frame
-			assert_eq(note.text, "Available in Full Version")
-		else:
-			assert_null(note)
-			assert_eq(tag.modulate.a, 1.0)
+			assert_eq(tag.text, "製品版限定")
+			assert_eq((card.find_child("CtaLabel", true, false) as Label).text, "製品版で利用できます")
 
 func test_the_full_version_has_no_welcome_screen() -> void:
 	var root := RBMGameRoot.new()
@@ -356,9 +356,9 @@ func test_the_full_version_has_no_welcome_screen() -> void:
 # ---------------------------------------------------------------------------
 
 ## 2026-12-08: ボスの作り方のページを足した（体験版は SIMPLE だけの8ページ、製品版は SIMPLE と HARDCORE の11ページ）。
-## どのページも、その言語の本物の画面・2〜3個の番号の枠（画像の上）・番号の説明があり、説明はボタンの上に収まる
-## （説明が長いページは画像を小さくして入れる）。
-func test_every_guide_page_has_a_real_screenshot_numbered_frames_and_fitting_text_in_both_editions_and_languages() -> void:
+## 2026-12-22（試作 19）: 開いた本。1ページ＝見開きで、左右に見出し・文・本物の画面の切り抜きが並ぶ。どのページも左右の両方に中身があり、
+## 絵か図が1つ以上あって、文も絵も自分の側の紙の中に収まる（紙の下・本の折り目・ボタンにかからない）。
+func test_every_guide_spread_has_real_pictures_and_fits_on_its_pages_in_both_editions_and_languages() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
 		var count := RBMDemoGuide.pages().size()
@@ -370,37 +370,59 @@ func test_every_guide_page_has_a_real_screenshot_numbered_frames_and_fitting_tex
 			guide.size = Vector2(1280, 720)
 			add_child_autofree(guide)
 			guide.open_guide()
+			var title := guide.find_child("DemoGuideTitle", true, false) as Label
+			var number := guide.find_child("DemoGuidePage", true, false) as Label
 			for page in range(count):
-				var label := "%s %s page %d" % ["demo" if demo else "full", locale, page + 1]
-				var path := RBMDemoGuide.image_path(page, locale)
-				assert_true(path.ends_with("_%s.png" % locale), "%s has its own screenshot: %s" % [label, path])
-				assert_true(ResourceLoader.exists(path), path)
-				var image: TextureRect = guide.find_child("DemoGuideImage", true, false)
-				assert_not_null(image.texture)
-				var rect := guide.image_rect()
-				assert_gte(rect.size.x, 760.0, "the screenshot stays large (%s: %d x %d px)" % [label, rect.size.x, rect.size.y])
-				var marks: int = (RBMDemoGuide.pages()[page]["marks"] as Array).size()
-				assert_between(marks, 2, 4, "2-4 numbered frames (4 on the detailed creator pages, 2026-12-09)")
-				assert_eq((RBMDemoGuide.pages()[page]["lines"] as Array).size(), marks, "one numbered line per frame")
-				for i in range(marks):
-					var frame := guide.find_child("DemoGuideMark%d" % (i + 1), true, false) as Control
-					assert_not_null(frame)
-					assert_true(rect.grow(1).encloses(Rect2(frame.position, frame.size)), "%s frame %d stays on the screenshot" % [label, i + 1])
-					assert_not_null(guide.find_child("DemoGuideLineBadge%d" % (i + 1), true, false), "each frame has its numbered line")
 				await get_tree().process_frame
-				var body := guide.find_child("DemoGuideBody", true, false) as Control
-				var last := body.get_child(body.get_child_count() - 1) as Control
-				var buttons_top := (guide.find_child("DemoGuideCloseButton", true, false) as Control).get_global_rect().position.y
-				assert_true(last.get_global_rect().end.y <= buttons_top, "the text fits above the buttons (%s: %d > %d)" % [label, last.get_global_rect().end.y, buttons_top])
-				assert_true(body.get_global_rect().position.y >= image.get_global_rect().end.y, "the text starts below the screenshot (%s)" % label)
+				var label := "%s %s page %d" % ["demo" if demo else "full", locale, page + 1]
+				var pictures := 0
+				for side in ["DemoGuideLeft", "DemoGuideRight"]:
+					var area := guide.find_child(side, true, false) as Control
+					var paper := Rect2(area.position, area.size)
+					assert_true(RBMDemoGuide.BOOK.encloses(paper), "%s stays on the book" % side)
+					assert_gt(area.get_child_count(), 0, "%s %s has something to read" % [label, side])
+					var below := 0.0
+					for block in area.get_children():
+						var c := block as Control
+						assert_gte(c.position.y, below - 0.5, "%s %s: %s does not overlap the one above" % [label, side, c.name])
+						below = c.position.y if str(c.name).begins_with("DemoGuidePicture") else c.position.y + c.size.y
+						assert_lte(c.position.x + c.size.x, area.size.x + 0.5, "%s %s: %s is not wider than the page" % [label, side, c.name])
+						assert_lte(c.position.y + c.size.y, area.size.y + 0.5, "%s %s: %s is not lower than the page" % [label, side, c.name])
+						if c is Label and str(c.name).begins_with("DemoGuideText"):
+							var l := c as Label
+							var font := l.get_theme_font("font")
+							var px := l.get_theme_font_size("font_size")
+							var rows := l.get_line_count()
+							assert_almost_eq(l.size.y, rows * font.get_height(px) + (rows - 1) * RBMDemoGuide._line_spacing(px), 1.5, "%s %s: room for every line" % [label, c.name])
+						if str(c.name).begins_with("DemoGuidePicture"):
+							pictures += 1
+							var texture := (c as TextureRect).texture
+							assert_not_null(texture, c.name)
+							assert_true(texture.resource_path.ends_with("_%s.png" % locale), "%s shows the screen in its own language: %s" % [label, texture.resource_path])
+							assert_eq(c.size, texture.get_size(), "shown at the same size as the real screen")
+						elif str(c.name).begins_with("DemoGuideDrawing"):
+							pictures += 1
+				assert_gte(pictures, 1, label + " has a picture")
+				assert_lte(title.position.x + title.get_minimum_size().x, number.position.x, label + ": the title is clear of the page number")
 				assert_eq((guide.find_child("DemoGuidePrevButton", true, false) as Button).disabled, page == 0)
 				assert_eq((guide.find_child("DemoGuideNextButton", true, false) as Button).disabled, page == count - 1)
-				assert_eq((guide.find_child("DemoGuidePage", true, false) as Label).text, "%d / %d" % [page + 1, count])
+				assert_eq(number.text, "%d/%d" % [page + 1, count])
 				if page < count - 1:
 					(guide.find_child("DemoGuideNextButton", true, false) as Button).pressed.emit()
+			for button in ["Prev", "Close", "Next"]:
+				assert_gte((guide.find_child("DemoGuide%sButton" % button, true, false) as Control).position.y, RBMDemoGuide.BOOK.end.y, "the buttons are below the book")
 			guide.close_guide()
 
-## 下の部のボタン: 押すとその部の最初のページへ。今の部のボタンは水色の枠。ボタンは前へ・次へ・閉じるに重ならない。
+## 日本語の文は、言葉の途中で切らない（ひらがなから漢字・カタカナ・英数字へ変わる所か、句読点の後で切る）。英語はそのまま。
+func test_guide_text_breaks_between_words_and_not_inside_them() -> void:
+	var text := "毎ターン、ボスは「通常行動」から1つ選んで使います。"
+	var wrapped := RBMDemoGuide.wrapped(text, 464, RBMDesktop.SIZE)
+	assert_eq(wrapped.replace("\n", ""), text, "no character is lost")
+	assert_eq(wrapped, "毎ターン、ボスは「通常行動」から1つ\n選んで使います。")
+	assert_eq(RBMDemoGuide.wrapped("押すと場所が入れ替わります。使い方です。", 200, RBMDesktop.SIZE).count("入れ\n替"), 0)
+	assert_eq(RBMDemoGuide.wrapped("Every turn the boss picks one.", 100, RBMDesktop.SIZE), "Every turn the boss picks one.")
+
+## 本の右の端の見出し札: 押すとその部の最初のページへ。今の部の札は本と同じ紙の色。札は縦に並び、重ならず、画面の中に収まる。
 func test_the_section_buttons_jump_to_each_part_and_mark_the_current_one() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
@@ -412,56 +434,71 @@ func test_the_section_buttons_jump_to_each_part_and_mark_the_current_one() -> vo
 			guide.open_guide()
 			var ids: Array = RBMDemoGuide.sections().map(func(s): return str(s[0]))
 			assert_eq(ids, ["play", "make", "trial"] if demo else ["play", "make", "hard", "online"])
-			var prev_left := (guide.find_child("DemoGuidePrevButton", true, false) as Control).get_global_rect().position.x
-			var last_right := 0.0
+			var last_bottom := RBMDemoGuide.BOOK.position.y
 			for id in ids:
 				var b := guide.find_child("DemoGuideSection_%s" % id, true, false) as Button
 				assert_not_null(b, id)
-				assert_gte(b.get_global_rect().position.x, last_right, "the section buttons do not overlap")
-				last_right = b.get_global_rect().end.x
+				var r := b.get_global_rect()
+				assert_gte(r.position.y, last_bottom, "the index tabs do not overlap")
+				last_bottom = r.end.y
+				assert_true(Rect2(0, 0, 1280, 720).encloses(r), "%s %s: the tab is inside the screen" % [locale, id])
+				assert_lt(r.position.x, RBMDemoGuide.BOOK.end.x, "tucked under the book's edge")
+				assert_lt(b.get_index(), guide.find_child("DemoGuidePanel", true, false).get_index(), "drawn behind the book")
+				assert_gte(r.size.y, 44.0, "easy to press")
 				assert_lte(b.get_combined_minimum_size().x, b.size.x + 0.5, "%s %s: the label fits" % [locale, id])
 				b.pressed.emit()
 				assert_eq(guide.current_page(), RBMDemoGuide.first_page_of(id))
 				assert_eq(str(RBMDemoGuide.pages()[guide.current_page()]["section"]), id)
 				for other in ids:
 					var o := guide.find_child("DemoGuideSection_%s" % other, true, false) as Button
-					var edge := (o.get_theme_stylebox("normal") as StyleBoxFlat).border_color
-					assert_eq(edge == RBMChallengeListStyle.ACCENT, other == id, "%s: only the current part is highlighted (%s)" % [id, other])
-			assert_lt(last_right, prev_left, "the section buttons stay left of Previous")
+					assert_eq(o.get("current"), other == id, "%s: only the current part is highlighted (%s)" % [id, other])
+			assert_lt(last_bottom, RBMDemoGuide.BOOK.end.y, "the tabs stay beside the book")
 			guide.close_guide()
 
 ## 体験版のガイドは SIMPLE の作り方だけ（HARDCORE のページ・生き残る勝利条件の説明は無い）。製品版は HARDCORE の作り方も。
 func test_the_trial_guide_explains_only_simple_creation_and_the_full_guide_adds_hardcore() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	var demo_titles: Array = RBMDemoGuide.pages().map(func(p): return str(p["title"]))
-	for step in ["STEP1", "STEP2", "STEP3", "STEP4", "STEP5"]:
+	for step in ["STEP1", "STEP2", "行動の決めかた", "STEP4", "最終確認"]:
 		assert_true(demo_titles.any(func(t): return t.begins_with(step)), "trial: " + step)
 	assert_false(demo_titles.any(func(t): return t.begins_with("HARDCORE")), "trial: no HARDCORE pages")
 	RBMEdition.set_demo_for_testing(false)
 	var full_titles: Array = RBMDemoGuide.pages().map(func(p): return str(p["title"]))
-	for step in ["STEP1", "STEP2", "STEP3", "STEP4", "STEP5", "HARDCORE ①", "HARDCORE ②", "HARDCORE ③", "HARDCORE ④"]:
+	for step in ["STEP1", "STEP2", "行動の決めかた", "STEP4", "最終確認", "HARDCORE：ターンごとの行動", "HARDCORE：ターンの決め方", "HARDCORE：追加の行動", "HARDCORE：勝利条件"]:
 		assert_true(full_titles.any(func(t): return t.begins_with(step)), "full: " + step)
 	assert_false(full_titles.has("体験版でできること"), "full: no trial page")
-	var text := ""
-	for page in RBMDemoGuide.pages():
-		text += " ".join(page["lines"]) + " ".join(page["notes"])
+	var text := " ".join(_guide_texts())
 	for expected in ["SIMPLE", "HARDCORE", "ターンごと", "条件で分岐", "指定ターンを生き残る", "ボスを撃破する"]:
 		assert_true(text.contains(expected), "full: " + expected)
+	# 使用率は合計100%が本物の決まり（RBMCreatorDraft の検査）。ガイドも同じことを書く
+	assert_true(text.contains("合計が100%になるように"), "the usage-rate rule matches the real one")
+
+## 今の版のガイドの見出し・文（日本語のもと）。
+func _guide_texts() -> Array:
+	var texts: Array = []
+	for page in RBMDemoGuide.pages():
+		texts.append(str(page["title"]))
+		for side in ["left", "right"]:
+			for block in page[side]:
+				if block.has("h"):
+					texts.append(str(block["h"]))
+				if block.has("t"):
+					texts.append(str(block["t"]))
+	return texts
 
 ## ガイドの文（見出し・説明・補足・部の名前）は全部、英語の訳がある（英語の画面に日本語が残らない）。
 func test_every_guide_text_has_an_english_translation() -> void:
 	RBMLocale.set_locale("en")
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
-		var texts: Array = []
-		for page in RBMDemoGuide.pages():
-			texts.append(str(page["title"]))
-			texts.append_array(page["lines"])
-			texts.append_array(page["notes"])
+		var texts := _guide_texts()
+		texts.append_array(["かみつき", "ほのおのいき", "攻撃 / 単体", "攻撃 / 全体", "このカセットで挑戦する"])
 		for s in RBMDemoGuide.sections():
 			texts.append(str(s[1]))
 		texts.append("体験版ガイド" if demo else "ガイド")
 		for t in texts:
+			if not _has_japanese(str(t)):  # 「SIMPLE」などの英字の見出しは両方の言語で同じ
+				continue
 			var english := TranslationServer.translate(str(t))
 			assert_ne(english, str(t), "translated: " + str(t))
 			assert_false(_has_japanese(english), "no Japanese left: " + english)
@@ -475,9 +512,7 @@ func _has_japanese(text: String) -> bool:
 
 func test_the_guide_explains_the_trial_limits_that_exist() -> void:
 	RBMEdition.set_demo_for_testing(true)
-	var text := ""
-	for page in RBMDemoGuide.pages():
-		text += " ".join(page["lines"]) + " ".join(page["notes"])
+	var text := " ".join(_guide_texts())
 	for expected in ["15体", "何度でも", "5体", "2体", "4種類", "HARDCORE", "同じPCの製品版"]:
 		assert_true(text.contains(expected), expected)
 	assert_false(text.contains("Steam Cloud"), "no promise of an unimplemented feature")
@@ -526,11 +561,12 @@ func test_the_trial_online_list_has_no_hardcore_switch_and_the_full_version_keep
 			view.set_api_adapter_for_testing(api)
 			add_child_autofree(view)
 			var label := "%s demo=%s" % [locale, demo]
-			assert_not_null(view.find_child("OnlineListModeAll", true, false), label)
 			assert_not_null(view.find_child("OnlineListModeSimple", true, false), label)
 			assert_eq(view.find_child("OnlineListModeHardcore", true, false) == null, demo, label)
 			if demo:
-				# 札（オンライン挑戦 ○ / 15体）と切り替えが重ならない
+				# 札（オンライン挑戦 ○ / 15体）は、看板とさがす欄の間に重ならずに入る
 				var meter := view.find_child("DemoChallengeMeter", true, false) as Control
-				var all := view.find_child("OnlineListModeAll", true, false) as Control
-				assert_true(meter.get_rect().end.x <= all.get_rect().position.x, "meter and switches do not overlap " + label)
+				var simple := view.find_child("OnlineListModeSimple", true, false) as Control
+				var search := view.find_child("OnlineListSearchEdit", true, false) as Control
+				assert_true(simple.get_rect().end.x <= meter.get_rect().position.x, "the meter is clear of the sign " + label)
+				assert_true(meter.get_rect().end.x <= search.get_rect().position.x, "and of the search field " + label)

@@ -30,33 +30,38 @@ extends Control
 signal exit_requested
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
-const M := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
 
 ## RBMCreatorGuideCharacterの表示scale/position（案内役の部品は残してあり、今の画面では使っていない）。
 const GUIDE_CHARACTER_SCALE := 0.50
 const GUIDE_CHARACTER_POSITION := Vector2(76.0, 19.0)
 
-## 入口の2枚のカードの左上（全体 1152×480、RBMCreatorTopChoice）。
-const TOP_CHOICE_POSITION := Vector2(64, 150)
-## 作成方法の選択のカード。2026-10-29: 「設定できること」の一覧を外したので、高さを中身（区分・名前・説明・始めるボタン）に
-## 合わせて 470→340 に詰め、以前のカードと同じ縦の中心（156＋470÷2）に置く。
-const MODE_CARD_SIZE := Vector2(600, 340)
-const MODE_CARD_TOP := 221.0
-const MODE_CARD_STEP := 632.0
-## 説明の欄の高さ（英語の HARDCORE の説明が3行になっても、下の「この方法で作成を始める」と重ならない）。
-const DESCRIPTION_HEIGHT := 100.0
-## 保存したボス戦の一覧の左右の欄・検索欄（挑戦側のオンライン一覧と同じ位置・大きさ）。
-const LIST_RECT := Rect2(24, 92, 444, 612)
-const DETAIL_RECT := Rect2(484, 92, 772, 612)
-const NAME_SEARCH_RECT := Rect2(818, 21, 240, 40)
-const ID_SEARCH_RECT := Rect2(1066, 21, 190, 40)
-const DELETE_DIALOG_SIZE := Vector2(560, 272)
+## 入口の2枚の札の左上（全体 1200×564、RBMCreatorTopChoice）。2026-12-21 パソコンとカセットの世界（試作 01）。
+const TOP_CHOICE_POSITION := Vector2(40, 68)
+## 作成方法の選択の札（試作 02: 紙の板にカセットと説明、下にボタンの面）。
+const MODE_CARD_SIZE := Vector2(584, 428)
+const MODE_CARD_TOP := 152.0
+const MODE_CARD_STEP := 616.0
+## 説明の欄の高さ（英語の長い説明でも、下のボタンの面と重ならない）。
+const DESCRIPTION_HEIGHT := 300.0
+## 下の「戻る」（各画面の左下、試作の nav）。
+const BOTTOM_BACK_RECT := Rect2(32, 656, 148, 48)
+## 保存したボス戦の一覧（2026-12-21 試作 18）: 左に木の棚（カセットを4本ずつ並べる）、右に詳細の紙、上に題と検索欄。
+const LIST_RECT := Rect2(28, 113, 804, 517)
+const DETAIL_RECT := Rect2(848, 113, 404, 517)
+const NAME_SEARCH_RECT := Rect2(708, 57, 264, 40)
+const ID_SEARCH_RECT := Rect2(988, 57, 260, 40)
+## 高さは、注意の文が2行でもボタンに重ならない大きさ（2026-12-23。272 では2行目が「キャンセル」に隠れていた）。
+const DELETE_DIALOG_SIZE := Vector2(560, 300)
+const SHELF_COLUMNS := 4
+const SHELF_ROW_PITCH := 252.0
 
 var main: RBMCreatorMain
 
 var _top_panel: Control
 var _top_choice: RBMCreatorTopChoice
+## 入口・作成方法の選択の上の帯の「ガイド」で開くガイド（最初に押した時に作る）。
+var _entry_guide: RBMDemoGuide
 ## 入口の保存件数を、次に入口が見えた時に数え直すか。起動時の画面の作成では保存データを読まず、
 ## 最初に入口が見えた時・Creator から戻った時（保存した可能性がある）だけ数え直す。
 ## 一覧を読み込んだ時（削除の後も）は、その行から数えて入口へ渡す。
@@ -67,7 +72,7 @@ var _guide_character: RBMCreatorGuideCharacter
 var _list_panel: Control
 var _name_search_field: LineEdit
 var _id_search_field: LineEdit
-var _list_rows: VBoxContainer
+var _list_rows: GridContainer
 var _list_scroll: ScrollContainer
 var _list_count_label: Label
 var _list_warning: Panel
@@ -77,6 +82,7 @@ var _list_no_match: Control
 var _saved_detail: RBMSavedBossDetailPanel
 ## 一覧で選んでいるボス戦と、一覧の各行（stage_id -> _saved_entries() の1件）。
 var _selected_stage_id := ""
+var _list_publishing := false
 var _entries_by_id: Dictionary = {}
 ## 一覧に読み込んだ行（最終更新の新しい順）と、そのカード（stage_id -> RBMSavedBossCard）。
 ## 検索で外れたカードは隠すだけで作り直さない（_refresh_list() 参照）。
@@ -128,31 +134,66 @@ func _build_ui() -> void:
 	# 退出経路——既存の_on_creator_exited()（TOP画面へ戻る）とは別に、
 	# 保存済みボス一覧を直接開く。
 	main.exited_to_saved_list.connect(_on_creator_exited_to_saved_list)
+	main.exited_to_home.connect(_on_creator_exited_to_home)
 
 	_show_top()
 
-## 画面1枚分の層（全画面、地つき）。
-func _screen_layer(node_name: String, background_name: String) -> Control:
+## パソコンの画面の層（2026-12-21 試作 01・02・18）: 青緑の地・上の帯（「ボス作成」と「ガイド」・時計）。
+func _desktop_layer(node_name: String, ground_name: String, bar_name: String) -> Control:
 	var layer := Control.new()
 	layer.name = node_name
 	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.set_meta("world_skip", true)
 	add_child(layer)
-	M.add_backdrop(layer, background_name)
+	var ground := RBMDesktopParts.Ground.new()
+	ground.name = ground_name
+	layer.add_child(ground)
+	var bar := RBMDesktopParts.Bar.new()
+	bar.name = bar_name
+	bar.title = tr("ボス作成")
+	layer.add_child(bar)
+	var guide := Button.new()
+	guide.name = node_name + "GuideButton"
+	guide.text = tr("ガイド")
+	guide.pressed.connect(open_entry_guide)
+	bar.add_menu(guide)
 	return layer
+
+## 左下の「戻る」（紙のボタン、左向きの印）。
+func _bottom_back_button(node_name: String, parent: Control) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = tr("戻る")
+	b.icon = RBMDesktop.icon_texture("L", RBMDesktop.INK)
+	RBMDesktop.icon_beside_text(b)
+	b.position = BOTTOM_BACK_RECT.position
+	b.size = BOTTOM_BACK_RECT.size
+	RBMDesktop.style_button(b, "sub")
+	b.set_meta("desktop_styles", true)
+	parent.add_child(b)
+	return b
+
+## 上の帯の「ガイド」: ボスの作り方のページから開く（ボス作成の中と同じ RBMDemoGuide）。
+func open_entry_guide() -> void:
+	if _entry_guide == null:
+		_entry_guide = RBMDemoGuide.new()
+		_entry_guide.set_meta("world_skip", true)
+		_entry_guide.name = "EntryGuide"
+		add_child(_entry_guide)
+		RBMDesktop.guard_focus(_entry_guide, self)
+	move_child(_entry_guide, get_child_count() - 1)
+	_entry_guide.open_guide_at("make_mode")
 
 # ---------------------------------------------------------------------------
 # 入口（ボス戦を作成）
 # ---------------------------------------------------------------------------
 
 func _build_top_panel() -> void:
-	_top_panel = _screen_layer("EntryTopPanel", "EntryBackground")
-	## Step 8 §4: CREATE自体を終了し共通ルート画面へ戻る（左上、各画面と同じ位置）。
-	var back_to_root_button := Button.new()
-	back_to_root_button.name = "BackToRootButton"
+	_top_panel = _desktop_layer("EntryTopPanel", "EntryBackground", "EntryTitleBar")
+	## Step 8 §4: CREATE自体を終了し共通ルート画面へ戻る（左下、試作の nav）。
+	var back_to_root_button := _bottom_back_button("BackToRootButton", _top_panel)
 	back_to_root_button.pressed.connect(_on_back_to_root_pressed)
-	M.header(_top_panel, back_to_root_button, tr("戻る"), tr("ボス戦を作成"), tr("新しく作るか、保存したボス戦を編集します"), "EntryTitleLabel", "EntryDescriptionLabel")
 
 	_top_choice = RBMCreatorTopChoice.new()
 	_top_choice.name = "EntryChoice"
@@ -172,6 +213,13 @@ func _refresh_top_counts_if_visible() -> void:
 ## 入口の「保存済み N件（うち下書き N件）」と内訳。
 func _counts_of(entries: Array) -> Dictionary:
 	var counts := {"total": 0, "draft": 0, "playable": 0, "clear_checked": 0, "published": 0}
+	## 入口の棚に並べるカセット（最後に直した順に6本）と、最後に直したボス戦の名前・日時。
+	var recent := entries.duplicate()
+	recent.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("updated_unix_time", 0)) > int(b.get("updated_unix_time", 0)))
+	counts["recent"] = recent.slice(0, RBMCreatorTopChoice.SHELF_SLOTS)
+	if not recent.is_empty():
+		counts["last_name"] = str(recent[0].get("boss_name", ""))
+		counts["last_unix_time"] = int(recent[0].get("updated_unix_time", 0))
 	for entry in entries:
 		counts["total"] += 1
 		var status := str(entry.get("status", "draft"))
@@ -206,124 +254,217 @@ func _ensure_mode_choice_content_built() -> void:
 	if _mode_choice_content_built:
 		return
 	_mode_choice_content_built = true
-	M.add_backdrop(_mode_choice_panel, "Background")
-	var back := Button.new()
-	back.name = "ModeChoiceBackButton"
+	var ground := RBMDesktopParts.Ground.new()
+	ground.name = "Background"
+	_mode_choice_panel.add_child(ground)
+	var bar := RBMDesktopParts.Bar.new()
+	bar.name = "ModeChoiceTitleBar"
+	bar.title = tr("ボス作成")
+	_mode_choice_panel.add_child(bar)
+	var guide := Button.new()
+	guide.name = "ModeChoiceGuideButton"
+	guide.text = tr("ガイド")
+	guide.pressed.connect(open_entry_guide)
+	bar.add_menu(guide)
+	var title := Label.new()
+	title.name = "ModeChoiceTitleLabel"
+	title.text = tr("カセットを選ぶ")
+	title.position = Vector2(40, 50)
+	title.add_theme_font_override("font", RBMDesktop.font_bold())
+	title.add_theme_font_size_override("font_size", RBMDesktop.SIZE_BIG)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	title.add_theme_color_override("font_shadow_color", RBMDesktop.ON_GROUND_SHADOW)
+	title.add_theme_constant_override("shadow_offset_x", 4)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	title.add_theme_constant_override("shadow_outline_size", 0)
+	_mode_choice_panel.add_child(title)
+	var advice := Label.new()
+	advice.name = "ModeChoiceAdviceLabel"
+	advice.text = tr("中に入れられるしくみが違います")
+	advice.add_theme_font_override("font", RBMDesktop.font_regular())
+	advice.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	advice.add_theme_color_override("font_color", RBMDesktop.ON_GROUND)
+	_mode_choice_panel.add_child(advice)
+	advice.position = Vector2(40 + RBMDesktop.text_size(title).x + 24, 72)
+
+	var back := _bottom_back_button("ModeChoiceBackButton", _mode_choice_panel)
 	back.pressed.connect(_on_mode_choice_back_pressed)
-	M.header(_mode_choice_panel, back, tr("ボス戦を作成"), tr("ボスを作る方法を選択"), "", "ModeChoiceTitleLabel")
+	var hint := Label.new()
+	hint.name = "ModeChoiceHintLabel"
+	hint.text = tr("作成を始めた後は、モードを変更できません。")
+	hint.position = Vector2(BOTTOM_BACK_RECT.end.x + 28, BOTTOM_BACK_RECT.position.y + 8)
+	hint.add_theme_font_override("font", RBMDesktop.font_regular())
+	hint.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	hint.add_theme_color_override("font_color", RBMDesktop.ON_GROUND)
+	_mode_choice_panel.add_child(hint)
 
-	# 決める前に知っておくこと（作成開始後はモードを変更できない）と、迷った時の目安。
-	var notice := Panel.new()
-	notice.name = "MethodHeadingPanel"
-	notice.position = Vector2(24, 92)
-	notice.size = Vector2(1232, 44)
-	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notice.add_theme_stylebox_override("panel", S.box(Color(S.INSET, 0.94), Color("1a2830")))
-	_mode_choice_panel.add_child(notice)
-	S.rect(notice, Rect2(0, 0, 3, 44), S.ACCENT)
-	S.label(notice, tr("作成開始後はモードを変更できません"), Rect2(20, 7, 640, 30), 15, S.TEXT, "ModeChoiceHintLabel")
-	var advice := S.label(notice, tr("迷ったら SIMPLE から始めるのがおすすめです"), Rect2(620, 7, 592, 30), 13, S.MUTED, "ModeChoiceAdviceLabel")
-	advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-
-	# 2026-10-29 ユーザー確定の説明文（日本語はこの文のまま。句読点を足さない。HARDCORE は2文を改行して出す）。
-	# 以前の「設定できること」の一覧（「SIMPLE で設定できることすべて」など）は、誤解を招くため外した。
-	_mode_card(0, "SIMPLE", tr("シンプルで作る"), tr("使用率や指定ターンを設定して手軽にボスを作成"), S.SILVER, "ChooseSimpleModeButton",
+	# 2026-12-21 ユーザー決定の試作 02 の説明文（改行の位置も試作のまま）。
+	_mode_card(0, "SIMPLE", tr("かんたん"), tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\nはじめての人向け。"), tr("SIMPLE で作る"), "ChooseSimpleModeButton",
 		_on_choose_simple_mode_pressed)
-	_mode_card(1, "HARDCORE", tr("ハードコアで作る"),
-		"%s\n%s" % [tr("ターンごとの行動や複雑な発動条件を組み合わせボスの戦術を自由に設計"), tr("特殊な勝利条件も設定できる上級者向けモード")],
-		S.HARD, "ChooseAdvancedModeButton", _on_choose_advanced_mode_pressed)
+	_mode_card(1, "HARDCORE", tr("作り込む"), tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n特殊な勝利条件も。"), tr("HARDCORE で作る"), "ChooseAdvancedModeButton",
+		_on_choose_advanced_mode_pressed)
 
-## SIMPLE／HARDCORE のカード。文字はすべて子の Label（Button.text は空）。カード全体が押せる。
-func _mode_card(index: int, category: String, title: String, description: String, color: Color, node_name: String, callback: Callable) -> void:
-	var card := Button.new()
+## SIMPLE／HARDCORE の札（紙の板の全体が押せる Button）。左にそのモードのカセット（ラベルにモードの名前）、右に説明、下にボタンの面。
+func _mode_card(index: int, category: String, title: String, description: String, cta_text: String, node_name: String, callback: Callable) -> void:
+	var color: Color = (RBMDesktop.MODE_COLORS[category] as Array)[0]
+	var card := RBMCreatorTopChoice.Card.new()
 	card.name = node_name
-	card.position = Vector2(24 + index * MODE_CARD_STEP, MODE_CARD_TOP)
-	card.size = MODE_CARD_SIZE
-	M.card_styles(card, false)
-	M.accessible_name(card, title)
-	card.pressed.connect(callback)
 	_mode_choice_panel.add_child(card)
-	M.accent_bar(card, color, MODE_CARD_SIZE.y)
-	M.number_font(S.label(card, category, Rect2(32, 26, 400, 56), 40, color, "CategoryLabel"))
-	S.label(card, title, Rect2(32, 86, 520, 32), 21, S.TEXT, "TitleLabel")
-	S.rect(card, Rect2(24, 134, 552, 1), Color(S.PANEL_EDGE, 0.9), "Rule")
-	var desc := S.label(card, description, Rect2(32, 154, 544, DESCRIPTION_HEIGHT), 15, S.SILVER, "DescriptionLabel")
+	var art := Control.new()
+	var cart := RBMCassette.new().setup("", "", category, 60)
+	art.add_child(cart)
+	card.setup(category == "SIMPLE", category, "", art, cta_text)
+	card.size = MODE_CARD_SIZE
+	card.position = Vector2(40 + index * MODE_CARD_STEP, MODE_CARD_TOP)
+	art.position = Vector2(24, 28)
+	art.size = cart.custom_minimum_size
+	card.cta.kind = "blue" if category == "SIMPLE" else "red"
+	card.cta.label.add_theme_color_override("font_color", Color.WHITE)
+	card.cta.position = Vector2(28, 360)
+	card.cta.size = Vector2(528, 44)
+	for unused in [card.title_label, card.description_label, card.detail_label]:
+		card.remove_child(unused)
+		unused.free()
+	RBMMenuUi.accessible_name(card, cta_text)
+	card.pressed.connect(callback)
+	card.mouse_entered.connect(card.set_glow.bind(1.0))
+	card.mouse_exited.connect(card.set_glow.bind(0.0))
+	card.focus_entered.connect(card.set_glow.bind(1.0))
+	card.focus_exited.connect(card.set_glow.bind(0.0))
+	# カセットのラベルの上のモードの名前（試作: SIMPLE／HARD CORE を大きく、下に「かんたん」「作り込む」）
+	var label_rect := Rect2(art.position + Vector2(38, 34), Vector2(196, 168))
+	var category_label := _card_text(card, "CategoryLabel", category if category == "SIMPLE" else "HARD\nCORE", Rect2(label_rect.position.x, label_rect.position.y + (52 if category == "SIMPLE" else 30), label_rect.size.x, 104),
+		RBMDesktop.font_bold(), RBMDesktop.SIZE_BIG, color)
+	category_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	category_label.add_theme_constant_override("line_spacing", -4)
+	var sub := _card_text(card, "TitleLabel", title, Rect2(label_rect.position.x, label_rect.position.y + (110 if category == "SIMPLE" else 132), label_rect.size.x, 32),
+		RBMDesktop.font_regular(), RBMDesktop.SIZE, color)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var desc := _card_text(card, "DescriptionLabel", description, Rect2(324, 36, 248, DESCRIPTION_HEIGHT), RBMDesktop.font_regular(), RBMDesktop.SIZE, RBMDesktop.INK)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	desc.add_theme_constant_override("line_spacing", 8)
-	desc.size = Vector2(544, DESCRIPTION_HEIGHT)  # 折り返しを入れる前に文の長さへ広がった幅を、カードの中の幅へ戻す（英語の長い文）
-	var cta := M.cta_strip(card, Rect2(20, MODE_CARD_SIZE.y - 76, 560, 56), tr("この方法で作成を始める"), 17)
-	M.on_highlight(card, func(on: bool) -> void: cta.set_lit(1.0 if on else 0.0, 1.0 if on else 0.0))
-	# 体験版: HARDCORE は製品版限定（押せない。札と帯の文で知らせる）。製品版は今までどおり。
+	desc.clip_text = false
+	desc.size = Vector2(248, DESCRIPTION_HEIGHT)
+	card.title_label = sub
+	card.description_label = desc
+	# 体験版: HARDCORE は製品版限定（押せない。札と面の文で知らせる）。製品版は今までどおり。
 	if node_name == "ChooseAdvancedModeButton" and not RBMEdition.allows_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED):
 		card.disabled = true
 		card.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		M.tag(card, tr("製品版限定"), Vector2(MODE_CARD_SIZE.x - 132, 30), S.HARD, S.HARD_EDGE, Color(S.INSET, 0.9), false, "FullVersionOnlyTag")
-		cta.label.text = tr("製品版で利用できます")
+		card.cta.kind = "off"
+		card.cta.label.add_theme_color_override("font_color", (RBMDesktop.BUTTON_KINDS["off"] as Array)[3])
+		card.cta.label.text = tr("製品版で利用できます")
+		var tag := _card_text(card, "FullVersionOnlyTag", tr("製品版限定"), Rect2(MODE_CARD_SIZE.x - 172, 300, 148, 36), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, Color.WHITE)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var tag_box := StyleBoxFlat.new()
+		tag_box.bg_color = RBMDesktop.RED
+		tag.add_theme_stylebox_override("normal", tag_box)
+
+func _card_text(card: Control, node_name: String, text: String, rect: Rect2, font: Font, font_px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.position = rect.position
+	l.size = rect.size
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", font_px)
+	l.add_theme_color_override("font_color", color)
+	l.set_meta("desktop_styles", true)
+	card.add_child(l)
+	return l
 
 # ---------------------------------------------------------------------------
 # 保存したボス戦の一覧
 # ---------------------------------------------------------------------------
 
 func _build_list_panel() -> void:
-	_list_panel = _screen_layer("EntryListPanel", "ListBackground")
+	_list_panel = _desktop_layer("EntryListPanel", "ListBackground", "EntryListTitleBar")
 	_list_panel.visible = false
 
-	var list_back_button := Button.new()
-	list_back_button.name = "ListBackButton"
+	var list_back_button := _bottom_back_button("ListBackButton", _list_panel)
 	list_back_button.pressed.connect(_on_list_back_pressed)
-	M.header(_list_panel, list_back_button, tr("ボス戦を作成"), tr("保存したボス戦を編集"), "", "EntryListTitleLabel")
+	var title := _ground_title(_list_panel, "EntryListTitleLabel", tr("保存したボス戦"))
+	_list_count_label = Label.new()
+	_list_count_label.name = "SavedCountLabel"
+	_list_count_label.add_theme_font_override("font", RBMDesktop.font_regular())
+	_list_count_label.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	_list_count_label.add_theme_color_override("font_color", RBMDesktop.ON_GROUND)
+	# 英語などで見出しと数が検索の欄に届く時は、見出しを一段小さくする
+	var count_w := RBMDesktop.font_regular().get_string_size(tr("%d本・更新が新しい順") % 99, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x
+	if title.position.x + RBMDesktop.text_size(title).x + 20 + count_w > NAME_SEARCH_RECT.position.x - 12:
+		title.add_theme_font_size_override("font_size", RBMDesktop.SIZE_MID)
+		title.position.y += 8
+		title.size = RBMDesktop.text_size(title)
+	_list_count_label.position = Vector2(title.position.x + RBMDesktop.text_size(title).x + 20, 72)
+	_list_count_label.size = Vector2(NAME_SEARCH_RECT.position.x - _list_count_label.position.x - 12, 32)
+	_list_count_label.clip_text = true
+	_list_panel.add_child(_list_count_label)
 
 	_name_search_field = _search_field("NameSearchField", tr("ボス名で検索"), NAME_SEARCH_RECT)
 	_id_search_field = _search_field("IdSearchField", tr("ステージIDで検索"), ID_SEARCH_RECT)
 
-	var panel := Panel.new()
+	var panel := ShelfFrame.new()
 	panel.name = "SavedListPanel"
 	panel.position = LIST_RECT.position
 	panel.size = LIST_RECT.size
-	panel.add_theme_stylebox_override("panel", S.box(Color(S.PANEL, 0.96), S.PANEL_EDGE))
 	_list_panel.add_child(panel)
-	S.section_title(panel, tr("保存したボス戦"), Vector2(16, 12))
-	_list_count_label = S.label(panel, "", Rect2(170, 12, LIST_RECT.size.x - 186, 28), 12, S.MUTED, "SavedCountLabel")
-	_list_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	# 読み込めなかったファイルがあった時の一言（一覧は残す。壊れたファイルは従来どおり一覧に出さない、§43）。
 	_list_warning = Panel.new()
 	_list_warning.name = "SavedUnreadableWarning"
-	_list_warning.position = Vector2(12, 50)
-	_list_warning.size = Vector2(LIST_RECT.size.x - 24, 40)
+	_list_warning.position = Vector2(12, 12)
+	_list_warning.size = Vector2(LIST_RECT.size.x - 24, 36)
 	_list_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_list_warning.add_theme_stylebox_override("panel", S.box(Color(S.HARD_EDGE, 0.16), Color(S.HARD_EDGE, 0.8)))
+	var warn_box := StyleBoxFlat.new()
+	warn_box.bg_color = Color("fbe3dc")
+	warn_box.border_color = RBMDesktop.RED
+	warn_box.set_border_width_all(2)
+	_list_warning.add_theme_stylebox_override("panel", warn_box)
 	_list_warning.visible = false
 	panel.add_child(_list_warning)
-	_list_warning_label = S.label(_list_warning, "", Rect2(12, 0, _list_warning.size.x - 24, 40), 12, S.HARD, "SavedUnreadableLabel")
+	_list_warning_label = Label.new()
+	_list_warning_label.name = "SavedUnreadableLabel"
+	_list_warning_label.position = Vector2(12, 0)
+	_list_warning_label.size = Vector2(_list_warning.size.x - 24, 36)
+	_list_warning_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_list_warning_label.clip_text = true
+	_list_warning_label.add_theme_font_override("font", RBMDesktop.font_small())
+	_list_warning_label.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
+	_list_warning_label.add_theme_color_override("font_color", RBMDesktop.RED)
+	_list_warning.add_child(_list_warning_label)
 
 	_list_scroll = ScrollContainer.new()
 	_list_scroll.name = "SavedListScroll"
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	S.style_scrollbar(_list_scroll.get_v_scroll_bar())
+	_list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	RBMDesktop.style_scrollbar(_list_scroll.get_v_scroll_bar())
 	panel.add_child(_list_scroll)
-	# 操作対象の白い枠(カードの外側3px)が切れないよう、左右と上に少し余白を取る（オンライン一覧と同じ）。
-	var margin := MarginContainer.new()
-	for side in ["margin_left", "margin_right", "margin_top"]:
-		margin.add_theme_constant_override(side, 4)
-	_list_scroll.add_child(margin)
-	_list_rows = VBoxContainer.new()
+	var shelf := ShelfContent.new()
+	shelf.name = "SavedListShelf"
+	_list_scroll.add_child(shelf)
+	_list_rows = GridContainer.new()
 	_list_rows.name = "StageListRows"
-	_list_rows.add_theme_constant_override("separation", 10)
-	margin.add_child(_list_rows)
+	_list_rows.columns = SHELF_COLUMNS
+	_list_rows.add_theme_constant_override("h_separation", 20)
+	_list_rows.add_theme_constant_override("v_separation", int(SHELF_ROW_PITCH - RBMSavedBossCard.SIZE.y))
+	_list_rows.position = Vector2(6, 10)
+	shelf.add_child(_list_rows)
+	shelf.grid = _list_rows
+	_list_rows.minimum_size_changed.connect(shelf.fit_to_grid)
 
 	_list_empty = _list_message(panel, "SavedListEmpty", tr("保存したボス戦はまだありません"), tr("「ボス戦を作成」の「新しいボス戦を作る」から作成し、\n保存するとここに並びます。"))
 	_list_no_match = _list_message(panel, "SavedListNoMatch", tr("条件に合うボス戦はありません"), tr("ボス名は一部だけでも探せます。\nステージIDは10桁すべてを入力してください。"))
 	var clear := Button.new()
 	clear.name = "SavedListClearSearchButton"
 	clear.text = tr("検索をクリア")
-	clear.add_theme_font_size_override("font_size", 15)
-	S.button_style(clear)
+	RBMDesktop.style_button(clear, "sub")
 	clear.focus_mode = Control.FOCUS_ALL
 	clear.pressed.connect(_on_clear_search_pressed)
 	_list_no_match.add_child(clear)
-	clear.size = Vector2(maxf(200.0, clear.get_combined_minimum_size().x), 42)
+	clear.size = Vector2(maxf(220.0, RBMDesktop.text_size(clear).x), 46)
 	clear.position = Vector2((LIST_RECT.size.x - clear.size.x) / 2.0, 312)
 
 	_saved_detail = RBMSavedBossDetailPanel.new()
@@ -332,9 +473,70 @@ func _build_list_panel() -> void:
 	_saved_detail.size = DETAIL_RECT.size
 	_saved_detail.edit_pressed.connect(_on_detail_edit_pressed)
 	_saved_detail.delete_pressed.connect(_on_detail_delete_pressed)
+	_saved_detail.publish_pressed.connect(_on_detail_publish_pressed)
 	_list_panel.add_child(_saved_detail)
 
 	_build_delete_confirm_panel()
+
+## 地の上の大きな題（白い字に濃い影、試作の「カセットを選ぶ」「保存したボス戦」）。
+func _ground_title(parent: Control, node_name: String, text: String) -> Label:
+	var title := Label.new()
+	title.name = node_name
+	title.text = text
+	title.position = Vector2(40, 50)
+	title.add_theme_font_override("font", RBMDesktop.font_bold())
+	title.add_theme_font_size_override("font_size", RBMDesktop.SIZE_BIG)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	title.add_theme_color_override("font_shadow_color", RBMDesktop.ON_GROUND_SHADOW)
+	title.add_theme_constant_override("shadow_offset_x", 4)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	title.add_theme_constant_override("shadow_outline_size", 0)
+	parent.add_child(title)
+	return title
+
+## 木の棚の枠（試作 18: 濃い木の縁と、中の木の板）。
+class ShelfFrame:
+	extends Control
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	const EDGE := Color("3a2517")
+	const WOOD := Color("7a573b")
+	const SEAM := Color("62432c")
+	const GRAIN_DARK := Color("6c4c33")
+	const GRAIN_LIGHT := Color("8a6646")
+	func _draw() -> void:
+		var w := floorf(size.x / RBMDesktop.K)
+		var h := floorf(size.y / RBMDesktop.K)
+		RBMDesktop.rect(self, 2, 3, w, h, Color(0, 0, 0, 0.3))
+		RBMDesktop.rect(self, 0, 0, w, h, EDGE)
+		RBMDesktop.rect(self, 4, 4, w - 8, h - 8, WOOD)
+		# 横の板（約15ドットごとの継ぎ目）と、段ごとにずらした縦の継ぎ目・木目
+		var plank := 15
+		var y := 4
+		var row := 0
+		while y < h - 4:
+			var ph := mini(plank, int(h) - 4 - y)
+			if y > 4:
+				RBMDesktop.rect(self, 4, y, w - 8, 1, SEAM)
+			var joint := 4 + ((row * 97 + 61) % int(w - 40)) + 16
+			RBMDesktop.rect(self, joint, y, 1, ph, SEAM)
+			for g in 3:
+				var gx := 4 + ((row * 53 + g * 131 + 17) % int(w - 30))
+				var gy := y + 3 + ((row + g * 2) % maxi(1, ph - 5))
+				RBMDesktop.rect(self, gx, gy, 10 + (g * 7) % 14, 1, GRAIN_DARK if g % 2 == 0 else GRAIN_LIGHT)
+			y += plank
+			row += 1
+
+## 棚の中身（スクロールする）。grid の大きさに合わせる（棚板は札ごとに RBMSavedBossCard が描く）。
+class ShelfContent:
+	extends Control
+	var grid: GridContainer
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+	func fit_to_grid() -> void:
+		if grid == null:
+			return
+		custom_minimum_size = Vector2(0, grid.position.y + grid.get_combined_minimum_size().y + RBMSavedBossCard.BOARD_BELOW)
 
 func _search_field(node_name: String, placeholder: String, area: Rect2) -> LineEdit:
 	var field := LineEdit.new()
@@ -343,7 +545,15 @@ func _search_field(node_name: String, placeholder: String, area: Rect2) -> LineE
 	field.position = area.position
 	field.size = area.size
 	field.clear_button_enabled = true
-	M.search_field(field)
+	field.add_theme_stylebox_override("normal", RBMDesktop.inset_box())
+	field.add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+	field.add_theme_stylebox_override("read_only", RBMDesktop.inset_box())
+	field.add_theme_font_override("font", RBMDesktop.font_regular())
+	field.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	field.add_theme_color_override("font_color", RBMDesktop.INK)
+	field.add_theme_color_override("font_placeholder_color", Color("a39679"))
+	field.add_theme_color_override("caret_color", RBMDesktop.INK)
+	RBMDesktop.style_selection(field)
 	field.text_changed.connect(func(_new_text: String): _refresh_list(false))
 	_list_panel.add_child(field)
 	return field
@@ -356,12 +566,41 @@ func _list_message(panel: Control, node_name: String, title: String, hint: Strin
 	box.size = LIST_RECT.size
 	box.visible = false
 	panel.add_child(box)
-	var t := S.label(box, title, Rect2(8, 222, LIST_RECT.size.x - 16, 28), 16, S.TEXT, "MessageTitle")
+	var paper := PanelContainer.new()
+	paper.name = "MessagePaper"
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_theme_stylebox_override("panel", RBMDesktop.paper_box(16.0))
+	paper.position = Vector2(80, 180)
+	paper.size = Vector2(LIST_RECT.size.x - 160, 112)
+	box.add_child(paper)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper.add_child(col)
+	var t := Label.new()
+	t.name = "MessageTitle"
+	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var h := S.label(box, hint, Rect2(24, 254, LIST_RECT.size.x - 48, 48), 13, S.MUTED, "MessageHint")
+	RBMDesktop.style_label(t, RBMDesktop.INK, true)
+	col.add_child(t)
+	var h := Label.new()
+	h.name = "MessageHint"
+	h.text = hint
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	RBMDesktop.style_label(h, RBMDesktop.GRAY, false, true)
+	col.add_child(h)
 	return box
+
+func _desktop_dialog_label(parent: Control, text: String, rect: Rect2, color: Color, bold: bool, node_name: String) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.position = rect.position
+	l.size = rect.size
+	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	RBMDesktop.style_label(l, color, bold)
+	parent.add_child(l)
+	return l
 
 ## 削除の確認（画面全体を暗くした上の中央のダイアログ）。最初の操作対象は安全な「キャンセル」（UI_UX §13）。
 func _build_delete_confirm_panel() -> void:
@@ -382,13 +621,15 @@ func _build_delete_confirm_panel() -> void:
 	dialog.name = "DeleteConfirmDialog"
 	dialog.size = DELETE_DIALOG_SIZE
 	dialog.position = ((Vector2(1280, 720) - DELETE_DIALOG_SIZE) / 2.0).floor()
-	var box := S.box(S.PANEL, Color(S.HARD_EDGE, 0.95))
-	box.shadow_color = Color(0, 0, 0, 0.6)
-	box.shadow_size = 12
-	dialog.add_theme_stylebox_override("panel", box)
+	dialog.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
 	_delete_confirm_panel.add_child(dialog)
-	S.rect(dialog, Rect2(0, 0, DELETE_DIALOG_SIZE.x, 3), S.HARD_EDGE)
-	S.label(dialog, tr("このボス戦を削除しますか？"), Rect2(28, 22, 504, 36), 21, S.TEXT, "DeleteConfirmTitle")
+	var band := ColorRect.new()
+	band.color = RBMDesktop.RED
+	band.position = Vector2(4, 4)
+	band.size = Vector2(DELETE_DIALOG_SIZE.x - 8, 8)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog.add_child(band)
+	_desktop_dialog_label(dialog, tr("このボス戦を削除しますか？"), Rect2(28, 22, 504, 36), RBMDesktop.INK, true, "DeleteConfirmTitle")
 	_delete_confirm_thumbnail = TextureRect.new()
 	_delete_confirm_thumbnail.name = "DeleteConfirmThumbnail"
 	_delete_confirm_thumbnail.position = Vector2(28, 74)
@@ -398,31 +639,28 @@ func _build_delete_confirm_panel() -> void:
 	_delete_confirm_thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_delete_confirm_thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialog.add_child(_delete_confirm_thumbnail)
-	_delete_confirm_label = S.label(dialog, "", Rect2(108, 76, 424, 30), 18, S.TEXT, "DeleteConfirmLabel")
+	_delete_confirm_label = _desktop_dialog_label(dialog, "", Rect2(108, 74, 424, 32), RBMDesktop.INK, true, "DeleteConfirmLabel")
 	_delete_confirm_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_delete_confirm_label.clip_text = true
-	_delete_confirm_id_label = S.label(dialog, "", Rect2(108, 106, 424, 24), 13, S.MUTED, "DeleteConfirmStageId")
-	M.number_font(_delete_confirm_id_label)
-	var warning := S.label(dialog, tr("この操作は取り消せません。保存したデータは元に戻せなくなります。"), Rect2(28, 150, 504, 44), 14, S.HARD, "DeleteConfirmWarning")
+	_delete_confirm_id_label = _desktop_dialog_label(dialog, "", Rect2(108, 106, 424, 26), RBMDesktop.GRAY, false, "DeleteConfirmStageId")
+	var warning := _desktop_dialog_label(dialog, tr("この操作は取り消せません。保存したデータは元に戻せなくなります。"), Rect2(28, 148, 504, 56), RBMDesktop.RED, false, "DeleteConfirmWarning")
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	_delete_cancel_button = Button.new()
 	_delete_cancel_button.name = "DeleteCancelButton"
 	_delete_cancel_button.text = tr("キャンセル")
-	_delete_cancel_button.add_theme_font_size_override("font_size", 15)
-	S.button_style(_delete_cancel_button)
+	RBMDesktop.style_button(_delete_cancel_button, "sub")
 	_delete_cancel_button.focus_mode = Control.FOCUS_ALL
 	_delete_cancel_button.pressed.connect(_on_delete_cancelled)
 	dialog.add_child(_delete_cancel_button)
 	var confirm := Button.new()
 	confirm.name = "DeleteConfirmButton"
 	confirm.text = tr("削除する")
-	confirm.add_theme_font_size_override("font_size", 15)
-	M.danger_style(confirm)
+	RBMDesktop.style_button(confirm, "red")
 	confirm.pressed.connect(_on_delete_confirmed)
 	dialog.add_child(confirm)
 	for b in [_delete_cancel_button, confirm]:
-		b.size = Vector2(maxf(150.0, b.get_combined_minimum_size().x), 46)
+		b.size = Vector2(maxf(150.0, RBMDesktop.text_size(b).x), 46)
 	confirm.position = Vector2(DELETE_DIALOG_SIZE.x - 28 - confirm.size.x, DELETE_DIALOG_SIZE.y - 28 - 46)
 	_delete_cancel_button.position = Vector2(confirm.position.x - 12 - _delete_cancel_button.size.x, confirm.position.y)
 	# ダイアログが開いている間、キーボードの操作対象が後ろの画面へ出ないよう、2つのボタンの間だけで動かす。
@@ -581,14 +819,14 @@ func _update_list_state(total: int, shown: int, unreadable: int) -> void:
 	if total == 0:
 		_list_count_label.text = ""
 	elif shown == total:
-		_list_count_label.text = tr("%d件 / 更新が新しい順") % total
+		_list_count_label.text = RBMPlural.fix(tr("%d本・更新が新しい順") % total)
 	else:
-		_list_count_label.text = tr("%d件が一致 / 全%d件") % [shown, total]
+		_list_count_label.text = tr("%d本が一致・全%d本") % [shown, total]
 	_list_warning.visible = unreadable > 0
 	_list_warning_label.text = tr("読み込めないボス戦が%d件あります（ファイルが壊れている可能性）") % unreadable
-	var top := 98.0 if unreadable > 0 else 52.0
+	var top := 56.0 if unreadable > 0 else 8.0
 	_list_scroll.position = Vector2(8, top)
-	_list_scroll.size = Vector2(LIST_RECT.size.x - 12, LIST_RECT.size.y - top - 8)
+	_list_scroll.size = Vector2(LIST_RECT.size.x - 16, LIST_RECT.size.y - top - 8)
 	_list_scroll.visible = shown > 0
 	_list_empty.visible = total == 0
 	_list_no_match.visible = total > 0 and shown == 0
@@ -637,12 +875,50 @@ func _on_detail_delete_pressed() -> void:
 	if not _selected_stage_id.is_empty():
 		_on_delete_stage_pressed(_selected_stage_id, str(_detail_summary(_selected_stage_id).get("boss_name", "")))
 
+## 一覧から「オンラインに公開する」（2026-12-21 試作 18。まだ公開していなくてクリアチェック済みの時だけ出る）。
+## ボス作成（main）にそのボス戦を読み込み（画面は一覧のまま）、最終確認と同じ公開の処理と転送の演出を使う。
+## 公開できたら公開の状態をそのまま上書き保存し、一覧と詳細を出し直す。
+func _on_detail_publish_pressed() -> void:
+	var stage_id := _selected_stage_id
+	if stage_id.is_empty() or _list_publishing:
+		return
+	var result := main.start_loaded(stage_id)
+	if not bool(result.get("ok", false)):
+		_saved_detail.show_open_error(_detail_summary(stage_id))
+		return
+	var summary: RBMCreatorStep7Summary = null
+	for v in main._step_views:
+		if v is RBMCreatorStep7Summary:
+			summary = v
+	if summary == null:
+		return
+	# 読み込むと、最終確認を開いた時と同じ戦闘の素材の準備が始まる。一覧のままなので手放す（戦闘は始めない）
+	main._test_battle_view.release_presentations()
+	_list_publishing = true
+	var ok: bool = await summary.publish_online(self)
+	_list_publishing = false
+	# 公開できなかった時は、演出の窓が理由を出している（一覧の中身は変わらない。閉じると押したボタンへ戻る）
+	if not ok or not is_inside_tree():
+		return
+	_refresh_list()
+	if _cards.has(stage_id):
+		_on_stage_card_pressed(stage_id)
+		(_cards[stage_id] as Control).grab_focus(true)
+
 func _on_clear_search_pressed() -> void:
 	_name_search_field.text = ""
 	_id_search_field.text = ""
 	_refresh_list()
 	if _name_search_field.is_visible_in_tree():
 		_name_search_field.grab_focus()
+
+## ホームの「つづき」（2026-12-21）: 保存したボス戦をそのまま開く。開けなければ保存したボス戦の一覧を出す。
+func open_saved_stage(stage_id: String) -> void:
+	var result := main.start_loaded(stage_id)
+	if bool(result.get("ok", false)):
+		_show_creator()
+	else:
+		_show_list()
 
 ## §34/§43: 破損/存在しないstageならstart_loaded()が{"ok":false}を返す——
 ## クラッシュせず一覧画面に留まり、詳細に開けなかったことを出す。他の健全なstageは引き続き利用できる。
@@ -661,6 +937,9 @@ func _on_delete_stage_pressed(stage_id: String, boss_name: String) -> void:
 	_delete_target_stage_id = stage_id
 	var entry: Dictionary = _entries_by_id.get(stage_id, {})
 	_delete_confirm_label.text = boss_name if not boss_name.is_empty() else tr("（名前未設定）")
+	# 長い名前（全角20文字まで）は小さい字にして、最後まで見せる
+	var fits := RBMDesktop.font_bold().get_string_size(_delete_confirm_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x <= _delete_confirm_label.size.x
+	RBMDesktop.style_label(_delete_confirm_label, RBMDesktop.INK, true, not fits)
 	_delete_confirm_id_label.text = tr("ステージID %s") % stage_id
 	_delete_confirm_thumbnail.texture = S.fitted_sprite(RBMVisualAssets.boss_asset(str(entry.get("appearance_id", ""))), Vector2(64, 64))
 	_delete_confirm_panel.visible = true
@@ -698,7 +977,7 @@ func _on_list_back_pressed() -> void:
 ## Esc で戻る（PX-13、2026-10-18）: 削除の確認 → キャンセル、保存したボス戦の一覧 → 作成トップ、作成方法の選択 → 作成トップ、
 ## 作成トップ → ホーム。ボス作成の画面（main）が出ている時は、main が自分で受ける。
 func _unhandled_input(event: InputEvent) -> void:
-	if not Escape.pressed(self, event) or main.visible:
+	if not Escape.pressed(self, event) or main.visible or _list_publishing:
 		return
 	if _delete_confirm_panel.visible:
 		Escape.consume(self)
@@ -727,6 +1006,12 @@ func _on_creator_exited() -> void:
 ## 直前に保存されたばかりのstageも正しく一覧へ反映される。
 func _on_creator_exited_to_saved_list() -> void:
 	_show_list()
+
+## 最終確認の「ホームへ戻る」（2026-12-21）: 入口を最初の画面へ戻してから、ホームへ。
+func _on_creator_exited_to_home() -> void:
+	_top_counts_dirty = true
+	_show_top()
+	exit_requested.emit()
 
 # ---------------------------------------------------------------------------
 # Step 8 §4: 共通ルートとの接続

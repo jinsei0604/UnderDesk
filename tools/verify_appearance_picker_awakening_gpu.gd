@@ -7,45 +7,36 @@ extends SceneTree
 ## 出力先の既定は res://../gpu-appearance-picker（リポジトリの外）。画像と appearance-picker-report.json を書く。
 ## 合格なら exit 0、失敗が1件でもあれば exit 1、--headless は 2、途中で止まったら 3。
 ##
-## 2026-12-09 作り直し: 以前の版は「3列×2行・カードを押した瞬間に決定・覚醒できるボスは0体」の頃の画面を前提にしていて、
-## 2026-10-28 の作り直し（左にボスの一覧・右にプロフィール・カードは選ぶだけで「このボスにする」で決定、
-## 覚醒できるボスだけ「覚醒あり」の札とプロフィールの「覚醒後を見る」／「通常に戻す」）の後は 54件の誤った失敗を出していた。
-## 今の画面の決まり（rbm_creator_appearance_picker.gd・tests/bossmaker/test_rbm_appearance_picker_awakening_preview.gd）を、
-## 実GPU・実際の画面の大きさ・実際のマウス操作（クリック／ホイール）で確かめる。
+## 2026-12-23 作り直し: 画面が「動きを見て選ぶ」（パソコンとカセットの世界、試作 04）になったので、その決まりを
+## 実GPU・実際の画面の大きさ・実際のマウス操作（クリック／ホイール）で確かめる（ふつうのテストは
+## tests/bossmaker/test_rbm_appearance_picker_awakening_preview.gd）。
 ##
 ## 画面は本番と同じ流れで開く（RBMGameRoot → ボス作成 → STEP1 → 外見の選択）。RBMCreatorMain の root_column の中に置かれた
 ## 本物の大きさで測るため。ボスの保存先はテスト用（user://appearance_picker_gpu_qa）に切り替え、言語の設定ファイルには書かない
 ## （言語は TranslationServer だけを一時的に切り替える）。音は鳴らさない（Master を消音）。
 ##
 ## 確かめること:
-##   1. 配置（1280x720）: 一覧とプロフィールが画面内に収まり重ならない。一覧は1列・全ボス（製品版15体）。入り切らない時だけ
-##      縦のスクロールバーが出て、横には出ない。カードはスクロールバーの下に潜らない。どのカードもスクロールで全体を見せられる。
-##      実際のホイールで一番下まで行き、最後のカードが全部見え、上へ戻せる。
-##   2. 選ぶと決める（実際のクリック）: カードを押すと選ぶだけ（決定しない・作成中のボスは変わらない）。
-##      「このボスにする」で、プロフィールに出ているそのボスの id が1回だけ決定される。「戻る」は決定せず、開いた時のボスへ戻す
-##      （外見をまだ決めていない新しいボスは、直前に見ていたボスを選んだまま）。
-##      開き直した時も、光っているカード・プロフィール・「選択中」・「このボスにする」が同じボスを指す。
-##   3. 覚醒（実在の全15体）: 覚醒できるボス（カタログの supports_awakening）だけ一覧に「覚醒あり」、それ以外は「覚醒なし」。
-##      覚醒できるボスはプロフィールに「覚醒後を見る」（押せる）が出て、実際に押すと立ち絵・名前（覚醒後）・札・攻撃のプレビューの
-##      見出しと動画が覚醒後に変わり、もう一度押すと通常へ戻る。切り替えは決定・選択を変えない。覚醒後を見ている時に
-##      「このボスにする」を押しても、決まるのはボスそのものの id。開き直すと通常の表示へ戻る。
-##      カタログの覚醒の有無・覚醒後の絵・覚醒後の録画（RBMBossPreviewVideo.AWAKENED）がそろっていること。
-##      各ボスのプロフィールの舞台（通常／覚醒後）を1枚の一覧画像にする（目で見て確かめる用）。
-##   4. 絵の無い覚醒対応ボス（fixture、カタログには足さない）: 「覚醒あり」の札は出るが、「覚醒後を見る」は押せない・何も変わらない。
-##   5. 英語: 札・切り替えのボタン・決定のボタンがカード／舞台／画面からはみ出さない。
-##   6. 体験版（RBMEdition、4体）: 一覧が全部見え、スクロールバーが出ない。
+##   1. 配置（1280x720）: 左のシールの一覧・真ん中の画面・右の紙・「戻る」が画面内に収まり重ならない。シールは3列で全ボス
+##      （製品版15体）が同じ大きさで全部見え、スクロールバーは出ない。上の帯（ガイド・作成を終了）が見える。
+##   2. 選ぶと決める（実際のクリック）: シールを押すと選ぶだけ。「このボスにする」で1回だけ決定される。「戻る」は決定せず、
+##      開いた時のボスへ戻す（外見をまだ決めていない新しいボスは、直前に見ていたボスを選んだまま）。
+##   3. 覚醒（実在の全15体）: 覚醒できるボスだけ星と「通常の姿／覚醒後の姿」が出る。押すと動画・見出し・特徴が変わる。
+##      単体攻撃／全体攻撃の切り替え・動画の進みの線・時間が動く。各ボスの右の紙を1枚の一覧画像にする（目で見て確かめる用）。
+##      覚醒後を見ている時に「このボスにする」を押しても、決まるのはボスそのものの id。開き直すと通常へ戻る。
+##   4. 絵の無い覚醒対応ボス（fixture、カタログには足さない）: 星は出るが、切り替えは押せない・何も変わらない。
+##   5. 英語: 字が紙・ボタンからはみ出さない。
+##   6. 体験版（RBMEdition、4体）: 一覧が全部見える。
 ## 動画の再生の滑らかさ・ループ・一時停止は tools/verify_boss_picker_video_gpu.gd が見る（ここでは見ない）。
-## 文字が「…」で切れているのは設計どおり（clip + ellipsis）なので失敗にせず、notices として報告に残す。
 
 const SCREEN := Vector2i(1280, 720)
 const PreviewVideo := preload("res://src/bossmaker/creator/rbm_boss_preview_video.gd")
 const VisualAssets := preload("res://src/bossmaker/visuals/rbm_visual_assets.gd")
 const FIXTURE_ID := "appearance_awakening_demo"
 const FIXTURE_ENTRY := {"id": FIXTURE_ID, "name": "覚醒対応デモ", "supports_awakening": true}
-const WATCHDOG_SECONDS := 420.0
+const WATCHDOG_SECONDS := 150.0
 const STAGES_DIR := "user://appearance_picker_gpu_qa"
 const PREVIEW_KINDS := ["single", "all"]
-const PREVIEW_FRAME_NAMES := ["SingleAttackPreview", "AllAttackPreview"]
+const KIND_BUTTONS := {"single": "SingleAttackButton", "all": "AllAttackButton"}
 
 var output_dir := "res://../gpu-appearance-picker"
 var report := {"errors": [], "notices": [], "screenshots": [], "check_count": 0}
@@ -167,7 +158,7 @@ func _run() -> void:
 	picker.confirmed.connect(func(id): _confirmed.append(id))
 	picker.cancelled.connect(func(): _cancelled += 1)
 	_check(TranslationServer.get_locale().begins_with("ja"), "environment: the run must start in Japanese (got %s)" % TranslationServer.get_locale())
-	_check((picker.find_child("PickerTitleLabel", true, false) as Label).text == "ボスを選ぶ", "environment: the picker must be built in Japanese")
+	_check(_button(picker, "ConfirmAppearanceButton").text == "このボスにする", "environment: the picker must be built in Japanese")
 	_check(root.get_visible_rect().size == Vector2(SCREEN), "environment: the visible area must be %s (got %s)" % [SCREEN, root.get_visible_rect().size])
 	_check(picker.visible and picker.is_visible_in_tree(), "the picker opened from STEP1 must be visible")
 	_production_rect = picker.get_global_rect()
@@ -241,472 +232,245 @@ func _check_catalog_data() -> void:
 	_check(awakening_from_catalog == recorded, "awakening bosses in the catalog %s must match the awakened recordings %s" % [awakening_from_catalog, recorded])
 
 # ---------------------------------------------------------------------------
-# 1. 配置・スクロール
+# 部品
 
-func _cards(picker: RBMCreatorAppearancePicker) -> Array[Button]:
-	var out: Array[Button] = []
-	for child in (picker.find_child("AppearanceGrid", true, false) as GridContainer).get_children():
-		if child is Button:
-			out.append(child as Button)
-	return out
+func _named(picker: Control, node_name: String) -> Control:
+	return picker.find_child(node_name, true, false) as Control
 
-func _card_id(card: Button) -> String:
-	return str(card.name).trim_prefix("Appearance_")
+func _button(picker: Control, node_name: String) -> Button:
+	return picker.find_child(node_name, true, false) as Button
 
-func _card(picker: RBMCreatorAppearancePicker, id: String) -> Button:
-	return picker.find_child("Appearance_%s" % id, true, false) as Button
+func _seal(picker: Control, id: String) -> Button:
+	return _button(picker, "Appearance_%s" % id)
 
-func _inside(outer: Rect2, inner: Rect2) -> bool:
-	return outer.grow(0.5).encloses(inner)
+func _text(picker: Control, node_name: String) -> String:
+	return (picker.find_child(node_name, true, false) as Label).text
 
-func _label_truncated(label: Label) -> bool:
-	if label == null or label.text.is_empty():
-		return false
-	var font := label.get_theme_font("font")
-	var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-	var style := label.get_theme_stylebox("normal")
-	var margins := (style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT)) if style != null else 0.0
-	return width > label.size.x - margins + 0.5
+## 光っているシール・右の紙・動画が同じボスを指すこと。
+func _check_shown(picker: RBMCreatorAppearancePicker, id: String, awakened: bool, kind: String, tag: String) -> void:
+	_check(picker.selected_appearance_id() == id, "%s: selected %s (got %s)" % [tag, id, picker.selected_appearance_id()])
+	for other in picker._entries:
+		var lit: bool = _seal(picker, other).button_pressed
+		_check(lit == (other == id), "%s: only %s is lit (%s = %s)" % [tag, id, other, lit])
+	_check(_text(picker, "ProfileBossName") == RBMCreatorAppearanceCatalog.display_name(id), "%s: the paper names %s (got %s)" % [tag, id, _text(picker, "ProfileBossName")])
+	_check(picker._video.current_path == PreviewVideo.path_for(id, awakened, kind), "%s: %s %s movie (got %s)" % [tag, id, kind, picker._video.current_path])
+	var words := {"single": "覚醒後の単体攻撃", "all": "覚醒後の全体攻撃"} if awakened else {"single": "単体攻撃", "all": "全体攻撃"}
+	_check(_text(picker, "PreviewCaption") == tr(words[kind]), "%s: movie caption (got %s)" % [tag, _text(picker, "PreviewCaption")])
+	_check(not _named(picker, "PreviewPending").visible, "%s: %s has its movie" % [tag, id])
 
-func _check_list_layout(picker: RBMCreatorAppearancePicker, expected_ids: Array, tag: String) -> void:
-	var screen := Rect2(Vector2.ZERO, Vector2(SCREEN))
-	var picker_rect := picker.get_global_rect()
-	_check(_inside(screen, picker_rect), "%s: the picker must fit the 1280x720 screen (got %s)" % [tag, picker_rect])
-	var list_rect := (picker.find_child("BossListPanel", true, false) as Control).get_global_rect()
-	var profile_rect := (picker.find_child("AppearanceProfile", true, false) as Control).get_global_rect()
-	_check(_inside(picker_rect, list_rect) and _inside(screen, list_rect), "%s: the boss list must stay on screen (got %s)" % [tag, list_rect])
-	_check(_inside(picker_rect, profile_rect) and _inside(screen, profile_rect), "%s: the profile must stay on screen (got %s)" % [tag, profile_rect])
-	_check(list_rect.end.x <= profile_rect.position.x + 0.5, "%s: the list (%s) must sit left of the profile (%s) without overlapping" % [tag, list_rect, profile_rect])
-	var scroll := picker.find_child("GridScroll", true, false) as ScrollContainer
-	var grid := picker.find_child("AppearanceGrid", true, false) as GridContainer
-	_check(grid.columns == 1, "%s: the boss list must be a single column (got %d)" % [tag, grid.columns])
-	_check(grid.get_parent() == scroll, "%s: the boss list must be inside its ScrollContainer" % tag)
-	_check(scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "%s: the list must never scroll sideways" % tag)
-	var scroll_rect := scroll.get_global_rect()
-	_check(_inside(list_rect, scroll_rect), "%s: the scroll area must stay inside the list panel" % tag)
-	var cards := _cards(picker)
-	var ids: Array = []
-	for card in cards:
-		ids.append(_card_id(card))
-	_check(ids == expected_ids, "%s: the list must show exactly %s in catalog order (got %s)" % [tag, expected_ids, ids])
-	# 入り切らない時だけ縦のバー。横のバーは出ない。
-	var vbar := scroll.get_v_scroll_bar()
-	var needs_scroll := grid.size.y > scroll_rect.size.y + 0.5
-	_check(vbar.visible == needs_scroll, "%s: the vertical scrollbar must show only when the cards do not fit (cards %.0fpx, area %.0fpx, bar %s)" % [tag, grid.size.y, scroll_rect.size.y, vbar.visible])
-	_check(not scroll.get_h_scroll_bar().visible, "%s: no horizontal scrollbar" % tag)
-	if needs_scroll:
-		_check(vbar.max_value - vbar.page > 0.5, "%s: the list must have room to scroll" % tag)
-	var right_limit := vbar.get_global_rect().position.x if vbar.visible else scroll_rect.end.x
-	var first_area_size := Vector2.ZERO
-	var previous := Rect2()
-	for i in range(cards.size()):
-		var card := cards[i]
-		var id := _card_id(card)
-		var card_rect := card.get_global_rect()
-		_check(card_rect.position.x >= scroll_rect.position.x - 0.5 and card_rect.end.x <= right_limit + 0.5, "%s: %s card must stay inside the list and not run under the scrollbar (card %s, limit x=%.0f)" % [tag, id, card_rect, right_limit])
-		_check(is_equal_approx(card.size.y, RBMCreatorAppearancePicker.CARD_HEIGHT), "%s: %s card must keep the shared height %.0f (got %.0f)" % [tag, id, RBMCreatorAppearancePicker.CARD_HEIGHT, card.size.y])
-		if i > 0:
-			_check(not previous.intersects(card_rect), "%s: %s card must not overlap the card above" % [tag, id])
-		previous = card_rect
-		var area := card.find_child("AppearancePreviewArea_%s" % id, true, false) as Control
-		var thumb := card.find_child("AppearancePreview_%s" % id, true, false) as TextureRect
-		var name_label := card.find_child("AppearanceName_%s" % id, true, false) as Label
-		var badge := card.find_child("AwakeningCapableBadge_%s" % id, true, false) as Label
-		var no_awakening := card.find_child("NoAwakeningLabel_%s" % id, true, false) as Label
-		if not _check(area != null and thumb != null and name_label != null, "%s: %s card must have its image box, image and name" % [tag, id]):
+## 見えている部品が画面と、それぞれの紙の中に収まり、字が枠より長くないこと。
+func _check_layout(picker: RBMCreatorAppearancePicker, tag: String) -> void:
+	var screen := Rect2(Vector2.ZERO, SCREEN)
+	var list := _named(picker, "BossListPanel").get_global_rect()
+	var paper := _named(picker, "AppearanceProfile").get_global_rect()
+	var origin := picker.get_global_rect().position
+	var tv := Rect2(origin + picker.SCREEN_RECT.position, picker.SCREEN_RECT.size)
+	var back := _button(picker, "BackButton").get_global_rect()
+	for pair in [["list", list], ["screen", tv], ["paper", paper], ["back", back]]:
+		_check(screen.encloses(pair[1]), "%s: the %s is inside the window %s" % [tag, pair[0], pair[1]])
+	_check(list.end.x <= tv.position.x and tv.end.x <= paper.position.x and list.end.y <= back.position.y, "%s: list, screen, paper and 戻る do not overlap" % tag)
+	for node_name in ["SingleAttackButton", "AllAttackButton", "NormalPreviewToggle", "AwakenedPreviewToggle", "PreviewPauseButton", "PreviewTime", "PreviewNote"]:
+		var c := _named(picker, node_name)
+		if c.is_visible_in_tree():
+			_check(tv.encloses(c.get_global_rect()), "%s: %s is inside the screen's frame" % [tag, node_name])
+	_check(_button(picker, "AllAttackButton").get_global_rect().end.x <= _button(picker, "PreviewPauseButton").global_position.x, "%s: the attack buttons do not touch 止める" % tag)
+	var bottom := 0.0
+	for node_name in ["ProfileBossName", "ProfileDescription", "ProfileFeatures", "ProfileAwakenedHead", "ProfileAwakenedArt", "ProfileAwakenedCaption", "ProfileNoAwakening", "ConfirmAppearanceButton"]:
+		var c := _named(picker, node_name)
+		if not c.is_visible_in_tree():
 			continue
-		if i == 0:
-			first_area_size = area.size
-		_check(area.size == first_area_size, "%s: %s image box must share one size with the others (%s vs %s)" % [tag, id, area.size, first_area_size])
-		_check(area.size.x > 48.0 and area.size.y > 48.0, "%s: %s image box must be larger than the old 48px icon (got %s)" % [tag, id, area.size])
-		_check(thumb.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "%s: %s pixel art must never be smoothed" % [tag, id])
-		if id != FIXTURE_ID:
-			_check(thumb.texture != null, "%s: %s card must show its boss image" % [tag, id])
-		_check(_inside(card_rect, area.get_global_rect()), "%s: %s image box must stay inside the card" % [tag, id])
-		_check(_inside(area.get_global_rect(), thumb.get_global_rect()), "%s: %s image must stay inside its box" % [tag, id])
-		_check(_inside(card_rect, name_label.get_global_rect()), "%s: %s name must stay inside the card" % [tag, id])
-		_check(not name_label.get_global_rect().intersects(area.get_global_rect()), "%s: %s name must not cover the image" % [tag, id])
-		if _label_truncated(name_label):
-			_notice("%s: %s card name is cut with … (%s)" % [tag, id, name_label.text])
-		var entry: Dictionary = picker._entries.get(id, {})
-		var supports := bool(entry.get("supports_awakening", false))
-		if supports:
-			_check(badge != null and badge.visible, "%s: %s supports awakening, so its card must show the 覚醒あり badge" % [tag, id])
-			_check(no_awakening == null, "%s: %s supports awakening, so its card must not say 覚醒なし" % [tag, id])
-		else:
-			_check(badge == null, "%s: %s does not awaken, so its card must not show the 覚醒あり badge" % [tag, id])
-			_check(no_awakening != null and no_awakening.visible, "%s: %s card must say 覚醒なし" % [tag, id])
-		var mark: Label = badge if supports else no_awakening
-		if mark != null:
-			var mark_rect := mark.get_global_rect()
-			_check(_inside(card_rect, mark_rect), "%s: %s awakening mark must stay inside the card (mark %s, card %s)" % [tag, id, mark_rect, card_rect])
-			_check(not mark_rect.intersects(area.get_global_rect()), "%s: %s awakening mark must not cover the image" % [tag, id])
-			_check(not mark_rect.intersects(name_label.get_global_rect()), "%s: %s awakening mark must not cover the name" % [tag, id])
-			_check(mark.text == (tr("覚醒あり") if supports else tr("覚醒なし")), "%s: %s awakening mark text (got %s)" % [tag, id, mark.text])
-			if _label_truncated(mark):
-				_notice("%s: %s awakening mark is cut with … (%s)" % [tag, id, mark.text])
+		var r := c.get_global_rect()
+		_check(paper.encloses(r), "%s: %s is inside the paper %s" % [tag, node_name, r])
+		if c is Label:
+			var l := c as Label
+			r.size.y = l.get_line_count() * l.get_line_height()
+		_check(r.position.y >= bottom - 8.0, "%s: %s does not overlap the item above (%.0f < %.0f)" % [tag, node_name, r.position.y, bottom])
+		bottom = r.end.y
 
-func _scroll_card_into_view(picker: RBMCreatorAppearancePicker, card: Control) -> bool:
-	var scroll := picker.find_child("GridScroll", true, false) as ScrollContainer
-	scroll.ensure_control_visible(card)
-	await _frames(3)
-	return _inside(scroll.get_global_rect(), card.get_global_rect())
+func _check_list(picker: RBMCreatorAppearancePicker, expected_ids: Array, tag: String) -> void:
+	var scroll := _named(picker, "GridScroll") as ScrollContainer
+	var grid := _named(picker, "AppearanceGrid") as GridContainer
+	_check(grid.columns == 3, "%s: three stickers in a row" % tag)
+	_check(grid.get_child_count() == expected_ids.size(), "%s: %d stickers (got %d)" % [tag, expected_ids.size(), grid.get_child_count()])
+	_check(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible, "%s: no scroll bar" % tag)
+	var size_of_all: Vector2 = (grid.get_child(0) as Control).size
+	for i in range(grid.get_child_count()):
+		var seal := grid.get_child(i) as Control
+		_check(seal.name == "Appearance_%s" % expected_ids[i], "%s: sticker %d is %s" % [tag, i, expected_ids[i]])
+		_check(seal.size == size_of_all, "%s: %s keeps the shared size" % [tag, seal.name])
+		_check(scroll.get_global_rect().encloses(seal.get_global_rect().grow(4)), "%s: %s and its red frame are fully visible" % [tag, seal.name])
+		for j in range(i):
+			_check(not seal.get_global_rect().intersects((grid.get_child(j) as Control).get_global_rect()), "%s: stickers do not overlap" % tag)
+
+# ---------------------------------------------------------------------------
+# 1. 配置
 
 func _section_layout(picker: RBMCreatorAppearancePicker, real_ids: Array) -> void:
-	_check_list_layout(picker, real_ids, "1280x720")
-	_check((picker.find_child("BossListCount", true, false) as Label).text == tr("%d体") % real_ids.size(), "the list count must say %d bosses" % real_ids.size())
-	var scroll := picker.find_child("GridScroll", true, false) as ScrollContainer
-	_check(scroll.scroll_vertical == 0, "the list must start at the top")
-	await _shot("01_list_top.png")
-	# 実際のホイール（カードの上から）で一番下まで。
-	var cards := _cards(picker)
-	var last := cards[cards.size() - 1]
-	var vbar := scroll.get_v_scroll_bar()
-	var wheel_at := cards[0].get_global_rect().get_center()
-	await _wheel(wheel_at, MOUSE_BUTTON_WHEEL_DOWN, 40)
-	_check(scroll.scroll_vertical > 0, "the real mouse wheel over a card must scroll the list")
-	_check(absf(scroll.scroll_vertical - (vbar.max_value - vbar.page)) <= 1.0, "the wheel must reach the bottom of the list (at %d of %.0f)" % [scroll.scroll_vertical, vbar.max_value - vbar.page])
-	_check(_inside(scroll.get_global_rect(), last.get_global_rect()), "after scrolling down, the last card (%s) must be fully visible" % _card_id(last))
-	_check(scroll.scroll_horizontal == 0, "scrolling must never move the list sideways")
-	await _shot("02_list_scrolled_bottom.png")
-	await _wheel(wheel_at, MOUSE_BUTTON_WHEEL_UP, 40)
-	_check(scroll.scroll_vertical == 0, "the wheel must bring the list back to the top (at %d)" % scroll.scroll_vertical)
-	# どのカードもスクロールで全体を見せられる。
-	for card in cards:
-		_check(await _scroll_card_into_view(picker, card), "%s card must scroll fully into view" % _card_id(card))
-	scroll.scroll_vertical = 0
-	await _frames(3)
+	_check(_main._header.is_visible_in_tree() and _main._guide_button.is_visible_in_tree() and _main._exit_button.is_visible_in_tree(), "the top bar stays on this screen")
+	_check(_main._header.get_global_rect().end.y <= picker.global_position.y + 0.5, "the top bar does not cover the screen")
+	_check(not (_main._header.get_meta("desktop_tabs") as Control).visible, "the step tabs are not on this screen (approved mock)")
+	_check(not _main._nav_row.is_visible_in_tree(), "the step's 戻る／次へ are not on this screen")
+	_check_list(picker, real_ids, "ja")
+	_check_layout(picker, "ja")
+	await _wheel(_seal(picker, real_ids[4]).get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN, 6)
+	_check((_named(picker, "GridScroll") as ScrollContainer).scroll_vertical == 0, "the wheel does not move a list that already fits")
+	await _shot("01-layout.png")
 
 # ---------------------------------------------------------------------------
-# 2. 選ぶ（カード）と決める（このボスにする）・戻る
+# 2. 選ぶと決める
 
-## 光っているカード・プロフィールの名前・「選択中」が同じボスを指し、それがピッカーの選択でもあること。そのボスの id を返す。
-func _check_selection_consistent(picker: RBMCreatorAppearancePicker, tag: String) -> String:
-	var lit: Array = []
-	for card in _cards(picker):
-		var bar := card.get_node("SelectedBar") as CanvasItem
-		if card.button_pressed:
-			lit.append(_card_id(card))
-			_check(bar.visible, "%s: the highlighted %s card must show its selection bar" % [tag, _card_id(card)])
-		else:
-			_check(not bar.visible, "%s: the %s card is not selected, so its selection bar must be hidden" % [tag, _card_id(card)])
-	var selected := picker.selected_appearance_id()
-	var shown_name := (picker.find_child("ProfileBossName", true, false) as Label).text
-	var selected_text := (picker.find_child("SelectedBossLabel", true, false) as Label).text
-	if not _check(lit.size() == 1, "%s: exactly one boss card must be highlighted (got %s, picker selection '%s') while the profile shows %s / %s" % [tag, lit, selected, shown_name, selected_text]):
-		return ""
-	var id := str(lit[0])
-	_check(selected == id, "%s: the picker's selection (%s) must be the highlighted card (%s)" % [tag, selected, id])
-	var plain := tr(str((picker._entries.get(id, {}) as Dictionary).get("name", "")))
-	_check(shown_name == plain or (picker.is_showing_awakened(id) and shown_name == tr("%s（覚醒後）") % plain), "%s: the profile must show the highlighted boss %s (got %s)" % [tag, plain, shown_name])
-	_check(selected_text == tr("選択中：%s") % plain, "%s: 選択中 must name the highlighted boss %s (got %s)" % [tag, plain, selected_text])
-	return id
-
-func _click_card(picker: RBMCreatorAppearancePicker, id: String) -> void:
-	var card := _card(picker, id)
-	_check(await _scroll_card_into_view(picker, card), "%s card must be visible before clicking it" % id)
-	await _click(card)
-
-func _click_named(picker: RBMCreatorAppearancePicker, node_name: String) -> void:
-	await _click(picker.find_child(node_name, true, false) as Control)
-
-func _reopen(picker: RBMCreatorAppearancePicker) -> void:
+func _reopen() -> void:
 	_main.open_appearance_picker()
-	await _frames(6)
-	_check(picker.visible, "STEP1 must reopen the picker")
+	await _frames(4)
 
 func _section_select_and_confirm(picker: RBMCreatorAppearancePicker) -> void:
-	var start_appearance := str(_main.draft.appearance_id)
-	_check_selection_consistent(picker, "first open of a new boss")
-	# カードを押すと選ぶだけ。
-	_confirmed.clear()
-	await _click_card(picker, "appearance_knight")
-	_check(picker.selected_appearance_id() == "appearance_knight", "a real click on the 騎士 card must select it (selected %s)" % picker.selected_appearance_id())
-	_check(_confirmed.is_empty(), "clicking a card must only select it, never confirm (got %s)" % [_confirmed])
-	_check(str(_main.draft.appearance_id) == start_appearance and picker.visible, "clicking a card must not change the boss being made nor leave the screen")
-	_check_selection_consistent(picker, "after clicking 騎士")
-	await _shot("03_card_click_selects_only.png")
-
-	# 戻る（まだ外見を決めていない新しいボス）: 決定せず、作成中のボスは変わらない。
-	await _click_card(picker, "appearance_wolf")
-	_cancelled = 0
-	await _click_named(picker, "BackButton")
-	_check(_cancelled == 1, "戻る must cancel exactly once (got %d)" % _cancelled)
-	_check(_confirmed.is_empty(), "戻る must never confirm (got %s)" % [_confirmed])
-	_check(str(_main.draft.appearance_id) == start_appearance, "戻る must not change the boss being made ('%s' -> '%s')" % [start_appearance, _main.draft.appearance_id])
-	_check(not picker.visible, "戻る must close the picker")
-	await _reopen(picker)
-	# 開き直した画面は、光っているカード・プロフィール・「このボスにする」が同じボスを指していること。
-	# 外見をまだ決めていない時は、直前に見ていたボス（狼）を選んだまま（2026-12-09 ユーザー判断）。
-	var reopened := _check_selection_consistent(picker, "reopened after 戻る on a new boss (no appearance chosen yet)")
-	_check(reopened == "appearance_wolf", "reopened after 戻る on a new boss: the last viewed boss (appearance_wolf) must stay selected (got '%s')" % reopened)
-	var shown_selected := (picker.find_child("SelectedBossLabel", true, false) as Label).text
-	await _shot("04_reopen_after_back_on_new_boss.png")
-	_confirmed.clear()
-	await _click_named(picker, "ConfirmAppearanceButton")
-	if _check(not _confirmed.is_empty(), "reopened after 戻る on a new boss: このボスにする must confirm the boss the profile shows (%s), but nothing was confirmed" % shown_selected):
-		_check(_confirmed == [reopened], "reopened after 戻る: このボスにする must confirm %s (got %s)" % [reopened, _confirmed])
-		await _reopen(picker)
-
-	# このボスにする: そのボスの id が1回だけ決まる。
-	_confirmed.clear()
-	await _click_card(picker, "appearance_knight")
-	await _click_named(picker, "ConfirmAppearanceButton")
-	_check(_confirmed == ["appearance_knight"], "このボスにする must confirm exactly the selected boss id once (got %s)" % [_confirmed])
-	_check(str(_main.draft.appearance_id) == "appearance_knight", "the boss being made must now use 騎士 (got %s)" % _main.draft.appearance_id)
-	_check(not picker.visible, "confirming must return to STEP1")
-
-	# 決めた後に開き直す → 一番下のカードを選ぶ → 戻る: 開いた時のボス（騎士）へ戻す。
-	await _reopen(picker)
-	_check(_check_selection_consistent(picker, "reopened with 騎士") == "appearance_knight", "reopening must select the boss being made (騎士)")
-	var cards := _cards(picker)
-	var last_id := _card_id(cards[cards.size() - 1])
-	await _click_card(picker, last_id)
-	_check(picker.selected_appearance_id() == last_id, "a real click on the last card after scrolling must select it")
-	_confirmed.clear()
-	_cancelled = 0
-	await _click_named(picker, "BackButton")
-	_check(_cancelled == 1 and _confirmed.is_empty(), "戻る must cancel once and never confirm (cancelled %d, confirmed %s)" % [_cancelled, _confirmed])
-	_check(str(_main.draft.appearance_id) == "appearance_knight", "戻る must keep 騎士 (got %s)" % _main.draft.appearance_id)
-	await _reopen(picker)
-	_check(_check_selection_consistent(picker, "reopened after 戻る") == "appearance_knight", "after 戻る, reopening must show 騎士 again")
-	if not _inside((picker.find_child("GridScroll", true, false) as Control).get_global_rect(), _card(picker, "appearance_knight").get_global_rect()):
-		_notice("reopening keeps the list where it was scrolled, so the selected 騎士 card is out of view")
+	var before: String = _main.draft.appearance_id
+	for id in ["appearance_wolf", "appearance_clock", "appearance_slime"]:
+		await _click(_seal(picker, id))
+		_check_shown(picker, id, false, "all", "click")
+	_check(_confirmed.is_empty() and _main.draft.appearance_id == before, "a sticker only selects")
+	# 外見をまだ決めていない新しいボスの「戻る」: 直前に見ていたボスを選んだまま
+	await _click(_button(picker, "BackButton"))
+	_check(_cancelled == 1 and _confirmed.is_empty() and not picker.visible, "戻る closes without deciding")
+	_check(_main._header.get_meta("desktop_tabs").visible and _main._steps_root.visible, "the step screen is back with its tabs")
+	await _reopen()
+	if before.is_empty():
+		_check_shown(picker, "appearance_slime", false, "all", "reopened")
+	await _click(_seal(picker, "appearance_knight"))
+	await _click(_button(picker, "ConfirmAppearanceButton"))
+	_check(_confirmed == ["appearance_knight"] and _main.draft.appearance_id == "appearance_knight", "このボスにする decides once (%s)" % [_confirmed])
+	await _reopen()
+	_check_shown(picker, "appearance_knight", false, "all", "opened with the decided boss")
+	await _click(_seal(picker, "appearance_golem"))
+	await _click(_button(picker, "BackButton"))
+	_check(_main.draft.appearance_id == "appearance_knight" and _confirmed.size() == 1, "戻る keeps the decided boss")
+	await _reopen()
+	_check_shown(picker, "appearance_knight", false, "all", "after 戻る")
 
 # ---------------------------------------------------------------------------
-# 3. 覚醒の表示（実在の全ボス）
+# 3. 覚醒と攻撃の切り替え（全ボス）
 
-func _check_profile(picker: RBMCreatorAppearancePicker, id: String, awakened: bool, tag: String) -> void:
-	var entry: Dictionary = picker._entries.get(id, {})
-	var supports := bool(entry.get("supports_awakening", false))
-	var plain := tr(str(entry.get("name", "")))
-	var stage_rect := (picker.find_child("ProfileStage", true, false) as Control).get_global_rect()
-	var info_rect := (picker.find_child("ProfileInfo", true, false) as Control).get_global_rect()
-	var profile_rect := (picker.find_child("AppearanceProfile", true, false) as Control).get_global_rect()
-	var toggle := picker.find_child("AwakenedPreviewToggle", true, false) as Button
-	var state_tag := picker.find_child("ProfileStateTag", true, false) as Label
-	var name_label := picker.find_child("ProfileBossName", true, false) as Label
-	var sprite := picker.find_child("ProfileBossSprite", true, false) as TextureRect
-	var confirm_rect := (picker.find_child("ConfirmAppearanceButton", true, false) as Control).get_global_rect()
-	_check(picker.is_showing_awakened(id) == awakened, "%s: %s must %s the awakened form" % [tag, id, "show" if awakened else "not show"])
-	_check(name_label.text == ((tr("%s（覚醒後）") % plain) if awakened else plain), "%s: %s profile name (got %s)" % [tag, id, name_label.text])
-	_check((picker.find_child("SelectedBossLabel", true, false) as Label).text == tr("選択中：%s") % plain, "%s: %s 選択中 must name the boss itself, even while viewing the awakened form" % [tag, id])
-	_check(state_tag.visible == supports, "%s: %s state tag must %s" % [tag, id, "show" if supports else "be hidden"])
-	_check(toggle.visible == supports, "%s: %s 覚醒後を見る must %s" % [tag, id, "show" if supports else "be hidden"])
-	if supports:
-		_check(state_tag.text == (tr("覚醒後") if awakened else tr("覚醒あり")), "%s: %s state tag text (got %s)" % [tag, id, state_tag.text])
-		_check(toggle.text == (tr("通常に戻す") if awakened else tr("覚醒後を見る")), "%s: %s toggle text (got %s)" % [tag, id, toggle.text])
-		_check(_inside(stage_rect, toggle.get_global_rect()), "%s: %s toggle must stay inside the profile stage (toggle %s, stage %s)" % [tag, id, toggle.get_global_rect(), stage_rect])
-		_check(_inside(stage_rect, state_tag.get_global_rect()), "%s: %s state tag must stay inside the profile stage" % [tag, id])
-		if id != FIXTURE_ID:
-			_check(not toggle.disabled, "%s: %s has its awakened art, so 覚醒後を見る must be pressable" % [tag, id])
-	if _label_truncated(name_label):
-		_notice("%s: %s profile name is cut with … (%s)" % [tag, id, name_label.text])
-	for line in (picker.find_child("ProfileFeatures", true, false) as Control).get_children():
-		if line is Label and _label_truncated(line as Label):
-			_notice("%s: %s feature line is cut with … (%s)" % [tag, id, (line as Label).text])
-	if id != FIXTURE_ID:
-		_check(sprite.texture != null, "%s: %s profile must show the boss" % [tag, id])
-		_check(_inside(stage_rect, sprite.get_global_rect()), "%s: %s boss image must stay inside the stage" % [tag, id])
-		_check(not sprite.get_global_rect().intersects(info_rect), "%s: %s boss image must not cover the name and features" % [tag, id])
-	_check(_inside(profile_rect, confirm_rect) and _inside(Rect2(Vector2.ZERO, Vector2(SCREEN)), confirm_rect), "%s: このボスにする must stay on screen" % tag)
-	_check((picker.find_child("PreviewTitle", true, false) as Label).text == (tr("覚醒後の攻撃のプレビュー") if awakened else tr("攻撃のプレビュー")), "%s: %s preview title" % [tag, id])
-	var captions := [tr("覚醒後の単体攻撃"), tr("覚醒後の全体攻撃")] if awakened else [tr("単体攻撃"), tr("全体攻撃")]
-	for i in range(2):
-		var frame := picker.find_child(PREVIEW_FRAME_NAMES[i], true, false) as Control
-		var video = picker._preview_videos[i]
-		var expected := PreviewVideo.path_for(id, awakened, PREVIEW_KINDS[i])
-		var available := not expected.is_empty() and ResourceLoader.exists(expected)
-		_check((frame.find_child("PreviewCaption", true, false) as Label).text == captions[i], "%s: %s %s preview caption" % [tag, id, PREVIEW_KINDS[i]])
-		_check(video.visible == available, "%s: %s %s preview video must %s" % [tag, id, PREVIEW_KINDS[i], "play" if available else "stay hidden"])
-		_check((frame.find_child("PreviewPending", true, false) as Control).visible == (not available), "%s: %s %s preview 準備中 must %s" % [tag, id, PREVIEW_KINDS[i], "be hidden" if available else "show"])
-		if available:
-			_check(str(video.current_path) == expected, "%s: %s %s preview must play %s (got %s)" % [tag, id, PREVIEW_KINDS[i], expected, video.current_path])
-
-func _diff_fraction(a: Image, b: Image) -> float:
-	if a == null or b == null or a.get_size() != b.get_size():
-		return 1.0
-	var changed := 0
-	var total := 0
-	for y in range(0, a.get_height(), 2):
-		for x in range(0, a.get_width(), 2):
-			total += 1
-			var ca := a.get_pixel(x, y)
-			var cb := b.get_pixel(x, y)
-			if absf(ca.r - cb.r) + absf(ca.g - cb.g) + absf(ca.b - cb.b) > 0.15:
-				changed += 1
-	return float(changed) / float(maxi(total, 1))
-
-func _stage_crop(picker: RBMCreatorAppearancePicker) -> Image:
-	var image := await _capture()
-	if image == null:
-		return null
-	var crop := image.get_region(Rect2i((picker.find_child("ProfileStage", true, false) as Control).get_global_rect()))
-	crop.convert(Image.FORMAT_RGBA8)
-	return crop
+func _wait_for_movie(picker: RBMCreatorAppearancePicker) -> void:
+	for i in range(120):
+		if picker._video.player.stream != null and picker._video.player.stream_position > 0.05:
+			return
+		await process_frame
 
 func _section_awakening_sweep(picker: RBMCreatorAppearancePicker, real_ids: Array) -> void:
-	var rows: Array = []
-	var toggle := picker.find_child("AwakenedPreviewToggle", true, false) as Button
-	var sprite := picker.find_child("ProfileBossSprite", true, false) as TextureRect
+	var papers: Array = []
 	for id in real_ids:
-		_confirmed.clear()
-		_cancelled = 0
-		await _click_card(picker, id)
-		_check(picker.selected_appearance_id() == id, "a real click on the %s card must select it" % id)
-		_check_selection_consistent(picker, id)
-		_check_profile(picker, id, false, "normal")
-		var normal_texture := sprite.texture
-		var normal_crop := await _stage_crop(picker)
-		var awakened_crop: Image = null
-		if RBMCreatorAppearanceCatalog.supports_awakening(id):
-			await _click(toggle)
-			_check_profile(picker, id, true, "awakened")
-			_check(sprite.texture != null and sprite.texture != normal_texture, "%s: 覚醒後を見る must switch the boss image to its awakened form" % id)
-			awakened_crop = await _stage_crop(picker)
-			var changed := _diff_fraction(normal_crop, awakened_crop)
-			_check(changed > 0.05, "%s: the awakened profile must look different on screen (only %.1f%% of the stage changed)" % [id, changed * 100.0])
-			await _click(toggle)
-			_check_profile(picker, id, false, "back to normal")
-			_check(sprite.texture == normal_texture, "%s: 通常に戻す must bring back the normal image" % id)
-		_check(_confirmed.is_empty() and _cancelled == 0, "%s: selecting and switching the preview must never confirm or leave (confirmed %s, cancelled %d)" % [id, _confirmed, _cancelled])
-		_check(picker.visible and picker.selected_appearance_id() == id, "%s: the picker must stay open on %s" % [id, id])
-		rows.append({"id": id, "normal": normal_crop, "awakened": awakened_crop})
-	_save_contact_sheet(rows)
+		var can: bool = RBMCreatorAppearanceCatalog.supports_awakening(id)
+		await _click(_seal(picker, id))
+		await _click(_button(picker, "SingleAttackButton"))
+		_check_shown(picker, id, false, "single", "sweep")
+		_check(_named(picker, "ProfileStateTag").visible == can, "%s: the star by the name" % id)
+		_check(_button(picker, "AwakenedPreviewToggle").is_visible_in_tree() == can, "%s: the form buttons" % id)
+		_check(_named(picker, "ProfileAwakenedArt").visible == can and _named(picker, "ProfileNoAwakening").visible == (not can), "%s: the awakened part of the paper" % id)
+		_check_layout(picker, id)
+		await _wait_for_movie(picker)
+		_check(picker._video.player.is_playing(), "%s: the movie plays" % id)
+		await _frames(2)
+		_check(picker._progress.ratio > 0.0 and " / " in _text(picker, "PreviewTime"), "%s: the line and the time move with the movie" % id)
+		papers.append((await _capture()).get_region(Rect2i(_named(picker, "AppearanceProfile").get_global_rect())))
+		if can:
+			var normal_lines := _text(picker, "ProfileFeatures")
+			await _click(_button(picker, "AwakenedPreviewToggle"))
+			_check_shown(picker, id, true, "single", "sweep awakened")
+			_check(_text(picker, "ProfileFeatures") != normal_lines, "%s: the traits change with the form" % id)
+			_check_layout(picker, id + " awakened")
+			await _click(_button(picker, "AllAttackButton"))
+			_check_shown(picker, id, true, "all", "sweep awakened")
+			await _click(_button(picker, "NormalPreviewToggle"))
+			_check(_text(picker, "ProfileFeatures") == normal_lines, "%s: back to the normal form" % id)
+		await _click(_button(picker, "AllAttackButton"))
+		_check_shown(picker, id, false, "all", "sweep")
+	_check(_confirmed.size() == 1, "looking never decides")
+	var cell: Vector2i = papers[0].get_size()
+	var sheet := Image.create(cell.x * 5, cell.y * 3, false, papers[0].get_format())
+	for i in range(papers.size()):
+		sheet.blit_rect(papers[i], Rect2i(Vector2i.ZERO, cell), Vector2i(i % 5, i / 5) * cell)
+	sheet.save_png(output_dir.path_join("02-papers-all-bosses.png"))
+	report["screenshots"].append("02-papers-all-bosses.png")
 
-## 各ボスのプロフィールの舞台を「通常 | 覚醒後」で縦に並べた1枚（覚醒の無いボスは右が空）。
-func _save_contact_sheet(rows: Array) -> void:
-	if rows.is_empty() or rows[0]["normal"] == null:
-		_fail("no profile captures for the contact sheet")
-		return
-	var cell: Vector2i = (rows[0]["normal"] as Image).get_size() / 2
-	var gap := 8
-	var sheet := Image.create(cell.x * 2 + gap * 3, (cell.y + gap) * rows.size() + gap, false, Image.FORMAT_RGBA8)
-	sheet.fill(Color("0a1016"))
-	for r in range(rows.size()):
-		for c in range(2):
-			var image: Image = rows[r]["normal" if c == 0 else "awakened"]
-			var at := Vector2i(gap + c * (cell.x + gap), gap + r * (cell.y + gap))
-			if image == null:
-				sheet.fill_rect(Rect2i(at, cell), Color("161e26"))
-				continue
-			var small := image.duplicate() as Image
-			small.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
-			sheet.blit_rect(small, Rect2i(Vector2i.ZERO, cell), at)
-	sheet.save_png(output_dir.path_join("profile_contact_sheet.png"))
-	report["screenshots"].append("profile_contact_sheet.png")
-	report["contact_sheet_rows"] = rows.map(func(row): return row["id"])
-
-func _wait_for_previews(picker: RBMCreatorAppearancePicker, max_frames: int = 240) -> bool:
-	for i in range(max_frames):
-		var ready := true
-		for n in range(picker._preview_videos.size()):
-			var video = picker._preview_videos[n]
-			if video.visible and (not video.player.is_playing() or video.player.get_video_texture() == null):
-				ready = false
-		if ready:
-			await _frames(20)
-			return true
-		await process_frame
-	return false
-
-## 覚醒後を見ている時に「このボスにする」→ 決まるのはボスそのもの。開き直すと通常へ戻る。
 func _section_confirm_while_awakened(picker: RBMCreatorAppearancePicker) -> void:
-	await _click_card(picker, "appearance_dragon")
-	await _click_named(picker, "AwakenedPreviewToggle")
-	_check_profile(picker, "appearance_dragon", true, "dragon before confirming")
-	_check(await _wait_for_previews(picker), "the awakened dragon previews must start playing")
-	await _shot("05_dragon_awakened_profile.png")
-	_confirmed.clear()
-	await _click_named(picker, "ConfirmAppearanceButton")
-	_check(_confirmed == ["appearance_dragon"], "confirming while viewing the awakened form must confirm the plain boss id (got %s)" % [_confirmed])
-	_check(str(_main.draft.appearance_id) == "appearance_dragon", "the boss being made must use the plain dragon id (got %s)" % _main.draft.appearance_id)
-	await _reopen(picker)
-	for entry in RBMCreatorAppearanceCatalog.all():
-		_check(not picker.is_showing_awakened(str(entry["id"])), "reopening must reset %s to its normal preview" % entry["id"])
-	_check_profile(picker, "appearance_dragon", false, "dragon reopened")
+	await _click(_seal(picker, "appearance_dragon"))
+	await _click(_button(picker, "AwakenedPreviewToggle"))
+	await _wait_for_movie(picker)
+	await _shot("03-dragon-awakened.png")
+	await _click(_button(picker, "ConfirmAppearanceButton"))
+	_check(_confirmed.back() == "appearance_dragon" and _main.draft.appearance_id == "appearance_dragon", "deciding while awakened saves the boss itself")
+	await _reopen()
+	_check_shown(picker, "appearance_dragon", false, "all", "reopened after awakened")
 
 # ---------------------------------------------------------------------------
-# 4. 絵の無い覚醒対応ボス（fixture。カタログ・保存には足さない）
+# 4. 絵の無い覚醒対応ボス
 
 func _section_fixture(picker: RBMCreatorAppearancePicker, real_count: int) -> void:
-	picker._build_card(picker.find_child("AppearanceGrid", true, false) as GridContainer, FIXTURE_ENTRY)
-	await _frames(4)
-	var ids := _allowed_ids()
-	ids.append(FIXTURE_ID)
-	_check_list_layout(picker, ids, "with fixture")
-	_check(_cards(picker).size() == real_count + 1, "the fixture card must be added at the end of the list")
-	await _click_card(picker, FIXTURE_ID)
-	_check(picker.selected_appearance_id() == FIXTURE_ID, "a real click on the fixture card must select it")
-	var toggle := picker.find_child("AwakenedPreviewToggle", true, false) as Button
-	_check(toggle.visible and toggle.disabled, "the fixture supports awakening but has no awakened art, so 覚醒後を見る must show disabled")
-	_check_profile(picker, FIXTURE_ID, false, "fixture")
-	_confirmed.clear()
-	_cancelled = 0
+	picker._build_card(_named(picker, "AppearanceGrid") as GridContainer, FIXTURE_ENTRY)
+	await _frames(3)
+	var seal := _seal(picker, FIXTURE_ID)
+	_check(seal.awakens, "fixture: the star is on the sticker")
+	(_named(picker, "GridScroll") as ScrollContainer).ensure_control_visible(seal)
+	await _frames(2)
+	await _click(seal)
+	_check(picker.selected_appearance_id() == FIXTURE_ID, "fixture: it can be selected after scrolling (16th sticker)")
+	var toggle := _button(picker, "AwakenedPreviewToggle")
+	_check(toggle.is_visible_in_tree() and toggle.disabled, "fixture: the form buttons are there but cannot be pressed")
 	await _click(toggle)
-	_check(not picker.is_showing_awakened(FIXTURE_ID), "the disabled toggle must not switch to an awakened form")
-	_check(_confirmed.is_empty() and _cancelled == 0, "pressing the disabled toggle must do nothing")
-	await _shot("06_fixture_awakening_without_art.png")
+	_check(not picker.is_showing_awakened(FIXTURE_ID), "fixture: pressing does nothing")
+	_check(_named(picker, "PreviewPending").visible and not picker._video.visible, "fixture: 準備中 instead of a movie")
+	await _shot("04-fixture.png")
+	(_named(picker, "AppearanceGrid") as GridContainer).remove_child(seal)
+	seal.queue_free()
+	picker._entries.erase(FIXTURE_ID)
+	picker._entry_buttons.erase(FIXTURE_ID)
+	picker.select("appearance_dragon")
+	await _frames(3)
+	_check((_named(picker, "AppearanceGrid") as GridContainer).get_child_count() == real_count, "fixture removed")
 
 # ---------------------------------------------------------------------------
-# 5. 英語（新しいピッカーを本番と同じ場所に置く。言語の設定ファイルには書かない）
+# 5. 英語・6. 体験版（新しく作って同じ場所に置く）
 
-func _fresh_picker_in_place(production: RBMCreatorAppearancePicker) -> RBMCreatorAppearancePicker:
-	var parent := production.get_parent()
+func _fresh(production: RBMCreatorAppearancePicker) -> RBMCreatorAppearancePicker:
 	production.visible = false
-	var fresh := RBMCreatorAppearancePicker.new()
-	fresh.set_meta("world_gold_zone", true)
-	parent.add_child(fresh)
-	parent.move_child(fresh, production.get_index() + 1)
-	await _frames(6)
-	_check(fresh.get_global_rect().is_equal_approx(_production_rect), "a fresh picker must take the same place as the production picker (%s vs %s)" % [fresh.get_global_rect(), _production_rect])
-	return fresh
+	var picker := RBMCreatorAppearancePicker.new()
+	root.add_child(picker)
+	picker.position = _production_rect.position
+	picker.size = _production_rect.size
+	await _frames(4)
+	return picker
 
 func _section_english(production: RBMCreatorAppearancePicker) -> void:
 	TranslationServer.set_locale("en")
-	var picker := await _fresh_picker_in_place(production)
-	_check(tr("ボスを選ぶ") != "ボスを選ぶ" and (picker.find_child("PickerTitleLabel", true, false) as Label).text == tr("ボスを選ぶ"), "the English picker must be built in English")
-	var ids := _allowed_ids()
-	_check_list_layout(picker, ids, "English")
-	for id in ids:
-		_check(await _scroll_card_into_view(picker, _card(picker, id)), "English: %s card must scroll fully into view" % id)
-		picker.select(id)
-		await _frames(2)
-		_check_profile(picker, id, false, "English")
+	var picker := await _fresh(production)
+	_check(_button(picker, "ConfirmAppearanceButton").text == "Choose This Boss", "en: translated")
+	_check_list(picker, _allowed_ids(), "en")
+	for id in _allowed_ids():
+		await _click(_seal(picker, id))
+		_check_shown(picker, id, false, "all", "en")
+		_check_layout(picker, "en " + id)
 		if RBMCreatorAppearanceCatalog.supports_awakening(id):
-			picker._on_preview_toggle_pressed(id)
-			await _frames(2)
-			_check_profile(picker, id, true, "English awakened")
-	(picker.find_child("GridScroll", true, false) as ScrollContainer).scroll_vertical = 0
-	picker.select("appearance_clock")
-	await _frames(4)
-	await _wait_for_previews(picker)
-	await _shot("07_english_awakened_profile.png")
+			await _click(_button(picker, "AwakenedPreviewToggle"))
+			_check_layout(picker, "en awakened " + id)
+	await _click(_seal(picker, "appearance_musha"))
+	await _wait_for_movie(picker)
+	await _shot("05-english.png")
 	picker.queue_free()
-	await _frames(2)
 	TranslationServer.set_locale("ja")
-	production.visible = true
-
-# ---------------------------------------------------------------------------
-# 6. 体験版（4体。スクロールせずに全部見える）
+	await _frames(3)
 
 func _section_demo(production: RBMCreatorAppearancePicker) -> void:
 	RBMEdition.set_demo_for_testing(true)
-	var picker := await _fresh_picker_in_place(production)
+	var picker := await _fresh(production)
 	var ids := _allowed_ids()
-	var expected: Array = []
-	for entry in RBMCreatorAppearanceCatalog.all():
-		if RBMEdition.DEMO_APPEARANCES.has(str(entry["id"])):
-			expected.append(str(entry["id"]))
-	_check(ids == expected and ids.size() == 4, "demo: the list must offer the 4 demo bosses in catalog order (got %s)" % [ids])
-	_check_list_layout(picker, ids, "demo")
-	var scroll := picker.find_child("GridScroll", true, false) as ScrollContainer
-	_check(not scroll.get_v_scroll_bar().visible, "demo: the 4 bosses fit, so no scrollbar")
-	for card in _cards(picker):
-		_check(_inside(scroll.get_global_rect(), card.get_global_rect()), "demo: %s card must be fully visible without scrolling" % _card_id(card))
-	await _wait_for_previews(picker)
-	await _shot("08_demo_edition_list.png")
+	_check(ids.size() == 4, "demo: four bosses (got %s)" % [ids])
+	_check_list(picker, ids, "demo")
+	for id in ids:
+		await _click(_seal(picker, id))
+		_check_shown(picker, id, false, "all", "demo")
+		_check_layout(picker, "demo " + id)
+	await _wait_for_movie(picker)
+	await _shot("06-demo.png")
 	picker.queue_free()
-	await _frames(2)
 	RBMEdition.set_demo_for_testing(false)
-	production.visible = true
+	await _frames(3)

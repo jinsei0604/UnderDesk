@@ -157,7 +157,7 @@ func _run(locale: String) -> void:
 	var start := game.find_child("StartButton", true, false) as Button
 	if start != null and start.is_visible_in_tree():
 		await _click(start)
-	await _wait(2.0)
+	await _wait_for_home(game)
 	var button := game.find_child("AccountButton", true, false) as Button
 	_check(locale + " ホームにアカウントのボタン", button != null and button.is_visible_in_tree(), button.text if button != null else "")
 	await _shot(locale + "_00_home")
@@ -199,7 +199,7 @@ func _run(locale: String) -> void:
 	await _click(aw)
 	await _frames(3)
 	await _shot(locale + "_02c_picker_musha_awakened")
-	_check(locale + " 覚醒したボスを選べる", page.picker_choice() == "musha_awakened" and (picker.find_child("AvatarPickerChoiceName", true, false) as Label).text == RBMAvatar.display_name("musha_awakened"))
+	_check(locale + " 覚醒したボスを選べる", page.picker_choice() == "musha_awakened" and (picker.find_child("AvatarPickerChoiceName", true, false) as Label).text.replace("\n", "") == RBMAvatar.display_name("musha_awakened"))
 	for i in range(14):
 		await _wheel(scroll, false)
 	await _frames(4)
@@ -339,12 +339,20 @@ func _online(locale: String) -> void:
 		await _click(card)
 	await _wait(0.6)
 	await _shot(locale + "_09_online_cards")
-	var pics := view.find_children("AuthorAvatar", "Panel", true, false)
-	_check(locale + " カードの作者の画像", pics.size() == rows.size(), pics.size())
+	# 2026-12-21: 棚のカセットには作者を書かない（箱の裏にだけ出る）
+	_check(locale + " 棚のカセットに作者の画像は無い", view.find_child("OnlineListRows", true, false).find_children("AuthorAvatar", "Panel", true, false).is_empty())
 	_check(locale + " 詳細の作者の画像", view.find_child("DetailAuthorAvatar", true, false) != null)
 	view.queue_free()
 	api.queue_free()
 	await _frames(4)
+
+## 題の画面の「起動」の動き（2026-12-21、約2〜3秒）が終わってホームが見えるまで待つ。
+func _wait_for_home(game: RBMGameRoot) -> void:
+	var launcher := game.get("_title_boot_launcher") as Control
+	var limit := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < limit and is_instance_valid(launcher) and launcher.is_visible_in_tree():
+		await tree.process_frame
+	await _wait(0.4)
 
 func _value(page: Node, button_name: String) -> String:
 	var b := page.find_child(button_name, true, false)

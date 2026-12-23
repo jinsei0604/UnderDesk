@@ -140,7 +140,7 @@ func _build_composite_advanced_draft(creator: RBMCreatorMain) -> Dictionary:
 	creator.go_to_step(creator.party_step())
 	var step4_party: RBMCreatorStep5Party = creator._step_views[3]
 	_btn(step4_party, "SelectCharacterButton_hero").pressed.emit()
-	_btn(step4_party, "AddCharacterButton").pressed.emit()
+	# 2026-12-21（試作 13b）: 控えの人を押すと、そのまま空きに入る
 	assert_true(creator.draft.party_character_ids.has("hero"), "sanity: STEP4実UI経由でパーティが反映されること")
 
 	creator.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)

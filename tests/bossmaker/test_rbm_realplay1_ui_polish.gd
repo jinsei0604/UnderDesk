@@ -94,7 +94,7 @@ func _new_creator_main() -> RBMCreatorMain:
 ## trueのまま(0,0)近辺の陳腐化したrectを報告することがあり、単純な.visible
 ## だけのチェックでは実際には表示されていない他画面のControlを「重なって
 ## いる」と誤検知する）。
-func _assert_slider_not_covered(root: Node, slider: HSlider, description: String) -> void:
+func _assert_slider_not_covered(root: Node, slider: Control, description: String) -> void:
 	var slider_rect: Rect2 = slider.get_global_rect()
 	_check_no_visible_overlap(root, slider, slider_rect, description)
 
@@ -107,8 +107,10 @@ func _assert_slider_not_covered(root: Node, slider: HSlider, description: String
 func _check_no_visible_overlap(node: Node, exclude: Control, target_rect: Rect2, description: String) -> void:
 	if node is Control:
 		var c: Control = node
-		var is_ancestor_or_self := c == exclude or _is_ancestor_of(c, exclude)
-		if not is_ancestor_or_self and c.is_visible_in_tree() and c.get_global_rect().intersects(target_rect):
+		var is_ancestor_or_self := c == exclude or _is_ancestor_of(c, exclude) or _is_ancestor_of(exclude, c)
+		# 入力を奪えるのは、木の順で後（＝手前）にあり、マウスを受け取る物だけ（2026-12-21: 地の絵・紙・紙の影が後ろに敷かれている）
+		var can_steal := c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.is_greater_than(exclude)
+		if can_steal and not is_ancestor_or_self and c.is_visible_in_tree() and c.get_global_rect().intersects(target_rect):
 			fail_test("%s: an unrelated visible Control (%s) overlaps the slider's own rect — mouse input could be stolen before it reaches the slider" % [description, c.get_path()])
 	for child in node.get_children():
 		_check_no_visible_overlap(child, exclude, target_rect, description)
@@ -192,12 +194,27 @@ func test_step3_attack_multiplier_slider_is_draggable() -> void:
 	var step3_wrapper: RBMCreatorStep4 = main._step_views[2]
 	var step3: RBMCreatorStep4Actions = step3_wrapper._simple_view
 	# AddNormalActionButtonを押すとRBMActionEditorForm.open_for_new()が
-	# 開き、既定でtype=ATTACKのため_attack_fields（と_attack_multiplier_slider）
-	# は最初から可視になる。
+	# 開き、既定でtype=ATTACKのため_attack_fieldsは最初から可視になる。
 	_btn(step3, "AddNormalActionButton").pressed.emit()
 	await get_tree().process_frame
-	_assert_slider_is_draggable(step3._form._attack_multiplier_slider, "STEP3 attack multiplier slider")
-	_assert_slider_not_covered(main, step3._form._attack_multiplier_slider, "STEP3 attack multiplier slider")
+	await get_tree().process_frame
+	# 2026-12-21（試作 07）: 倍率は数字の欄（％）と矢印だけで変える。バーは出さない。
+	assert_false(step3._form._attack_multiplier_slider.is_visible_in_tree(), "倍率のバーは出さない")
+	var spin := step3._form.find_child("AttackMultiplierPercentSpin", true, false) as SpinBox
+	_assert_number_box_is_usable(main, spin, "STEP3 attack multiplier box")
+	spin.value = 250.0
+	assert_almost_eq(step3._form._attack_multiplier_spin.value, 2.5, 0.001, "％の欄が本当の倍率を動かす")
+
+## 数字の欄: マウスを受け取り、つかめる大きさで、手前の物に隠れていない。
+func _assert_number_box_is_usable(root: Node, spin: SpinBox, description: String) -> void:
+	assert_not_null(spin, description)
+	if spin == null:
+		return
+	assert_true(spin.is_visible_in_tree(), "%s: 見えている" % description)
+	assert_ne(spin.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s: mouse_filter must not IGNORE mouse input" % description)
+	assert_gte(spin.size.x, 120.0, "%s: 数字と矢印が入る幅" % description)
+	assert_gte(spin.size.y, 36.0, "%s: 押せる高さ" % description)
+	_assert_slider_not_covered(root, spin, description)
 
 ## STEP3の%スライダーを実際に登場させるには、まず本物のUIフロー
 ## （AddNormalActionButton→名前入力→SaveActionButton、実際のUIが
@@ -230,9 +247,10 @@ func test_step3_percentage_slider_is_draggable() -> void:
 		assert_not_null(step3._normal_list.find_child("NormalActionPercent_%s" % skill_id, true, false), "read-only usage on the card")
 		step3._on_edit_normal_pressed(str(skill_id))
 		await get_tree().process_frame
-		var slider: HSlider = step3._editor_percent_slider
-		_assert_slider_is_draggable(slider, "STEP3 editor percentage slider (%s)" % skill_id)
-		_assert_slider_not_covered(main, slider, "STEP3 editor percentage slider (%s)" % skill_id)
+		await get_tree().process_frame
+		# 2026-12-21（試作 07）: 使用率も数字の欄と矢印だけ。バーは出さない。
+		assert_false(step3._editor_percent_slider.is_visible_in_tree(), "使用率のバーは出さない")
+		_assert_number_box_is_usable(main, step3.find_child("EditorPercentSpin", true, false) as SpinBox, "STEP3 editor percentage box (%s)" % skill_id)
 		step3._close_editor()
 
 # ---------------------------------------------------------------------------
@@ -433,7 +451,11 @@ func test_test_battle_and_save_view_columns_have_left_margin() -> void:
 
 	main.press_save()
 	await get_tree().process_frame
-	_assert_has_margin_and_within_viewport(main._save_view.get_child(0), viewport, "保存画面 content column")
+	# 2026-12-21（試作 17b）: 地と帯は画面いっぱい、左のカセットの台と右の欄に余白
+	_assert_has_margin_and_within_viewport(main._save_view.find_child("SaveBossWindow", true, false), viewport, "保存画面 左の台")
+	var save_button := _btn(main._save_view, "SaveNewButton")
+	_assert_has_margin_and_within_viewport(save_button, viewport, "保存画面 保存する")
+	assert_lt(save_button.get_global_rect().end.x, viewport.end.x - 1.0, "保存画面 右の余白")
 
 ## §12: STEP6（旧STEP7）/CHALLENGE確認画面は、水平方向の余白だけが追加され、
 ## scrollの縦方向フルストレッチ（既存の「内容はスクロールし、ボタン行は下部
@@ -447,12 +469,24 @@ const MIN_LARGE_AREA_HEIGHT := 200.0
 func test_step6_and_challenge_confirm_get_horizontal_margin_without_shrinking_the_scroll_area() -> void:
 	var main := await _new_creator_main()
 	main.go_to_step(RBMCreatorMain.STEP_COUNT)
-	await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
 	var step6: RBMCreatorStep7Summary = main._step_views[RBMCreatorMain.STEP_COUNT - 1]
-	var outer: Control = step6._content.get_parent().get_parent()
+	# 2026-12-21（試作 16）: スクロールは無く、「作った内容」「ためす」「せつめいしょ」の3枚の紙が下の段の上に全部収まる。
+	var outer: Control = step6.find_child("SummaryOuter", true, false)
 	assert_gt(outer.global_position.x, 1.0, "STEP6 outer must have a real left margin now")
-	var scroll: Control = step6._content.get_parent()
-	assert_gt(scroll.size.y, MIN_LARGE_AREA_HEIGHT, "STEP6: the scroll area's vertical stretch must remain unaffected by the new horizontal margin")
+	assert_gt(outer.size.y, MIN_LARGE_AREA_HEIGHT, "STEP6: 紙の欄に高さがある")
+	var bar_top: float = (step6.find_child("SummaryBottomBar", true, false) as Control).global_position.y
+	for paper_name in ["CreationContentPaper", "TryPaper", "ManualPaper"]:
+		var paper: Control = step6.find_child(paper_name, true, false)
+		assert_not_null(paper, paper_name)
+		var rect := paper.get_global_rect()
+		assert_true(outer.get_global_rect().grow(EPSILON).encloses(rect), "%s は紙の欄の中" % paper_name)
+		assert_lte(rect.end.y, bar_top + EPSILON, "%s は下の段に重ならない" % paper_name)
+		for node in paper.find_children("*", "Control", true, false):
+			var c := node as Control
+			if c.is_visible_in_tree() and c.size.x > 0.0 and c.size.y > 0.0:
+				assert_true(rect.grow(EPSILON).encloses(c.get_global_rect()), "%s の %s が紙の中に収まる" % [paper_name, c.name])
 
 func test_challenge_confirm_gets_horizontal_margin_without_shrinking_the_scroll_area() -> void:
 	var root := await _make_root()

@@ -128,6 +128,8 @@ This action cannot be undone."
 ステージID：%s,Stage ID: %s
 タイミング,Timing
 ターン,Turn
+ターン,turns,unit
+倍,x,unit
 ターン%d へ REWIND,REWIND to Turn %d
 ターン%d ・ %s ・ %s,Turn %d · %s · %s
 テストを終了,Exit Test
@@ -144,7 +146,7 @@ This action cannot be undone."
 ボス,Boss
 ボスHPが%d%%〜%d%%のあいだ,Boss HP between %d%% and %d%%
 ボスHPが%d%%以上,Boss HP at least %d%%
-ボスHPが%d%%以下,Boss HP at most %d%%
+ボスHPが%d%%以下,Boss HP %d%% or less,
 ボスのHPを0にする,Reduce the boss's HP to 0
 ボスを作る方法を選択,Choose How to Create Your Boss
 ボスを検索,Search Bosses
@@ -189,6 +191,7 @@ This action cannot be undone."
 使用回数：制限なし,Use Limit: Unlimited
 使用率,Usage Rate
 保存,Save
+保存,Saved,saved_at
 保存したボス戦を編集,Edit Saved Boss Battle
 保存しました,Saved
 保存する,Save
@@ -230,7 +233,7 @@ This action cannot be undone."
 取得できませんでした（%s）。しばらくしてから「更新」を押してください。,Couldn't fetch the list (%s). Please try Refresh again later.
 取得中...,Fetching...
 "同じ名前のボス戦がすでに保存されています。
-それでも保存しますか？","A boss battle with the same name is already saved.
+それでも保存しますか？","You already saved a boss with this name.
 Save anyway?"
 名前を決める,Set Name
 味方,Ally
@@ -277,6 +280,7 @@ Exiting now will discard them."
 弱点　%s,Weak  %s
 弱点！,Weakness!
 弱点：%s,Weak: %s
+行動：%s,Actions: %s
 倍率,Multiplier
 強化倍率,Buff Multiplier
 強化後ATK: %d,ATK After Buff: %d
@@ -432,7 +436,7 @@ SP消費率(%),SP Cost Rate (%)
 ボススキル詳細,Boss Skill Details
 勝利条件,Win Condition
 特殊条件,Special Rule
-ボスHP ○%以下,Boss HP at most ○%
+ボスHP ○%以下,Boss HP ○% or less,
 ボスHP ○%以上,Boss HP at least ○%
 ボスHP ○%〜○%のあいだ,Boss HP between ○% and ○%
 ○ターン目,Turn ○
@@ -460,6 +464,7 @@ SP消費率(%),SP Cost Rate (%)
 全体攻撃,Full Blast
 炎纏い,Flame Wrap
 炎属性高威力単体攻撃,Blazing Burst Slash
+炎属性必殺技,Blazing Burst Slash
 雷属性単体攻撃,Lightning Strike
 単体HP回復,Single Heal
 全体HP回復,Full Heal
@@ -501,6 +506,7 @@ HPの範囲条件は「下限 ≦ 上限」（0〜100%）で指定してくだ�
 ターンの範囲条件は「下限 ≦ 上限」（1以上）で指定してください,The turn range must satisfy lower ≤ upper (1 or more)
 人数の条件に人数が設定されていません,The count condition has no number set
 キャラクターの条件にキャラクターが設定されていません,The character condition has no character selected
+行動が設定されていません,No action is set
 「前回使った行動」の条件に行動が設定されていません,"The ""Last Action Used"" condition has no action selected"
 「味方の行動」の条件に行動が設定されていません,"The ""Ally Action"" condition has no action selected"
 属性の条件に属性が設定されていません,The attribute condition has no attribute selected
@@ -548,8 +554,8 @@ Saved boss battles appear here."
 The file may be damaged."
 この操作は取り消せません。保存したデータは元に戻せなくなります。,This can't be undone. The saved data will be gone for good.
 そのほかの探し方,Other Ways to Find
-まだ挑戦していないボス,Bosses you haven't tried yet
-クリア率が低い順,Lowest clear rate first
+まだ挑戦していないボス,Not tried yet,
+クリア率が低い順,Lowest clear rate,
 シンプルなボス戦,Simple boss battles
 ステージID,Stage ID
 ステージID %s,Stage ID %s
@@ -572,7 +578,7 @@ Enter all 10 digits of a stage ID."
 to continue or revise it."
 保存済み,Saved
 公開中 %d,Published %d
-公開中のすべてのボス,All published bosses
+公開中のすべてのボス,All shared bosses,
 公開状態,Visibility
 味方の能力・技の調整,Tune allies' stats and skills
 基本の設定で作られたボス戦から探します,Boss battles made with the basic settings
@@ -580,13 +586,13 @@ to continue or revise it."
 左の一覧から編集するボス戦を選んでください,Choose a boss battle to edit from the list
 技を作り、使う割合を決める,Make skills and set how often each is used
 技を割合で使い分ける,Skills used by percentage
-挑戦した人が多い順,Most challengers first
+挑戦した人が多い順,Most challenged,
 挑戦する人が使う固定メンバー,Fixed members the challenger will use
 挑戦可能,Playable
 挑戦可能 %d,Playable %d
 挑戦可能（クリアチェック前）,Playable (not yet Clear Checked)
 新しく作るか、保存したボス戦を編集します,Make a new one or edit a saved boss battle
-新しく公開されたボス,Recently published bosses
+新しく公開されたボス,Newest first,
 最終更新,Last Updated
 条件に合うボス戦はありません,No boss battles match
 検索をクリア,Clear Search
@@ -616,9 +622,9 @@ to continue or revise it."
 ＋ 指定行動を追加する,+ Add Scripted Action
 使用率が0%の行動は使われません,Actions with a 0% usage rate are never used
 いつ：ターン%d・%s,When: Turn %d - %s
-通常行動の代わりに使う,Use instead of a normal action
-ターン開始時に追加で使う,Use additionally at turn start
-ターン終了時に追加で使う,Use additionally at turn end
+通常行動の代わりに使う,Instead of normal action
+ターン開始時に追加で使う,Added at turn start
+ターン終了時に追加で使う,Added at turn end
 通常行動の追加方法を選んでください,Choose how to add a normal action
 指定行動の追加方法を選んでください,Choose how to add a scripted action
 行動の追加方法を選んでください,Choose how to add an action
@@ -787,36 +793,28 @@ HP回復：HP%d,HP Heal: %d HP
 Your full-version data will not be overwritten or deleted."
 体験版から保存したボス戦%d体を引き継ぎました。,Carried over %d saved boss battles from the trial.
 引き継げなかったデータがあります。もう一度お試しください。,Some data could not be carried over. Please try again.
-ぷるぷると弾む赤いスライム,A bouncy red slime
-体を伸ばして素早く殴りかかる,Stretches out to throw quick punches
-青い毛並みの素早い狼,A swift wolf with blue fur
-鋭い牙で飛びかかる,Lunges with sharp fangs
-黒い鎧に身を包んだ騎士,A knight clad in black armor
-大剣で重い一撃を放つ,Swings a greatsword for heavy blows
-大きな翼を持つ緑の竜,A green dragon with great wings
-炎の息で焼き払う,Scorches foes with fiery breath
+ぷるぷると弾む赤いスライム,A bouncy red slime,
+青い毛並みの素早い狼,A swift wolf with blue fur,
+鋭い牙で飛びかかる,Leaps with sharp fangs,
+黒い鎧に身を包んだ騎士,A knight in black armor,
+大剣で重い一撃を放つ,Heavy greatsword blows,
+大きな翼を持つ緑の竜,A great-winged green dragon,
+炎の息で焼き払う,Burns foes with its breath,
 黒い体と赤い翼の覚醒した姿,"Awakened, with a black body and red wings"
-黒い炎の息と隕石で攻め立てる,Attacks with black flame and falling meteors
-炎のような衣をまとう幽霊,A ghost draped in flame-like robes
-ふわりと漂いながら襲いかかる,Drifts in softly before it strikes
-岩でできた巨大なゴーレム,A giant golem made of stone
-拳で地面を叩きつける,Pounds the ground with its fists
-墨をまとう朽ちた機械の武者,A decayed machine warrior wreathed in ink
-刀の一閃で斬りかかる,Strikes with a single flash of its blade
-墨に染まり力を増した姿,Steeped in ink and stronger than before
-墨の刃が戦場をおおう,Blades of ink sweep across the battlefield
-宇宙から来た謎の飛行士,A mysterious astronaut from beyond the stars
-重力をあやつって戦う,Fights by bending gravity
-宇宙の力を解き放った姿,Unleashes the power of the cosmos
-惑星やブラックホールを呼び出す,Calls down planets and black holes
-礼儀正しい異形の紳士,"A courteous, monstrous gentleman"
-優雅な身のこなしから攻撃を仕掛ける,"Attacks from graceful, elegant moves"
-本性を現した異形の姿,"Its true, monstrous form revealed"
-紳士の面影はもうない,Nothing of the gentleman remains
-つぎはぎだらけのぬいぐるみ,A plush toy covered in patches
-かわいい見た目で油断を誘う,Its cute looks lower your guard
-覚醒して恐ろしい姿に変わったぬいぐるみ,Awakened into a terrifying form
-かわいさの奥に恐ろしさがひそむ,Something frightening hides behind the cuteness
+炎のような衣をまとう幽霊,A ghost robed like flames,
+岩でできた巨大なゴーレム,A giant golem made of rock,
+拳で地面を叩きつける,Pounds the ground,
+墨をまとう朽ちた機械の武者,A decayed warrior in ink,
+刀の一閃で斬りかかる,Strikes in a single flash,
+墨に染まり力を増した姿,"Steeped in ink, stronger",
+墨の刃が戦場をおおう,Ink blades fill the field,
+宇宙から来た謎の飛行士,A mystery from outer space,
+重力をあやつって戦う,Fights by bending gravity,
+宇宙の力を解き放った姿,Cosmic power unleashed,
+礼儀正しい異形の紳士,A courteous monster,
+本性を現した異形の姿,"Its true, monstrous form",
+紳士の面影はもうない,No gentleman remains,
+つぎはぎだらけのぬいぐるみ,A teddy covered in patches,
 基本の戦い方,How to Battle
 味方の番になったら「通常攻撃」「スキル」「防御」から行動を選びます。,"On each party member's turn, choose Attack, Skill, or Defend."
 スキルは SP を使います。SP が足りないスキルは選べません。,Skills cost SP. You can't choose a skill without enough SP.
@@ -937,18 +935,10 @@ HARDCORE でのボス作成は製品版で遊べます。,Building bosses in HAR
 はじめる,Start
 戦闘の遊び方,How to Battle
 自分だけのボスを作ろう,Make Your Own Boss
-味方の番になったら通常攻撃・スキル・防御から行動を選ぼう,"On an ally's turn, choose Attack, Skill, or Defend"
-スキルにはSPを使うよ,Skills use SP
-ボスのHPを0にすれば勝利！ 味方が全滅すると敗北だよ,"Bring the boss's HP to 0 to win! If your whole party falls, you lose"
-弱点の属性で攻撃するとダメージが増えるよ,Attacking the boss's weakness deals more damage
 技を作って、ボスの行動に加えよう,Create skills and add them to the boss's actions
 使用率で、ボスが技を使う割合を決められるよ,Usage Rate sets how often the boss uses each skill
 指定行動では、決めたターンに技を使わせられるよ,Scripted Actions make the boss use a skill on a set turn
 ボスや味方の能力・覚醒も自由に調整できるよ。完成したボスは保存でき、クリアチェックを突破するとオンラインに公開できるよ,"You can also tune the boss's and allies' stats and awakening. Save your boss, and publish it online after passing the Clear Check"
-一覧から挑戦するボスを選ぼう,Pick a boss to challenge from the list
-オンラインでは異なるボス15体に挑戦可能！ 同じボスには何度でも挑戦できるよ,Online you can challenge up to 15 different bosses! You can retry the same boss as often as you like
-体験版では4種類の外見からボスを作れるよ。ボスの保存は5体・オンライン公開は2体まで,"In the trial, you can build bosses from 4 looks. Save up to 5 bosses and publish up to 2 online"
-製品版ではHARDCOREが開放！ 体験版のデータも同じPCの製品版に引き継げるよ,HARDCORE unlocks in the full version! Your trial data carries over to the full version on the same PC
 製品版で解放,Available in Full Version
 設定,Settings
 全体の音量,Master Volume
@@ -958,30 +948,18 @@ BGMの音量,Music Volume
 全画面,Fullscreen
 ウィンドウ,Windowed
 ヒーロー,The Hero
-青い光をまとう正義のヒーロー,A hero of justice clad in blue light
-光の刃とビームで敵を討つ,Strikes with a blade and beam of light
-闇に呑まれた三つ目のヒーロー,A three-eyed hero swallowed by darkness
-黒い炎の刃で世界ごと断ち切る,Cleaves the world with a black-flame blade
+青い光をまとう正義のヒーロー,A hero clad in blue light,
 金環の聖獣,Haloed Sacred Beast
-金環をいただく聖なる獅子,A sacred lion crowned with a golden halo
-金の爪と咆哮で敵を討つ,Strikes with golden claws and a mighty roar
-日蝕を呼ぶ王獣,A lion king who summons the eclipse
-黒い太陽で世界を闇に沈める,Plunges the world into darkness with a black sun
+金環をいただく聖なる獅子,A holy lion with a gold halo,
+日蝕を呼ぶ王獣,The beast of the eclipse,
 白磁のカラー,Porcelain Calla
-白磁の花をいただく貴婦人,A lady crowned with a porcelain flower
-蔦と花びらで敵を討つ,Strikes with vines and petals
-喪に染まった花の女王,A flower queen steeped in mourning
-枯れゆく大輪で世界を弔う,Mourns the world with a withering bloom
+白磁の花をいただく貴婦人,A lady crowned in porcelain,
+喪に染まった花の女王,A flower queen in mourning,
 熔鉱炉の番人,Furnace Warden
-溶岩の炉を抱く番人,A warden who carries a furnace of lava
-溶岩の柱と塊で敵を討つ,Strikes with pillars and boulders of lava
-大地を噴き上げる巨神,A titan who makes the earth erupt
-火砕流で世界を焼き尽くす,Burns the world away with a pyroclastic flow
+溶岩の炉を抱く番人,A warden with a lava heart,
+大地を噴き上げる巨神,A giant who erupts the land,
 振り子の給仕長,Pendulum Steward
-懐中時計の顔を持つ給仕長,A steward whose face is a pocket watch
-止めた時の中で針を打ち込む,Drives in clock hands while time stands still
-終わりの時刻を告げる給仕長,A steward who announces the final hour
-過去と未来を断ち、時を砕く,"Severs past and future, and shatters time"
+懐中時計の顔を持つ給仕長,A pocket-watch-faced steward,
 戦闘の速さ（演出を2倍の速さで見る）,Battle speed (play actions at 2x)
 アカウント,Account
 あなたの記録,Your records
@@ -992,6 +970,7 @@ BGMの音量,Music Volume
 作ったボス,Bosses Made
 公開中のボス,Published Bosses
 倒したボス,Defeated Bosses
+倒したボス,Defeated,stat_card
 %d 体,%d
 お気に入り,Favorites
 準備中,Coming soon
@@ -1112,102 +1091,13 @@ Makers & Challengers お問い合わせ（%s）,Makers & Challengers Support (%s
 無名,Nameless,default_name
 名前を変える,Change Name
 アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。,Your name on your account page and published bosses. Blank shows Anonymous.
-ボスを作ろう,Make a Boss
-ホームの「ボス作成」→「新しいボス戦を作る」で SIMPLE を選んで作り始めよう,"From the home screen, choose BOSS CREATOR → Create New Boss Battle, then pick SIMPLE to start"
-作り始めた後は作り方を変えられないよ,"Once you start, you can't switch to the other mode"
-ボスは STEP1〜5 の順に作るよ。画面の下の「次へ」で次の STEP へ進もう,Build your boss from STEP1 to STEP5. Press Next at the bottom of the screen to go to the next STEP
-ボスを作ろう：SIMPLE と HARDCORE,Make a Boss: SIMPLE and HARDCORE
-SIMPLE：使用率と指定ターンで手軽にボスを作れるよ。はじめてならこちら,SIMPLE: Quickly build a boss with usage rates and scripted turns. Best for your first boss
-HARDCORE：ターンごとの行動・条件・勝利条件まで細かく決められるよ,"HARDCORE: Set actions for each turn, conditions, and even the win condition in detail"
-ホームの「ボス作成」→「新しいボス戦を作る」で選ぶよ。STEP の順に作ろう。画面の下の「次へ」で次の STEP へ進むよ,Choose a mode from BOSS CREATOR → Create New Boss Battle on the home screen. Build in STEP order. Press Next at the bottom to go to the next STEP
 STEP1 外見と基本情報,STEP1 Appearance
-「編集」でボスの名前を決めよう,Press Edit to name your boss
-「外見を変更」でボスの姿を選ぼう,Press Change Appearance to pick the boss's look
-左の一覧で STEP を行き来できるよ,Use the list on the left to move between STEPs
 STEP2 能力,STEP2 Stats
-HP・ATK（攻撃力）・SPD（素早さ）を決めよう,"Set HP, ATK (attack), and SPD (speed)"
-弱点：この属性の攻撃で受けるダメージが増えるよ,Weak Attributes: the boss takes more damage from these attributes
-耐性：この属性の攻撃で受けるダメージが減るよ,Resist Attributes: the boss takes less damage from these attributes
-STEP3 行動,STEP3 Actions
-通常行動：ボスの技を作って使用率（使う割合）を決めよう。合計は100%,Normal Actions: make the boss's moves and set each usage rate (how often it's used). They add up to 100%
-指定行動：決めたターンに決めた技を使わせられるよ,Scripted Actions: make the boss use a chosen move on a chosen turn
-覚醒：条件を満たすとボスが覚醒して姿と力が変わるよ,"Awakening: when the condition is met, the boss awakens and its look and power change"
-行動のカードを押すと技の名前・威力・属性・対象を変えられるよ,"Press an action card to change the move's name, power, attribute, and target"
 STEP4 攻略パーティ,STEP4 Party
-味方を選んで「空き」か「編成に入れる」を押すと、挑戦する人が使うパーティに入るよ,"Select an ally, then press an Empty slot or Add to Party to put them in the party challengers will use"
-パーティは4人まで。並んだ味方を押してから別の位置を押すと、順番を入れ替えられるよ,"Up to 4 allies in a party. Press a party member, then another position, to change the order"
-「ステータス編集」で味方の能力・技・覚醒も調整できるよ,"Use Edit Status to adjust allies' stats, skills, and awakening"
-挑戦する人はここで決めたパーティで戦うよ,Challengers fight with the party you choose here
-STEP5 最終確認,STEP5 Final Review
-テストバトル：自分で戦って強さを確かめよう,Test Battle: fight it yourself to check how strong it is
-クリアチェック：決めたパーティで勝てたら突破。突破したボスだけオンラインに公開できるよ,Clear Check: win with your chosen party to pass. Only bosses that pass can be published online
-「保存」で保存して「オンライン公開」でみんなに挑戦してもらおう,"Press Save to save, then Publish Online so everyone can challenge it"
-挑戦する人に見せる情報（HP・弱点など）もここで決められるよ,"You can also choose what challengers see here (HP, weaknesses, and more)"
-HARDCORE ① ターンごとの行動,HARDCORE ① Actions for Each Turn
-通常行動はターンごとに決めるよ。最後のターンの次は1ターン目に戻るよ,"Normal actions are set for each turn. After the last turn, it goes back to turn 1"
-「ターンを追加する」でターンを増やそう。カードを押すとそのターンの設定を開くよ,Press + Add Turn to add turns. Press a card to open that turn's settings
-ターンの始め・終わりに追加で行動させることもできるよ,You can also add extra actions at the start or end of a turn
-能力・攻略パーティ・最終確認は SIMPLE と同じだよ。HARDCORE には「勝利条件」の STEP が増えるよ,"Stats, Party, and Final Review work the same as SIMPLE. HARDCORE adds a Win Condition STEP"
-HARDCORE ② ターンの決め方,HARDCORE ② Setting a Turn
-決め方を選ぼう：確定（いつも同じ技）・使用率で抽選・条件で分岐,"Pick how the turn decides: Fixed (always the same move), Draw by Usage Rate, or Branch by Condition"
-条件で分岐：条件を満たした時の技とそれ以外の時の技を決めるよ,Branch by Condition: set one move for when the condition is met and another for all other times
-条件はボスのHP・ターン数・生き残っている味方の数・特定の味方の状態から選べるよ,"Conditions can use the boss's HP, the turn number, how many allies are left, or a specific ally's state"
-HARDCORE ④ 勝利条件,HARDCORE ④ Win Condition
-ボスを撃破する：ボスのHPを0にすれば勝ち,Defeat the Boss: win by bringing the boss's HP to 0
-指定ターンを生き残る：決めたターンの終わりまで味方が1人でも残れば勝ち,Survive Set Turns: win if at least one ally is still standing at the end of the set turn
-生き残るターン数を決めよう（1〜99ターン）,Set the turns to survive (1–99 turns)
-生き残る勝利条件ではボスのHPを0にしても戦闘は終わらないよ,"With a survival win condition, the battle doesn't end even if the boss's HP reaches 0"
-オンラインで挑戦しよう,Challenge Bosses Online
-「挑戦する」で戦闘開始！ 作者が決めたパーティで戦うよ,Press Challenge to start the battle! You fight with the party the creator chose
-ホームの「挑戦」から人気・高難度・新着・未挑戦の一覧も選べるよ,"From CHALLENGE on the home screen, you can also browse Popular, High Difficulty, New, and Unchallenged lists"
 遊び方,How to Play
 ボスの作り方,Making Bosses
 SIMPLE の作り方,Making SIMPLE
 HARDCORE の作り方,Making HARDCORE
-STEP3 行動の作り方,STEP3 Making an Action
-行動名：技の名前をつけよう（空のままなら「無名」になるよ）,"Action Name: name the move (if left blank, it becomes Nameless)"
-種類：攻撃・自己回復・ATK自己強化から選ぼう,"Type: choose Attack, Self Heal, or Self ATK Buff"
-攻撃なら対象（単体・全体）・属性・ATK倍率（威力）を決めるよ。基準ダメージで強さを確かめよう,"For attacks, set the target (Single Target or All), attribute, and ATK multiplier (power). Check its strength with Base Damage"
-使用率：その行動を使う割合だよ。0%の行動は使われないよ,Usage Rate: how often the action is used. Actions at 0% are never used
-「行動を追加」で一覧に入るよ。後から行動のカードを押すと、変えたり削除したりできるよ,Press Add Action to put it in the list. Press its card later to change or delete it
-STEP3 指定行動,STEP3 Scripted Actions
-発動ターン：何ターン目に使うかを決めよう。そのターンに1回だけ使うよ,"Trigger Turn: choose which turn to use it on. It's used once, on that turn"
-発動タイミング：通常行動の代わりに使う・ターン開始時に追加で使う・ターン終了時に追加で使うから選べるよ,"Trigger Timing: choose Use instead of a normal action, Use additionally at turn start, or Use additionally at turn end"
-「性能を編集」で技の名前・威力・属性・対象を変えられるよ,"Press Edit Stats to change the move's name, power, attribute, and target"
-「追加で使う」は、そのターンの通常行動とは別にもう1回行動するよ,"With Use additionally, the boss acts once more on top of that turn's normal action"
-STEP3 覚醒① 覚醒した時の効果,STEP3 Awakening ① Effects
-自己強化：覚醒した時にATKを上げるよ。強化倍率と持続ターンを決めよう,Self-buff: raises ATK when the boss awakens. Set the buff multiplier and duration
-HP回復：覚醒した時にHPを回復するよ。固定値か最大HP割合で決めよう,HP Heal: restores HP when the boss awakens. Use a fixed value or a percent of max HP
-STEP3の「＋ 覚醒を追加する」から開くよ。効果は「＋ 自己強化を追加する」「＋ HP回復を追加する」で付けよう,Open this with + Add Awakening in STEP3. Add effects with + Add Self-buff and + Add HP Heal
-覚醒できるのは、覚醒に対応した外見のボスだけだよ,Only bosses with an appearance that supports awakening can awaken
-STEP3 覚醒② 覚醒する条件,STEP3 Awakening ② Conditions
-付けた条件の一覧だよ。条件を満たすとボスが覚醒するよ,Your conditions are listed here. The boss awakens when they're met
-「＋ 条件をつける」で条件を増やそう。2つ以上の時は「すべて満たす」か「いずれかを満たす」を選べるよ,"Press + Add Condition to add more. With two or more, choose Meet All or Meet Any"
-条件はボスHP・ターン・攻略側生存人数・特定キャラクターの状態から選んで、比較方法と数値を決めるよ,"Pick Boss HP, Turn, Surviving Allies, or Character Status, then set the comparison and value"
-例：ボスHPが50%以下になったら覚醒,Example: awaken when the boss's HP is 50% or less
-STEP4 ステータス編集① 使えるスキル,STEP4 Edit Status ① Available Skills
-「使用可能スキル」と「性能調整」をタブで切り替えるよ,Switch between Available Skills and Stat Tuning with the tabs
-「すべてON」「すべてOFF」でまとめて切り替えられるよ,All ON and All OFF switch every skill at once
-チェックを外したスキルは、この戦闘で挑戦する人が使えなくなるよ,Challengers can't use unchecked skills in this battle
-「決定」で確定しよう,Press Confirm to apply
-STEP4で編成に入れた味方を選んで「ステータス編集」を押すと開くよ。スキルの一覧の「編集」でこの画面になるよ,Select an ally in your party in STEP4 and press Edit Status to open it. Press Edit under the skill list to get this screen
-STEP4 ステータス編集② 能力,STEP4 Edit Status ② Stats
-「性能調整」のタブを開こう,Open the Stat Tuning tab
-味方のHP・ATK・SPD・Max SPを変えられるよ,"Change the ally's HP, ATK, SPD, and Max SP"
-「キャラクターステータスを標準値へ戻す」で元の値に戻せるよ,Reset Character Stats to Default restores the original values
-STEP4の「全員を標準に戻す」で、全員の変更をまとめて元に戻せるよ,Reset All to Default in STEP4 undoes everyone's changes at once
-STEP4 ステータス編集③ スキルの性能,STEP4 Edit Status ③ Skill Stats
-下へ進むとスキルごとの性能が並ぶよ。基礎ダメージなど今の値を確かめよう,Scroll down to see each skill's stats. Check current values such as Base Damage
-倍率・SP消費・効果時間など、スキルに合わせた項目を変えられるよ,"Change each skill's own settings, such as Multiplier, SP Cost, and Duration"
-「このスキルを標準値へ戻す」で元の値に戻せるよ,Reset This Skill to Default restores its original values
-STEP5 挑戦設定,STEP5 Challenge Settings
-作者メッセージ：挑戦する人に見せるメッセージを書こう（200文字まで）,Author's Message: write a message for challengers (up to 200 characters)
-情報公開設定：HP・弱点・ボスの技などを、挑戦する前に見せるかを選べるよ,"Visibility Settings: choose whether challengers see HP, weaknesses, boss skills, and more before they start"
-「編集」でその STEP に戻って直せるよ,Press Edit to go back to that STEP and fix it
-HARDCORE ③ ターンの始め・終わりの行動,HARDCORE ③ Turn Start and End Actions
-発動ターン：何ターン目に使うかを決めよう,Trigger Turn: choose which turn to use it on
-発動タイミング：ターン開始時かターン終了時に、そのターンの行動とは別に追加で使うよ,"Trigger Timing: the boss uses it at the start or end of the turn, on top of that turn's action"
-STEP3の「ターン開始・終了時に追加する行動」の「＋ 追加する」から作るよ,Create one with + Add under Extra Actions at Turn Start/End in STEP3
 メニュー,Menu
 %sのボス,%s Bosses
 SIMPLE／HARDCORE に戻る,Back to SIMPLE / HARDCORE
@@ -1219,3 +1109,400 @@ SIMPLE に戻る,Back to SIMPLE
 %sの もうこうを たえぬいた！,You outlasted %s!
 パーティは ぜんめつした……,Your party has fallen...
 クリアターン,Turns
+倍,x
+HP回復,HP Recovery
+カセットを選ぶ,Choose a Cartridge
+中に入れられるしくみが違います,Each one holds different mechanics
+作成を始めた後は、モードを変更できません。,You can't change the mode after you start building.
+かんたん,Easy
+"使用率や指定ターンを
+決めるだけで、手軽に
+作れます。
+
+はじめての人向け。","Just set usage rates
+and scripted turns
+to build quickly.
+
+Great for first-timers."
+SIMPLE で作る,Build in SIMPLE
+作り込む,In Depth
+"ターンごとの行動や、
+複雑な発動条件まで
+作り込めます。
+
+特殊な勝利条件も。","Fine-tune actions per turn
+and complex trigger
+conditions.
+
+Special win conditions too."
+HARDCORE で作る,Build in HARDCORE
+%d本・更新が新しい順,"%d cartridges, newest first"
+%d本が一致・全%d本,%d matching of %d
+カセットを棚にしまいます。,The cartridge goes on your shelf.
+オンラインに公開する,Publish Online
+世界中の人が、このカセットに挑戦できるようになります,Players worldwide will be able to challenge it
+テストバトルで遊ぶ,Play a Test Battle
+自分で戦って確かめる（記録は残りません）,Try it out yourself (no records are kept)
+編集に戻る,Back to Editing
+作った内容をもう一度直す（STEP1〜%dへ）,Change what you made (STEP 1-%d)
+保存したボス戦の一覧へ,To Saved Boss Battles
+ホームへ戻る,Back to Home
+完成！,Complete!
+カセットができました。,Your cartridge is ready.
+カセットを棚にしまいました。,The cartridge is on your shelf.
+オンラインに公開しました,Published online
+公開ID,Public ID
+写す,Copy
+写しました,Copied
+公開中（ID %s）,Public (ID %s)
+まだ公開していません,Not published yet
+済み,Done
+まだです,Not yet
+世界中の人が、このカセットに挑戦できます,Players around the world can challenge this cartridge
+Steamにつながっていないため、今は公開できません,Can't publish right now because Steam is not connected
+ボスの名前,Boss Name
+ラベルに印刷されます,Printed on the label
+ボスの外見,Boss Appearance
+シールを選ぶと左のカセットに貼られます,Pick a sticker to put it on the cartridge at left
+シールを選んでください,Choose a sticker
+覚醒の姿がある,Has an awakened form
+動きを見て選ぶ,Preview & Pick
+強さ,Strength
+押すとシールが貼られます。もう一度押すとはがせます,Press to add a sticker. Press again to peel it off
+受けるダメージが増える,Takes more damage
+受けるダメージが減る,Takes less damage
+覚醒すると、この姿になる,Awakening turns it into this
+生存人数,Allies Alive
+仲間の状態,Ally Status
+覚醒する条件,Awakening Conditions
+条件なし,No conditions
+姿が変わる,Form changes
+流れ,Flow
+使用率 %s,Usage %s
+1ターンずつ順番に使う,"Used in order, one per turn"
+条件を満たすと、姿と強さが変わる,Changes form and strength when conditions are met
+%dターン目の%s,Turn %d: %s
+はじめ,Start
+終わり,End
+まだ入っていません,Nothing here yet
+合計,Total
+合計が100%になると保存できます,You can save once the total is 100%
+候補 %d,Option %d
+候補から割合で1つ選びます,Picks one option by its rate
+"候補は2つ以上にします。
+同じターンで、条件と使用率は組み合わせません。","Add two or more options.
+Conditions and usage rates can't be mixed in the same turn."
+%sなら,If %s
+直す,Edit
+行動を選ぶ,Choose an Action
+上の条件から順に見ます,Conditions are checked from the top
+行動は「すでにある行動」から選ぶか、その場で新しく作れます。,"Pick from your existing actions, or create a new one here."
+このターンは毎回この行動を使います,This action is always used on this turn
+使うターン,Turn to Use
+マスを押すか、数字で決めます,Press a square or enter a number
+使い方,How It's Used
+この技だけを使います,Uses only this skill
+通常行動の前に、もう1回動きます,Acts once more before the normal action
+通常行動の後に、もう1回動きます,Acts once more after the normal action
+できあがり,Result
+毎ターンこの中からどれか1つを使う,Uses one of these every turn
+決めたターンに必ず使う,Always used on the chosen turn
+このボスに挑む時の仲間の強さを変えます,Change your allies' strength for this boss
+使える技,Usable Skills
+標準値へ戻す,Reset to Default
+チェックを外した技は、この挑戦では使えません。,Unchecked skills can't be used in this challenge.
+挑戦する人はここで決めた仲間で戦います,Challengers fight with the allies you choose here
+"押すと控えから
+入れられます","Press to add
+from the bench"
+控え,Bench
+入れる,Add
+押すと空きに入ります,Press to fill an empty slot
+押すと選べます,Press to select
+変更あり,Changed
+標準,Default
+技の強さ,Skill Strength
+倍率と、使うのに必要な SP,Multiplier and the SP needed to use it
+技,Skill
+消費SP,SP Cost
+戻す,Reset
+クリアチェックを始める,Start Clear Check
+作った内容,What You Made
+ためす,Try It
+せつめいしょ,Manual
+挑戦する人が読みます,Challengers will read this
+クリエイター一覧へ,To Creator List
+仲間,Allies
+何度でも試せます。記録は残りません。,Try as many times as you like. No records are kept.
+できました,Done
+作者が勝つと、オンラインに公開できます,"Once you win as the creator, you can publish it online"
+公開する情報,Public Info
+すべて隠す,Hide All
+クリアチェックが終わると押せます,Available after the Clear Check
+挑戦する人の勝ちかた,How Challengers Win
+ボスを撃破する,Defeat the Boss
+ボスの HP を 0 にすると勝利です。,Bring the boss's HP to 0 to win.
+決めたターンの終わりまで、味方が1人でも残れば勝利です。ボスの HP を 0 にしても戦いは続きます。,Win if at least one ally survives until the end of the chosen turn. The battle continues even if the boss's HP hits 0.
+ターン（%d〜%d）,Turns (%d-%d)
+勝ちかたを挑戦する人に見せるかは、最終確認の「公開する情報」で決められます。,"""Public Info"" in Final Review decides if challengers see this."
+空のカセットに、ボスを組み込みます。,Build a boss into a blank cartridge.
+作りはじめる,Start Building
+SIMPLE と HARDCORE から選べます。,Choose SIMPLE or HARDCORE.
+保存したボス戦はまだありません。,No saved boss battles yet.
+作ったカセットはここに並びます。,Cartridges you make are lined up here.
+カセットが %d本 あります。,You have %d cartridges.
+最後に直したのは「%s」 %d/%d,"Last edited: ""%s"" %d/%d"
+下書き（未完成）,Draft (unfinished)
+公開できませんでした,Couldn't publish
+オンラインに公開,Publish Online
+世界中のプレイヤー,Players worldwide
+カセットのデータを送っています,Sending the cartridge data
+公開しました！,Published!
+世界中の人が挑戦できます,Players around the world can challenge it
+最大SP,Max SP
+%s・%s・威力%d,%s / %s / Power %d
+ほかの行動 %s,Other actions %s
+この技 %s,This skill %s
+勝利：%s,Win: %s
+%dターンの並び,%d-turn sequence
+%dつ,%d
+%d個,%d
+指定%s,%s scripted
+%s＋指定%s,%s + %s scripted
+%s / 単体 / 威力%d,%s / Single / Power %d
+%s / 全体 / 威力%d,%s / All / Power %d
+%s / 威力%d,%s / Power %d
+自己回復 / %s %.1f%%,Heal / %s %.1f%%
+自己回復 / %s HP%d,Heal / %s HP%d
+ATK自己強化 ×%.2f / %dターン,Self ATK Buff ×%.2f / %d Turns
+あり,Yes
+%sなど,%s…
+（HARDCORE）, (HARDCORE)
+（SIMPLE）, (SIMPLE)
+体力,Health
+攻撃力,Attack
+素早さ,Speed
+技のくわしい中身,Skill Details
+モード：%s,Mode: %s
+未確認,Unchecked
+作りかけのカセットはありません,No cartridges in progress yet
+%s　のつづきから,Continue %s
+%s　%d/%d に直したところから,"%s, from your edit on %d/%d"
+みんなのカセットで遊ぶ,Play everyone's cartridges
+カセットを作って公開する,Make and share cartridges
+おしらせ,News
+つづき,Continue
+カセットを公開すると、おしらせが届きます,Share a cartridge to get news here
+新しいおしらせはありません,No news yet
+「%s」に新しく %d人 が挑戦しました,"""%s"" got %d new challengers"
+「%s」に %d人 が挑戦しました,"""%s"" has had %d challengers"
+画面,Screen
+言語,Language
+とじる,Close
+終了,Quit
+Makers & Challengers を終了しますか？,Quit Makers & Challengers?
+作ったカセットは保存されています。,Your cartridges are saved.
+%d種類,%d pictures
+選んだ画像,Selected picture
+もどる,Back
+会員証,MEMBER CARD
+曲のならび,Track List
+ミュージックプレイヤー,Music Player
+「%s」でさがした結果,"Results for ""%s"""
+おまかせで選んだ1本,A random pick
+おまかせで1本,Pick for me
+%d / %d ページ,Page %d / %d
+勝ちかた,To win
+ひみつ,Secret
+クリア,Clear check
+まだ,Not yet
+使う仲間,Party
+このカセットで挑戦する,Play this cartridge
+ボスを撃破,Defeat the boss
+前の,Prev
+次の,Next
+棚にもどす,Back to shelf
+はこのうら,Back of the box
+作 %s,by %s
+公開日 %s,Published %s
+挑戦した人,Challengers
+スクロールで続きが読めます,Scroll to read more
+挑戦 %s,Tried %s
+クリア %s,Clear %s
+弱点,Weak to,box_back
+耐性,Resists,box_back
+勝利条件,Win Rule,box_back
+ボスの技,Boss Moves
+くわしく見る,More Info
+もとにもどす,Less Info,
+ボスHPが,Boss HP is,
+生き残りが,Allies alive,
+ターン目,Turn,
+人,allies,
+が,is,
+なら,then,
+になったら,then,
+＋ 条件を足す,+ Add Condition,
+この条件を削除,Remove This Condition,
+最大HPの割合,% of Max HP,
+決まった量,Fixed Amount,
+続くターン,Turns,
+強化後ATK,ATK After Buff,
+%d を回復（最大HPの%.1f%%）,Heals %d (%.1f%% of max HP),
+最大HPの%s%%（%d）を回復,Heals %s%% of max HP (%d),
+ATK%s倍（%dターン）,ATK x%s (%d turns),
+HP%d回復,Heal %d HP,
+挑戦済みはまた遊べます,Replays are still OK,
+新しいボスはあと%d体,%d new bosses left,
+残りの数は確認できません,Can't check what's left,
+自分の番,Your Turn,
+味方の番になったら通常攻撃・スキル・防御から1つ選びます。,"When an ally's turn comes, pick a normal attack, a skill, or guard.",
+スキルを使うとSPが減ります。,Skills use up SP.,
+勝ちと負け,Win or Lose,
+ボスのHPを0にすると勝ちです。味方が全員倒れると負けです。,Bring the boss's HP to 0 to win. You lose if every ally falls.,
+弱点の属性で攻撃するとダメージが増えます。,Attacks of an element the boss is weak to deal more damage.,
+使用率と指定ターンを決めるだけで手軽に作れます。,Just set usage rates and scripted turns to make a boss.,
+STEP の順に作ります,Make It Step by Step,
+画面の下の「次へ」で次の STEP へ進みます。上の番号を押すと前の STEP に戻れます。,Press Next at the bottom to move on. Press a number at the top to go back to an earlier step.,
+全部できたらカセットの完成です。,Finish them all and your cartridge is complete.,
+使用率と指定ターンを決めるだけで手軽に作れます。はじめての人向けです。,Just set usage rates and scripted turns. Best for your first boss.,
+ターンごとの行動や条件や勝利条件まで作り込めます。,"Design every turn, with conditions and special win conditions.",
+作り始めた後はモードを変えられません。,You can't change the mode after you start.,
+「編集」で名前を決めます。名前はカセットのラベルに印刷されます。,Press Edit to name your boss. The name is printed on the label.,
+シールを選ぶとカセットに貼られます。星のついたボスは覚醒できます。,Pick a sticker to put it on the cartridge. Bosses with a star can awaken.,
+技の動きも見られます。,You can also watch how it moves.,
+HP・ATK（攻撃力）・SPD（素早さ）を決めます。つまみでも数字でも決められます。,"Set HP, ATK and SPD with the slider or by typing a number.",
+弱点と耐性,Weakness and Resistance,
+弱点の属性は受けるダメージが増えます。耐性の属性は減ります。,The boss takes more damage from its weakness and less from its resistance.,
+シールを押すと貼られます。もう一度押すとはがせます。,Press a sticker to put it on. Press again to peel it off.,
+行動の決めかた,Choosing Actions,
+毎ターン、ボスは「通常行動」から1つ選んで使います。,Every turn the boss picks one of its Normal Actions.,
+数字は「使用率」。大きいほどよく使います。合計が100%になるように決めます。,The number is the usage rate. Higher means used more often. Make them add up to 100%.,
+「3ターン目は必ずこの技」と決められます。,"You can decide ""always use this skill on turn 3"".",
+覚醒は条件を設定してその条件を満たすと姿と強さを変えることができます。,"Set a condition, and when it is met the boss changes its form and strength.",
+行動の作り方,Making an Action,
+技の中身,What It Does,
+種類（攻撃・自己強化・自己回復）を選びます。攻撃なら対象と属性も決めます。,"Pick a type: attack, self-buff or self-heal. For attacks, also pick the target and element.",
+威力,Power,
+ATK倍率で決まります。右の基準ダメージが目安です。,Set by the ATK multiplier. Use the base damage on the right as a guide.,
+その行動を使う割合です。0%の行動は使われません。,How often the action is used. Actions at 0% are never used.,
+何ターン目に使うかを決めます。そのターンに1回だけ使います。,Decide which turn it is used on. It is used once on that turn.,
+12ターン目からは数字の欄に入れます。,"From turn 12 on, type the number.",
+3つの中から選びます。,Choose one of three.,
+「追加で使う」は通常行動とは別にもう1回動きます。,"""Added"" means one more action on top of the normal one.",
+覚醒した時の効果,When It Awakens,
+覚醒した時にATKを上げます。倍率と続くターンを決めます。,Raises ATK on awakening. Set the multiplier and how many turns it lasts.,
+覚醒できるのは星のついた外見だけです。,Only appearances with a star can awaken.,
+覚醒した時にHPを回復します。最大HPの割合か決まった量で決めます。,"Restores HP on awakening, by a share of max HP or a fixed amount.",
+どちらもつけずに姿だけ変えることもできます。,"You can also change only the form, with neither effect.",
+条件を決める,Set a Condition,
+ボスHP・ターン・生存人数・仲間の状態から選んで数字を決めます。,"Choose boss HP, turn, allies alive or ally status, then set the number.",
+この例はボスのHPが半分になると覚醒します。,In this example the boss awakens at half HP.,
+条件を足す,Add More,
+「＋ 条件を足す」で増やせます。2つ以上の時は「すべて満たす」か「いずれかを満たす」を選びます。,"Press ""+ Add Condition"" for more. With two or more, choose whether all or any must be met.",
+仲間を選ぶ,Pick Allies,
+挑戦する人はここで決めた仲間で戦います。4人まで選べます。,Challengers fight with the allies you pick here. Up to four.,
+「入れる」で仲間に加わります。「編成から外す」で控えに戻ります。,"Press Add to bring them in, or Remove to send one back.",
+並びかえ,Reorder,
+仲間を押してから別の場所を押すと入れ替わります。,Press an ally and then another spot to swap them.,
+ステータス編集：使える技,Edit Status: Skills,
+チェックを外した技は挑戦する人が使えなくなります。,Challengers cannot use skills you uncheck.,
+開き方,How to Open,
+仲間を選んで「ステータス編集」を押します。,Pick an ally and press Edit Status.,
+まとめて切り替え,Switch All,
+最後に「決定」を押します。「やめる」で元に戻ります。,Press Confirm at the end. Cancel undoes your changes.,
+ステータス編集：能力,Edit Status: Stats,
+仲間のHP・ATK・SPD・最大SPを変えられます。,"You can change an ally's HP, ATK, SPD and max SP.",
+強いボスには強い仲間を。弱くして難しくするのも自由です。,"Make allies stronger for a tough boss, or weaker for a real challenge.",
+元に戻す,Reset,
+「標準値へ戻す」でその仲間を元に戻します。,Reset to Default returns that ally to normal.,
+「全員を標準に戻す」で全員をまとめて元に戻します。,Reset All to Default returns the whole party to normal.,
+ステータス編集：技の強さ,Edit Status: Skill Power,
+技ごとに倍率・続くターン・消費SPを変えられます。,"Set the multiplier, turns and SP cost of each skill.",
+1つだけ戻す,Reset Just One,
+変えた技には「戻す」が出ます。押すとその技だけ元に戻ります。,A changed skill shows Reset. Press it to return only that skill to normal.,
+テストバトルは何度でも試せます。,Fight a test battle as often as you like.,
+クリアチェックで作者が勝つと公開できるようになります。,Win the clear check yourself to be able to publish.,
+保存と公開,Save and Publish,
+「保存する」でカセットを保存します。「オンラインに公開する」で世界中の人が遊べるようになります。,Save keeps your cartridge. Publish lets people all over the world play it.,
+保存だけして後から公開することもできます。,You can also save now and publish later.,
+挑戦する人へのメッセージを200文字まで書けます。,"Write a message to challengers, up to 200 characters.",
+HPや弱点や技を挑戦する前に見せるか選べます。,"Choose whether HP, weakness and skills are shown before the fight.",
+チェックを外した情報は挑戦する人には見えません。,Unchecked info is hidden from challengers.,
+HARDCORE：ターンごとの行動,HARDCORE: Turn by Turn,
+1ターンずつ決める,One Turn at a Time,
+最後のターンの次は1ターン目に戻ります。,After the last turn it goes back to turn 1.,
+ターンを足す,Add Turns,
+えんぴつのボタンでそのターンの設定を開きます。,Press the pencil to open that turn's settings.,
+始めと終わり,Start and End,
+ターンの始めや終わりに足す行動も作れます。,You can also add actions at the start or end of a turn.,
+HARDCORE：ターンの決め方,HARDCORE: Turn Settings,
+決め方は3つ,Three Ways,
+「確定」は毎回同じ技を使います。「使用率で抽選」は割合で1つ選びます。,Fixed always uses the same skill. Draw by Usage Rate picks one by its share.,
+条件に合う技を使います。上の条件から順に見て、どれも合わない時は「それ以外」の技を使います。,"Uses the skill whose condition is met, checking from the top. If none match, it uses Otherwise.",
+HARDCORE：追加の行動,HARDCORE: Extra Actions,
+何ターン目に使うかを決めます。,Decide which turn it is used on.,
+そのターンの行動とは別にもう1回動きます。,It acts once more on top of that turn's action.,
+ターンの始めか終わりを選びます。,Choose the start or the end of the turn.,
+HARDCORE：勝利条件,HARDCORE: Win Condition,
+ボスのHPを0にすると勝ちです。,Bring the boss's HP to 0 to win.,
+決めたターンの終わりまで味方が1人でも残れば勝ちです。ボスのHPを0にしても戦いは続きます。,Win if even one ally is standing at the end of the set turn. The fight goes on even if the boss's HP hits 0.,
+棚から選ぶ,Pick from the Shelf,
+世界中の人が作ったボス戦が並んでいます。,Boss battles made by people all over the world.,
+作者のメッセージや使う仲間が書いてあります。,It shows the author's message and your party.,
+「このカセットで挑戦する」でテレビに入れて戦います。,Press Play to put it in the TV and fight.,
+遊べる数,How Many,
+オンラインでは異なるボス15体に挑戦できます。同じボスには何度でも挑戦できます。,"Online you can challenge 15 different bosses, each as many times as you like.",
+作れる数,Making Bosses,
+外見は4種類です。保存は5体、公開は2体までです。,Four appearances. Save up to 5 bosses and publish up to 2.,
+製品版では,In the Full Version,
+HARDCOREでも作れます。体験版のデータは同じPCの製品版に引き継げます。,You can also make HARDCORE bosses. Your trial data carries over on the same PC.,
+かみつき,Bite,
+ほのおのいき,Fire Breath,
+攻撃 / 単体,Attack / Single,
+攻撃 / 全体,Attack / All,
+外見と攻撃の雰囲気を見て決めます,"Watch how it looks and attacks, then decide",
+通常の姿,Normal Form,
+覚醒後の姿,Awakened Form,
+ゲームのプレビュー動画,In-game preview video,
+止める,Pause,
+再生する,Play,
+覚醒の姿はありません,No awakened form,
+体をちぎって飛ばす,Flings pieces of its body,
+紫の斬撃を飛ばす,Launches violet slashes,
+空から急降下する,Dives down from the sky,
+黒い雷をまとう姿,Wreathed in black lightning,
+小さな骸骨の霊を放つ,Sends out skull spirits,
+地面から岩を突き上げる,Drives rocks up from below,
+居合で全員を斬る,Quick draw that cuts all,
+空から爆撃を落とす,Calls bombs from the sky,
+跳ね返る弾で星を描く,Ricochets that draw a star,
+綿の玉を投げつける,Throws balls of cotton,
+体を伸ばして殴りかかる,Throws stretchy punches,
+目に見えない速さで走る,Runs too fast to see,
+黒い炎の息と隕石を放つ,Black flame and meteors,
+漂いながら襲いかかる,Drifts in to attack,
+惑星や黒い穴を呼び出す,"Calls planets, black holes",
+優雅な動きから攻撃する,Strikes with elegance,
+恐ろしい姿のぬいぐるみ,A terrifying teddy bear,
+かわいさの奥にひそむ恐怖,Horror behind the cuteness,
+かわいい姿で油断を誘う,Looks cute to fool you,
+光の刃で敵を斬る,Cuts with a blade of light,
+光のビームを放つ,Fires a beam of light,
+闇に呑まれた三つ目の姿,"Three-eyed, lost to dark",
+黒い炎の刃で世界を断つ,Black fire that splits all,
+金の爪で切り裂く,Slashes with golden claws,
+咆哮で敵を討つ,Strikes foes with its roar,
+黒い太陽で世界を沈める,Drowns all in a black sun,
+蔦で敵をとらえる,Catches foes with vines,
+花びらで敵を討つ,Strikes foes with petals,
+枯れる大輪で世界を弔う,Mourns with a dying bloom,
+溶岩の柱を噴き上げる,Raises pillars of lava,
+溶岩の塊を投げつける,Hurls lumps of lava,
+火砕流で世界を焼く,Burns all in volcanic flow,
+時を止める,Stops time,
+時計の針を打ち込む,Drives in clock hands,
+終わりの時を告げる給仕長,Steward of the final hour,
+過去と未来を断ち切る,Severs past and future,
+%s・威力%d,%s / Power %d,
+威力%d,Power %d,

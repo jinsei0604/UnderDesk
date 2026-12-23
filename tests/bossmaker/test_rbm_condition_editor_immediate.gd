@@ -127,6 +127,15 @@ func _row_label_text(advanced: RBMCreatorStep4ActionPatterns, index: int) -> Str
 # 内側の「追加する」「キャンセル」が条件UIに残っていない
 # ---------------------------------------------------------------------------
 
+## 入力欄（OptionButton）を札・シール・縦の行で選ばせる部品の中のボタンか。
+func _is_choice_input(button: Button) -> bool:
+	var parent := button.get_parent()
+	while parent != null:
+		if parent is RBMDesktopControls.OptionSegments or parent is RBMDesktopControls.OptionSeals or parent is RBMDesktopControls.OptionRadioRows:
+			return true
+		parent = parent.get_parent()
+	return false
+
 func test_no_inner_confirm_or_cancel_buttons_remain_in_the_condition_ui() -> void:
 	var creator := _new_creator()
 	_fill_minimum_valid_boss(creator)
@@ -140,6 +149,8 @@ func test_no_inner_confirm_or_cancel_buttons_remain_in_the_condition_ui() -> voi
 	for node in advanced._condition_editor.find_children("*", "Button", true, false):
 		if node is OptionButton:
 			continue  # 種類/キャラクター等のドロップダウンは入力欄であって確定ボタンではない
+		if _is_choice_input(node as Button):
+			continue  # 2026-12-21: 種類などの選択は、横に並べた札（同じ OptionButton を動かす入力欄）で選ぶ
 		plain_buttons.append(node as Button)
 		assert_ne((node as Button).text, tr("追加する"), "no 「追加する」 button inside the condition editor")
 		assert_ne((node as Button).text, tr("キャンセル"), "no inner cancel button inside the condition editor")
@@ -201,6 +212,17 @@ func test_condition_editor_starts_from_defaults_for_each_new_condition() -> void
 # 全アクション種別: 条件をつける→値を変える→外側の保存だけ→開き直して復元
 # ---------------------------------------------------------------------------
 
+## 2026-12-22（試作 09・11）: 条件のある行動・覚醒を開くと、1つ目の条件がそのまま直せる形で開く。
+## 入力欄は前の画面の値ではなく、保存した条件の値を出し、触っても条件の数は増えない。
+func _assert_editor_shows_restored_turn(advanced: RBMCreatorStep4ActionPatterns, turn: int, label: String) -> void:
+	assert_true(advanced._condition_editor.visible, "%s: reopening shows the first condition ready to edit" % label)
+	assert_eq(advanced._editing_condition_index, 0, "%s: the editor is bound to the restored condition" % label)
+	assert_eq(int(advanced._condition_turn_spin.value), turn, "%s: the editor shows the saved value, not a stale one" % label)
+	assert_eq(advanced._pending_conditions, [{"type": "turn_at", "turn": turn}], "%s: opening the editor changes nothing" % label)
+
+func _logic_choice_shown(advanced: RBMCreatorStep4ActionPatterns) -> bool:
+	return (advanced.find_child("ConditionLogicSegments", true, false) as Control).visible
+
 func _assert_condition_saved_and_restored(creator: RBMCreatorMain, advanced: RBMCreatorStep4ActionPatterns, label: String) -> void:
 	_add_condition(advanced, "hp_at_most")
 	advanced._condition_percent_spin.value = 25.0
@@ -216,7 +238,7 @@ func _assert_condition_saved_and_restored(creator: RBMCreatorMain, advanced: RBM
 	_reopen(advanced)
 	assert_eq(advanced._pending_conditions, [{"type": "turn_at", "turn": 6}], "%s: restored on reopen" % label)
 	assert_true(_row_label_text(advanced, 0).contains("6"), "%s: restored row is displayed" % label)
-	assert_false(advanced._condition_editor.visible, "%s: reopening does not leave a stale editor open" % label)
+	_assert_editor_shows_restored_turn(advanced, 6, label)
 	_cancel(advanced)
 
 func test_single_attack_condition_saves_without_add_button_and_restores() -> void:
@@ -296,7 +318,7 @@ func test_awakening_condition_saves_without_add_button_and_restores() -> void:
 
 	_click(advanced, "AwakeningCardButton")
 	assert_eq(advanced._pending_conditions, [{"type": "turn_at", "turn": 4}], "awakening: restored on reopen")
-	assert_false(advanced._condition_editor.visible)
+	_assert_editor_shows_restored_turn(advanced, 4, "awakening")
 	_cancel(advanced)
 
 func test_every_condition_type_offered_for_normal_actions_saves_what_is_displayed() -> void:
@@ -441,12 +463,12 @@ func test_and_or_logic_and_multiple_conditions_are_saved_as_displayed() -> void:
 	_start_new_action(advanced, RBMActionEditorForm.ATTACK)
 	_add_condition(advanced, "hp_at_most")
 	advanced._condition_percent_spin.value = 60.0
-	assert_false(advanced._condition_logic_option.visible, "AND/OR only appears from the second condition")
+	assert_false(_logic_choice_shown(advanced), "AND/OR only appears from the second condition")
 	_add_condition(advanced, "turn_at_least")
 	advanced._condition_turn_spin.value = 3.0
 	_add_condition(advanced, "allies_at_most")
 	advanced._condition_count_spin.value = 1.0
-	assert_true(advanced._condition_logic_option.visible)
+	assert_true(_logic_choice_shown(advanced))
 
 	var or_index: int = RBMActionPatternRules.CONDITION_LOGIC_TYPES.find("OR")
 	advanced._condition_logic_option.select(or_index)

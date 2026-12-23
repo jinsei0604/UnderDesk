@@ -157,7 +157,7 @@ func _run(edition: String, locale: String) -> void:
 	var start := game.find_child("StartButton", true, false) as Button
 	if start != null and start.is_visible_in_tree():
 		await _click(start)
-	await _wait(0.5)
+	await _wait_for_home(game)
 	_hide_demo_welcome(game)
 	# ホームが出てから3秒間のコマ（この間にページの絵と行を前もって作る）
 	var room: RBMMusicRoom = game.get("_music_room")
@@ -176,8 +176,9 @@ func _run(edition: String, locale: String) -> void:
 	var mr := music_button.get_global_rect()
 	var sr := settings_button.get_global_rect()
 	var ar := account_button.get_global_rect()
-	_check(tag + " 設定の左隣（同じ高さ・間8）", is_equal_approx(mr.position.y, sr.position.y) and absf(sr.position.x - mr.end.x - 8.0) < 0.5, "%s / %s" % [mr, sr])
-	_check(tag + " アカウントの右隣（同じ高さ・間8）", is_equal_approx(mr.position.y, ar.position.y) and absf(mr.position.x - ar.end.x - 8.0) < 0.5, "%s / %s" % [ar, mr])
+	# 2026-12-21: 右の列に縦に並ぶアイコン（アカウント → BGM → 設定）
+	_check(tag + " 設定のすぐ上（同じ列）", is_equal_approx(mr.position.x, sr.position.x) and sr.position.y >= mr.end.y and sr.position.y - mr.end.y < 40.0, "%s / %s" % [mr, sr])
+	_check(tag + " アカウントのすぐ下（同じ列）", is_equal_approx(mr.position.x, ar.position.x) and mr.position.y >= ar.end.y and mr.position.y - ar.end.y < 40.0, "%s / %s" % [ar, mr])
 	_check(tag + " 上の段のボタンが重ならない・画面に収まる", _top_buttons_ok(game), "")
 	_check(tag + " ボタンの文字が収まる", _no_overflow(music_button.get_parent()), "")
 	var menu: RBMMenuBgm = game.get("_menu_bgm")
@@ -277,8 +278,7 @@ func _run(edition: String, locale: String) -> void:
 	await _click(game.find_child("ChallengeHomeMonitor", true, false) as Control)
 	await _wait(3.0)
 	_check(tag + " 挑戦のボス選びの曲", menu.current_track() == "challenge" and menu.player.playing, menu.current_track())
-	var hub_back := game.challenge_entry.find_child("ChallengeHubView", true, false).find_child("BackToRootButton", true, false) as Control
-	await _click(hub_back)
+	await _click(game.challenge_entry.find_child("OnlineListBackButton", true, false) as Control)
 	await _wait(1.6)
 	await _click(account_button)
 	await _wait(1.6)
@@ -295,6 +295,14 @@ func _show_locale(locale: String) -> void:
 	TranslationServer.set_locale(locale)
 	RBMLocale.set("_locale", locale)
 	RBMLocale.locale_changed.emit(locale)
+
+## 題の画面の「起動」の動き（2026-12-21、約2〜3秒）が終わってホームが見えるまで待つ。
+func _wait_for_home(game: RBMGameRoot) -> void:
+	var launcher := game.get("_title_boot_launcher") as Control
+	var limit := Time.get_ticks_msec() + 12000
+	while Time.get_ticks_msec() < limit and is_instance_valid(launcher) and launcher.is_visible_in_tree():
+		await tree.process_frame
+	await _wait(0.4)
 
 ## sec 秒の間のコマの経過時間（いちばん長いコマ・20ms 超・33ms 超の数）。
 func _frame_times(sec: float) -> Dictionary:

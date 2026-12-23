@@ -735,11 +735,11 @@ func test_party_and_skill_names_are_concretely_shown_even_after_hide_all() -> vo
 ## ConfirmBackButton（確認画面→一覧のみへ戻る）は退役した。「戻る」の
 ## 役割は共通一覧画面自身のヘッダにある「← 挑戦ハブ」(BackToHubButton)へ
 ## 移った——一覧+詳細の組から挑戦ハブへ戻る、という新しい導線を検証する。
-func test_back_to_hub_button_real_press_returns_to_the_hub_without_starting_a_battle() -> void:
+func test_back_button_real_press_returns_to_the_shelf_without_starting_a_battle() -> void:
 	var stage_id := _save_published_boss("戻るテストボス")
 	var entry := _new_entry()
 	entry.enter_challenge()
-	assert_true(entry._hub_view.visible, "sanity: enter_challenge()は挑戦ハブを表示する")
+	assert_true(entry._online_list_view.visible, "sanity: enter_challenge()は棚を表示する（2026-12-21）")
 
 	_open_confirm(entry, stage_id)
 	assert_true(entry._list_panel.visible, "sanity: 選択すると一覧+詳細画面が表示される")
@@ -752,9 +752,11 @@ func test_back_to_hub_button_real_press_returns_to_the_hub_without_starting_a_ba
 	assert_not_null(back_to_hub_button, "sanity")
 	back_to_hub_button.pressed.emit()
 
-	assert_true(entry._hub_view.visible, "the real ← 挑戦ハブ button must return to the hub")
+	assert_true(entry._online_list_view.visible, "the real ← button must return to the shelf")
+	assert_false(entry._hub_view.visible, "the old hub is never shown")
 	assert_false(entry._list_panel.visible, "the list+detail screen must be hidden")
-	assert_false(entry._confirm_view.visible)
+	assert_false(entry._confirm_view.is_visible_in_tree())
+	assert_eq(entry._confirm_view.stage_id, "", "the boss picked in the old list is let go")
 	assert_false(entry._battle_view.visible)
 	assert_null(entry._battle_view.session, "no battle session must have been started")
 

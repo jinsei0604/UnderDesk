@@ -1,123 +1,154 @@
 class_name RBMOnlineBossCard
 extends Button
 
-## オンライン一覧(左側)のボスカード1枚(2026-10)。サムネイル・ボス名・作者名・SIMPLE/HARDCOREの札・
-## 挑戦者数・クリア率を見せる。カテゴリごとの違い:
-##   新着 = 作者名の右に公開日、人気 = 順位+挑戦者数を強調、高難度 = 順位+クリア率を強調。
-## 押すとpressedが出るだけ(詳細の取得・挑戦の開始は一覧画面が行う)。
-## 状態の見え方: 選択中 = 青い枠・淡い発光・左端の青線 / マウスを重ねた時 = 少し明るく銀の枠 /
-## キーボード・パッドの操作対象 = 外側の白い枠(RBMChallengeListStyle.focus_ring)。
+## 挑戦の棚の1本（2026-12-21 ユーザー決定「挑戦画面 案A ゲーム屋の棚」の試作 01_棚、cassette_world_1221/pages/p12.js の shelves()）。
+## カセット（RBMCassette の 50）と、その下の値札（ボス名・挑戦した人の数・クリア率）。人気・高難度は左上に順位の丸（1〜3 は金・銀・銅）、
+## 挑戦した人が多くクリア率がとても低いボスは値札に「難関」。新着は挑戦した人の数の代わりに公開日。
+## 選んでいる時は黄色の枠。押すと pressed が出るだけ（くわしい画面を開く・挑戦の開始は一覧の画面が行う）。
+## 寸法は試作のドット（×2 = ゲームの px）。このボタンの左上 = カセットの左上 - (5, 6)。
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
-const SIZE := Vector2(412, 116)
-const THUMBNAIL_FIT := Vector2(86, 86)
+const K := RBMDesktop.K
+## ボタンの大きさ（試作のドット。高さは棚の段の間隔 SHELF_STEP = 134 と同じで、上下のカセットと重ならない）
+const SIZE := Vector2(126 * K, 134 * K)
+## カセットの左上（ボタンの中）
+const CART := Vector2(5, 6)
+## 値札（カセットの左上から）
+const TAG := Rect2(1, 104, 114, 27)
+## 「難関」とする目安: 挑戦した人がこの数以上で、クリア率が HARD_RATE 以下（サーバーの難関ボス討伐の認定の条件のうち、
+## 一覧で分かる2つ。結果の回数は一覧に入っていない）。
+const HARD_CHALLENGERS := 10
+const HARD_RATE := 0.05
+const LOW_RATE := 0.10
+const RANK_COLORS := [Color("f0c23c"), Color("c9ced6"), Color("d08a4a")]
+const MUTED := Color("75695a")
+const TAG_FILL := Color("fffaf0")
 
 var boss_id := ""
 var _selected := false
+var _mode := "SIMPLE"
+var _rank := 0
+var _hard := false
 
-## boss: list-bosses等の1行(id/boss_name/author_name/published_at/creator_mode/appearance_id/
-## unique_challengers/unique_clearers)。rank: 人気/高難度の順位(それ以外は0=出さない)。
+## boss: list-bosses 等の1行（id/boss_name/author_name/published_at/creator_mode/appearance_id/unique_challengers/unique_clearers）。
+## rank: 人気・高難度の順位（それ以外は 0 = 出さない）。
 func setup(boss: Dictionary, category: String, rank: int) -> void:
 	boss_id = str(boss.get("id", ""))
-	custom_minimum_size = SIZE
+	_rank = rank
+	_mode = "HARDCORE" if str(boss.get("creator_mode", "")) == RBMCreatorDraft.CREATOR_MODE_ADVANCED else "SIMPLE"
 	text = ""
-	_apply_styles()
-	_build(boss, category, rank)
+	custom_minimum_size = SIZE
+	size = SIZE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	focus_mode = Control.FOCUS_ALL
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	# 棚は暗い木なので枠は明るい色。上の段の値札の字と、となりのカセットに重ならない所に出す
+	var focus := RBMDesktop.focus_box(TAG_FILL).duplicate() as StyleBoxTexture
+	focus.expand_margin_left = 0
+	focus.expand_margin_right = 0
+	focus.expand_margin_top = -4 * K
+	focus.expand_margin_bottom = 4 * K
+	add_theme_stylebox_override("focus", focus)
+	_build(boss, category)
 
 func set_selected(selected: bool) -> void:
 	_selected = selected
-	_apply_styles()
-	var bar := get_node_or_null("SelectedBar") as CanvasItem
-	if bar != null:
-		bar.visible = selected
+	queue_redraw()
 
 func is_selected() -> bool:
 	return _selected
 
-func _apply_styles() -> void:
-	var normal := S.box(S.CARD, S.CARD_EDGE)
-	var hover := S.box(S.CARD_HOVER, Color(S.SILVER, 0.55))
-	if _selected:
-		normal = S.box(S.CARD_SELECTED, Color(S.ACCENT, 0.75))
-		normal.shadow_color = Color(S.ACCENT, 0.16)
-		normal.shadow_size = 6
-		hover = normal
-	add_theme_stylebox_override("normal", normal)
-	add_theme_stylebox_override("hover", hover)
-	add_theme_stylebox_override("pressed", hover)
-	add_theme_stylebox_override("hover_pressed", hover)
-	add_theme_stylebox_override("focus", S.focus_ring())
+func _build(boss: Dictionary, category: String) -> void:
+	var cart := RBMCassette.new().setup(RBMVisualAssets.boss_asset(str(boss.get("appearance_id", ""))), str(boss.get("boss_name", "")), _mode, 50)
+	cart.name = "Cassette"
+	cart.position = CART * K
+	add_child(cart)
 
-func _build(boss: Dictionary, category: String, rank: int) -> void:
-	var thumbnail := Panel.new()
-	thumbnail.name = "Thumbnail"
-	thumbnail.position = Vector2(10, 10)
-	thumbnail.size = Vector2(96, 96)
-	thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	thumbnail.add_theme_stylebox_override("panel", S.box(Color("070b0f"), Color("1d2a31")))
-	add_child(thumbnail)
-	S.rect(thumbnail, Rect2(1, 70, 94, 25), Color("0f1a20"))
-	var sprite := TextureRect.new()
-	sprite.name = "ThumbnailSprite"
-	sprite.texture = S.fitted_sprite(RBMVisualAssets.boss_asset(str(boss.get("appearance_id", ""))), THUMBNAIL_FIT)
-	sprite.position = Vector2(5, 5)
-	sprite.size = Vector2(86, 88)
-	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	thumbnail.add_child(sprite)
-
-	if rank > 0:
-		var top := rank <= 3
-		var badge := Label.new()
-		badge.name = "RankBadge"
-		badge.text = str(rank)
-		badge.position = Vector2(4, 4)
-		badge.custom_minimum_size = Vector2(30, 24)
-		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_theme_font_override("font", S.number_font())
-		badge.add_theme_font_size_override("font_size", 15)
-		badge.add_theme_color_override("font_color", S.TEXT if top else S.MUTED)
-		badge.add_theme_stylebox_override("normal", S.box(Color("0f2a30") if top else S.PANEL, Color(S.ACCENT, 0.8) if top else Color("3a4a53")))
-		add_child(badge)
-
-	var name_label := S.label(self, str(boss.get("boss_name", "")), Rect2(122, 10, 280, 28), 18, S.TEXT, "NameLabel")
+	var x := (CART.x + TAG.position.x) * K
+	var name_label := _label("NameLabel", str(boss.get("boss_name", "")), Rect2(x + 4 * K, (CART.y + TAG.position.y + 2) * K, (TAG.size.x - 8) * K, 14 * K), RBMDesktop.font_bold(), RBMDesktop.SIZE, RBMDesktop.INK)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.clip_text = true
-	_build_details(boss, category)
 
-	var bar := S.rect(self, Rect2(0, 8, 3, SIZE.y - 16), S.ACCENT, "SelectedBar")
-	bar.visible = _selected
-
-## ボス名の下と右の情報（作者・公開日・モード・挑戦者数・クリア率）。保存したボス戦の一覧
-## （RBMSavedBossCard、2026-10）は、カードの土台はそのままに、ここだけを差し替える。
-func _build_details(boss: Dictionary, category: String) -> void:
-	var author := str(boss.get("author_name", ""))
-	# 作者名の横に、作者が選んだアカウントの画像（2026-12-07。選んでいない・前のサーバーは初期のアイコン）
-	add_child(RBMAvatar.build_framed(str(boss.get("author_avatar", "")), Rect2(122, 37, 20, 20), Color(S.CARD_EDGE, 0.9), "AuthorAvatar"))
-	var author_label := S.label(self, tr("by %s") % (author if not author.is_empty() else tr("無名")), Rect2(146, 36, 176, 22), 13, S.MUTED, "AuthorLabel")
-	author_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	author_label.clip_text = true
-	if category == RBMOnlineBossListView.CATEGORY_NEW:
-		var date := S.label(self, S.local_published_date_text(str(boss.get("published_at", ""))), Rect2(292, 36, 110, 22), 13, S.SILVER, "DateLabel")
-		date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		date.add_theme_font_override("font", S.number_font())
-	S.mode_tag(self, str(boss.get("creator_mode", RBMCreatorDraft.CREATOR_MODE_SIMPLE)), Vector2(122, 80))
-
-	# 数値が無い応答(更新前のサーバー)や挑戦者0人では「—」にして、0人・0%と誤って見せない。
+	# 数値が無い応答（更新前のサーバー）や挑戦者0人では「—」にして、0人・0% と誤って見せない。
 	var has_counts := boss.has("unique_challengers")
 	var challengers := int(boss.get("unique_challengers", 0))
-	var challengers_text := tr("%d人") % challengers if has_counts else "—"
-	var rate_text := "—"
+	var rate := -1.0
 	if has_counts and boss.has("unique_clearers") and challengers > 0:
-		rate_text = "%.1f%%" % (float(boss["unique_clearers"]) / float(challengers) * 100.0)
-	_stat(tr("挑戦者"), challengers_text, Vector2(250, 66), "Challengers", category == RBMOnlineBossListView.CATEGORY_POPULAR)
-	_stat(tr("クリア率"), rate_text, Vector2(330, 66), "ClearRate", category == RBMOnlineBossListView.CATEGORY_HIGH_DIFFICULTY)
+		rate = float(boss["unique_clearers"]) / float(challengers)
+	_hard = rate >= 0.0 and challengers >= HARD_CHALLENGERS and rate <= HARD_RATE
+	var line_y := (CART.y + TAG.position.y + 16) * K
+	var line_w := (TAG.size.x - 8) * K
+	var left_text := tr("挑戦 %s") % ((str(challengers) if challengers <= 99999 else "99999+") if has_counts else "--")
+	var clear_text := tr("クリア %s") % ("%.1f%%" % (rate * 100.0) if rate >= 0.0 else "--")
+	# 人数が大きくて2つが重なる時は、クリア率の小数を出さない（くわしい画面には出る）
+	if rate >= 0.0 and category != RBMOnlineBossListView.CATEGORY_NEW and _small_width(left_text) + _small_width(clear_text) + 12.0 > line_w:
+		clear_text = tr("クリア %s") % ("%d%%" % floori(rate * 100.0))
+	var left := _label("ChallengersValue", left_text, Rect2(x + 4 * K, line_y, line_w, 11 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, MUTED)
+	if category == RBMOnlineBossListView.CATEGORY_NEW:
+		# 新着: 挑戦した人の数の代わりに公開日（新しく公開された順に並ぶ）
+		left.visible = false
+		var date := S.local_published_date_text(str(boss.get("published_at", "")))
+		# 値札の幅に入るよう、年を省いた月/日（同じ年の新着なので）
+		_label("DateLabel", date.substr(date.find("/") + 1) if date.count("/") == 2 else date, Rect2(x + 4 * K, line_y, line_w, 11 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, MUTED)
+	var clear := _label("ClearRateValue", clear_text, Rect2(x + 4 * K, line_y, line_w, 11 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.RED if rate >= 0.0 and rate < LOW_RATE else MUTED)
+	clear.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# 順位の丸は1〜3位だけ（試作 01 の棚）
+	if _rank > 0 and _rank <= 3:
+		# 順位の丸（試作の rankb）と、その上の点の字の順位
+		var disc := _RankDisc.new()
+		disc.name = "RankDisc"
+		disc.rank = _rank
+		disc.size = SIZE
+		add_child(disc)
+		var badge := _label("RankBadge", str(_rank), Rect2((CART.x + 1) * K, (CART.y - 1) * K, 19 * K, 18 * K), RBMDesktop.dot_font(), RBMDesktop.DOT_SIZE, RBMDesktop.INK)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _hard:
+		var hard := _label("HardTag", tr("難関"), Rect2((CART.x + 84) * K, (CART.y + 107) * K, 30 * K, 15 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
+		hard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hard.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.size.x = (84 - TAG.position.x - 6) * K
 
-func _stat(caption: String, value: String, at: Vector2, node_prefix: String, emphasized: bool) -> void:
-	S.label(self, caption, Rect2(at.x, at.y, 80, 16), 11, S.ACCENT_SOFT.lightened(0.2) if emphasized else S.DIM, node_prefix + "Caption")
-	var value_label := S.label(self, value, Rect2(at.x, at.y + 16, 80, 24), 18 if emphasized else 16, S.EMPHASIS if emphasized else S.SILVER, node_prefix + "Value")
-	value_label.add_theme_font_override("font", S.number_font())
+static func _small_width(text: String) -> float:
+	return RBMDesktop.font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
+
+func _label(node_name: String, value: String, rect: Rect2, font: Font, font_px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", font_px)
+	l.add_theme_color_override("font_color", color)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	l.position = rect.position
+	l.size = rect.size
+	l.text = value
+	add_child(l)
+	l.size = rect.size
+	return l
+
+func _draw() -> void:
+	var c := CART
+	if _selected:
+		RBMDesktop.round_rect(self, c.x - 4, c.y - 5, 124, 108, RBMDesktop.YELLOW, 3)
+	# 値札（上の細い線はモードの色）
+	var t := Rect2(c + TAG.position, TAG.size)
+	RBMDesktop.round_rect(self, t.position.x, t.position.y, t.size.x, t.size.y, TAG_FILL, 1)
+	RBMDesktop.rect(self, t.position.x, t.position.y, t.size.x, 2, (RBMDesktop.MODE_COLORS[_mode] as Array)[0])
+	if _hard:
+		RBMDesktop.round_rect(self, c.x + 84, c.y + 107, 30, 15, RBMDesktop.YELLOW, 1)
+	if has_focus(true):
+		draw_style_box(get_theme_stylebox("focus"), Rect2(Vector2.ZERO, size))  # 選んだ印（黄色）に隠れないよう、上にも描く
+
+## 順位の丸（試作の rankb）。1〜3 は金・銀・銅、4 からは灰色。カセットの上に重ねるので子の部品にする。
+class _RankDisc:
+	extends Control
+	var rank := 1
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	func _draw() -> void:
+		var center := CART + Vector2(10, 8)
+		var fill: Color = RANK_COLORS[rank - 1] if rank <= 3 else Color("8d8577")
+		RBMDesktop.disc(self, center.x, center.y, 10, RBMDesktop.INK)
+		RBMDesktop.disc(self, center.x, center.y, 9, fill)

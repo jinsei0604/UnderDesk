@@ -46,7 +46,7 @@ const VISIBILITY_LABELS := {
 	"spd": "SPD",
 	"weak_attributes": "弱点",
 	"resist_attributes": "耐性",
-	"boss_skills": "ボススキル詳細",
+	"boss_skills": "技のくわしい中身",
 	"win_condition": "勝利条件",
 }
 
@@ -104,6 +104,8 @@ var _boss_publisher: RBMBossPublisher
 ## 確認できなかった場合（通信失敗等）はローカル値を一切書き換えない——
 ## trueのままfalseにも、falseのままtrueにも絶対にしない。
 var _online_state_synced := false
+## サーバーへの確認の番号。確認している間に公開・取り下げをした、または別のボスを開いた時は番号が進み、古い返事を捨てる。
+var _online_sync_generation := 0
 
 var _author_notes_edit: TextEdit
 var _author_notes_count_label: Label
@@ -128,14 +130,23 @@ func _build_persistent_controls() -> void:
 	_test_battle_button = Button.new()
 	_test_battle_button.name = "TestBattleButton"
 	_test_battle_button.text = tr("テストバトル")
+	_test_battle_button.icon = RBMDesktop.icon_texture("play", RBMDesktop.INK)
+	RBMDesktop.icon_beside_text(_test_battle_button)
+	_test_battle_button.custom_minimum_size = Vector2(0, 44)
+	RBMDesktop.style_button(_test_battle_button, "sub")
+	_test_battle_button.set_meta("desktop_styles", true)
 	_test_battle_button.pressed.connect(func(): main.press_test_battle())
 
 	_clear_check_status_label = Label.new()
 	_clear_check_status_label.name = "ClearCheckStatusLabel"
+	_clear_check_status_label.set_meta("desktop_styles", true)
 
 	_clear_check_button = Button.new()
 	_clear_check_button.name = "ClearCheckButton"
-	_clear_check_button.text = tr("クリアチェックを開始")
+	_clear_check_button.text = tr("クリアチェックを始める")
+	_clear_check_button.custom_minimum_size = Vector2(0, 44)
+	RBMDesktop.style_button(_clear_check_button, "main")
+	_clear_check_button.set_meta("desktop_styles", true)
 	_clear_check_button.pressed.connect(func(): main.press_clear_check())
 
 	## setup()直後、まだ一度もrefresh()が呼ばれていない間もfind_child()経由で
@@ -158,111 +169,176 @@ func _move_into(control: Control, new_parent: Control) -> void:
 	else:
 		new_parent.add_child(control)
 
+## 2026-12-21（パソコンとカセットの世界、試作の 16）: 真ん中に「作った内容」（外見・能力・行動・仲間 と「直す」）と
+## 「ためす」（テストバトル・クリアチェック）、右に青い見出しの「せつめいしょ」（作者メッセージ・公開する情報・保存する・
+## オンラインに公開する）。下の段は 戻る（左）／ホームへ戻る・クリエイター一覧へ（右）。左のカセットと札は出したまま。
+const COLUMN_GAP := 16.0
+const SUMMARY_COLOR := Color("79569a")
+
+var _middle: VBoxContainer
+var _made_paper: VBoxContainer
+var _try_paper: VBoxContainer
+var _manual_column: VBoxContainer
+var _publish_hint_label: Label
+var _home_button: Button
+
 func _build_ui() -> void:
-	## §3（旧実装からの継続的な既知の教訓）: scroll（確認内容）とbottom_bar
-	## （戻る/保存/公開ボタン列）を、このControl自身へ直接の兄弟として加える
-	## とbareなControlの子として重なって描画されるため、1つのVBoxContainer
-	## で両者を包む——scroll自身のSIZE_EXPAND_FILLも、親がbare Controlでは
-	## 伝播先が無く機能しない。
-	var outer := VBoxContainer.new()
-	outer.name = "SummaryOuter"
-	outer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	outer.offset_left = CONTENT_SIDE_MARGIN_PX
-	outer.offset_right = -CONTENT_SIDE_MARGIN_PX
-	add_child(outer)
+	var columns := HBoxContainer.new()
+	columns.name = "SummaryOuter"
+	columns.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	columns.offset_right = -6
+	columns.offset_bottom = -76
+	columns.add_theme_constant_override("separation", int(COLUMN_GAP))
+	add_child(columns)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# 下の段が2段になった時など、下が切れる時に分かるよう、見えるバーにする（2026-12-11。前は幅0で見えなかった）
-	RBMChallengeListStyle.style_scrollbar(scroll.get_v_scroll_bar())
-	outer.add_child(scroll)
-	_content = VBoxContainer.new()
-	_content.name = "SummaryContent"
-	_content.add_theme_constant_override("separation", 16)
-	scroll.add_child(_content)
+	_middle = VBoxContainer.new()
+	_middle.name = "SummaryMiddle"
+	_middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_middle.size_flags_stretch_ratio = 1.0
+	_middle.add_theme_constant_override("separation", 16)
+	columns.add_child(_middle)
+	_made_paper = _paper_column(_middle, "CreationContentPaper", tr("作った内容"), SUMMARY_COLOR, false)
+	_try_paper = _paper_column(_middle, "TryPaper", tr("ためす"), SUMMARY_COLOR, true)
+	_content = _made_paper  # 既存の呼び出し（_content の子を作り直す）と同じ扱い
 
-	## §19: 「← 戻る」（左）／「保存」「公開」（右）。RBMCreatorMainの共有
-	## 戻る/次へ行はこのSTEPでは非表示になる（RBMCreatorMain._refresh()の
-	## on_summary分岐参照）ため、この画面専用の戻るボタンを持つ。
-	## HFlowContainer（HBoxContainerではない）: 英語ロケールでは各ラベル
-	## （"Publish Online"等）が日本語よりずっと長くなり、1行合計が1280px
-	## 幅に収まらずビューポート右端で見切れる（切れる/はみ出す）ことが
-	## 英語UI検証で判明したため、収まらない場合だけ自動折返しする
-	## HFlowContainerへ変更した。日本語は1行に収まる長さのままなので、
-	## 見た目・挙動は変えない。
-	var bottom_bar := HFlowContainer.new()
+	var manual := PanelContainer.new()
+	manual.name = "ManualPaper"
+	manual.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	manual.size_flags_stretch_ratio = 1.02
+	manual.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	manual.set_meta("desktop_styles", true)
+	columns.add_child(manual)
+	var manual_outer := VBoxContainer.new()
+	manual_outer.add_theme_constant_override("separation", 0)
+	manual.add_child(manual_outer)
+	var band := PanelContainer.new()
+	band.name = "ManualBand"
+	var band_box := StyleBoxFlat.new()
+	band_box.bg_color = Color("3b7ba6")
+	band_box.border_color = Color("5d9cc6")
+	band_box.border_width_top = 2
+	band_box.content_margin_left = 20
+	band_box.content_margin_right = 16
+	band_box.content_margin_top = 4
+	band_box.content_margin_bottom = 4
+	band.add_theme_stylebox_override("panel", band_box)
+	band.set_meta("desktop_styles", true)
+	manual_outer.add_child(band)
+	var band_row := HBoxContainer.new()
+	band_row.add_theme_constant_override("separation", 24)
+	band.add_child(band_row)
+	var band_title := Label.new()
+	band_title.text = tr("せつめいしょ")
+	RBMDesktop.style_label(band_title, Color.WHITE, true)
+	band_title.set_meta("desktop_styles", true)
+	band_row.add_child(band_title)
+	var band_sub := Label.new()
+	band_sub.text = tr("挑戦する人が読みます")
+	band_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	band_sub.clip_text = true
+	band_sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	RBMDesktop.style_label(band_sub, Color("e8f2fa"), false, true)
+	band_sub.set_meta("desktop_styles", true)
+	band_row.add_child(band_sub)
+	var manual_margin := MarginContainer.new()
+	manual_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right"]:
+		manual_margin.add_theme_constant_override("margin_" + side, 16)
+	manual_margin.add_theme_constant_override("margin_top", 8)
+	manual_margin.add_theme_constant_override("margin_bottom", 10)
+	manual_outer.add_child(manual_margin)
+	_manual_column = VBoxContainer.new()
+	_manual_column.name = "ChallengeSettingsSection"
+	_manual_column.add_theme_constant_override("separation", 6)
+	manual_margin.add_child(_manual_column)
+	_build_manual_fixed_parts()
+
+	# 下の段（画面の左端から。左のカセットの列の下まで伸ばす）
+	var bottom_bar := HBoxContainer.new()
 	bottom_bar.name = "SummaryBottomBar"
-	bottom_bar.add_theme_constant_override("h_separation", 16)
-	bottom_bar.add_theme_constant_override("v_separation", 8)
-	outer.add_child(bottom_bar)
+	bottom_bar.anchor_top = 1.0
+	bottom_bar.anchor_bottom = 1.0
+	bottom_bar.anchor_right = 1.0
+	bottom_bar.offset_left = -(RBMCreatorUiKit.BossProfilePanel.WIDTH_PX + 32.0)
+	bottom_bar.offset_right = -6
+	bottom_bar.offset_top = -64
+	bottom_bar.offset_bottom = -8
+	bottom_bar.add_theme_constant_override("separation", 16)
+	add_child(bottom_bar)
 
 	var back_button := Button.new()
 	back_button.name = "BackButton"
-	back_button.text = tr("← 戻る")
+	back_button.text = tr("戻る")
+	back_button.icon = RBMDesktop.icon_texture("L", RBMDesktop.INK)
+	RBMDesktop.icon_beside_text(back_button)
+	back_button.custom_minimum_size = Vector2(148, 48)
+	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	RBMDesktop.style_button(back_button, "sub")
+	back_button.set_meta("desktop_styles", true)
 	back_button.pressed.connect(func(): main.press_back())
 	bottom_bar.add_child(back_button)
-
-	## クリエイター一覧へ直接戻る導線。従来は最終確認の「戻る」でSTEP4へ
-	## 戻り、そこで初めてRBMCreatorMainの共通exit_row(「Creator一覧へ戻る」、
-	## STEP5では_nav_rowと同じ理由で隠れている)を押す2段階操作が必要だった
-	## ——最終確認からも1回で一覧へ戻れるよう、同じmain.press_exit_creator()
-	## (未保存変更があれば確認ダイアログ、なければ即座に退出、既存仕様は
-	## 無改修)をここからも呼べるようにする。保存/公開のアクション群とは
-	## 役割が違うため、戻るボタンのすぐ右(スペーサーの手前、右側のアクション
-	## 群とは別)に置く。
+	var bottom_spacer := Control.new()
+	bottom_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_bar.add_child(bottom_spacer)
+	_home_button = Button.new()
+	_home_button.name = "BackToHomeButton"
+	_home_button.text = tr("ホームへ戻る")
+	_home_button.custom_minimum_size = Vector2(224, 48)
+	_home_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	RBMDesktop.style_button(_home_button, "sub")
+	_home_button.set_meta("desktop_styles", true)
+	_home_button.pressed.connect(func(): main.press_exit_to_home())
+	bottom_bar.add_child(_home_button)
 	var back_to_list_button := Button.new()
 	back_to_list_button.name = "BackToCreatorListButton"
-	back_to_list_button.text = tr("クリエイター一覧へ戻る")
+	back_to_list_button.text = tr("クリエイター一覧へ")
+	back_to_list_button.custom_minimum_size = Vector2(296, 48)
+	back_to_list_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back_to_list_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	RBMDesktop.style_button(back_to_list_button, "sub")
+	back_to_list_button.set_meta("desktop_styles", true)
 	back_to_list_button.pressed.connect(func(): main.press_exit_creator())
 	bottom_bar.add_child(back_to_list_button)
 
-	## レイアウト監査（2026-09-11）: SIZE_EXPAND_FILLのままだと、HFlowContainer
-	## は「その行に残っている幅をすべてこのスペーサーへ渡す」ため、翻訳文の
-	## 長さ次第で数十〜百数十pxもの不揃いな余白になり、結果としてこの行に
-	## まだ入るはずのオンライン公開ボタンが2行目へ押し出されていた（元々の
-	## 意図は「戻る系ナビゲーション」と「保存/公開」の間に視覚的な区切りを
-	## 入れることだけで、余白を最大化することではない）——固定幅の小さな
-	## 区切りに変更し、区切りの見た目は保ったまま無駄な幅の消費だけをなくす。
-	var bottom_spacer := Control.new()
-	bottom_spacer.custom_minimum_size = Vector2(32, 0)
-	bottom_bar.add_child(bottom_spacer)
-
-	_save_button = Button.new()
-	_save_button.name = "SaveButton"
-	_save_button.text = tr("保存")
-	_save_button.pressed.connect(func(): main.press_save())
-	bottom_bar.add_child(_save_button)
-
-	## Phase 4C→公開UI整理: 公開系はこのオンライン公開ボタン1つだけ。押した
-	## 結果はSupabase/Steam認証まで進む——正式Steam AppID未発行の間は
-	## is_steam_available()==falseとなるため、ボタン自体をdisabledにし
-	## （クリックして失敗させない、ユーザー指示）、_online_unavailable_label
-	## で理由を示す。
-	_online_status_label = Label.new()
-	_online_status_label.name = "OnlinePublishStatusLabel"
-	bottom_bar.add_child(_online_status_label)
-
-	_online_unavailable_label = Label.new()
-	_online_unavailable_label.name = "OnlineUnavailableLabel"
-	_online_unavailable_label.text = tr("オンライン公開は現在利用できません")
-	_online_unavailable_label.add_theme_color_override("font_color", RBMUiTheme.COLOR_TEXT_SECONDARY)
-	bottom_bar.add_child(_online_unavailable_label)
-
-	_publish_online_button = Button.new()
-	_publish_online_button.name = "PublishOnlineButton"
-	_publish_online_button.text = tr("オンライン公開")
-	_publish_online_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
-	_publish_online_button.pressed.connect(_on_publish_online_button_pressed)
-	bottom_bar.add_child(_publish_online_button)
-
 	_build_persistent_controls()
+
+## 紙の欄（左に色の短い帯・太字の見出し）。返り値は中身を入れる縦の箱。
+func _paper_column(parent: Control, node_name: String, title: String, bar: Color, expand: bool) -> VBoxContainer:
+	var paper := PanelContainer.new()
+	paper.name = node_name
+	paper.size_flags_vertical = Control.SIZE_EXPAND_FILL if expand else Control.SIZE_SHRINK_BEGIN
+	paper.add_theme_stylebox_override("panel", RBMDesktop.paper_box(0.0))
+	paper.set_meta("desktop_styles", true)
+	parent.add_child(paper)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	paper.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	margin.add_child(column)
+	RBMCreatorStep1Basic.paper_heading(column, title, "", bar)
+	var body := VBoxContainer.new()
+	body.name = node_name + "Body"
+	body.add_theme_constant_override("separation", 4)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 8)
+	column.add_child(pad)
+	pad.add_child(body)
+	return body
 
 ## GUT専用: 実Steam/実Supabaseへ触れないfakeへ差し替える。
 func set_boss_publisher_for_testing(publisher: RBMBossPublisher) -> void:
 	_boss_publisher = publisher
+
+## 別のボスの編集を始める時（RBMCreatorMain.start_new()・start_loaded()）: 前のボスの公開の状態の文と、返事を待っている確認を捨てる。
+## この画面は1つを使い回すので、残すと次のボスに前のボスの「オンライン公開中」が出て、サーバーへの確認も最初の1体しか行われない。
+func begin_session() -> void:
+	_online_sync_generation += 1
+	_online_state_synced = false
+	_online_status_label.text = ""
 
 func _ensure_boss_publisher() -> void:
 	if _boss_publisher == null:
@@ -278,20 +354,43 @@ func _on_publish_online_button_pressed() -> void:
 		_on_publish_online_pressed()
 
 func _on_publish_online_pressed() -> void:
+	await publish_online(main, _save_button)
+
+## オンラインに公開する（最終確認の「オンラインに公開する」と、保存した後の画面の同じボタン）。
+## fx_host の上に公開の演出（RBMPublishTransferFx、2026-12-21 ユーザー承認の 17c）を重ね、送っている間に公開する。
+## 公開の処理・保存・文言は今までどおり。演出は結果を表示するだけ（終わるのを待ってから返す）。
+## focus_after: 公開できた後にキーの操作を渡す部品（押したボタンは「公開を取り下げる」などに変わるので、そこには戻さない）。
+func publish_online(fx_host: Node, focus_after: Control = null) -> bool:
 	_ensure_boss_publisher()
 	if _boss_publisher.current_state() == RBMBossPublisher.PublishState.REQUESTING_TICKET or \
 			_boss_publisher.current_state() == RBMBossPublisher.PublishState.UPLOADING:
-		return
+		return false
+	_online_sync_generation += 1  # 開いた時の確認の返事が後から届いても、この公開の結果を書き換えない
 	_online_status_label.text = tr("公開中...")
+	var fx: RBMPublishTransferFx = null
+	if fx_host != null and fx_host.is_inside_tree():
+		fx = RBMPublishTransferFx.new()
+		fx_host.add_child(fx)
+		fx.start(RBMVisualAssets.boss_asset(draft.appearance_id), draft.boss_name,
+			"HARDCORE" if draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED else "SIMPLE")
 	var ok: bool = await _boss_publisher.publish(draft, draft.online_boss_id())
+	var message := ""
 	if ok:
 		draft.set_online_boss_id(_boss_publisher.last_boss_id())
 		draft.set_online_published(true)
 		_persist_online_state()
 		_online_status_label.text = tr("オンライン公開に成功しました。")
 	else:
-		_online_status_label.text = _online_publish_failure_message(_boss_publisher.last_error_kind(), _boss_publisher.last_error_message())
+		message = _online_publish_failure_message(_boss_publisher.last_error_kind(), _boss_publisher.last_error_message())
+		_online_status_label.text = message
 	_refresh_publish_online_button()
+	if is_instance_valid(fx):
+		fx.finish(ok, RBMPublicBossId.from_boss_id(draft.online_boss_id()) if ok else "", message)
+		# 失敗の時は窓が理由と「閉じる」を出して待つ（ここでは待たない）
+		if ok:
+			fx.return_focus = focus_after
+			await fx.finished
+	return ok
 
 ## ソフト取り下げ——RBMBossApiAdapter.unpublish()（DB上のデータは削除せず
 ## is_published=falseへ戻す既存のサーバ側実装）へ接続する。boss_idは
@@ -303,6 +402,7 @@ func _on_unpublish_online_pressed() -> void:
 	if _boss_publisher.current_state() == RBMBossPublisher.PublishState.REQUESTING_TICKET or \
 			_boss_publisher.current_state() == RBMBossPublisher.PublishState.UPLOADING:
 		return
+	_online_sync_generation += 1
 	_online_status_label.text = tr("取り下げ中...")
 	var ok: bool = await _boss_publisher.unpublish(draft.online_boss_id())
 	if ok:
@@ -337,8 +437,12 @@ func _persist_online_state() -> void:
 ## 最重要のユーザー確定仕様）。
 func _sync_online_state_from_server() -> void:
 	_ensure_boss_publisher()
+	_online_sync_generation += 1
+	var generation := _online_sync_generation
 	_online_status_label.text = tr("オンライン状態を確認中...")
 	var result := await _boss_publisher.check_online_published(draft.online_boss_id())
+	if generation != _online_sync_generation:
+		return
 	match str(result.get("state", "unknown")):
 		"published":
 			if not draft.is_online_published():
@@ -366,8 +470,13 @@ func _refresh_publish_online_button() -> void:
 		_publish_online_button.text = tr("公開を取り下げる")
 		_publish_online_button.disabled = not steam_ok
 	else:
-		_publish_online_button.text = tr("オンライン公開")
+		_publish_online_button.text = tr("オンラインに公開する")
 		_publish_online_button.disabled = not steam_ok or not draft.is_clear_check_currently_valid()
+	_publish_online_button.icon = RBMDesktop.icon_texture("lock", RBMDesktop.INK) if _publish_online_button.disabled else null
+	RBMDesktop.icon_beside_text(_publish_online_button)
+	if _publish_hint_label != null:
+		_publish_hint_label.visible = steam_ok and not draft.is_online_published() and not draft.is_clear_check_currently_valid()
+		_online_status_label.visible = steam_ok and not _publish_hint_label.visible
 
 ## §4C-7: 公開中/公開成功/認証失敗/通信失敗/validation失敗/Steam利用不可/
 ## 正式Steam認証未設定を、ユーザーへ分かる形で表示する。大規模なUI再設計
@@ -409,19 +518,6 @@ func _online_publish_failure_message(error_kind: String, detail: String) -> Stri
 		_:
 			return tr("オンライン公開に失敗しました（%s）。") % (error_kind if detail.is_empty() else detail)
 
-## §6/§13相当: STEP1〜4が既に使っているRBMCreatorUiKit.build_section_title()
-## （本文より一段大きく、左に小さな銀アクセント）をこの画面でも再利用する
-## ——_steps_root.theme経由でこのSTEPも同じCreator本体UIパレットの
-## カスケードを受けているため、見た目は他のSTEPと自然に統一される。
-func _section_title(text: String) -> Control:
-	return RBMCreatorUiKit.build_section_title(text)
-
-func _add_label(parent: Control, text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	parent.add_child(label)
-	return label
-
 # ---------------------------------------------------------------------------
 # 「作成内容」— §20/§21: STEP1〜4それぞれ、名前＋[編集]のみ。
 # ---------------------------------------------------------------------------
@@ -429,52 +525,141 @@ func _add_label(parent: Control, text: String) -> Label:
 func _build_creation_content_section() -> void:
 	var section := VBoxContainer.new()
 	section.name = "CreationContentSection"
+	section.add_theme_constant_override("separation", 4)
 	_content.add_child(section)
-	section.add_child(_section_title(tr("作成内容")))
-	## HARDCORE は「勝利条件」も並ぶ（6STEP、2026-10-29）。
 	var names: Array = main.step_names() if is_instance_valid(main) and main.has_method("step_names") else RBMCreatorMain.STEP_NAMES
 	for i in range(names.size() - 1):
-		var row := HBoxContainer.new()
+		var row := PanelContainer.new()
 		row.name = "CreationStepRow_%d" % (i + 1)
+		var row_box := StyleBoxFlat.new()
+		row_box.bg_color = Color("ede3cc") if i % 2 == 0 else Color(0, 0, 0, 0)
+		row_box.content_margin_left = 8
+		row_box.content_margin_right = 4
+		row_box.content_margin_top = 2
+		row_box.content_margin_bottom = 2
+		row.add_theme_stylebox_override("panel", row_box)
+		row.set_meta("desktop_styles", true)
 		section.add_child(row)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)  # 「99ターン生き残る」が全部入る幅（160px）を中身に残す
+		row.add_child(line)
+		var tick := TextureRect.new()
+		tick.texture = RBMDesktop.icon_texture("ok", RBMDesktop.GREEN)
+		tick.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		tick.set_meta("desktop_styles", true)
+		line.add_child(tick)
 		var name_label := Label.new()
 		name_label.name = "CreationStepNameLabel_%d" % (i + 1)
-		name_label.text = tr(str(names[i]))
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(name_label)
+		name_label.text = _made_row_title(str(names[i]))
+		RBMDesktop.style_label(name_label, RBMDesktop.INK, true)
+		name_label.set_meta("desktop_styles", true)
+		line.add_child(name_label)
+		var value := Label.new()
+		value.name = "CreationStepValueLabel_%d" % (i + 1)
+		value.text = _made_row_value(str(names[i]))
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		value.clip_text = true
+		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		RBMDesktop.style_label(value, RBMDesktop.GRAY, false, true)
+		value.set_meta("desktop_styles", true)
+		line.add_child(value)
 		var edit_button := Button.new()
 		edit_button.name = "EditStepButton_%d" % (i + 1)
-		edit_button.text = tr("編集")
+		edit_button.text = tr("直す")
+		edit_button.custom_minimum_size = Vector2(64, 32)
+		RBMDesktop.style_button(edit_button, "sub", RBMDesktop.SIZE_SMALL, 8.0)  # 試作の 16: 小さな字の「直す」
+		edit_button.set_meta("desktop_styles", true)
 		edit_button.pressed.connect(func(): main.edit_step(i + 1))
-		row.add_child(edit_button)
+		line.add_child(edit_button)
+
+## 「作った内容」の行の見出し（STEP の名前を短く。試作の 16）。
+func _made_row_title(step_name: String) -> String:
+	match step_name:
+		"外見と基本情報":
+			return tr("外見")
+		"攻略パーティ":
+			return tr("仲間")
+		"勝利条件":
+			return tr("勝利条件", "box_back")  # 英語は短い方（Win Rule）。「Survive 99 turns」が横に入るように
+	return tr(step_name)
+
+## 「作った内容」の行の中身（名前と外見・HP と ATK・行動の数・勝利条件・仲間の人数）。
+func _made_row_value(step_name: String) -> String:
+	match step_name:
+		"外見と基本情報":
+			var boss_name := draft.boss_name if not draft.boss_name.is_empty() else tr("無名")
+			var look := RBMCreatorAppearanceCatalog.display_name(draft.appearance_id)
+			return tr("%s（%s）") % [boss_name, look] if look != "" else boss_name
+		"能力":
+			return "HP%d ATK%d" % [draft.hp, draft.atk]
+		"行動":
+			return RBMCreatorUiKit.BossProfilePanel.actions_text(draft)
+		"勝利条件":
+			return RBMCreatorUiKit.BossProfilePanel.victory_text(draft)
+		"攻略パーティ":
+			return tr("%d人") % draft.party_character_ids.size()
+	return ""
 
 # ---------------------------------------------------------------------------
 # 「動作確認」— §19: 任意のTEST BATTLE。
 # ---------------------------------------------------------------------------
 
 func _build_test_battle_section() -> void:
+	for child in _try_paper.get_children():
+		if child != _test_battle_button and child != _clear_check_button and child != _clear_check_status_label:
+			_try_paper.remove_child(child)
+			child.queue_free()
 	var section := VBoxContainer.new()
 	section.name = "TestBattleSection"
-	_content.add_child(section)
-	section.add_child(_section_title(tr("動作確認")))
+	section.add_theme_constant_override("separation", 4)
+	_try_paper.add_child(section)
 	_move_into(_test_battle_button, section)
+	var note := Label.new()
+	note.text = tr("何度でも試せます。記録は残りません。")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	RBMDesktop.style_label(note, RBMDesktop.GRAY, false, true)
+	note.set_meta("desktop_styles", true)
+	section.add_child(note)
+	var rule := ColorRect.new()
+	rule.color = RBMDesktop.PAPER_LINE
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.set_meta("desktop_styles", true)
+	_try_paper.add_child(rule)
 
 # ---------------------------------------------------------------------------
-# 「CLEAR CHECK」— §19/§4: 未達成/達成済みの状態表示＋専用の開始ボタン
-# （保存/公開のボタン列とは独立したセクション）。
+# 「クリアチェック」: 状態（まだです／できました）と開始のボタン。
 # ---------------------------------------------------------------------------
 
 func _build_clear_check_section() -> void:
 	var section := VBoxContainer.new()
 	section.name = "ClearCheckSection"
-	_content.add_child(section)
-	section.add_child(_section_title("CLEAR CHECK"))
-	## §4: draft.is_clear_check_currently_valid()は都度再導出されるライブ値
-	## （キャッシュしない）——編集で無効化→元の内容へ戻せば自動的に「達成済み」
-	## 表示へ戻る既存契約（§17）をそのまま維持する。
-	_clear_check_status_label.text = tr("達成済み") if draft.is_clear_check_currently_valid() else tr("未達成")
-	_move_into(_clear_check_status_label, section)
+	section.add_theme_constant_override("separation", 4)
+	_try_paper.add_child(section)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	section.add_child(head)
+	var done := draft.is_clear_check_currently_valid()
+	var lock := TextureRect.new()
+	lock.texture = RBMDesktop.icon_texture("ok" if done else "lock", RBMDesktop.GREEN if done else RBMDesktop.RED)
+	lock.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	lock.set_meta("desktop_styles", true)
+	head.add_child(lock)
+	var title := Label.new()
+	title.text = tr("クリアチェック")
+	RBMDesktop.style_label(title, RBMDesktop.INK, true)
+	title.set_meta("desktop_styles", true)
+	head.add_child(title)
+	_clear_check_status_label.text = tr("できました") if done else tr("まだです")
+	RBMDesktop.style_label(_clear_check_status_label, RBMDesktop.GREEN if done else RBMDesktop.RED, false)
+	_move_into(_clear_check_status_label, head)
 	_move_into(_clear_check_button, section)
+	var note := Label.new()
+	note.text = tr("作者が勝つと、オンラインに公開できます")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	RBMDesktop.style_label(note, RBMDesktop.GRAY, false, true)
+	note.set_meta("desktop_styles", true)
+	section.add_child(note)
 
 func refresh() -> void:
 	for child in _content.get_children():
@@ -482,21 +667,14 @@ func refresh() -> void:
 		child.queue_free()
 
 	_build_creation_content_section()
-	_content.add_child(HSeparator.new())
-	_build_challenge_settings_section()
-	_content.add_child(HSeparator.new())
 	_build_test_battle_section()
-	_content.add_child(HSeparator.new())
 	_build_clear_check_section()
+	_refresh_manual()
 
 	if _online_status_label.text.is_empty():
 		_online_status_label.text = tr("オンライン公開中") if draft.is_online_published() else tr("オンライン未公開")
 	_refresh_publish_online_button()
 
-	## この画面を初めて表示した時（＝保存済みstageをCreatorで開いた直後を
-	## 含む）に一度だけ、online_boss_idがあればサーバー側の実際の公開状態を
-	## 確認する。_online_state_syncedを先に立ててから非同期処理へ入るため、
-	## 完了前にrefresh()が再度呼ばれても二重に問い合わせない。
 	if not _online_state_synced and not draft.online_boss_id().is_empty():
 		_online_state_synced = true
 		_sync_online_state_from_server()
@@ -506,54 +684,201 @@ func refresh() -> void:
 # このSTEPへ引き継ぐ）: CHALLENGE向けの作者メッセージ・情報公開設定。
 # ---------------------------------------------------------------------------
 
-func _build_challenge_settings_section() -> void:
-	var section := VBoxContainer.new()
-	section.name = "ChallengeSettingsSection"
-	_content.add_child(section)
-	section.add_child(_section_title(tr("挑戦設定")))
+## 作者メッセージの1行の高さと、見せる行の数（試作の 16 の行の間 15 ドット）。
+const NOTES_LINE_HEIGHT := 30
+const NOTES_LINES := 3
+## 公開する情報のチェックの行の間（試作の 16: 18 ドットごと）。
+const VISIBILITY_ROW_GAP := 12
+const HIDDEN_INFO_COLOR := Color("9c907a")
 
+## 「すべて公開」「すべて隠す」の下線（試作の 16）。
+func _draw_link_line(link: Button) -> void:
+	var tw := RBMDesktop.font_small().get_string_size(link.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
+	link.draw_rect(Rect2(4, roundf(link.size.y / 2.0) + 10, tw, 2), RBMDesktop.BLUE if link.is_hovered() else Color("2f5d8a"))
+
+## せつめいしょ（作者メッセージ・公開する情報・保存・公開）。部品は1回だけ作り、refresh() では中身だけ合わせる。
+func _build_manual_fixed_parts() -> void:
+	var section := _manual_column
+	var notes_head := HBoxContainer.new()
+	section.add_child(notes_head)
 	var notes_label := Label.new()
-	notes_label.text = tr("作者メッセージ（挑戦確認画面に表示されます）")
-	section.add_child(notes_label)
-
-	_author_notes_edit = TextEdit.new()
-	_author_notes_edit.name = "AuthorNotesEdit"
-	_author_notes_edit.text = draft.author_notes
-	_author_notes_edit.custom_minimum_size = Vector2(0, 80)
-	_author_notes_edit.text_changed.connect(_on_author_notes_text_changed)
-	section.add_child(_author_notes_edit)
-
+	notes_label.text = tr("作者メッセージ")
+	notes_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	RBMDesktop.style_label(notes_label, RBMDesktop.INK, true)
+	notes_label.set_meta("desktop_styles", true)
+	notes_head.add_child(notes_label)
 	_author_notes_count_label = Label.new()
 	_author_notes_count_label.name = "AuthorNotesCountLabel"
-	section.add_child(_author_notes_count_label)
-	_update_author_notes_count_label()
+	_author_notes_count_label.add_theme_font_override("font", RBMDesktop.dot_font())
+	_author_notes_count_label.add_theme_font_size_override("font_size", RBMDesktop.DOT_SIZE)
+	_author_notes_count_label.add_theme_color_override("font_color", RBMDesktop.GRAY)
+	_author_notes_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_author_notes_count_label.set_meta("desktop_styles", true)
+	notes_head.add_child(_author_notes_count_label)
 
+	# 白い欄は外の箱が描き、中の入力欄はちょうど3行の高さにする（入力欄に枠を付けると、4行目が半分だけ見え、
+	# スクロールバーが枠の外へ重なる）
+	var notes_field := PanelContainer.new()
+	notes_field.name = "AuthorNotesField"
+	notes_field.custom_minimum_size = Vector2(0, 112)
+	notes_field.add_theme_stylebox_override("panel", RBMDesktop.inset_box(RBMDesktop.FIELD, 10.0, 8.0))
+	notes_field.set_meta("desktop_styles", true)
+	notes_field.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_author_notes_edit.grab_focus())
+	section.add_child(notes_field)
+	_author_notes_edit = TextEdit.new()
+	_author_notes_edit.name = "AuthorNotesEdit"
+	_author_notes_edit.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_author_notes_edit.add_theme_constant_override("line_spacing", NOTES_LINE_HEIGHT - int(RBMDesktop.font_regular().get_height(RBMDesktop.SIZE)))
+	_author_notes_edit.custom_minimum_size = Vector2(0, NOTES_LINE_HEIGHT * NOTES_LINES)
+	_author_notes_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_author_notes_edit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_author_notes_edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_author_notes_edit.add_theme_font_override("font", RBMDesktop.font_regular())
+	_author_notes_edit.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+	_author_notes_edit.add_theme_color_override("font_color", RBMDesktop.INK)
+	_author_notes_edit.set_meta("desktop_styles", true)
+	_author_notes_edit.text_changed.connect(_on_author_notes_text_changed)
+	_author_notes_edit.gui_input.connect(_on_author_notes_gui_input)
+	notes_field.add_child(_author_notes_edit)
+
+	var notes_gap := Control.new()
+	notes_gap.custom_minimum_size = Vector2(0, 8)
+	section.add_child(notes_gap)
+	var visibility_head := HBoxContainer.new()
+	visibility_head.add_theme_constant_override("separation", 12)
+	section.add_child(visibility_head)
 	var visibility_header := Label.new()
-	visibility_header.text = tr("情報公開設定（挑戦確認画面での表示/非表示）")
-	section.add_child(visibility_header)
-
-	var bulk_row := HBoxContainer.new()
-	section.add_child(bulk_row)
-	var show_all_button := Button.new()
-	show_all_button.name = "ShowAllVisibilityButton"
-	show_all_button.text = tr("すべて公開")
-	show_all_button.pressed.connect(_on_show_all_visibility_pressed)
-	bulk_row.add_child(show_all_button)
-	var hide_all_button := Button.new()
-	hide_all_button.name = "HideAllVisibilityButton"
-	hide_all_button.text = tr("すべて非公開")
-	hide_all_button.pressed.connect(_on_hide_all_visibility_pressed)
-	bulk_row.add_child(hide_all_button)
-
+	visibility_header.text = tr("公開する情報")
+	visibility_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	RBMDesktop.style_label(visibility_header, RBMDesktop.INK, true)
+	visibility_header.set_meta("desktop_styles", true)
+	visibility_head.add_child(visibility_header)
+	for pair in [["ShowAllVisibilityButton", tr("すべて公開"), _on_show_all_visibility_pressed], ["HideAllVisibilityButton", tr("すべて隠す"), _on_hide_all_visibility_pressed]]:
+		var link := Button.new()
+		link.name = str(pair[0])
+		link.text = str(pair[1])
+		link.flat = true
+		link.add_theme_font_override("font", RBMDesktop.font_small())
+		link.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			var pad := StyleBoxEmpty.new()
+			pad.content_margin_left = 4
+			pad.content_margin_right = 4
+			link.add_theme_stylebox_override(state, pad)
+		for key in ["font_color", "font_pressed_color", "font_focus_color"]:
+			link.add_theme_color_override(key, Color("2f5d8a"))
+		link.add_theme_color_override("font_hover_color", RBMDesktop.BLUE)
+		link.add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+		link.set_meta("desktop_styles", true)
+		link.pressed.connect(pair[2])
+		link.draw.connect(_draw_link_line.bind(link))
+		visibility_head.add_child(link)
+	var grid := GridContainer.new()
+	grid.name = "VisibilityGrid"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", VISIBILITY_ROW_GAP)
+	var checks := VBoxContainer.new()
+	checks.name = "VisibilityChecks"
+	checks.add_theme_constant_override("separation", VISIBILITY_ROW_GAP)
+	section.add_child(checks)
+	checks.add_child(grid)
 	_visibility_checkboxes.clear()
 	for key in RBMCreatorDraft.CHALLENGE_INFO_VISIBILITY_KEYS:
 		var checkbox := CheckBox.new()
 		checkbox.name = "VisibilityCheckBox_%s" % key
-		checkbox.text = tr(str(VISIBILITY_LABELS.get(key, key)))
-		checkbox.button_pressed = draft.is_challenge_info_visible(key)
+		# 英語の長い名前（Weak Attributes など）は枠に入らないので、箱の裏と同じ短い言い方にする。長い名前は乗せると出る
+		var label := str(VISIBILITY_LABELS.get(key, key))
+		checkbox.text = tr(label, "box_back") if key in ["weak_attributes", "resist_attributes", "win_condition"] else tr(label)
+		checkbox.tooltip_text = tr(label)
+		checkbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		checkbox.clip_text = true
+		checkbox.add_theme_font_override("font", RBMDesktop.font_small())
+		checkbox.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
+		# 隠す情報（チェックなし）の字は薄くする（試作の 16）
+		for color_key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+			checkbox.add_theme_color_override(color_key, HIDDEN_INFO_COLOR if color_key in ["font_color", "font_focus_color"] else RBMDesktop.INK)
 		checkbox.toggled.connect(_on_visibility_toggled.bind(key))
-		section.add_child(checkbox)
+		checkbox.set_meta("desktop_styles", true)
 		_visibility_checkboxes[key] = checkbox
+	# 並び: HP ATK SPD / 弱点 耐性 勝利条件 / 技のくわしい中身（試作の 16）
+	for key in ["hp", "atk", "spd", "weak_attributes", "resist_attributes", "win_condition"]:
+		if _visibility_checkboxes.has(key):
+			grid.add_child(_visibility_checkboxes[key])
+	for key in _visibility_checkboxes:
+		if (_visibility_checkboxes[key] as Control).get_parent() == null:
+			(_visibility_checkboxes[key] as CheckBox).size_flags_horizontal = Control.SIZE_FILL
+			checks.add_child(_visibility_checkboxes[key])
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	section.add_child(spacer)
+	var rule := ColorRect.new()
+	rule.color = RBMDesktop.PAPER_LINE
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.set_meta("desktop_styles", true)
+	section.add_child(rule)
+
+	_save_button = Button.new()
+	_save_button.name = "SaveButton"
+	_save_button.text = tr("保存する")
+	_save_button.icon = RBMDesktop.icon_texture("save", RBMDesktop.INK, Color("3b7ba6"), Color("fffaf0"))
+	RBMDesktop.icon_beside_text(_save_button)
+	_save_button.custom_minimum_size = Vector2(0, 44)
+	RBMDesktop.style_button(_save_button, "sub")
+	_save_button.set_meta("desktop_styles", true)
+	_save_button.pressed.connect(func(): main.press_save())
+	section.add_child(_save_button)
+	_publish_online_button = Button.new()
+	_publish_online_button.name = "PublishOnlineButton"
+	_publish_online_button.text = tr("オンラインに公開する")
+	_publish_online_button.custom_minimum_size = Vector2(0, 44)
+	_publish_online_button.theme_type_variation = RBMUiTheme.VARIATION_SECONDARY_BUTTON
+	RBMDesktop.style_button(_publish_online_button, "blue")
+	_publish_online_button.set_meta("desktop_styles", true)
+	_publish_online_button.pressed.connect(_on_publish_online_button_pressed)
+	section.add_child(_publish_online_button)
+	var notes_row := VBoxContainer.new()
+	notes_row.add_theme_constant_override("separation", 0)
+	section.add_child(notes_row)
+	_publish_hint_label = Label.new()
+	_publish_hint_label.name = "PublishHintLabel"
+	_publish_hint_label.text = tr("クリアチェックが終わると押せます")
+	RBMDesktop.style_label(_publish_hint_label, RBMDesktop.GRAY, false, true)
+	_publish_hint_label.set_meta("desktop_styles", true)
+	notes_row.add_child(_publish_hint_label)
+	_online_status_label = Label.new()
+	_online_status_label.name = "OnlinePublishStatusLabel"
+	_online_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	RBMDesktop.style_label(_online_status_label, RBMDesktop.GRAY, false, true)
+	_online_status_label.set_meta("desktop_styles", true)
+	notes_row.add_child(_online_status_label)
+	_online_unavailable_label = Label.new()
+	_online_unavailable_label.name = "OnlineUnavailableLabel"
+	_online_unavailable_label.text = tr("オンライン公開は現在利用できません")
+	_online_unavailable_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	RBMDesktop.style_label(_online_unavailable_label, RBMDesktop.GRAY, false, true)
+	_online_unavailable_label.set_meta("desktop_styles", true)
+	notes_row.add_child(_online_unavailable_label)
+
+## せつめいしょの中身を draft に合わせる（作者メッセージ・文字数・チェック）。
+func _refresh_manual() -> void:
+	if _author_notes_edit.text != draft.author_notes:
+		_author_notes_edit.text = draft.author_notes
+	_update_author_notes_count_label()
+	_sync_visibility_checkboxes()
+
+## Tab は、メッセージに見えない字（タブ）を入れずに次の部品へ移る（Shift+Tab は前へ）。
+func _on_author_notes_gui_input(event: InputEvent) -> void:
+	var forward := event.is_action_pressed("ui_focus_next", true, true)
+	if not forward and not event.is_action_pressed("ui_focus_prev", true, true):
+		return
+	_author_notes_edit.accept_event()
+	var next := _author_notes_edit.find_next_valid_focus() if forward else _author_notes_edit.find_prev_valid_focus()
+	if next != null:
+		next.grab_focus()
 
 func _on_author_notes_text_changed() -> void:
 	if _author_notes_edit.text.length() > RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH:
@@ -565,7 +890,7 @@ func _on_author_notes_text_changed() -> void:
 	_update_author_notes_count_label()
 
 func _update_author_notes_count_label() -> void:
-	_author_notes_count_label.text = tr("%d / %d 文字") % [draft.author_notes.length(), RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH]
+	_author_notes_count_label.text = "%d/%d" % [draft.author_notes.length(), RBMCreatorDraft.MAX_AUTHOR_NOTES_LENGTH]
 
 func _on_visibility_toggled(pressed: bool, key: String) -> void:
 	draft.set_challenge_info_visible(key, pressed)

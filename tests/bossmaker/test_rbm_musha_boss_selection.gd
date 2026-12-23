@@ -99,13 +99,14 @@ func test_picker_lists_every_boss_including_the_new_one_without_squeezing_cards(
 	var picker := _sized_picker()
 	await _frames()
 	var grid: GridContainer = _find(picker, "AppearanceGrid")
-	assert_eq(grid.columns, 1)
+	assert_eq(grid.columns, 3)
 	assert_eq(grid.get_child_count(), 15)
 	for card in grid.get_children():
 		assert_gte((card as Control).size.y, (card as Control).custom_minimum_size.y - 0.5, "%s is not squeezed vertically" % card.name)
 		assert_gte((card as Control).size.x, (card as Control).custom_minimum_size.x - 0.5, "%s is not squeezed horizontally" % card.name)
 	assert_not_null(_find(picker, "Appearance_" + MUSHA))
-	assert_not_null((_find(picker, "AppearancePreview_" + MUSHA) as TextureRect).texture, "the new boss card shows its image")
+	assert_not_null(RBMAvatar.texture("musha"), "the new boss sticker shows its face")
+	assert_eq(_find(picker, "Appearance_" + MUSHA).shown_name(), "機械武者")
 
 func test_picker_scrolls_vertically_only_and_reaches_the_new_boss() -> void:
 	var picker := _sized_picker()
@@ -114,17 +115,20 @@ func test_picker_scrolls_vertically_only_and_reaches_the_new_boss() -> void:
 	assert_not_null(scroll)
 	assert_eq(scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "no horizontal scrolling")
 	assert_ne(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "vertical scrolling is available")
-	var vbar := scroll.get_v_scroll_bar()
-	assert_gt(vbar.max_value - vbar.page, 0.5, "ten boss cards exceed the visible height, so the list scrolls")
-	var musha_card := _find(picker, "Appearance_" + MUSHA) as Control
-	scroll.scroll_vertical = 0
+	# 2026-12-21（試作 04）: 今の15体は3列で全部見える。もっと増えた時に下へ送れることを、足りない分を足して確かめる
+	assert_true(scroll.get_global_rect().encloses((_find(picker, "Appearance_" + MUSHA) as Control).get_global_rect()), "the new boss is visible without scrolling")
+	var grid: GridContainer = _find(picker, "AppearanceGrid")
+	for i in range(9):
+		picker._build_card(grid, {"id": "appearance_test_fixture_%d" % i, "name": "Fixture", "supports_awakening": false})
 	await _frames()
-	assert_false(scroll.get_global_rect().encloses(musha_card.get_global_rect()), "not fully visible before scrolling")
-	# 縦にスクロールして武者のカードまで行ける（2026-11-16: 14体以上になり、一番下まで送ると武者は上へ出るので、武者のカードまで送る）
-	scroll.ensure_control_visible(musha_card)
+	var vbar := scroll.get_v_scroll_bar()
+	assert_gt(vbar.max_value - vbar.page, 0.5, "more stickers than the visible height, so the list scrolls")
+	var last_card := _find(picker, "Appearance_appearance_test_fixture_8") as Control
+	assert_false(scroll.get_global_rect().encloses(last_card.get_global_rect()), "not fully visible before scrolling")
+	scroll.ensure_control_visible(last_card)
 	await _frames()
 	assert_gt(scroll.scroll_vertical, 0, "reached by scrolling down")
-	assert_true(scroll.get_global_rect().encloses(musha_card.get_global_rect()), "fully visible after scrolling down, without shrinking any card")
+	assert_true(scroll.get_global_rect().encloses(last_card.get_global_rect()), "fully visible after scrolling down, without shrinking any card")
 	scroll.scroll_horizontal = 300
 	await _frames()
 	assert_eq(scroll.scroll_horizontal, 0)
@@ -162,27 +166,32 @@ func test_existing_bosses_still_select_and_back_restores_the_opened_boss() -> vo
 func test_new_boss_shows_the_awakening_badge_and_an_enabled_preview_toggle() -> void:
 	var picker := _sized_picker()
 	await _frames()
-	assert_not_null(_find(picker, "AwakeningCapableBadge_" + MUSHA))
+	assert_true(_find(picker, "Appearance_" + MUSHA).awakens, "the star on the sticker says it can awaken")
 	picker.open(MUSHA)
 	var toggle := _find(picker, "AwakenedPreviewToggle") as Button
 	assert_true(toggle.visible)
 	assert_false(toggle.disabled, "the awakened design exists")
-	var preview := _find(picker, "ProfileBossSprite") as TextureRect
-	var normal_texture := preview.texture
+	# 2026-12-21（試作 04）: 静止画の代わりに動画1本。「通常の姿」「覚醒後の姿」のボタンで切り替える
+	var video := _find(picker, "PreviewVideo")
+	var normal_path: String = video.current_path
+	assert_string_ends_with(normal_path, "musha_all.ogv")
 	toggle.pressed.emit()
-	assert_ne(preview.texture, normal_texture, "the awakened design is previewed")
-	toggle.pressed.emit()
-	assert_eq(preview.texture, normal_texture, "back to the normal design")
+	assert_string_ends_with(video.current_path, "musha_awakened_all.ogv", "the awakened design is previewed")
+	assert_true(toggle.button_pressed)
+	(_find(picker, "NormalPreviewToggle") as Button).pressed.emit()
+	assert_eq(video.current_path, normal_path, "back to the normal design")
+	assert_false(toggle.button_pressed)
 
 func test_awakening_preview_toggle_does_not_leak_into_other_cards_or_selection() -> void:
 	var picker := _sized_picker()
 	await _frames()
 	watch_signals(picker)
 	picker.open(MUSHA)
-	var dragon_preview := _find(picker, "AppearancePreview_appearance_dragon") as TextureRect
-	var dragon_texture := dragon_preview.texture
 	(_find(picker, "AwakenedPreviewToggle") as Button).pressed.emit()
-	assert_eq(dragon_preview.texture, dragon_texture, "other cards are unaffected")
+	assert_true(picker.is_showing_awakened(MUSHA))
+	picker.select("appearance_dragon")
+	assert_string_ends_with(_find(picker, "PreviewVideo").current_path, "dragon_all.ogv", "other bosses are unaffected")
+	picker.select(MUSHA)
 	assert_false(picker.is_showing_awakened("appearance_dragon"))
 	assert_eq(picker._selected_id, MUSHA)
 	assert_signal_not_emitted(picker, "confirmed", "the toggle never selects a boss")
@@ -235,16 +244,19 @@ func test_normal_and_awakened_previews_show_the_boss_at_the_same_size() -> void:
 	assert_almost_eq(float(awakened.top), float(normal.top), 0.01, "same vertical placement")
 	assert_almost_eq(float(awakened.center_x), float(normal.center_x), 0.01, "centered like the normal form")
 
-func test_awakened_preview_keeps_the_boss_on_the_same_floor_in_the_real_picker() -> void:
+## 2026-12-21（試作 04）: 動画は通常も覚醒後も同じ枠・同じ大きさで出る（枠からはみ出さない）
+func test_awakened_preview_keeps_the_same_frame_in_the_real_picker() -> void:
 	var picker := _sized_picker()
 	await _frames()
 	picker.open(MUSHA)
 	await _frames()
-	var preview := _find(picker, "ProfileBossSprite") as TextureRect
-	var normal_bottom := preview.position.y + preview.size.y
-	var normal_center := preview.position.x + preview.size.x / 2.0
+	var video := _find(picker, "PreviewVideo") as Control
+	var normal_rect := video.get_rect()
+	assert_eq(normal_rect, RBMCreatorAppearancePicker.VIDEO_RECT)
 	(_find(picker, "AwakenedPreviewToggle") as Button).pressed.emit()
-	assert_almost_eq(preview.position.y + preview.size.y, normal_bottom, 1.0, "the awakened form stands on the same floor")
-	assert_almost_eq(preview.position.x + preview.size.x / 2.0, normal_center, 1.0, "and at the same place")
-	assert_lte(preview.size.x, RBMCreatorAppearancePicker.BOSS_FIT.x + 0.5)
-	assert_lte(preview.size.y, RBMCreatorAppearancePicker.BOSS_FIT.y + 0.5, "it fits the same box as the normal form")
+	await _frames()
+	assert_true(video.visible)
+	assert_eq(video.get_rect(), normal_rect, "the awakened form plays in the same frame")
+	var player := _find(picker, "Video") as Control
+	assert_true(Rect2(Vector2.ZERO, video.size).grow(0.5).encloses(player.get_rect()), "it fits the same box as the normal form")
+	assert_true(RBMCreatorAppearancePicker.SCREEN_RECT.encloses(normal_rect), "and stays inside the screen panel")

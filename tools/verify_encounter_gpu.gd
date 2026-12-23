@@ -4,7 +4,7 @@ extends RefCounted
 ## 保存先は出力フォルダの中の一時フォルダだけ）。
 ##   挑戦: オンライン一覧 → 行を選ぶ → 「挑戦する」 / クリアチェック: 保存したボス戦を開く → 「クリアチェック」 → 「開始」
 ## 確かめること（ボスごと）:
-##   挑戦の入り（2026-12-16、rbm_tv_entry.gd）: 閉じる → テレビが落ちてくる → 題の画面 → テレビの中で看板が自動で押される → 画面の中へ → 看板が開いて登場
+##   挑戦の入り（2026-12-21、rbm_tv_entry.gd）: 閉じる → カセットを差し込む → 電源 → 題の画面 → テレビの中で看板が自動で押される → 画面の中へ → 看板が開いて登場
 ##         （操作なしで進む・テレビの前で止まってから戦闘が始まる・看板が押されるまでテレビの枠が見えている・その間はマウスの矢印を隠し、終わると戻る）
 ##   登場: 前の画面が閉じる層 → 戦闘が始まり登場が始まる / 登場の間はコマンド・HUD が出ない / 戦闘の状態が変わらない / 長さ /
 ##         終わると元の見た目（HUD・ボス・戦場の位置と大きさ・層の後片付け）でコマンドを押せる
@@ -262,6 +262,11 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 	# ---- 登場 ----
 	await _pace(1.0)
 	var button := _start_button(route)
+	if button == null:
+		# 2026-12-23: ここで止まると、そのボスの確認が黙って飛ばされていた
+		_check(tag + " 始めるボタンがある", false)
+		await _shutdown()
+		return
 	var click_ms := Time.get_ticks_msec()
 	_click_now(button.get_global_rect().get_center())
 	await _frames(2)
@@ -290,11 +295,11 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 			var at := float(tv.get("_age"))
 			if at < TvEntry.T_HOLD - 0.03 and view.visible:
 				entry.shown_before_title = true
-			if at >= TvEntry.T_LAND and at < TvEntry.T_PRESS + 0.2 and not (tv.get("_tv") as Control).visible:
+			if at >= TvEntry.T_LAND and at < TvEntry.T_PRESS + 0.2 and not (tv.get("_room_rect") as Control).visible:
 				entry.frame_until_press = false
 			if at > 0.5 and at < TvEntry.T_HOLD:
 				entry.hidden = entry.hidden or Input.mouse_mode == Input.MOUSE_MODE_HIDDEN
-			for q in [["tv_fall", TvEntry.T_LAND - 0.08], ["tv_title", TvEntry.T_NEAR - 0.06], ["title", TvEntry.T_PRESS - 0.06], ["press", TvEntry.T_PRESS + 0.05], ["inside", TvEntry.T_READY + 0.03]]:
+			for q in [["insert", TvEntry.T_LAND - 0.08], ["tv_title", TvEntry.T_NEAR - 0.06], ["title", TvEntry.T_PRESS - 0.06], ["press", TvEntry.T_PRESS + 0.05], ["inside", TvEntry.T_READY + 0.03]]:
 				if at >= q[1] and not entry.shots.has(q[0]):
 					entry.shots[q[0]] = true
 					await _shot(tag + "_" + q[0])

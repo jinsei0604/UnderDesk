@@ -193,6 +193,7 @@ func test_every_english_title_has_a_japanese_meaning() -> void:
 ## 「再生中」の欄: 日本語の画面だけ、英語の題の下に訳を出し、その下に流れる画面（ボスの名前）。漢字の題・英語の画面では出さない。
 func test_the_now_playing_panel_shows_the_meaning_only_on_the_japanese_screen() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	var title := room.find_child("NowPlayingTitle", true, false) as Label
 	var meaning := room.find_child("NowPlayingMeaning", true, false) as Label
 	var sub := room.find_child("NowPlayingSub", true, false) as Label
@@ -221,6 +222,7 @@ func test_the_now_playing_panel_shows_the_meaning_only_on_the_japanese_screen() 
 ## 「再生中」の欄の題は、どの曲も2行（題の枠の高さ）に収まる（日本語・英語）。
 func test_every_title_fits_the_now_playing_panel() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	var title := room.find_child("NowPlayingTitle", true, false) as Label
 	var meaning := room.find_child("NowPlayingMeaning", true, false) as Label
 	for locale in ["ja", "en"]:
@@ -391,8 +393,12 @@ func test_the_corner_buttons_stay_under_the_pages_opened_from_the_home() -> void
 			assert_not_null(corner, corner_name)
 			for page_name in ["_settings_panel", "_account_page", "_music_room"]:
 				var page := root.get(page_name) as Control
-				assert_eq(page.get_parent(), corner.get_parent())
-				assert_lt(corner.get_index(), page.get_index(), "%s: %s が %s より下" % ["体験版" if demo else "製品版", corner_name, page_name])
+				# 2026-12-21: 「ガイド」「引き継ぎ」は上の帯（HomeDesktopBar）の中。帯ごとページより下にあること
+				var layer: Node = corner
+				while layer != null and layer.get_parent() != page.get_parent():
+					layer = layer.get_parent()
+				assert_not_null(layer, "%s と同じ画面の上にある" % page_name)
+				assert_lt(layer.get_index(), page.get_index(), "%s: %s が %s より下" % ["体験版" if demo else "製品版", corner_name, page_name])
 		root.queue_free()
 		await get_tree().process_frame
 	RBMEdition.reset_for_testing()
@@ -403,8 +409,12 @@ func test_the_music_room_button_sits_next_to_settings() -> void:
 	var settings := root.find_child("SettingsButton", true, false) as Button
 	var account := root.find_child("AccountButton", true, false) as Button
 	assert_not_null(music)
-	assert_almost_eq(settings.get_global_rect().position.x - music.get_global_rect().end.x, 8.0, 0.5, "設定のすぐ左")
-	assert_almost_eq(music.get_global_rect().position.x - account.get_global_rect().end.x, 8.0, 0.5, "その左にアカウント")
+	# 2026-12-21（ホーム案A）: 右の列に上から アカウント・BGM・設定（同じ間隔）
+	assert_eq(music.global_position.x, settings.global_position.x, "同じ列")
+	assert_eq(music.global_position.x, account.global_position.x, "同じ列")
+	assert_gte(settings.global_position.y, music.get_global_rect().end.y, "設定のすぐ上")
+	assert_gte(music.global_position.y, account.get_global_rect().end.y, "その上にアカウント")
+	assert_almost_eq(settings.global_position.y - music.global_position.y, music.global_position.y - account.global_position.y, 0.5, "同じ間隔")
 	assert_eq(music.text, "BGM")
 	RBMLocale.set_locale("en")
 	await get_tree().process_frame
@@ -451,8 +461,17 @@ func _room() -> RBMMusicRoom:
 	room.open()
 	return room
 
+## 一覧の行は、開いた後に何フレームかに分けて作る（押した瞬間に止まらないように）。作り終わるまで待つ。
+func _wait_rows(room: RBMMusicRoom) -> void:
+	for i in 240:
+		if room._rows_left.is_empty() and room.find_child("MusicRoomRows", true, false) != null:
+			return
+		await get_tree().process_frame
+	assert_true(room._rows_left.is_empty(), "一覧の行を作り終わる")
+
 func test_the_page_lists_every_track_with_its_title() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	var rows := room.find_child("MusicRoomRows", true, false)
 	var buttons := rows.get_children().filter(func(c): return c is Button)
 	assert_eq(buttons.size(), 30)
@@ -465,12 +484,14 @@ func test_the_page_lists_every_track_with_its_title() -> void:
 	var musha := room.find_child("Track_musha_awakened", true, false)
 	assert_eq((musha.find_child("TitleLabel", true, false) as Label).text, "墨刃")
 	assert_not_null(musha.find_child("AwakenedTag", true, false), "覚醒後の曲には札")
-	assert_eq((room.find_child("MusicRoomCountLabel", true, false) as Label).text, "30 曲")
+	assert_eq((room.find_child("MusicRoomBar", true, false) as RBMDesktopParts.Bar).title, "BGM")
+	assert_eq((room.find_child("MusicRoomListWindow", true, false) as RBMDesktopParts.PcWindow).title, "曲のならび　30 曲")
 	assert_false(room.is_playing(), "開いた時は何も流さない")
 	assert_eq((room.find_child("NowPlayingCaption", true, false) as Label).text, "曲を選んでください")
 
 func test_pressing_a_track_plays_it_and_pressing_again_pauses() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	var row := room.find_child("Track_dragon_awakened", true, false) as Button
 	row.pressed.emit()
 	assert_eq(room.current_key(), "dragon_awakened")
@@ -491,6 +512,7 @@ func test_pressing_a_track_plays_it_and_pressing_again_pauses() -> void:
 ## タイトル画面の曲を流すと、題と「タイトル画面　作曲：偏頭痛」を出す（英語でも作曲者の名前はそのまま）。
 func test_the_title_track_shows_its_composer_while_playing() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	room.select(0)
 	assert_eq(room.current_key(), "menu_title")
 	assert_true(room.player.playing)
@@ -506,6 +528,7 @@ func test_the_title_track_shows_its_composer_while_playing() -> void:
 ## 一時停止の間も、止めた位置（時間・進みの棒）を出したまま（0:00 に戻さない）。
 func test_pausing_keeps_showing_the_position() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	room.select(0)
 	room.player.seek(12.4)
 	room._process(0.016)
@@ -518,6 +541,7 @@ func test_pausing_keeps_showing_the_position() -> void:
 
 func test_closing_the_page_stops_the_music() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	room.select(0)
 	assert_true(room.player.playing)
 	watch_signals(room)
@@ -538,6 +562,7 @@ func test_the_catalog_knows_every_track_length() -> void:
 ## 開く時に曲のファイルを読まない（29曲を読むと約0.17秒止まる）。押した曲だけ読み、持つのは今の曲だけ。
 func test_opening_the_page_reads_no_song_files() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	assert_true(room._streams.is_empty(), "開いただけでは曲を読まない")
 	assert_eq(((room.find_child("Track_menu_home", true, false) as Node).find_child("LengthLabel", true, false) as Label).text, "1:26", "長さは表から")
 	room.select(0)
@@ -578,6 +603,7 @@ func test_the_page_is_built_ahead_while_the_home_is_shown_and_reused() -> void:
 ## 「覚醒後」の札はボスの名前のすぐ後ろ（どの行も同じ間隔）。
 func test_the_awakened_tag_follows_the_boss_name_at_the_same_gap() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	for key in ["dragon_awakened", "musha_awakened", "astronaut_awakened", "gentleman_awakened", "clock_awakened"]:
@@ -591,6 +617,7 @@ func test_the_awakened_tag_follows_the_boss_name_at_the_same_gap() -> void:
 func test_the_demo_page_shows_only_its_tracks_and_says_more_are_in_the_full_version() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	var room := _room()
+	await _wait_rows(room)
 	var rows := room.find_child("MusicRoomRows", true, false).get_children().filter(func(c): return c is Button)
 	assert_eq(rows.size(), 11)
 	assert_null(room.find_child("Track_hero_boss_normal", true, false), "製品版のボスの曲は並べない")
@@ -598,11 +625,13 @@ func test_the_demo_page_shows_only_its_tracks_and_says_more_are_in_the_full_vers
 
 func test_the_page_follows_the_language() -> void:
 	var room := _room()
+	await _wait_rows(room)
 	room.select(4)
 	RBMLocale.set_locale("en")
 	room.refresh_locale()
-	assert_eq((room.find_child("MusicRoomTitleLabel", true, false) as Label).text, "Music")
-	assert_eq((room.find_child("MusicRoomCountLabel", true, false) as Label).text, "30 tracks")
+	await _wait_rows(room)
+	assert_eq((room.find_child("MusicRoomBar", true, false) as RBMDesktopParts.Bar).title, tr("BGM"))
+	assert_eq((room.find_child("MusicRoomListWindow", true, false) as RBMDesktopParts.PcWindow).title, "Track List　30 tracks")
 	assert_eq(((room.find_child("Track_menu_home", true, false) as Node).find_child("TitleLabel", true, false) as Label).text, "Everyone is awake now.")
 	var title_row := room.find_child("Track_menu_title", true, false) as Node
 	assert_eq((title_row.find_child("TitleLabel", true, false) as Label).text, "Challengers are asleep.")

@@ -47,6 +47,9 @@ func _ready() -> void:
 				add_child(p)
 
 func play_hover() -> void:
+	# パソコンの世界の窓（2026-12-21）は、ほかのボタンと同じ UI の音（RBMDesktopHome が鳴らす）。起動の電子音は鳴らさない。
+	if is_instance_valid(panel) and panel.desktop_style:
+		return
 	if is_instance_valid(panel) and panel._state == RBMHomeMonitorPanel._State.IDLE:
 		(_sfx.hover as AudioStreamPlayer).play()
 
@@ -63,7 +66,7 @@ func stop_all() -> void:
 					p.stop()
 
 func _process(_delta: float) -> void:
-	if not is_instance_valid(panel):
+	if not is_instance_valid(panel) or panel.desktop_style:
 		return
 	if panel._state != RBMHomeMonitorPanel._State.BOOTING:
 		if _was_booting:
