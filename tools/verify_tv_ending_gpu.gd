@@ -9,9 +9,10 @@ extends "res://tools/verify_encounter_gpu.gd"
 ##   「もう一度挑戦」で元の見た目（HUD・味方・音）に戻って登場から始まる / 「挑戦一覧へ」で戻る / 戦闘の状態が変わらない /
 ##   実時間のフレーム時間（決着の命中から、テレビの絵に替わってメニューが出るまで）
 ## 引数: --cases=win:dragon:hero+butler+healer+samurai,lose:musha,survive:lion:hero（勝敗:ボス:味方。味方は省略可）
-##       --locale=en --1080 --name=<ボス名> --marks=2.4,4.0,8.0（終わりの時刻 t に画面を保存。計測の時は付けない）
+##       --locale=en --1080 --time=night|day（部屋とテレビの朝・夜。省略=今の時刻） --name=<ボス名> --marks=2.4,4.0,8.0（終わりの時刻 t に画面を保存。計測の時は付けない）
 ## 起動: godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_tv_ending_gpu.gd --output=<dir> [引数]
 const Ending = preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gd")
+const Pictures = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry_pictures.gd")
 const CASES := "win:dragon:hero+butler+healer+samurai,lose:musha:hero+butler+healer+samurai,survive:golem:tank+hero+healer,win:lion:tank,lose:clock:healer+tank"
 const TITLES := {"slime": "紅玉スライム", "wolf": "蒼牙の狼", "knight": "黒鉄の騎士団長", "dragon": "翠鱗の竜", "ghost": "宵闇の亡霊",
 	"golem": "岩窟の番人", "musha": "錆びた武者・零", "astronaut": "月面の迷子", "gentleman": "霧の紳士", "hero_boss": "鋼鉄のヒーロー",
@@ -27,6 +28,7 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	DirAccess.make_dir_recursive_absolute(out)
 	if "--1080" in OS.get_cmdline_user_args():
 		tree.root.size = Vector2i(1920, 1080)
+	Pictures.forced_time = _arg("time", "")
 	RBMSupabaseConfig.set_local_config_path_for_testing("res://__audit_no_supabase__.env")
 	for entry in _arg("cases", CASES).split(","):
 		var parts := entry.split(":")
@@ -161,7 +163,7 @@ func _ending_case(boss: String, tag: String) -> void:
 	_check(tag + " 戦闘の状態が変わらない", v.state == _state_json())
 	var retry := view.get("_retry_button") as Button
 	var back := view.get("_return_button") as Button
-	var screen := Rect2(96, 80, 960, 540)
+	var screen: Rect2 = Ending.PICTURE
 	_check(tag + " 2つのボタンがテレビの絵の中にある", screen.encloses(retry.get_global_rect()) and screen.encloses(back.get_global_rect()), [retry.get_global_rect(), back.get_global_rect()])
 	await _frames(2)
 	_check(tag + " 先頭のボタンにフォーカス", retry.has_focus())

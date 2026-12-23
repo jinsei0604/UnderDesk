@@ -14,7 +14,7 @@ extends CanvasLayer
 ## - 開く間は、登場の始まりの黒い幕を出さない（RBMEncounterDirector が登場へ渡す。黒い幕のままだと開いた中が真っ黒になる）。
 ## - 戦闘の状態・乱数・保存データには触れない（on_closed は呼び出し元の今までの処理そのもの）。
 ## 閉じる層の仲間（グループ rbm_screen_close）なので、ScreenClose.active_count()・release_all() がそのまま使える。
-## 2D のテレビ（Television・ROOM・TV_NEAR）は、挑戦の終わり（rbm_tv_ending.gd）が使う。
+## 部屋のコマを開く部品（PlateStream）と朝・夜の決め方は、挑戦の終わり（rbm_tv_ending.gd）も使う。
 
 const ScreenClose := preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 const SHADER := preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gdshader")
@@ -24,8 +24,6 @@ const Insert := preload("res://src/bossmaker/visuals/encounter/rbm_cassette_inse
 const Plates := preload("res://src/bossmaker/visuals/encounter/rbm_insert_plates.gd")
 const Audio := preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audio.gd")
 const Pictures := preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry_pictures.gd")
-const ROOM := preload("res://assets_bossmaker/ui/entry_tv/room.png")
-const TV := preload("res://assets_bossmaker/ui/entry_tv/tv.png")
 ## この演出の音（すべて上の preload と同じく、スクリプトを読む時に読み終える）。値は RBMEncounterAudio の音量（-9dB + 値）で、
 ## 承認された動画と同じ大きさ。差し込みの「カチンッ」は候補6つから選ばれた案5（2026-12-23。すべる音も入った1つの音で、はまる瞬間が T_LAND に合う）。
 ## 押した音は、閉じる音と同じくらい（2026-12-16 ユーザー「他の音に比べて大きく聞こえる」）。
@@ -58,10 +56,6 @@ const HOLD_LIMIT := ScreenClose.HOLD_LIMIT
 ## 1フレームで進める上限（戦闘を作るフレームが長くかかっても、押す動きを飛ばさない）。
 const MAX_STEP := 0.05
 const SCREEN := Vector2(1280, 720)
-## テレビの画面の場所（部屋の拡大が1の時の画面の px）。
-const TV_SCREEN := Rect2(344, 226, 512, 288)
-## 近づいて止まった時のテレビの画面の場所（題の1ドット=3px。まわりに枠が見える）。
-const TV_NEAR := Rect2(96, 80, 960, 540)
 
 ## 題の画面（320×180 の小さな画面に描き、テレビの中と画面いっぱいの両方で同じ絵を使う）。
 class Title:
@@ -162,100 +156,6 @@ class PlateStream:
 			WorkerThreadPool.wait_for_task_completion(_tasks[i])
 		_tasks.clear()
 		_ready.clear()
-
-## 2D のテレビ（1ドット=2px。座標は部屋の 640×360 ドット）。落ちる・傾く・アンテナが揺れる・ほこり。挑戦の終わり（rbm_tv_ending.gd）が使う。
-class Television:
-	extends Control
-	const BOX := Rect2(152, 88, 330, 200)
-	## 高さ（ドット。0=台の上）・傾き（ドット。＋=左が上がる）・落ちている速さの線 0〜1・着地からの秒・電源。
-	var height := -300.0
-	var tilt := 0
-	var fall := 0.0
-	var landed := -1.0
-	var powered := false
-	## アンテナの先（根元からの横・縦）。
-	var antenna := Vector2(62, 62)
-	## 落ちた時の揺れと傾きを、着地からの秒で決める。
-	func pose(since_land: float, fall_k: float) -> float:
-		landed = since_land
-		tilt = 0
-		var shake := 0.0
-		if since_land < 0.0:
-			height = lerpf(-300.0, 0.0, fall_k * fall_k)
-			fall = fall_k
-			antenna = Vector2(34, 80)
-			return shake
-		fall = 0.0
-		height = 0.0
-		# 2回弾む（左が上がる → 右が少し上がる → 落ち着く）
-		if since_land >= 0.04 and since_land < 0.20:
-			var u := (since_land - 0.04) / 0.16
-			height = -12.0 * 4.0 * u * (1.0 - u)
-			tilt = int(roundf(4.0 * sin(PI * u)))
-		elif since_land >= 0.20 and since_land < 0.30:
-			var u := (since_land - 0.20) / 0.10
-			height = -3.0 * 4.0 * u * (1.0 - u)
-			tilt = -int(roundf(2.0 * sin(PI * u)))
-		var wobble := exp(-since_land / 0.16) * cos(since_land * TAU * 7.0)
-		antenna = Vector2(62.0 + 24.0 * wobble, 62.0 - 34.0 * wobble)
-		for q in [[0.03, 12.0], [0.06, -8.0], [0.09, 6.0], [0.12, -4.0], [0.15, 2.0]]:
-			if since_land < float(q[0]):
-				shake = float(q[1])
-				break
-		return shake
-	func _dot(x: float, y: float, w: float, h: float, c: Color) -> void:
-		draw_rect(Rect2(roundf(x) * 2.0, roundf(y) * 2.0, roundf(w) * 2.0, roundf(h) * 2.0), c)
-	func _draw() -> void:
-		var y := roundf(height)
-		# 台に落ちる影（近づくほど広く濃い）
-		var near := clampf(1.0 + height / 190.0, 0.0, 1.0)
-		if near > 0.0:
-			var w := roundf(lerpf(80.0, 322.0, near) / 4.0) * 4.0
-			_dot(316 - w * 0.5, 284, w, 4, Color(0.04, 0.02, 0.05, ceilf(near * 4.0) / 4.0 * 0.75))
-		if fall > 0.0:
-			for l in [[170, 60, 0], [206, 90, 14], [262, 50, 6], [352, 70, 10], [410, 96, 2], [462, 56, 12]]:
-				var length := float(l[1]) * fall
-				_dot(l[0], 90 + y - 8 - l[2] - length, 2, length, Color(0.55, 0.6, 0.85, 0.35 * fall))
-		# アンテナ（根元は本体と一緒に動く）
-		var root := y - roundf(tilt * 0.55)
-		for side: int in [-1, 1]:
-			var base := Vector2(297 if side < 0 else 314, 92 + root)
-			var n := int(maxf(absf(antenna.x), absf(antenna.y)))
-			for i in range(n + 1):
-				var f := float(i) / n
-				_dot(base.x + side * antenna.x * f, base.y - antenna.y * f, 2, 2, Color("8a90a8"))
-			_dot(base.x + side * antenna.x - 2, base.y - antenna.y - 2, 5, 5, Color("c8cede"))
-		# 本体: 傾きは縦の帯ごとに1ドットずつずらす（回さない。ドットの格子を保つ）
-		var steps := absi(tilt) + 1
-		var row := BOX.size.y if powered else 0.0
-		for i in range(steps):
-			var x0 := floorf(BOX.size.x * i / steps)
-			var x1 := floorf(BOX.size.x * (i + 1) / steps)
-			var up := 0 if tilt == 0 else ((absi(tilt) - i) if tilt > 0 else i)
-			draw_texture_rect_region(TV, Rect2((BOX.position.x + x0) * 2.0, (BOX.position.y + y - up) * 2.0, (x1 - x0) * 2.0, BOX.size.y * 2.0),
-				Rect2(x0, row, x1 - x0, BOX.size.y))
-		if landed >= 0.0 and landed < 0.6:
-			_dust()
-	## 着地のほこりと、角の衝撃の線。
-	func _dust() -> void:
-		for side: int in [-1, 1]:
-			var bx := 154.0 if side < 0 else 478.0
-			if landed < 0.07:
-				for l in [[6, 0, 14, 2], [5, -8, 10, 2], [4, 7, 8, 2]]:
-					_dot(bx + side * l[0] - (l[2] if side < 0 else 0), 280 + l[1], l[2], l[3], Color("e8ecff"))
-			for i in range(14):
-				var h := fposmod(sin((i + 1) * 12.9898 + side * 4.1) * 43758.5453, 1.0)
-				var u := landed / (0.30 + 0.26 * h)
-				if u >= 1.0:
-					continue
-				var e := 1.0 - pow(1.0 - u, 2.5)
-				var px := bx + side * (4.0 + e * (12.0 + 74.0 * fposmod(h * 7.3, 1.0)))
-				var py := 283.0 - e * (4.0 + 30.0 * fposmod(h * 3.7, 1.0)) + u * u * 6.0
-				var r := roundf(lerpf(15.0, 4.0, u) * (0.7 + 0.5 * h))
-				var c := Color("8c88a4") if i % 3 == 0 else Color("5c5874")
-				c.a = 1.0 if u < 0.6 else 0.5
-				_dot(px - r * 0.5, py - r * 0.5 + 1, r, r - 2, c)
-				_dot(px - r * 0.5 + 1, py - r * 0.5, r - 2, r, c)
 
 var _on_closed: Callable
 var _age := 0.0

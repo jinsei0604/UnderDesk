@@ -3,9 +3,12 @@ extends Control
 ## 勝ち: 戦場に VICTORY!（rbm_victory_banner.gd が draw_victory() で描く）→ 戦闘の画面がテレビの中へ引いていく → 夜明けの丘に立つ味方の絵
 ##   → CLEAR → 青い窓に「○○を たおした！」・撃破ターン・クリアタイム → メニュー。
 ## 負け: 倒れた味方（rbm_fallen_allies.gd）→ 画面が赤黒く沈む → テレビの中へ → 赤い月とボスの影 → GAME OVER → 窓 → メニュー。
-## - 挑戦への入り（rbm_tv_entry.gd）と同じ部屋・同じテレビ。ゲームの中から、作る場所へ戻ってくる（クリアチェックとテストバトルには出さない）。
+## - 挑戦への入り（rbm_tv_entry.gd）と同じ部屋・同じ木のテレビ（2026-12-23 ユーザー「新しい木のテレビに合わせる」）。ゲームの中から、作る場所へ
+##   戻ってくる（クリアチェックとテストバトルには出さない）。部屋は立体を先に描いておいたコマ画像（rbm_insert_plates.gd の plates_end_*.res）。
+##   作る道具: prototypes/cassette_world_2026-12-21/tools/bake_ending_plates.gd（引く動き pull_scale() と終わりの絵を変えたら作り直す）。
 ## - 結果の画面（rbm_battle_result_panel.gd の STYLE_TV）の子。start() で始まり、stop() で元の画面へ戻す。押さなくても最後まで進む。
-## - 絵は 640×360 の小さな画面に描く（終わりの絵の1ドット = その2px）。ボタンは本物（呼び出し元の物）を窓の行の上に透明で置き、
+## - 絵は 640×360 の小さな画面に描く（終わりの絵の1ドット = その2px）。木のテレビの画面は縦が長いので、背景だけ上下に36pxずつ足してある（FULL）。
+##   ボタンは本物（呼び出し元の物）を窓の行の上に透明で置き、
 ##   字と「▶」だけをテレビの絵の中に描く。
 ## - 素材は戦闘中に裏で読む（request()・advance_warm()）。戦闘の状態・乱数・保存データは読むだけ。
 
@@ -48,6 +51,8 @@ const PULL_TIME := 0.46
 const SWAP_WAIT := 0.10
 const SWAP_STEP := 0.06
 const SWAP_END := PULL_TIME + SWAP_WAIT + SWAP_STEP * 6.0
+## 引く間の部屋のコマの数（60コマ/秒で PULL_TIME を過ぎるまで）。
+const PULL_FRAMES := 29
 const CLEAR_AT := 3.62
 const CLEAR_STEP := 0.12
 const WINDOW_WON := CLEAR_AT + 0.95
@@ -67,9 +72,17 @@ const MAX_STEP := 0.05
 # 場所
 
 const SCREEN := Vector2(1280, 720)
-## 終わりの絵を描く小さな画面と、テレビに映った時の倍率。
+## 終わりの絵を描く小さな画面と、テレビに映った時の倍率・場所。
 const VIEW := Vector2(640, 360)
 const VIEW_SCALE := 1.5
+const PICTURE := Rect2(160, 90, 960, 540)
+## 上下に足した背景も入れた大きさと、上に足した分。
+const FULL := Vector2(640, 432)
+const ABOVE := 36.0
+## 部屋の1単位（約10cm）のドット数: テレビの画面が横いっぱいの時と、離れて止まった時（差し込む場面の近づいた所と同じ）。
+const SCALE_FULL := 1280.0 / (4.0 * 2.62)
+const SCALE_NEAR := 960.0 / (4.0 * 2.62)
+const PLATE_PATH := "res://assets_bossmaker/ui/entry_cassette/plates_end_%s.res"
 ## 戦場の VICTORY!（1ドット=6px）の中央と上端。
 const VICTORY_U := 6.0
 const VICTORY_AT := Vector2(640, 60)
@@ -132,7 +145,10 @@ var _shade_copy: BackBufferCopy
 var _victory: Control
 var _copy: BackBufferCopy
 var _rect: ColorRect
-var _tv: Control
+## 部屋のコマ画像（朝・夜はこの戦闘に入った時の物）と、止まった所の部屋（[赤い月の光, 朝日の光]）。
+var _plate_path := ""
+var _stream := Entry.PlateStream.new()
+var _lit: Array[ImageTexture] = []
 var _viewport: SubViewport
 var _picture: Control
 var _se: Node
@@ -186,6 +202,9 @@ static func picture_paths(boss_asset: String, party: Array, for_won: bool) -> Ar
 func request(boss_assets: Array, party: Array) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	if _plate_path.is_empty():
+		_plate_path = plate_path()
+		ResourceLoader.load_threaded_request(_plate_path)
 	_wanted.append_array(picture_paths("", party, true))
 	for b in boss_assets:
 		_wanted.append_array(picture_paths(str(b), party, false))
@@ -217,6 +236,12 @@ func advance_warm() -> bool:
 			_tex[path] = ResourceLoader.load_threaded_get(path) as Texture2D
 			_loading.erase(path)
 			return true
+	if not _plate_path.is_empty() and _lit.size() < 2:
+		if _stream.plates != null:
+			_light_room()
+		elif ResourceLoader.load_threaded_get_status(_plate_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_take_plates()
+		return true
 	if is_instance_valid(_gpu_warm):
 		# 2つのシェーダーを小さな画面で先に描いておく（テレビへ引き始めるコマで作らせない）
 		_gpu_frames += 1
@@ -239,6 +264,30 @@ func _exit_tree() -> void:
 	for path in _loading:
 		ResourceLoader.load_threaded_get(path)
 	_loading.clear()
+	if not _plate_path.is_empty() and _stream.plates == null:
+		ResourceLoader.load_threaded_get(_plate_path)
+		_plate_path = ""
+	_stream.finish()
+
+static func plate_path() -> String:
+	return PLATE_PATH % ("night" if Entry._night_now() else "day")
+
+## 部屋のコマ画像を受け取る（まだなら待つ）。最初の数コマは、引き始める前に開いておく。
+func _take_plates() -> void:
+	if _stream.plates != null:
+		return
+	if _plate_path.is_empty():
+		_plate_path = plate_path()
+		_stream.plates = load(_plate_path)
+	else:
+		_stream.plates = ResourceLoader.load_threaded_get(_plate_path)
+	_stream.show(0, DisplayServer.get_name() != "headless")
+
+## 止まった所の部屋を1枚開く（勝ち・負けの2枚で終わり）。
+func _light_room() -> void:
+	var image: Image = _stream.plates.decode(PULL_FRAMES + (1 if _lit.is_empty() else 0))
+	image.convert(Image.FORMAT_RGBA8)
+	_lit.append(ImageTexture.create_from_image(image))
 
 func _build() -> void:
 	if _built:
@@ -250,24 +299,17 @@ func _build() -> void:
 	_victory = _layer(_draw_victory_layer)
 	_copy = _back_copy()
 	_rect = _screen_rect(SHADER)
-	_tv = Entry.Television.new()
-	_tv.size = SCREEN
-	_tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_tv.set("powered", true)
-	add_child(_tv)
 	_viewport = SubViewport.new()
-	_viewport.size = Vector2i(VIEW)
+	_viewport.size = Vector2i(FULL)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	add_child(_viewport)
 	_picture = Control.new()
+	_picture.position = Vector2(0, ABOVE)
 	_picture.size = VIEW
 	_picture.draw.connect(_draw_picture)
 	_viewport.add_child(_picture)
-	var m := _rect.material as ShaderMaterial
-	m.set_shader_parameter("picture_tex", _viewport.get_texture())
-	m.set_shader_parameter("room_tex", Entry.ROOM)
+	(_rect.material as ShaderMaterial).set_shader_parameter("picture_tex", _viewport.get_texture())
 	_se = Audio.new()
 	_jingle = Audio.new()
 	add_child(_se)
@@ -334,6 +376,10 @@ func start(ctx: Dictionary, buttons: Array[Button]) -> void:
 		_over = Letters.row("GAME OVER", Letters.RED, 0, 0, true)
 	for path in picture_paths(str(ctx.get("boss_asset", "")), ctx.get("party", []), won):
 		_texture(path)
+	_take_plates()
+	while _lit.size() < 2:
+		_light_room()
+	(_rect.material as ShaderMaterial).set_shader_parameter("lit_tex", _lit[1 if won else 0])
 	_hud = ctx.get("hud", null)
 	word_u = CLEAR_U if won else OVER_U
 	word_top = CLEAR_TOP if won else OVER_TOP
@@ -353,6 +399,10 @@ func stop() -> void:
 	set_process(false)
 	visible = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# 次の終わりのために、部屋のコマを最初へ戻しておく
+	_stream.finish()
+	_stream.shown = -1
+	_stream.show(0, DisplayServer.get_name() != "headless")
 	_se.stop_all()
 	_jingle.stop_all()
 	_fade_hud(1.0)
@@ -405,7 +455,7 @@ func _apply() -> void:
 	if _victory.visible:
 		_victory.queue_redraw()
 	var a := t - pull
-	for c in [_copy, _rect, _tv]:
+	for c in [_copy, _rect]:
 		c.visible = a >= 0.0
 	if a < 0.0:
 		return
@@ -415,25 +465,21 @@ func _apply() -> void:
 		_menu_ready = true
 		_enable_buttons(true)
 
-## 戦闘の画面が速く離れ、テレビの枠が収まる所でゆっくり止まる（入りで飛び込んだ時の逆）。
+## 引き始めてから a 秒の、部屋の1単位のドット数。戦闘の画面が速く離れ、テレビの枠が収まる所でゆっくり止まる（入りで飛び込んだ時の逆）。
+static func pull_scale(a: float) -> float:
+	return lerpf(SCALE_FULL, SCALE_NEAR, 1.0 - pow(1.0 - clampf(a / PULL_TIME, 0.0, 1.0), 2.2))
+
 func _place_tv(a: float) -> void:
 	var m := _rect.material as ShaderMaterial
 	m.set_shader_parameter("swap", clampf(floorf((a - PULL_TIME - SWAP_WAIT) / SWAP_STEP + 0.001) / 6.0, 0.0, 1.0))
 	if _copy.visible and a > SWAP_END:
 		_copy.visible = false   # 絵に替わった後は、下の戦闘の画面を読まない
-	var z := 1.0 - pow(1.0 - clampf(a / PULL_TIME, 0.0, 1.0), 2.2)
-	var near: Rect2 = Entry.TV_NEAR
-	var w := Rect2(near.position * z, SCREEN.lerp(near.size, z))
-	w = Rect2((w.position / 2.0).round() * 2.0, (w.size / 2.0).round() * 2.0)
-	var zoom := w.size.x / Entry.TV_SCREEN.size.x
-	_tv.call("pose", 9.0, 1.0)
-	_tv.position = w.position - Entry.TV_SCREEN.position * zoom
-	_tv.scale = Vector2(zoom, zoom)
-	_tv.queue_redraw()
-	m.set_shader_parameter("room_at", _tv.position)
-	m.set_shader_parameter("zoom", zoom)
-	m.set_shader_parameter("hole", Vector4(w.position.x, w.position.y, w.size.x, w.size.y))
-	m.set_shader_parameter("glass", z)
+	_stream.show(clampi(int(a * 60.0 + 0.001), 0, PULL_FRAMES - 1), DisplayServer.get_name() != "headless")
+	# 画面の絵は、今出ている部屋のコマの大きさに合わせる（開くのが遅れても、テレビの枠とずれない）
+	var scale_now := pull_scale(maxi(_stream.shown, 0) / 60.0)
+	m.set_shader_parameter("plate_tex", _stream.texture)
+	m.set_shader_parameter("scale", scale_now)
+	m.set_shader_parameter("glass", inverse_lerp(SCALE_FULL, SCALE_NEAR, scale_now))
 
 func _fade_hud(alpha: float) -> void:
 	if not is_instance_valid(_hud):
@@ -549,7 +595,7 @@ func _lay_out(buttons: Array[Button]) -> void:
 		var b := _buttons[i]
 		_hide_button_look(b)
 		var row := _row_rect(i, pitch)
-		b.position = Entry.TV_NEAR.position + row.position * VIEW_SCALE
+		b.position = PICTURE.position + row.position * VIEW_SCALE
 		b.size = row.size * VIEW_SCALE
 	_enable_buttons(false)
 
@@ -632,7 +678,7 @@ func _draw_picture() -> void:
 	var frame := _frame()
 	var sheet := _texture(FOLDER + ("win.png" if won else "lose.png"))
 	if sheet != null:
-		_picture.draw_texture_rect_region(sheet, Rect2(Vector2.ZERO, VIEW), Rect2(Vector2(frame % 4, frame / 4) * Vector2(320, 180), Vector2(320, 180)))
+		_picture.draw_texture_rect_region(sheet, Rect2(Vector2(0, -ABOVE), FULL), Rect2(Vector2(frame % 4, frame / 4) * FULL * 0.5, FULL * 0.5))
 	if won:
 		_draw_party(frame / 16.0)
 		_picture.draw_set_transform(Vector2(VIEW.x * 0.5, word_top))

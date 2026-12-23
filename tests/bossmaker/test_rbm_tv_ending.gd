@@ -12,7 +12,8 @@ const Letters = preload("res://src/bossmaker/visuals/encounter/rbm_ending_letter
 const Fallen = preload("res://src/bossmaker/visuals/encounter/rbm_fallen_allies.gd")
 const ResultPanel = preload("res://src/bossmaker/rbm_battle_result_panel.gd")
 const Px = preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
-const TV_SCREEN := Rect2(96, 80, 960, 540)
+## 木のテレビの画面の中の、終わりの絵の場所（2026-12-23 ユーザー「新しい木のテレビに合わせる」）。
+const TV_SCREEN := Rect2(160, 90, 960, 540)
 
 func after_each() -> void:
 	TranslationServer.set_locale("ja")
@@ -61,7 +62,7 @@ func _jump(ending: Control, to: float) -> void:
 func test_every_boss_and_ally_has_a_picture() -> void:
 	for kind in ["win", "lose"]:
 		var sheet := load(Ending.FOLDER + kind + ".png") as Texture2D
-		assert_eq(sheet.get_size(), Vector2(1280, 720), kind + ": 320×180 が16コマ")
+		assert_eq(sheet.get_size(), Vector2(1280, 864), kind + ": 320×216 が16コマ（320×180 の絵の上下に、背景を18ドットずつ足した）")
 	assert_not_null(load(Ending.FOLDER + "ground.png"))
 	for id in RBMVisualAssets.ALLY_IDS:
 		for path in Ending.picture_paths("", [id], true) + Ending.picture_paths("", [id], false):
@@ -108,6 +109,29 @@ func test_the_fallen_poses_match_the_drawings() -> void:
 		if image.is_compressed():
 			image.decompress()
 		assert_eq(Rect2(image.get_used_rect()), Fallen.POSES[id][1], id + ": 絵の見えている範囲")
+
+## 部屋のコマ画像（木のテレビ）: 引く間のコマと、止まった所の2枚。テレビのガラスの場所が、終わりの絵の中に収まる（黒い帯が出ない）。
+func test_the_wooden_tv_frames_fit_the_picture() -> void:
+	assert_eq(Ending.PULL_FRAMES, int(ceilf(Ending.PULL_TIME * 60.0)) + 1, "引き終わるまでのコマがそろう")
+	assert_almost_eq(Ending.pull_scale(0.0), Ending.SCALE_FULL, 0.001)
+	assert_almost_eq(Ending.pull_scale((Ending.PULL_FRAMES - 1) / 60.0), Ending.SCALE_NEAR, 0.001, "最後のコマで止まっている")
+	var full := Rect2(Ending.PICTURE.position - Vector2(0, Ending.ABOVE * Ending.VIEW_SCALE), Ending.FULL * Ending.VIEW_SCALE)
+	for time in ["night", "day"]:
+		var plates: Resource = load(Ending.PLATE_PATH % time)
+		assert_not_null(plates, time)
+		assert_eq(plates.frames.size(), Ending.PULL_FRAMES + 2, time + ": 引く間 ＋ 赤い月の光 ＋ 朝日の光")
+		for n in [Ending.PULL_FRAMES - 1, Ending.PULL_FRAMES, Ending.PULL_FRAMES + 1]:
+			var plate: Image = plates.decode(n)
+			assert_eq(plate.get_size(), Vector2i(640, 360))
+			var glass := Rect2i(320, 180, 0, 0)
+			for y in 360:
+				for x in 640:
+					if plate.get_pixel(x, y).a < 0.75:
+						glass = glass.expand(Vector2i(x, y)).expand(Vector2i(x + 1, y + 1))
+			var tube := Rect2(glass.position * 2, glass.size * 2)
+			assert_true(full.grow(8.0).encloses(tube), "%s %d: ガラス %s が絵 %s の中（はみ出しは、ガラスの縁の暗い所の8pxまで）" % [time, n, tube, full])
+			assert_gt(glass.size.x * 2.0, Ending.PICTURE.size.x - 12.0, "絵の左右が枠で大きく切れない")
+			assert_gt(glass.size.y * 2.0, Ending.PICTURE.size.y, "絵の上下が枠で切れない")
 
 # ---------------------------------------------------------------------------
 # 勝ち・負けの画面
