@@ -376,8 +376,15 @@ func _run_boot_and_expand(token: int) -> void:
 	# --- フルスクリーン後、0.1〜0.2秒だけ接続完了状態を維持してから遷移 ---
 	await _hold(0.15, token)
 
+## 押した見た目を見せる長さ（秒）。画面が替わる演出（RBMWorldArrivalFx・RBMWorkbenchFx、2026-12-24）は、この後の activated で始まる。
+const PRESS_HOLD := 2.0 / 60.0
+
 ## パソコンの窓を開く: 窓の大きさから画面いっぱいまで、自分（self）を広げながら、通った枠の線を少し残す（約0.3秒）。
+## 画面が替わる演出を出せる時は、広がる線は出さず、押した見た目のまますぐ切り替える。
 func _run_desktop_open(token: int) -> void:
+	if RBMDeskFx.enabled():
+		await _hold(PRESS_HOLD, token)
+		return
 	z_index = 5
 	var start := Rect2(position, size)
 	var full := Rect2(Vector2.ZERO, SCREEN_SIZE)

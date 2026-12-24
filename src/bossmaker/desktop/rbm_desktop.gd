@@ -11,6 +11,12 @@ extends RefCounted
 
 const K := 2
 
+## 画面の中で手前に出す順（z_index）。0 でない値は、その部品が出ている間だけ付ける（付けたままにすると、後から上に重ねた
+## ガイドなどより手前に描かれてしまう。2026-12-24）。確かめる窓（ExitOverlay）は z_index でなく、別の層で一番手前に出す。
+const Z_SHEET_DIM := 4   # 設定の紙の後ろの暗い幕
+const Z_SHEET := 5       # 設定の紙とその中身
+const Z_GUIDE := 30      # ガイド（紙・行動が入る演出 20 より手前）
+
 # ---- ボス作成・挑戦（紙と樹脂。試作の CI・CP・CL・CG・RD・BL・YL・GN）
 const INK := Color("2e2620")
 const PAPER := Color("f5edda")

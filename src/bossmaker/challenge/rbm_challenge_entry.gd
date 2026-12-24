@@ -539,7 +539,7 @@ func _open_guide() -> void:
 		_guide.name = "ChallengeGuide"  # ホームのガイド（DemoGuide）と名前で取り違えないように
 		RBMDesktop.guard_focus(_guide, self)
 	move_child(_guide, get_child_count() - 1)
-	_guide.open_guide_at("online" if RBMEdition.is_demo() else "online_full")
+	_guide.open_guide_at("online")
 
 # ---------------------------------------------------------------------------
 # §2/§3/§5: 一覧・検索
@@ -1044,6 +1044,10 @@ func enter_challenge() -> void:
 	_open_online_category(_online_list_view.current_mode(), RBMOnlineBossListView.CATEGORY_POPULAR, "")
 
 # ---------------------------------------------------------------------------
+
+## ホームの「挑戦」から来た時の演出（RBMWorldArrivalFx）。shot = 押した時のホームの写し。出せない時は null。
+func play_arrival(shot: RBMScreenShot) -> RBMDeskFx:
+	return _online_list_view.play_arrival(shot)
 
 ## 2026-12-21: 挑戦のいちばん上は棚。前の挑戦トップ（_hub_view）は画面に出さない（シグナルの経路とテストのために残す）。
 ## 戻る先が「挑戦トップ」だった所（手元の一覧の「戻る」など）も棚へ戻る。届かなかった戦闘の結果の送り直し・難関の

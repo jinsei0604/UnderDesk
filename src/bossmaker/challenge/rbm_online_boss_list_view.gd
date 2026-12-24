@@ -118,6 +118,10 @@ const SLOW_NOTICE_SECONDS := 4.0
 var _selected_id := ""
 var _selected_draft: RBMCreatorDraft = null
 var _detail_token := 0
+## 棚の動き（SIMPLE ⇔ HARDCORE の裏返り・おまかせの回転）。一覧を取り直す前に今のカセットを渡し、新しい一覧が届いたら続きを動かす
+var _shelf_fx: RBMDeskFx = null
+## おまかせを押す前の棚の札 [[場所, ボス, 一覧の種類, 順位], …]。「もう一度引く」で棚を回す時に流す
+var _spin_neighbours: Array = []
 
 const LIST_CACHE_SECONDS := 60.0
 var _list_cache: Dictionary = {}
@@ -264,7 +268,9 @@ func _build_header() -> void:
 		plaque.mode_name = modes[i][1]
 		plaque.position = Vector2(14 + i * 134, 18) * K
 		plaque.size = Vector2(126, 39) * K
-		plaque.pressed.connect(_on_mode_segment_pressed.bind(modes[i][0]))
+		plaque.pressed.connect(_on_mode_sign_clicked.bind(modes[i][0]))
+		if RBMDeskFx.enabled():
+			plaque.set_meta("rbm_press_sound", "")  # 音は、看板が揺れる動きの方で鳴らす
 		add_child(plaque)
 		_mode_buttons[modes[i][0]] = plaque
 	_update_mode_buttons()
@@ -451,10 +457,7 @@ func set_demo_challenge_status(status: Dictionary) -> void:
 
 ## 木の棚（カセットの置き場・読み込み中の影・一覧が無い時の札）。
 func _build_shelf() -> void:
-	_rows_container = Control.new()
-	_rows_container.name = "OnlineListRows"
-	_rows_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rows_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_rows_container = _new_rows()
 	add_child(_rows_container)
 
 	_skeleton_container = _Skeleton.new()
@@ -516,6 +519,25 @@ func _build_shelf() -> void:
 	_more_error_label.visible = false
 	add_child(_more_error_label)
 
+func _new_rows() -> Control:
+	var rows := Control.new()
+	rows.name = "OnlineListRows"
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return rows
+
+## 今並んでいるカセットを、棚の動きに渡す（一覧の入れ物を新しい空の物に取り替える。渡した物は動きの方が片付ける）。
+func _hand_over_rows() -> Control:
+	var old := _rows_container
+	old.name = "OnlineListRowsLeaving"
+	_rows_container = _new_rows()
+	add_child(_rows_container)
+	move_child(_rows_container, old.get_index() + 1)
+	return old
+
+func _shown_cards() -> Array:
+	return _rows_container.get_children().filter(func(c: Node) -> bool: return c is RBMOnlineBossCard and (c as Control).visible)
+
 func _status_text(node_name: String, rect: Rect2, font: Font, color: Color) -> Label:
 	var l := Label.new()
 	l.name = node_name
@@ -533,6 +555,8 @@ func _status_text(node_name: String, rect: Rect2, font: Font, color: Color) -> L
 ## ホームから入った時（RBMChallengeEntry.enter_challenge）・カテゴリを開き直す時の入口。mode/category を覚えて取り直す。
 ## select_id: 開いた時に「はこのうら」を開いておくボス（一覧に無ければ開かない）。
 func refresh_with(mode: String, category: String, title_text: String, select_id: String = "") -> void:
+	RBMCassetteTurn.warm(["pick", "flip"])  # 手に取る・裏返す動きの絵を、裏で読んでおく
+	RBMDeskFx.warm_shaders(self, [RBMCassetteTurn.SHADER, RBMDotSprite.SHADER])
 	# すべて（""）は無くなった（2026-12-21 吊り看板は SIMPLE／HARDCORE だけ）。前の呼び方は SIMPLE で開く。
 	_current_mode = mode if not mode.is_empty() else RBMCreatorDraft.CREATOR_MODE_SIMPLE
 	if RBMEdition.is_demo():
@@ -581,19 +605,35 @@ func open_random() -> void:
 	if _current_category == CATEGORY_RANDOM:
 		reroll()
 		return
+	var fx := _begin_spin()
 	_current_category = CATEGORY_RANDOM
 	_title_label.text = category_title(CATEGORY_RANDOM)
 	_random_shown_id = ""
 	_random_exclude_id = ""
 	_update_tabs()
-	refresh()
+	refresh(false, "", fx)
 
 ## おまかせで、今のボス以外から引き直す（ほかに無ければ同じボス）。
 func reroll() -> void:
 	if _current_category != CATEGORY_RANDOM or _skeleton_container.visible:
 		return # 抽選中——連打で通信を重ねない（サーバーの負荷）
 	_random_exclude_id = _random_shown_id
-	refresh()
+	refresh(false, "", _begin_spin())
+
+## おまかせ: 今の棚が回り始める（動きは表示だけ。選ぶのは今までどおりサーバー）。棚が空なら動きなし。
+func _begin_spin() -> RBMDeskFx:
+	if not RBMDeskFx.enabled() or not is_visible_in_tree() or _shown_cards().is_empty():
+		return null
+	var again := _current_category == CATEGORY_RANDOM
+	if not again:
+		_spin_neighbours = []
+		for card: RBMOnlineBossCard in _shown_cards():
+			_spin_neighbours.append([card.shelf_slot(), _summaries.get(card.boss_id, {}), _current_category, card.rank()])
+	elif _spin_neighbours.is_empty():
+		return null
+	_stop_shelf_fx()
+	RBMCassetteTurn.ready_sheets(["pick"])
+	return RBMShelfSpinFx.play(self, _hand_over_rows(), _detail, [_skeleton_container, _count_label], _spin_neighbours if again else [])
 
 ## 札を押した。今の札をもう一度押したら、覚えている結果を使わずに取り直す（前の版の「更新」）。読み込み中は重ねない。
 func _on_tab_pressed(category: String) -> void:
@@ -646,18 +686,44 @@ func _on_mode_segment_pressed(mode: String) -> void:
 	if mode == _current_mode:
 		_update_mode_buttons()
 		return
+	_switch_mode(mode, false)
+
+## 看板をプレイヤーが押した: 看板が揺れ、カセットが裏返って次の並びになる（動きは表示だけ）。
+func _on_mode_sign_clicked(mode: String) -> void:
+	if not RBMDeskFx.enabled() or not is_visible_in_tree() or is_detail_open():
+		_on_mode_segment_pressed(mode)
+	elif mode == _current_mode:
+		_update_mode_buttons()
+		RBMShelfFlipFx.play(self, null, _mode_buttons.values(), _mode_buttons[mode], [])
+	else:
+		_switch_mode(mode, true)
+
+func _switch_mode(mode: String, animate: bool) -> void:
 	_current_mode = mode
 	_update_mode_buttons()
 	_random_exclude_id = ""
-	refresh()
+	var fx: RBMDeskFx = null
+	if animate and not _shown_cards().is_empty():
+		RBMCassetteTurn.ready_sheets(["flip"])
+		_stop_shelf_fx()
+		fx = RBMShelfFlipFx.play(self, _hand_over_rows(), _mode_buttons.values(), _mode_buttons[mode], [_skeleton_container, _count_label])
+	refresh(false, "", fx)
+
+func _stop_shelf_fx() -> void:
+	if is_instance_valid(_shelf_fx) and _shelf_fx.is_playing():
+		_shelf_fx.stop()
+	_shelf_fx = null
 
 func _update_mode_buttons() -> void:
 	for mode in _mode_buttons:
 		(_mode_buttons[mode] as _Plaque).on = mode == _current_mode
 
 ## 一覧を最初から取り直す(札/看板の切り替え・「もう一度読み込む」)。並んでいるカセット・続きの位置・開いている箱は捨てる。
-## force=true は覚えている人気・高難度の結果を使わず、必ず取り直す。
-func refresh(force: bool = false, select_id: String = "") -> void:
+## force=true は覚えている人気・高難度の結果を使わず、必ず取り直す。fx: 新しい一覧が届いたら続きを動かす棚の動き（無ければ null）。
+func refresh(force: bool = false, select_id: String = "", fx: RBMDeskFx = null) -> void:
+	if fx != _shelf_fx:
+		_stop_shelf_fx()
+	_shelf_fx = fx
 	_list_token += 1
 	var token := _list_token
 	_next_cursor = ""
@@ -715,6 +781,10 @@ func refresh(force: bool = false, select_id: String = "") -> void:
 	_skeleton_container.visible = false
 	_count_label.text = ""
 	if not bool(response.get("ok", false)):
+		if _shelf_fx is RBMWorldArrivalFx:
+			_shelf_arrived([])  # カセットは届かないまま、店の明かりだけがつく
+		else:
+			_stop_shelf_fx()
 		_show_list_message(tr("一覧を取得できませんでした"), RBMOnlineErrorText.full_text(response), true)
 		return
 
@@ -722,6 +792,7 @@ func refresh(force: bool = false, select_id: String = "") -> void:
 		_take_paging(response)
 	var bosses: Array = response.get("bosses", [])
 	if bosses.is_empty():
+		_shelf_arrived([])
 		_show_list_message("", _empty_list_text(), false, _current_category != CATEGORY_SEARCH and _current_category != CATEGORY_RANDOM)
 		_update_page_controls()
 		return
@@ -732,6 +803,7 @@ func refresh(force: bool = false, select_id: String = "") -> void:
 		_random_shown_id = str((bosses[0] as Dictionary).get("id", "")) if bosses[0] is Dictionary else ""
 		if not _random_shown_id.is_empty():
 			_on_card_pressed(_random_shown_id)
+		_shelf_arrived(_shown_cards())
 		return
 	# 棚の一番左上のカセットを選んだ印（黄色の枠）だけ付ける。箱は押した時だけ開く（詳細の通信もその時だけ）。
 	if _shown_ids.has(select_id):
@@ -739,6 +811,23 @@ func refresh(force: bool = false, select_id: String = "") -> void:
 		_on_card_pressed(select_id)
 	else:
 		_mark_selected(_order[0] if not _order.is_empty() else "")
+	_shelf_arrived(_shown_cards())
+
+## ホームの「挑戦」から来た時（RBMWorldArrivalFx）: 世界中からカセットが届いて棚に並ぶ。一覧の取得は、もう始まっている。
+func play_arrival(shot: RBMScreenShot) -> RBMDeskFx:
+	if not is_visible_in_tree():
+		return null
+	_stop_shelf_fx()
+	var fx := RBMWorldArrivalFx.play(self, _rows_container, shot)
+	_shelf_fx = fx
+	if not _skeleton_container.visible:
+		fx.arrive(_shown_cards())  # 少し前に取った一覧が、もう並んでいる
+	return fx
+
+## 新しい一覧が棚に並んだことを、棚の動きに伝える。
+func _shelf_arrived(cards: Array) -> void:
+	if is_instance_valid(_shelf_fx) and _shelf_fx.is_playing():
+		_shelf_fx.call("arrive", cards)
 
 ## 覚えている人気・高難度の結果（LIST_CACHE_SECONDS 秒以内に取ったもの）。無ければ空。
 func _cached_list(key: String) -> Dictionary:
@@ -852,7 +941,7 @@ func _append_rows(bosses: Array) -> void:
 		card.name = "OnlineBossRow_%s" % boss_id
 		card.setup(boss, _current_category, _shown_ids.size() if ranked else 0)
 		card.set_selected(boss_id == _selected_id)
-		card.pressed.connect(_on_card_pressed.bind(boss_id))
+		card.pressed.connect(_on_card_clicked.bind(boss_id))
 		_rows_container.add_child(card)
 	_layout_page()
 
@@ -862,6 +951,8 @@ func _layout_page() -> void:
 	for i in range(cards.size()):
 		var card := cards[i] as Control
 		var slot := i - _page * PER_PAGE
+		if _current_category == CATEGORY_RANDOM and cards.size() == 1:
+			slot = 2  # おまかせの1本は、回った棚が止まる所（上の段の真ん中）に置く
 		card.visible = slot >= 0 and slot < PER_PAGE
 		if card.visible:
 			var x := 10 + (slot % SHELF_COLUMNS) * 126
@@ -918,6 +1009,20 @@ func _mark_selected(boss_id: String) -> void:
 	for card in _rows_container.get_children():
 		if card is RBMOnlineBossCard:
 			(card as RBMOnlineBossCard).set_selected((card as RBMOnlineBossCard).boss_id == boss_id)
+
+## 棚のカセットを、プレイヤーが押した: 「はこのうら」を開き、手に取る動きを重ねる（動きは表示だけ。開く・読むのは押した時に始まる）。
+func _on_card_clicked(boss_id: String) -> void:
+	var was_open := is_detail_open()
+	_on_card_pressed(boss_id)
+	if not was_open and is_detail_open():
+		_play_pick_up(boss_id)
+
+func _play_pick_up(boss_id: String, pick := 2.0, dim_at := 2.0, dim_time := 9.0) -> RBMDeskFx:
+	var card := _rows_container.get_node_or_null("OnlineBossRow_%s" % boss_id) as RBMOnlineBossCard
+	if not RBMDeskFx.enabled() or card == null or not is_visible_in_tree():
+		return null
+	RBMCassetteTurn.ready_sheets(["pick"])
+	return RBMPickUpFx.play(self, _detail, card, card.cassette_center(), card.cassette_label(), pick, dim_at, dim_time)
 
 ## カセットを押した: 黄色の枠を移し、「はこのうら」を開いて詳細を取る。
 func _on_card_pressed(boss_id: String) -> void:
@@ -1005,10 +1110,16 @@ static func _published_date_text(published_at: String, utc_offset_minutes: int) 
 # ---------------------------------------------------------------------------
 # 見た目の部品
 
+## 棚の木目の絵（640×282 ドット）。保存した後の棚（RBMSavedShelf）でも同じ物を使う
+static var _shelf_wood: ImageTexture
+static func shelf_wood() -> ImageTexture:
+	if _shelf_wood == null:
+		_shelf_wood = _ShopBack._wood_texture()
+	return _shelf_wood
+
 ## ゲーム屋の壁と木の棚（試作の shopBack・shelves の地）。
 class _ShopBack:
 	extends Control
-	var _wood: ImageTexture
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1021,10 +1132,8 @@ class _ShopBack:
 		while x < w:
 			RBMDesktop.rect(self, x, 18, 16, 64, WALL_STRIPE)
 			x += 32.0
-		if _wood == null:
-			_wood = _wood_texture()
 		var top := SHELF_Y - 8
-		draw_texture_rect(_wood, Rect2(0, top * K, w * K, (360 - top) * K), false)
+		draw_texture_rect(RBMOnlineBossListView.shelf_wood(), Rect2(0, top * K, w * K, (360 - top) * K), false)
 		for r in range(SHELF_ROWS):
 			var y := SHELF_Y + r * SHELF_STEP
 			RBMDesktop.rect(self, 0, y + 101, w, 32, Color("a4703f"))
@@ -1096,6 +1205,13 @@ class _Plaque:
 		add_theme_color_override("font_pressed_color", Color(0, 0, 0, 0))
 		add_theme_color_override("font_hover_pressed_color", Color(0, 0, 0, 0))
 		add_theme_color_override("font_focus_color", Color(0, 0, 0, 0))
+	## 揺れる動きの絵にする写し（同じ見た目の、押せない看板）
+	func copy() -> Button:
+		var p := _Plaque.new()
+		p.mode_name = mode_name
+		p.on = on
+		p.size = size
+		return p
 	func _draw() -> void:
 		var colors: Array = RBMDesktop.MODE_COLORS[mode_name]
 		var hover := is_hovered() and not on

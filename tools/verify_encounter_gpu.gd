@@ -161,6 +161,11 @@ func _boot_challenge(boss: String, hp: int) -> void:
 		var b := challenge.find_child("DetailChallengeButton", true, false) as Button
 		if b != null and b.is_visible_in_tree() and b.get_global_rect().size.y > 0:
 			break
+	# 2026-12-25: カセットを手に取る動き（RBMPickUpFx）の間のクリックは、その動きを飛ばすだけなので、終わるまで待つ
+	for i in range(240):
+		if tree.get_nodes_in_group(RBMDeskFx.GROUP).is_empty():
+			break
+		await tree.process_frame
 	await _frames(6)
 	director = view.get("_encounter")
 

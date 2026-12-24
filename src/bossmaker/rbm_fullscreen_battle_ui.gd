@@ -144,12 +144,17 @@ func place(c: Control, parent: Control, rect: Rect2) -> void:
 	c.position = rect.position
 	c.size = rect.size
 
+## 描く順（z_index）。戦闘の上に開く物（メニュー・確認・結果・詳細・ログ）は、大技の演出（80〜96）とダメージの数字（120、
+## rbm_damage_numbers.gd）より手前に出す。行動のすぐ後に開くと、数字が窓の字の上に重なっていた（2026-12-24）。
+const Z_HUD := 20
+const Z_WINDOW := 130
+
 func modal(content: Control, hud: Control, rect: Rect2, node_name: String) -> void:
 	var overlay := Control.new()
 	overlay.name = node_name
 	hud.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.z_index = 40
+	overlay.z_index = Z_WINDOW - Z_HUD
 	var shade := ColorRect.new()
 	shade.color = Color(0.02,0.03,0.05,0.78)
 	overlay.add_child(shade)
@@ -176,7 +181,7 @@ func result_screen(content: Control, hud: Control) -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.z_index = 40
+	overlay.z_index = Z_WINDOW - Z_HUD
 	if content.get_parent() != overlay: content.reparent(overlay)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.visibility_changed.connect(func(): overlay.visible = content.visible)
@@ -222,7 +227,7 @@ func build() -> void:
 	canvas.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.z_index = 20
+	hud.z_index = Z_HUD
 	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の着弾の墨を、着弾の瞬間だけUI欄の上にも重ねる)
 	stage.set_meta("battle_hud", hud)
 	# 左上: ボス（「BOSS」・覚醒の札・名前・HP の数値とバー）
@@ -360,8 +365,7 @@ func build() -> void:
 		view.get_node("Column").hide()
 	for detail in [view._ally_detail_overlay,view._boss_detail_overlay,view._log_window_overlay]:
 		var detail_overlay: Control = detail["overlay"]
-		# ダメージの数字（rbm_damage_numbers.gd、z 120）より手前。行動の直後にログを開いた時に、数字が窓の上に重ならないように
-		detail_overlay.z_index = 130
+		detail_overlay.z_index = Z_WINDOW
 		# These overlays are meant to behave like full-screen modal popups (see
 		# build_detail_overlay's own doc comment), but they are plain children of
 		# `view`, nested alongside the fullscreen HUD tree rather than as an actual
@@ -1153,7 +1157,7 @@ func _build_menu(hud: Control) -> void:
 	_menu = Control.new()
 	_menu.name = "BattleMenu"
 	_menu.visible = false
-	_menu.z_index = 30
+	_menu.z_index = Z_WINDOW - Z_HUD
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	if pixel:
 		_menu.set_meta("world_skip",true)

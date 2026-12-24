@@ -139,7 +139,7 @@ func _build_status_sheet() -> void:
 	_sheet_layer.top_level = true
 	_sheet_layer.position = Vector2.ZERO
 	_sheet_layer.size = Vector2(1280, 720)
-	_sheet_layer.z_index = 4
+	_sheet_layer.z_index = RBMDesktop.Z_SHEET_DIM
 	_sheet_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sheet_layer.visible = false
 	_sheet_layer.set_meta("world_skip", true)

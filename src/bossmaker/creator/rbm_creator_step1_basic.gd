@@ -365,8 +365,15 @@ func _build_appearance_card(parent: Control) -> void:
 func _on_seal_pressed(appearance_id: String) -> void:
 	if draft.appearance_id == appearance_id:
 		return
-	preload("res://src/bossmaker/rbm_audio.gd").cue(self, "ui_select")
+	# 押したシールがはがれて、左のカセットに貼られる（2026-12-24、RBMSealPasteFx）。出せない時は、今までどおりすぐ替わる
+	var shot := RBMScreenShot.take(main) if RBMDeskFx.enabled() and is_visible_in_tree() else null
+	if shot == null:
+		preload("res://src/bossmaker/rbm_audio.gd").cue(self, "ui_select")
 	main._on_appearance_confirmed(appearance_id)
+	if shot != null:
+		var seal: Control = _seals[appearance_id]
+		var fx := RBMSealPasteFx.play(main, main._boss_profile_panel.cassette, shot, _appearance_card, seal.get_global_rect().get_center() / RBMDesktop.K)
+		fx.finished.connect(shot.queue_free)
 
 ## 外見のシール（試作の 03: 白い角丸の札に顔の切り出し、下に名前、覚醒の姿があれば右上に星、選んだ物は赤い縁）。
 class AppearanceSeal:

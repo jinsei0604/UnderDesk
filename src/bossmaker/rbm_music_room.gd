@@ -13,6 +13,8 @@ extends Control
 ## - 重さ（PERFORMANCE.md §1「画面の作成で止まる時間」）: 曲の長さは RBMBgmCatalog.LENGTHS（開く時に曲を読まない。押した曲だけ読む）。
 ##   ホームを出している間（warm_when）に、絵の切り出しを裏で作り（RBMResultScreenKit）、行を1フレームに少しずつ作っておく。
 ##   作った画面は閉じても残し、次に開く時は出すだけ（言語・体験版が変わった時だけ作り直す）。
+## - 2026-12-24 ユーザーが動画で承認した演出の 9: 曲を選ぶと絵の欄に木の台が出て、レコードが置かれ、針が下りてから曲が始まる
+##   （RBMRecordView。約0.8秒）。画面の無い実行（自動テスト）では、今までどおりすぐ鳴らす。
 
 signal closed
 
@@ -82,6 +84,9 @@ var _lcd_time: Label
 var _eq: EqBars
 var _grip: _Grip
 var _note: NoteIcon
+## レコードの絵（曲を選んだ時）と、針が下りるのを待っている間か
+var _record: RBMRecordView
+var _needle_wait := false
 var _bar_fill: ColorRect
 var _time_label: Label
 var _length_label: Label
@@ -106,6 +111,7 @@ func open() -> void:
 	_prepare(true)
 	current = -1
 	paused = false
+	_clear_record()
 	_refresh_rows()
 	_refresh_now_playing()
 	_scroll.scroll_vertical = 0
@@ -127,6 +133,9 @@ func refresh_locale() -> void:
 		_prepare(true)
 		_refresh_rows()
 		_refresh_now_playing()
+		if current >= 0 and _uses_record():
+			_record.resume(_record_boss(current), paused)
+			_on_needle_down()
 
 ## i 番目の曲を流す。流している曲なら一時停止・再開を切り替える。
 func select(i: int) -> void:
@@ -143,9 +152,37 @@ func select(i: int) -> void:
 	player.stream = stream
 	player.volume_db = float(tracks[i].get("volume_db", 0.0))
 	player.stream_paused = false
-	player.play()
+	if _uses_record():
+		# 前の曲はここで止まる。次の曲は、レコードに針が下りてから（_on_needle_down）
+		player.stop()
+		_needle_wait = true
+		_record.play(_record_boss(i))
+	else:
+		player.play()
 	_refresh_rows()
 	_refresh_now_playing()
+
+## 曲を選んだ時にレコードの絵を出すか（演出を出さない環境では、今までのボスの絵）。
+func _uses_record() -> bool:
+	return RBMDeskFx.enabled() and is_instance_valid(_record)
+
+## レコードの絵に使うボス（メニューの曲は空）。
+func _record_boss(i: int) -> String:
+	return str(tracks[i].get("asset", "")) if i >= 0 and i < tracks.size() else ""
+
+## 針が下りて、曲が始まる時。その間に一時停止を押していたら、頭で止めておく。
+func _on_needle_down() -> void:
+	if not _needle_wait:
+		return
+	_needle_wait = false
+	if current >= 0:
+		player.play()
+		player.stream_paused = paused
+
+func _clear_record() -> void:
+	_needle_wait = false
+	if is_instance_valid(_record):
+		_record.clear()
 
 func toggle_pause() -> void:
 	if current < 0:
@@ -154,6 +191,8 @@ func toggle_pause() -> void:
 		return
 	paused = not paused
 	player.stream_paused = paused
+	if is_instance_valid(_record):
+		_record.paused = paused
 	_refresh_rows()
 	_refresh_now_playing()
 
@@ -171,6 +210,7 @@ func stop() -> void:
 		player.stream_paused = false
 	current = -1
 	paused = false
+	_clear_record()
 	_refresh_rows()
 
 ## 今流している曲の key（一時停止中も含む。何も流していなければ空文字）。
@@ -178,7 +218,7 @@ func current_key() -> String:
 	return str(tracks[current].get("key", "")) if current >= 0 and current < tracks.size() else ""
 
 func is_playing() -> bool:
-	return current >= 0 and not paused and player != null and player.playing
+	return current >= 0 and not paused and player != null and (player.playing or _needle_wait)
 
 ## 押した曲だけ読む（持っておくのは今の曲だけ。全部の曲を持つと約40MB）。
 func _stream(i: int) -> AudioStream:
@@ -197,10 +237,15 @@ func _process(_delta: float) -> void:
 		_set_progress(clampf(at / length, 0.0, 1.0))
 		_time_label.text = RBMBgmCatalog.time_text(at)
 		_lcd_time.text = _time_label.text
+	_eq.active = _sounding()
 	for i in range(_rows.size()):
 		var bars := _rows[i].get_node_or_null("PlayingBars") as PlayingBars
 		if bars != null:
-			bars.active = i == current and not paused
+			bars.active = i == current and _sounding()
+
+## 音の棒を動かすか（曲を流している間。レコードの絵では、針が下りてから）。
+func _sounding() -> bool:
+	return current >= 0 and not paused and (not _uses_record() or _record.needle_down())
 
 ## 今の曲の位置（秒）。一時停止中は止めた位置（一時停止中の再生器は playing が false になるので、それで 0 にしない）。
 func _position() -> float:
@@ -255,7 +300,8 @@ func _warm() -> void:
 		RBMAvatar.preload_choices()
 		for t in RBMBgmCatalog.tracks():
 			var asset := str(t.get("asset", ""))
-			if not asset.is_empty():
+			# レコードの絵の時は、大きなボスの絵は使わない
+			if not asset.is_empty() and not RBMDeskFx.enabled():
 				_warm_assets.append(asset)
 				KIT.request_fitted(asset, _art_fit())
 	var busy := KIT.advance_fitted()
@@ -484,7 +530,7 @@ func _refresh_rows() -> void:
 		var bars := b.get_node_or_null("PlayingBars") as PlayingBars
 		if bars != null:
 			bars.visible = i == current
-			bars.active = i == current and not paused
+			bars.active = i == current and _sounding()
 
 ## 左の窓: ミュージックプレイヤー（試作 pwin(16,28,300,318)）。上に絵、下に液晶（題・訳・ボスの名前・音の棒）、進みの棒と時間、3つのボタン。
 func _build_now_playing() -> void:
@@ -519,6 +565,13 @@ func _build_now_playing() -> void:
 	_note.position = (ART_RECT.size - _note.size) * 0.5 + Vector2(0, 14)
 	_note.color = Color("fff1dc")
 	_art_view.add_child(_note)
+	_record = RBMRecordView.new()
+	_record.name = "RecordView"
+	_record.position = Vector2(0, 36)
+	_record.size = Vector2(ART_RECT.size.x, ART_RECT.size.y - 36)
+	_record.audio_owner = self
+	_record.music_time.connect(_on_needle_down)
+	_art_view.add_child(_record)
 	# 絵の上の帯（試作: 暗い帯に金色の字）
 	var band := ColorRect.new()
 	band.name = "ArtBand"
@@ -619,7 +672,7 @@ func _refresh_now_playing() -> void:
 	var playing := not (current < 0 or paused)
 	_play_button.text = tr("一時停止") if playing else tr("再生")
 	_play_button.icon_name = "pause" if playing else "play"
-	_eq.active = playing
+	_eq.active = _sounding()
 	if current < 0:
 		_now_caption.text = tr("曲を選んでください")
 		_now_title.text = ""
@@ -648,7 +701,7 @@ func _refresh_now_playing() -> void:
 	if not credit_text.is_empty():
 		sub += "　" + credit_text
 	_now_sub.text = sub
-	var asset := str(t.get("asset", ""))
+	var asset := "" if _uses_record() else str(t.get("asset", ""))  # レコードの絵の時は、下は音符のまま
 	_art.texture = S.fitted_sprite(asset, _art_fit()) if not asset.is_empty() else null
 	_art_view.background = _background(asset)
 	_note.visible = asset.is_empty()

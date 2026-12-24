@@ -120,6 +120,7 @@ static func event_key(entry: Dictionary, profile: Dictionary, actor_asset: Strin
 	return ""
 
 func bind_ui(root: Node) -> void:
+	if not is_in_group(UI_GROUP): add_to_group(UI_GROUP)
 	for child in root.get_children(): bind_ui(child)
 	if not root.has_meta("rbm_audio_bound") and root is BaseButton:
 		root.set_meta("rbm_audio_bound", true)
@@ -134,7 +135,18 @@ func _hover(button: BaseButton) -> void:
 	var now := Time.get_ticks_msec()
 	if now - _cursor_time < 80: return
 	_cursor_time = now
+	_cursor_frame = Engine.get_process_frames()
 	play_sound("ui_cursor")
+
+## 押した時の短い演出（RBMDeskFx）が始まる時に呼ぶ: 画面が替わって選択が移っただけの「ピッ」を、演出の音に重ねない
+## （このコマで鳴り始めた分を止め、続く 80ms も鳴らさない）。
+const UI_GROUP := "rbm_ui_audio"
+var _cursor_frame := -1
+func hush_cursor() -> void:
+	if _cursor_frame == Engine.get_process_frames() and _cache.has("ui_cursor"):
+		for player in _players:
+			if player.playing and player.stream == _cache["ui_cursor"]: player.stop()
+	_cursor_time = Time.get_ticks_msec()
 
 ## ボタンの表示文字列から「戻る/キャンセル/終了」系かどうかを判定し、
 ## SEを出し分ける（純粋に演出用の推定であり、ゲームロジックには一切
@@ -145,6 +157,10 @@ const _CANCEL_KEYWORDS_EN := ["back", "cancel", "exit", "quit"]
 
 func _button(button: BaseButton) -> void:
 	if button.disabled or not button.is_visible_in_tree(): return
+	# 押した時の音を自分で決めるボタン（"" = ここでは鳴らさない。押した後の動きの方で鳴らす）
+	if button.has_meta("rbm_press_sound"):
+		if str(button.get_meta("rbm_press_sound")) != "": play_sound(str(button.get_meta("rbm_press_sound")))
+		return
 	var label: String = button.text if button is Button else str(button.name)
 	var label_lower := label.to_lower()
 	var is_cancel := false

@@ -522,8 +522,12 @@ func _on_test_battle_return_to_creator() -> void:
 ## generated/validated at this point yet — that only happens when the
 ## confirm screen's own "開始" is pressed (press_clear_check_start()).
 func press_clear_check() -> void:
+	_cleared_before_check = draft.is_clear_check_currently_valid()
 	_clear_check_view.open(draft)
 	_show_only(_clear_check_view)
+
+## クリアチェックを始める時に、もう済んでいたか
+var _cleared_before_check := false
 
 ## §5「開始」: always validates via RBMDefinitionLoader before ever
 ## constructing a battle (mirrors press_test_battle() exactly, §12 applied to
@@ -547,6 +551,9 @@ func press_clear_check_start(rng_seed: int = -1) -> Dictionary:
 func _on_clear_check_return_to_creator() -> void:
 	_show_only(_steps_root)
 	go_to_step(summary_step())
+	# 今回の戦いで初めて勝った時だけ、「作者クリア」のはんこを押す（もう済んでいる時は、跡が付いたまま）
+	if draft.is_clear_check_currently_valid() and not _cleared_before_check and RBMDeskFx.enabled():
+		RBMClearStampFx.play(self, _current_view())
 
 # ---------------------------------------------------------------------------
 # 保存 (Phase 1 Step 6, §23/§24/§25/§26/§38/§39/§40)
@@ -782,6 +789,7 @@ func open_guide() -> void:
 	if _guide == null:
 		_guide = RBMDemoGuide.new()
 		_guide.set_meta("world_skip", true)  # ボス作成の画面の再配色（RBMWorldUI.walk）を受けない
+		_guide.z_index = RBMDesktop.Z_GUIDE
 		add_child(_guide)
 		_guide.name = "CreatorGuide"  # ホームのガイド（DemoGuide）と名前で取り違えないように
 		RBMDesktop.guard_focus(_guide, self)

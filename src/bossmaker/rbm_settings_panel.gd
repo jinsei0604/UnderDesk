@@ -77,6 +77,7 @@ func _ready() -> void:
 	add_child(dim)
 	_window = _Window.new()
 	_window.name = "SettingsWindow"
+	_window.set_meta("fx_window", true)  # ホームのアイコンから開く動き（RBMWindowOpenFx）の枠が、この窓の形になる
 	_window.position = WINDOW_RECT.position
 	_window.size = WINDOW_RECT.size
 	add_child(_window)

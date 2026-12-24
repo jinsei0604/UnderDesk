@@ -79,7 +79,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	set_meta("world_skip", true)
-	set_meta("desktop_styles", true)
+	set_meta("desktop_skip", true)  # 自分で見た目を持つ。ボス作成の画面の置き換え（RBMDesktopCreator.walk）に入られると、2回目から題が黒い字になる
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = RBMDesktop.build_paper_theme()
 	var dim := _Dim.new()

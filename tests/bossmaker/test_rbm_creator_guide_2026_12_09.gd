@@ -269,6 +269,32 @@ func test_the_guide_is_drawn_above_the_creator_and_not_restyled() -> void:
 	assert_eq(guide.get_global_rect(), Rect2(Vector2.ZERO, Vector2(1280, 720)), "covers the whole screen")
 	assert_eq(str(guide.name), "CreatorGuide", "not confused with the home guide (DemoGuide) by name")
 
+## 画面を移るたびに、ボス作成の見た目の置き換え（RBMDesktopCreator.walk）がもう一度走る。ガイドの字はその対象にしない
+## （2026-12-24: 2回目に開いた時から、緑の帯の白い題とページの番号が、太い黒い字になっていた）。
+func test_the_guide_looks_the_same_every_time_it_is_opened() -> void:
+	for advanced in [false, true]:
+		var main := await _start(advanced)
+		_sample(main)
+		await _press_guide(main)
+		var guide := main.find_child("CreatorGuide", true, false) as RBMDemoGuide
+		var first := _looks(guide)
+		assert_eq(first["DemoGuideTitle"][0], Color.WHITE.to_html(), "the title is white on the green band")
+		await _close_guide(main)
+		for step in range(1, main.step_count() + 1):
+			main.go_to_step(step)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			await _press_guide(main)
+			assert_eq(_looks(guide), first, "STEP%d advanced=%s" % [step, advanced])
+			await _close_guide(main)
+
+func _looks(guide: RBMDemoGuide) -> Dictionary:
+	var out := {}
+	for key in ["DemoGuideTitle", "DemoGuideCaption", "DemoGuidePage", "DemoGuidePrevButton", "DemoGuideCloseButton", "DemoGuideNextButton"]:
+		var c := guide.find_child(key, true, false) as Control
+		out[key] = [c.get_theme_color("font_color").to_html(), c.get_theme_font("font").get_font_name(), c.get_theme_font("font").get_font_style(), c.get_theme_font_size("font_size")]
+	return out
+
 func test_closing_the_window_with_unsaved_changes_closes_the_guide_and_shows_the_confirmation() -> void:
 	var main := await _start()
 	main.draft.hp = main.draft.hp + 1

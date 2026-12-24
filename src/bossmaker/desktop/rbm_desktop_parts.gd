@@ -212,10 +212,11 @@ class StepTabs:
 			var w := RBMDesktop.text_width(label) + (26.0 if done else 14.0)
 			b.text = label
 			b.position = Vector2(x * RBMDesktop.K, (0.0 if on else 2.0) * RBMDesktop.K)
-			b.size = Vector2(w * RBMDesktop.K, (20.0 if on else 17.0) * RBMDesktop.K)
 			var fill: Color = colors[i] if on else (Color("e4dac2") if done else Color("b9b29d"))
 			var text_color: Color = Color.WHITE if on else (Color("4b4335") if done else Color("6d6654"))
 			_style_tab(b, fill, text_color, on, done)
+			# 大きさは見た目の後に決める（先に決めると、前の STEP に戻った時、消える前の「✓」の幅より細くできず、次の札に重なる）
+			b.size = Vector2(w * RBMDesktop.K, (20.0 if on else 17.0) * RBMDesktop.K)
 			x += w + (5.0 if _hard else 8.0)
 		queue_redraw()
 

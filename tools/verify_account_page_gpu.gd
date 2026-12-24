@@ -91,6 +91,8 @@ func _click(c: Control) -> void:
 func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	tree = scene_tree
 	out = directory
+	# 押した時の短い演出（2026-12-24、RBMDeskFx）の間は、次のクリックは演出を飛ばすだけになる。ここは画面そのものの点検なので出さない
+	RBMDeskFx.mode = "off"
 	DirAccess.make_dir_recursive_absolute(out)
 	tree.root.size = Vector2i(1280, 720)
 	tree.root.content_scale_size = Vector2i(1280, 720)

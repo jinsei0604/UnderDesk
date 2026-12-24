@@ -109,6 +109,8 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	_save_samples(stages, SAMPLES)
 	match phase:
 		"shots":
+			# 押した時の短い演出（2026-12-24、RBMDeskFx）の間は、次のクリックは演出を飛ばすだけになる。ここは画面そのものの点検なので出さない
+			RBMDeskFx.mode = "off"
 			await _phase_shots()
 		"video_creator":
 			await _phase_video_creator()

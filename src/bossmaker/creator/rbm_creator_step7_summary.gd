@@ -181,6 +181,8 @@ var _try_paper: VBoxContainer
 var _manual_column: VBoxContainer
 var _publish_hint_label: Label
 var _home_button: Button
+## 「作者クリア」のはんこの跡（クリアチェックが済んでいる間、せつめいしょの余白に出す。押す動きは RBMClearStampFx）
+var _clear_stamp: TextureRect
 
 func _build_ui() -> void:
 	var columns := HBoxContainer.new()
@@ -815,6 +817,9 @@ func _build_manual_fixed_parts() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	section.add_child(spacer)
+	_clear_stamp = _build_clear_stamp()
+	spacer.add_child(_clear_stamp)
+	spacer.item_rect_changed.connect(func(): _place_clear_stamp.call_deferred())
 	var rule := ColorRect.new()
 	rule.color = RBMDesktop.PAPER_LINE
 	rule.custom_minimum_size = Vector2(0, 2)
@@ -863,11 +868,38 @@ func _build_manual_fixed_parts() -> void:
 	_online_unavailable_label.set_meta("desktop_styles", true)
 	notes_row.add_child(_online_unavailable_label)
 
-## せつめいしょの中身を draft に合わせる（作者メッセージ・文字数・チェック）。
+## はんこの跡（絵は日本語・英語の2枚）。余白の下の端・右よりに置く。
+const CLEAR_STAMP_PATH := "res://assets_bossmaker/ui/desk/stamp_ink_%s.png"
+const CLEAR_STAMP_AT := Vector2(0.61, -16.0)  # 真ん中の場所: 横 = 余白の幅に対する割合、縦 = 下の端からのドット
+const CLEAR_STAMP_TOP := 12.0  # 余白が狭い時も、上のチェックの字にかからないよう、上の端からこれより上へは行かない（下は保存のボタンの後ろに入る）
+
+func _build_clear_stamp() -> TextureRect:
+	var mark := TextureRect.new()
+	mark.name = "ClearStampMark"
+	mark.texture = load(CLEAR_STAMP_PATH % ("ja" if TranslationServer.get_locale().begins_with("ja") else "en"))
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.stretch_mode = TextureRect.STRETCH_SCALE
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.set_meta("desktop_styles", true)
+	mark.visible = false
+	return mark
+
+func _place_clear_stamp() -> void:
+	var area := (_clear_stamp.get_parent() as Control).get_global_rect()
+	area = Rect2(area.position / RBMDesktop.K, area.size / RBMDesktop.K)
+	var dots := _clear_stamp.texture.get_size()
+	var at := Vector2(area.size.x * CLEAR_STAMP_AT.x, maxf(area.size.y + CLEAR_STAMP_AT.y, CLEAR_STAMP_TOP))
+	# 画面のドットの升目に合わせる（余白の高さは、文の行数で半端になることがある）
+	_clear_stamp.position = ((area.position + at - dots / 2.0).round() - area.position) * RBMDesktop.K
+	_clear_stamp.size = dots * RBMDesktop.K
+
+## せつめいしょの中身を draft に合わせる（作者メッセージ・文字数・チェック・はんこの跡）。
 func _refresh_manual() -> void:
 	if _author_notes_edit.text != draft.author_notes:
 		_author_notes_edit.text = draft.author_notes
 	_update_author_notes_count_label()
+	_clear_stamp.visible = draft.is_clear_check_currently_valid()
 	_sync_visibility_checkboxes()
 
 ## Tab は、メッセージに見えない字（タブ）を入れずに次の部品へ移る（Shift+Tab は前へ）。

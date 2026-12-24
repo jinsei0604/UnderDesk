@@ -41,6 +41,8 @@ var main: Node  # RBMCreatorMain
 
 var _content: Control
 var _cart: RBMCassette
+## 保存した後に、左の紙の中に出る木の棚（2026-12-24 ユーザー承認の動画「保存した時」）
+var _shelf: RBMSavedShelf
 var _boss_name_label: Label
 
 var _choice_panel: Control
@@ -101,7 +103,7 @@ func _build_ui() -> void:
 	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_content)
 
-	# 左: 紙の台・緑の作業台・大きなカセット（3つの欄で同じ）
+	# 左: 紙の台・緑の作業台・大きなカセット（保存した後は、作業台の所が木の棚になる）
 	var stage := CartStage.new()
 	stage.name = "SaveBossWindow"
 	stage.position = LEFT_PAPER.position
@@ -115,6 +117,11 @@ func _build_ui() -> void:
 	var k := maxf(1.0, floorf(CART_WIDTH / maxf(1.0, _cart.custom_minimum_size.x)))
 	_cart.scale = Vector2(k, k)
 	_cart.position = Vector2(roundf((LEFT_PAPER.size.x - _cart.custom_minimum_size.x * k) / 2.0), 64.0)
+	_shelf = RBMSavedShelf.new()
+	_shelf.name = "SavedShelf"
+	_shelf.position = Vector2(10, 10) * RBMDesktop.K
+	_shelf.visible = false
+	stage.add_child(_shelf)
 	_boss_name_label = Label.new()
 	_boss_name_label.name = "SaveBossNameLabel"
 	_boss_name_label.visible = false  # 名前はカセットのラベルに描く（読み上げ・テスト用に文字も持つ）
@@ -435,6 +442,10 @@ func open() -> void:
 	_overwrite_button.visible = has_current_stage
 	_save_as_new_button.visible = has_current_stage
 	_refresh_boss()
+	_cart.visible = true
+	_shelf.visible = false
+	_shelf.prepare(RBMLocalStageRepository.list())
+	RBMShelveFx.warm(self)
 	# 最初のフォーカスは安全な側（上書きは置かない。UI_UX §12/§13）
 	_present(_choice_panel, _back_button if has_current_stage else _save_new_button)
 
@@ -512,7 +523,7 @@ func _failure_text(result: Dictionary) -> String:
 	return tr("保存に失敗しました") if message.is_empty() else tr("保存できません：%s") % message
 
 func _show_success(stage_id: String) -> void:
-	Audio.cue(self, "ui_save")
+	var shot := RBMScreenShot.take(self) if RBMDeskFx.enabled() and is_visible_in_tree() else null
 	_choice_panel.visible = false
 	_same_name_panel.visible = false
 	_success_panel.visible = true
@@ -521,7 +532,15 @@ func _show_success(stage_id: String) -> void:
 	_publishing_just_done = false
 	_refresh_boss()
 	_refresh_success()
+	# 左の大きなカセットは棚の中へ
+	_shelf.arrange(stage_id, _cart.boss_id, _cart.mode)
+	_cart.visible = false
+	_shelf.visible = true
 	_present(_success_panel, _publish_button if _publish_button.visible and not _publish_button.disabled else _success_return_button)
+	if shot == null:
+		Audio.cue(self, "ui_save")
+		return
+	RBMShelveFx.play(self, shot).finished.connect(shot.queue_free)
 
 ## 「オンラインに公開する」: 最終確認と同じ公開の処理（RBMCreatorStep7Summary.publish_online）を、この画面の上の演出つきで。
 func _on_publish_pressed() -> void:

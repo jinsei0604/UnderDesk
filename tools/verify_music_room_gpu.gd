@@ -14,6 +14,7 @@ extends RefCounted
 ## 保存先は出力フォルダの中の一時フォルダだけ。体験版の歓迎画面は隠すだけ（見たことを保存しない）。通信・Steam には触れない。
 ## 言語は表示だけを切り替える（RBMLocale.set_locale は設定ファイルへ保存するので使わない。終わったら元へ戻す）。
 ## 起動: Godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_music_room_gpu.gd --output=<dir> [--size=1920x1080]
+##   [--edition=product|demo] [--locale=ja|en]（省くと4通り全部。分けると同時に回せる）
 
 var _gpu_verification_completed := false
 var tree: SceneTree
@@ -108,10 +109,16 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 		push_error("GPU verification refuses --headless")
 		return 2
 	var size := Vector2i(1280, 720)
+	var editions := ["product", "demo"]
+	var locales := ["ja", "en"]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--size="):
 			var p := a.trim_prefix("--size=").split("x")
 			size = Vector2i(int(p[0]), int(p[1]))
+		elif a.begins_with("--edition="):
+			editions = [a.trim_prefix("--edition=")]
+		elif a.begins_with("--locale="):
+			locales = [a.trim_prefix("--locale=")]
 	size_tag = "%dx%d" % [size.x, size.y]
 	tree.root.size = size
 	tree.root.content_scale_size = Vector2i(1280, 720)
@@ -120,8 +127,8 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	metrics["music_bus_volume_db"] = AudioServer.get_bus_volume_db(bus)
 	metrics["music_bus_mute"] = AudioServer.is_bus_mute(bus)
 	var saved_locale: String = RBMLocale.current_locale()
-	for edition in ["product", "demo"]:
-		for locale in ["ja", "en"]:
+	for edition in editions:
+		for locale in locales:
 			await _run(edition, locale)
 	RBMEdition.reset_for_testing()
 	_show_locale(saved_locale)
@@ -141,6 +148,10 @@ func _run(edition: String, locale: String) -> void:
 	RBMLocalStageRepository.set_stages_dir_for_testing(stages)
 	var game: RBMGameRoot = RBMGameRoot.new()
 	tree.root.add_child(game)
+	# 挑戦の一覧は偽物から（通信しない。空の一覧で、届いた後の曲の替わりだけを見る）
+	var fake := RBMFakeBossApiAdapter.new()
+	game.add_child(fake)
+	game.challenge_entry._online_list_view.set_api_adapter_for_testing(fake)
 	await _frames(12)
 	_show_locale(locale)
 	await _frames(6)
@@ -178,7 +189,16 @@ func _run(edition: String, locale: String) -> void:
 	var ar := account_button.get_global_rect()
 	# 2026-12-21: 右の列に縦に並ぶアイコン（アカウント → BGM → 設定）
 	_check(tag + " 設定のすぐ上（同じ列）", is_equal_approx(mr.position.x, sr.position.x) and sr.position.y >= mr.end.y and sr.position.y - mr.end.y < 40.0, "%s / %s" % [mr, sr])
-	_check(tag + " アカウントのすぐ下（同じ列）", is_equal_approx(mr.position.x, ar.position.x) and mr.position.y >= ar.end.y and mr.position.y - ar.end.y < 40.0, "%s / %s" % [ar, mr])
+	# 作者の挑戦状（2026-12-24、製品版）のアイコンがある時は、アカウント → 挑戦状 → BGM の順にすぐ下へ並ぶ
+	var letter := game.find_child("AuthorChallengeOpenButton", true, false) as Button
+	var above: Array[Rect2] = [ar]
+	if letter != null and letter.is_visible_in_tree():
+		above.append(letter.get_global_rect())
+	above.append(mr)
+	var in_order := true
+	for i in range(1, above.size()):
+		in_order = in_order and is_equal_approx(above[i].position.x, above[i - 1].position.x) and above[i].position.y >= above[i - 1].end.y and above[i].position.y - above[i - 1].end.y < 40.0
+	_check(tag + " アカウントのすぐ下（同じ列。挑戦状があれば間に入る）", in_order, "%s" % [above])
 	_check(tag + " 上の段のボタンが重ならない・画面に収まる", _top_buttons_ok(game), "")
 	_check(tag + " ボタンの文字が収まる", _no_overflow(music_button.get_parent()), "")
 	var menu: RBMMenuBgm = game.get("_menu_bgm")
@@ -224,6 +244,12 @@ func _run(edition: String, locale: String) -> void:
 	await _frames(3)
 	var play_ms := await _click_and_measure(row)
 	metrics[tag + "_play_worst_ms"] = snappedf(play_ms, 0.1)
+	# 2026-12-24: 曲はレコードの針が下りてから始まる（選んだことは押した時に出る）
+	_check(tag + " 押した時に「再生中」になる", room.is_playing() and room.current_key() == key, room.current_key())
+	var needle_from := Time.get_ticks_msec()
+	while not room.player.playing and Time.get_ticks_msec() - needle_from < 3000:
+		await tree.process_frame
+	_check(tag + " 針が下りたら曲が始まる", room.player.playing and Time.get_ticks_msec() - needle_from < 1500, "%d ms" % (Time.get_ticks_msec() - needle_from))
 	await _wait(1.5)
 	_check(tag + " 押した曲が流れる", room.is_playing() and room.current_key() == key, room.current_key())
 	# 日本語の画面だけ、英語の題の下に日本語の訳（2026-12-07 ユーザーが案B）。英語の画面では出さない

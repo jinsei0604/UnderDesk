@@ -59,6 +59,12 @@ var _random := false
 var _page := 1
 var _body: Control
 var _into: Control
+## 棚の暗さ（1 = 開いている時の暗さ）。手に取る動き（RBMPickUpFx）が、開く時だけ 0 から上げる
+var dim_amount := 1.0:
+	set(v):
+		if v != dim_amount:
+			dim_amount = v
+			queue_redraw()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -68,7 +74,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, RBMDesktopParts.Bar.HEIGHT, size.x, size.y - RBMDesktopParts.Bar.HEIGHT), DIM)
+	draw_rect(Rect2(0, RBMDesktopParts.Bar.HEIGHT, size.x, size.y - RBMDesktopParts.Bar.HEIGHT), Color(DIM, DIM.a * dim_amount))
+
+## 暗くしない上の帯（「ガイド」「とじる」）は、箱を出している間もマウスで押せる（キーボードでは前から選べる）。
+func _has_point(point: Vector2) -> bool:
+	return point.y >= RBMDesktopParts.Bar.HEIGHT
 
 func is_open() -> bool:
 	return visible
@@ -353,6 +363,10 @@ func _actions_text(draft: RBMCreatorDraft) -> String:
 	if draft.scripted_actions.is_empty():
 		return RBMCreatorUiKit.BossProfilePanel.count_text(normal)
 	return RBMCreatorUiKit.BossProfilePanel.count_text(normal, draft.scripted_actions.size())
+
+## 今出ている部品（紙・字・カセット・ボタン）。手に取る動きが、見た目の場所だけを動かすのに使う。
+func parts() -> Array:
+	return _content.get_children() if _content != null else []
 
 ## 左に出ているカセット。無ければ null。
 func cassette() -> RBMCassette:

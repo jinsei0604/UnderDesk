@@ -264,14 +264,12 @@ func _apply_entry_sheet_layout() -> void:
 	_dim.position = Vector2.ZERO
 	_dim.size = Vector2(1280, 720)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_dim.z_index = 4
+	_dim.z_index = RBMDesktop.Z_SHEET_DIM
 	_dim.visible = false
 	add_child(_dim)
 	move_child(_dim, _sheet.get_index())
 	if main is Control:
 		RBMDesktop.guard_focus(self, main, [], _dim)
-	_sheet.z_index = 5
-	_scroll_container.z_index = 5
 	RBMDesktop.style_scrollbar(_scroll_container.get_v_scroll_bar())
 	# 左に覚醒後の姿、右に条件・内容（覚醒の時だけ左を出す。ほかの行動では右だけ＝今までどおり）
 	_entry_columns = HBoxContainer.new()
@@ -353,7 +351,7 @@ func _build_sheet_footer() -> void:
 	_sheet_footer.add_theme_constant_override("margin_right", 32)
 	_sheet_footer.add_theme_constant_override("margin_top", 6)
 	_sheet_footer.add_theme_constant_override("margin_bottom", 14)
-	_sheet_footer.z_index = 5
+	_sheet_footer.z_index = RBMDesktop.Z_SHEET
 	_sheet_footer.visible = false
 	add_child(_sheet_footer)
 	for pair in [[_turn_view, _turn_view.get_node("TurnActionsRow")], [_entry_view, _entry_actions_row]]:
@@ -526,6 +524,7 @@ func _lift_sheet(on: bool) -> void:
 		c.offset_top = base[1] + (SHEET_GROW[1] if on else 0.0)
 		c.offset_right = base[2] + (SHEET_GROW[2] if on else 0.0)
 		c.offset_bottom = base[3] + (SHEET_GROW[3] if on else 0.0)
+		c.z_index = RBMDesktop.Z_SHEET if on else 0  # 一覧だけの時は手前に出さない（ガイドより手前に描かれてしまう）
 	if on:
 		# 中身は紙の下の端（下の段がある時はその上）で切る。紙の外へはみ出して見えないように。
 		_sheet_footer.offset_left = _scroll_container.offset_left
@@ -1758,6 +1757,7 @@ func _on_turn_confirm_pressed() -> void:
 		_turn_problem_label.text = problem
 		_turn_problem_label.visible = true
 		return
+	var before := _before_adding() if _turn_index < 0 else {}
 	var old_ids: Array[String] = []
 	if _turn_index >= 0:
 		old_ids = RBMCreatorDraft.turn_action_skill_ids(draft.turn_actions[_turn_index])
@@ -1771,6 +1771,17 @@ func _on_turn_confirm_pressed() -> void:
 	main.on_skills_changed()
 	_show_only(_list_view)
 	refresh()
+	if not before.is_empty():
+		_play_added(before, _turn_list.get_child(_turn_list.get_child_count() - 1))
+
+## 足した行が基板に差さる動き（2026-12-24、RBMChipInsertFx）。足す前に並びを覚える。画面の無い環境では空。
+func _before_adding() -> Dictionary:
+	if not RBMDeskFx.enabled() or not is_visible_in_tree():
+		return {}
+	return RBMChipInsertFx.remember(_list_view, main._boss_profile_panel, ["TurnLoopNote", "BossProfileActionsLabel"])
+
+func _play_added(before: Dictionary, row: Control) -> void:
+	RBMChipInsertFx.play(main, before, _list_view, row, row, _board, main._boss_profile_panel.cassette)
 
 ## ②/③ を開いてから新しく作った行動の id。
 func _snapshot_new_skill_ids() -> Array[String]:
@@ -2209,6 +2220,7 @@ func _on_entry_confirm_pressed() -> void:
 			var turn := int(_extra_turn_spin.value)
 			var timing: String = EXTRA_TIMINGS[maxi(0, _extra_timing_option.selected)]
 			var old_skill_id := ""
+			var before := _before_adding() if _entry_index < 0 else {}
 			if _entry_index >= 0:
 				old_skill_id = str(draft.scripted_actions[_entry_index].get("skill_id", ""))
 				draft.remove_scripted_action(_entry_index)
@@ -2218,6 +2230,16 @@ func _on_entry_confirm_pressed() -> void:
 			_skills_snapshot_taken = false
 			main.on_skills_changed()
 			_close_entry_to_list()
+			if not before.is_empty():
+				# 同じターン・使い方の中では最後に足される
+				var added := -1
+				for i in range(draft.scripted_actions.size()):
+					var extra: Dictionary = draft.scripted_actions[i]
+					if int(extra.get("turn", 1)) == turn and str(extra.get("timing", "")) == timing and str(extra.get("skill_id", "")) == skill_id:
+						added = i
+				var row := _extra_list.find_child("ExtraActionCard_%d" % added, true, false) as Control
+				if row != null:
+					_play_added(before, row)
 
 func _on_entry_cancel_pressed() -> void:
 	_back_from_entry()

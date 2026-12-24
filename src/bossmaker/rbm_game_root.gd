@@ -391,6 +391,8 @@ func _build_ui() -> void:
 		monitor.boot_started.connect(func():
 			_desktop_home.active = which
 			_desktop_home.pressed_window = which
+			if RBMDeskFx.enabled():
+				_menu_bgm.hold(0.25 if which == "challenge" else 0.20)
 			if is_instance_valid(_se_audio):
 				_se_audio.play_sound("ui_confirm"))
 
@@ -414,10 +416,10 @@ func _build_ui() -> void:
 
 	_challenge_monitor.activated.connect(func():
 		_challenge_monitor_sfx.stop_all()
-		_challenge_button.pressed.emit())
+		_open_from_home(_challenge_button))
 	_creator_monitor.activated.connect(func():
 		_creator_monitor_sfx.stop_all()
-		_create_button.pressed.emit())
+		_open_from_home(_create_button))
 
 	_build_quit_ui()
 
@@ -464,6 +466,7 @@ func _build_settings_ui() -> void:
 	_settings_panel.setup(_game_settings)
 	_title_screen.add_child(_settings_panel)
 	_settings_button.pressed.connect(_settings_panel.open_settings)
+	_settings_button.pressed.connect(func(): _play_window_open("gear", _settings_panel))
 	# 閉じて戻った時、ボタンへフォーカスは戻すが枠は出さない（マウスで戻ると赤い枠が残って見えた。2026-12-07）。
 	# キーボード・パッドで動かせば、次のボタンには枠が出る。
 	_settings_panel.closed.connect(func(): _settings_button.grab_focus(true))
@@ -483,6 +486,7 @@ func _build_account_ui() -> void:
 	_account_page.data_source = account_values
 	_title_screen.add_child(_account_page)
 	_account_button.pressed.connect(_account_page.open)
+	_account_button.pressed.connect(func(): _play_window_open("account", _account_page))
 	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
 	_account_button.pressed.connect(sync_account_avatar)
 	_account_page.avatar_chosen.connect(_on_account_avatar_chosen)
@@ -501,6 +505,7 @@ func _build_music_room_ui() -> void:
 	_music_room.warm_when = func() -> bool: return menu_bgm_track() == "home"
 	_title_screen.add_child(_music_room)
 	_music_room_button.pressed.connect(_music_room.open)
+	_music_room_button.pressed.connect(func(): _play_window_open("bgm", _music_room))
 	_music_room.closed.connect(func(): _music_room_button.grab_focus(true))
 	_menu_bgm = RBMMenuBgm.new()
 	_menu_bgm.track_source = menu_bgm_track
@@ -508,12 +513,20 @@ func _build_music_room_ui() -> void:
 	# ホームで BGM が流れている時は、設定の「BGMの音量」を動かしても試聴の曲を重ねない（流れている曲の大きさが変わる）。
 	_settings_panel.bgm_audible = _menu_bgm.is_audible
 
+## 右の列のアイコンから四角い枠が広がって、ページの窓が開く（2026-12-24 ユーザーが動画で承認した演出の 9。RBMWindowOpenFx）。
+## ページは先に開いてあり、その上に動きを重ねるだけ。
+func _play_window_open(kind: String, page: Control) -> void:
+	var r := RBMDesktopHome.icon_rect(kind)
+	RBMWindowOpenFx.play(self, page, Rect2(r.position + Vector2(18, 4) * RBMDesktop.K, Vector2(26, 26) * RBMDesktop.K))
+
 ## 今の画面で流すメニューの曲（RBMBgmCatalog.MENU の id。流さないなら空文字）。RBMMenuBgm が毎フレーム読む。
 ## - タイトル（宇宙飛行士の部屋。START まで）: "title"（2026-12-07 追加）。起動の HAMAL のロゴの間・BGM を聴くページ: 流さない
 ## - ホーム（設定・ガイド・歓迎の画面を開いていても）: "home"、アカウントページ: "account"
 ## - ボス作成: "creator"、挑戦（一覧・確認）: "challenge"。ただし戦闘の画面（TEST BATTLE・クリアチェック・挑戦の戦闘と結果）が
 ##   出ている間は流さない（ボスの曲＝RBMBattleBgm か無音）。「挑戦する」を押した後は、戦闘が出る前から流さない
 func menu_bgm_track() -> String:
+	if _powering_off:
+		return ""
 	if is_instance_valid(_logo_intro) and _logo_intro.is_inside_tree():
 		return ""
 	if is_instance_valid(_title_boot_launcher) and _title_boot_launcher.is_visible_in_tree():
@@ -765,9 +778,32 @@ func _build_quit_ui() -> void:
 	_quit_dialog = RBMDesktopDialog.new()
 	_quit_dialog.name = "QuitGameConfirmation"
 	_title_screen.add_child(_quit_dialog)
-	_quit_dialog.confirmed.connect(request_quit)
+	_quit_dialog.confirmed.connect(_on_quit_confirmed)
 	_quit_dialog.canceled.connect(func(): _quit_button.grab_focus(true))  # 枠は出さない（設定などから戻った時と同じ）
 	_update_quit_text()
+
+## 「終了する」を押した時（2026-12-24 ユーザーが動画で承認した演出の 10）: 昔のテレビの電源を切るように画面が消えてから終わる（0.6秒。
+## クリックで飛ばせる）。確認の窓も画面と一緒に縮むように、出したままにする。窓の×・Alt+F4・ボス作成の確認からは、今までどおりすぐ終わる。
+var _powering_off := false
+func _on_quit_confirmed() -> void:
+	if not RBMDeskFx.enabled():
+		request_quit()
+		return
+	if _powering_off:
+		return
+	_powering_off = true
+	if is_instance_valid(_menu_bgm):
+		_menu_bgm.powering_off = true
+	_quit_dialog.visible = true
+	var fx := RBMPowerOffFx.new()
+	fx.finished.connect(func():
+		request_quit()
+		if quit_action.is_valid():  # 本当には終わらない時（検証の道具）は、黒い画面を残さない
+			fx.queue_free()
+			_quit_dialog.visible = false
+			_powering_off = false
+			_menu_bgm.powering_off = false)
+	fx.start(self)
 
 func _update_quit_text() -> void:
 	# 2026-12-21 パソコンの世界のホーム: 右の列の電源の絵の下は「終了」（試作どおり）
@@ -885,6 +921,29 @@ func _on_challenge_pressed() -> void:
 	challenge_entry.enter_challenge()
 	_show_only(challenge_entry)
 
+## ホームの2つの窓を押した時（2026-12-24 ユーザーが動画で決めた演出）: 画面は今までどおりすぐ切り替え、その上に
+## 「挑戦」= 世界中からカセットが届く（RBMWorldArrivalFx）、「ボス作成」= シールがはがれて作業の札になる（RBMWorkbenchFx）を重ねる。
+## ホームの曲は押した時に消し、次の画面の曲は、演出が落ち着いてから始める。
+func _open_from_home(button: Button) -> void:
+	var shot := RBMScreenShot.take(self) if RBMDeskFx.enabled() and is_visible_in_tree() else null
+	button.pressed.emit()
+	if shot == null:
+		_menu_bgm.release()
+		return
+	var fx: RBMDeskFx = null
+	if button == _challenge_button and challenge_entry.visible:
+		fx = challenge_entry.play_arrival(shot)
+	elif button == _create_button and creator_entry.visible:
+		fx = creator_entry.play_workbench(shot)
+	if fx == null:
+		shot.queue_free()
+		_menu_bgm.release()
+		return
+	fx.connect("music_ready", _menu_bgm.release.bind(0.45))
+	fx.finished.connect(func():
+		_menu_bgm.release()
+		shot.queue_free())
+
 ## 押すたびに日本語⇔Englishを切り替える。切替そのものはRBMLocale側の
 ## 責務（TranslationServer.set_locale()＋user://への永続化）——ここでは
 ## 呼び出しとボタン自身のラベル更新のみ行う。バトルロジック・セーブ・
@@ -919,6 +978,11 @@ func _show_menu() -> void:
 	# 通常表示(home_rect・演出無し)へ戻す。
 	_challenge_monitor.reset_to_idle()
 	_creator_monitor.reset_to_idle()
+	if is_instance_valid(_menu_bgm):
+		_menu_bgm.release()
+	# 2つの窓を押した時の演出の絵とシェーダーを、裏で用意しておく（押した時に止まらないように）
+	RBMWorkbenchFx.warm()
+	RBMDeskFx.warm_shaders(self, RBMWorldArrivalFx.shaders() + RBMWorkbenchFx.shaders())
 	_challenge_monitor_sfx.stop_all()
 	_creator_monitor_sfx.stop_all()
 	if is_instance_valid(_desktop_home):

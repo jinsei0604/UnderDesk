@@ -236,14 +236,12 @@ func _apply_sheet_layout() -> void:
 	_dim.position = Vector2.ZERO
 	_dim.size = Vector2(1280, 720)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	_dim.z_index = 4
+	_dim.z_index = RBMDesktop.Z_SHEET_DIM
 	_dim.visible = false
 	add_child(_dim)
 	move_child(_dim, _sheet.get_index())
 	if main is Control:
 		RBMDesktop.guard_focus(self, main, [], _dim)
-	_sheet.z_index = 5
-	_scroll_container.z_index = 5
 	RBMDesktop.style_scrollbar(_scroll_container.get_v_scroll_bar())
 	_scroll_content.add_theme_constant_override("separation", 14)
 	# 設定の紙は下まで使う（余った高さは下の操作の上に置いて、「やめる」「追加する」を紙の下の端にそろえる。試作 07・08）
@@ -398,7 +396,7 @@ func _build_sheet_footer() -> void:
 	_sheet_footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in [["left", 24], ["right", 32], ["top", 6], ["bottom", 14]]:
 		_sheet_footer.add_theme_constant_override("margin_" + str(side[0]), int(side[1]))
-	_sheet_footer.z_index = 5
+	_sheet_footer.z_index = RBMDesktop.Z_SHEET
 	_sheet_footer.visible = false
 	add_child(_sheet_footer)
 	var rows := VBoxContainer.new()
@@ -431,6 +429,7 @@ func _lift_sheet(on: bool) -> void:
 		c.offset_top = base[1] + (SHEET_GROW[1] if on else 0.0)
 		c.offset_right = base[2] + (SHEET_GROW[2] if on else 0.0)
 		c.offset_bottom = base[3] + (SHEET_GROW[3] if on else 0.0)
+		c.z_index = RBMDesktop.Z_SHEET if on else 0  # 一覧だけの時は手前に出さない（ガイドより手前に描かれてしまう）
 	if is_instance_valid(_sheet_footer):
 		_sheet_footer.visible = false
 		_layout_sheet_footer()
@@ -671,6 +670,7 @@ func _rebuild_normal_list() -> void:
 		usage_caption.set_meta("desktop_styles", true)
 		usage.add_child(usage_caption)
 		var bar := RBMDesktopBoard.UsageBar.new()
+		bar.name = "NormalActionUsage_%s" % skill_id
 		bar.value = pct
 		bar.fill = _usage_color(skill)
 		usage.add_child(bar)
@@ -1290,6 +1290,13 @@ func _on_confirm_pressed() -> void:
 			return  # MAX_SKILLS 上限（ボタンの無効化をすり抜けた時の防御）
 	if skill_id.is_empty():
 		return
+	# 新しく足した時は、チップが基板に差さる（2026-12-24、RBMChipInsertFx）。足す前の並びを覚えておく
+	var before := {}
+	if not _editor_editing_existing and RBMDeskFx.enabled() and is_visible_in_tree():
+		before = RBMChipInsertFx.remember(_list_view, main._boss_profile_panel, ["NormalActionPercent_", "NormalActionUsage_", "NormalActionTotalDots", "BossProfileActionsLabel"])
+	var kind := _kind
+	var turn := int(_scripted_turn_spin.value)
+	var timing: String = TIMING_ORDER[_scripted_timing_option.selected]
 	if _kind == KIND_NORMAL:
 		_commit_normal(skill_id)
 	else:
@@ -1299,6 +1306,18 @@ func _on_confirm_pressed() -> void:
 	_sync_normal_actions_enabled_flag()
 	main.on_skills_changed()
 	refresh()
+	if before.is_empty():
+		return
+	var card_name := "NormalActionCard_%s" % skill_id
+	if kind == KIND_SCRIPTED:
+		# 同じターン・使い方の中では最後に足される
+		for i in range(draft.scripted_actions.size()):
+			var entry: Dictionary = draft.scripted_actions[i]
+			if int(entry.get("turn", 1)) == turn and str(entry.get("timing", "")) == timing and str(entry.get("skill_id", "")) == skill_id:
+				card_name = "ScriptedActionCard_%d" % i
+	var card := (_normal_list if kind == KIND_NORMAL else _scripted_list).find_child(card_name, true, false) as Control
+	if card != null:
+		RBMChipInsertFx.play(main, before, _list_view, card.get_parent(), card, _board, main._boss_profile_panel.cassette)
 
 func _commit_normal(skill_id: String) -> void:
 	var value := float(_editor_percent_spin.value)

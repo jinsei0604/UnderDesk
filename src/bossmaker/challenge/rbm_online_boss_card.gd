@@ -29,6 +29,16 @@ var _selected := false
 var _mode := "SIMPLE"
 var _rank := 0
 var _hard := false
+## 指を置いた時に浮く高さ（ドット、承認された動画 01）。見た目だけで、押せる場所は変わらない。
+const HOVER_LIFT := 4.0
+const LIFT_TIME := 5.0 / 60.0
+var _lift := 0.0:
+	set(v):
+		_lift = v
+		offset_transform_visual_only = true
+		offset_transform_enabled = v != 0.0
+		offset_transform_position = Vector2(0.0, -roundf(v)) * K
+var _lift_tween: Tween
 
 ## boss: list-bosses 等の1行（id/boss_name/author_name/published_at/creator_mode/appearance_id/unique_challengers/unique_clearers）。
 ## rank: 人気・高難度の順位（それ以外は 0 = 出さない）。
@@ -51,6 +61,24 @@ func setup(boss: Dictionary, category: String, rank: int) -> void:
 	focus.expand_margin_bottom = 4 * K
 	add_theme_stylebox_override("focus", focus)
 	_build(boss, category)
+	mouse_entered.connect(func(): _raise(HOVER_LIFT))
+	mouse_exited.connect(func(): _raise(0.0))
+	button_down.connect(func(): _press(HOVER_LIFT - 3.0))
+	button_up.connect(func(): _press(HOVER_LIFT))
+
+func _raise(to: float) -> void:
+	if not RBMDeskFx.enabled() or not is_inside_tree():
+		return
+	if _lift_tween != null:
+		_lift_tween.kill()
+	_lift_tween = create_tween()
+	_lift_tween.tween_property(self, "_lift", to, LIFT_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+func _press(to: float) -> void:
+	if RBMDeskFx.enabled() and is_hovered():
+		if _lift_tween != null:
+			_lift_tween.kill()
+		_lift = to
 
 func set_selected(selected: bool) -> void:
 	_selected = selected
@@ -58,6 +86,33 @@ func set_selected(selected: bool) -> void:
 
 func is_selected() -> bool:
 	return _selected
+
+## 手に取る・裏返す動き（RBMPickUpFx・RBMShelfFlipFx）が使う: カセットの中心（棚の画面の中のドット。指を置いて浮いている分も入れる）と、
+## ラベルの中身 [ボスの絵の ID, 名前, モード]。
+func cassette_center() -> Vector2:
+	return position / K + CART + RBMCassetteTurn.CENTER[50] - Vector2(0.0, _lift)
+
+func cassette_label() -> Array:
+	var cart := get_node("Cassette") as RBMCassette
+	return [cart.boss_id, cart.boss_name, _mode]
+
+func rank() -> int:
+	return _rank
+
+## 棚の10か所のうち、何番目に置いてあるか（左上 = 0）
+func shelf_slot() -> int:
+	return clampi(roundi((position.x / K - 5.0) / 126.0) + roundi((position.y / K - 80.0) / 134.0) * 5, 0, 9)
+
+## 値札の中心（ボタンの中のドット）
+static func tag_center() -> Vector2:
+	return CART + TAG.get_center()
+
+## 裏返る間は、選んだ印（黄色の枠）を出さない
+var hide_selection := false:
+	set(v):
+		if v != hide_selection:
+			hide_selection = v
+			queue_redraw()
 
 func _build(boss: Dictionary, category: String) -> void:
 	var cart := RBMCassette.new().setup(RBMVisualAssets.boss_asset(str(boss.get("appearance_id", ""))), str(boss.get("boss_name", "")), _mode, 50)
@@ -129,7 +184,7 @@ func _label(node_name: String, value: String, rect: Rect2, font: Font, font_px: 
 
 func _draw() -> void:
 	var c := CART
-	if _selected:
+	if _selected and not hide_selection:
 		RBMDesktop.round_rect(self, c.x - 4, c.y - 5, 124, 108, RBMDesktop.YELLOW, 3)
 	# 値札（上の細い線はモードの色）
 	var t := Rect2(c + TAG.position, TAG.size)

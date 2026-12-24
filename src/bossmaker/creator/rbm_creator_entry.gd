@@ -686,18 +686,25 @@ func _on_new_pressed() -> void:
 ## 既定(SIMPLE)へリセットする——選んだモードの反映は必ずstart_new()の後で
 ## 行う（先に設定してもstart_new()に上書きされてしまうため）。
 func _on_choose_simple_mode_pressed() -> void:
-	main.start_new()
-	main.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_SIMPLE)
-	_mode_choice_panel.visible = false
-	_show_creator()
+	_start_new_creation(RBMCreatorDraft.CREATOR_MODE_SIMPLE, "ChooseSimpleModeButton", "ChooseAdvancedModeButton")
 
 func _on_choose_advanced_mode_pressed() -> void:
 	if not RBMEdition.allows_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED):
 		return
+	_start_new_creation(RBMCreatorDraft.CREATOR_MODE_ADVANCED, "ChooseAdvancedModeButton", "ChooseSimpleModeButton")
+
+## 選んだモードで新しく作り始める。画面のある環境では、選んだカセットが回りながら作業台へ来る（2026-12-24、RBMModeChosenFx）。
+func _start_new_creation(creator_mode: String, chosen_card: String, other_card: String) -> void:
+	var shot := RBMScreenShot.take(main) if RBMDeskFx.enabled() and _mode_choice_panel.is_visible_in_tree() else null
 	main.start_new()
-	main.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	main.draft.set_creator_mode(creator_mode)
+	main._refresh()  # start_new() は SIMPLE のまま描くので、左のカセットと札をもう一度（2026-12-24、HARDCORE でも灰色のままだった）
 	_mode_choice_panel.visible = false
 	_show_creator()
+	if shot != null:
+		var fx := RBMModeChosenFx.play(main, shot, "HARDCORE" if creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED else "SIMPLE",
+			_mode_choice_panel.get_node(chosen_card), _mode_choice_panel.get_node(other_card))
+		fx.finished.connect(shot.queue_free)
 
 func _on_mode_choice_back_pressed() -> void:
 	_mode_choice_panel.visible = false
@@ -1025,6 +1032,12 @@ func _on_back_to_root_pressed() -> void:
 func enter_create() -> void:
 	_show_top()
 
+## ホームの「ボス作成」から来た時の演出（RBMWorkbenchFx）。shot = 押した時のホームの写し。出せない時は null。
+func play_workbench(shot: RBMScreenShot) -> RBMDeskFx:
+	if not _top_panel.is_visible_in_tree():
+		return null
+	return RBMWorkbenchFx.play(_top_panel, _top_panel.get_node("EntryBackground"), _top_choice, _top_panel.get_node("BackToRootButton"), shot)
+
 # ---------------------------------------------------------------------------
 
 func _show_top() -> void:
@@ -1036,6 +1049,7 @@ func _show_top() -> void:
 
 func _show_mode_choice() -> void:
 	_ensure_mode_choice_content_built()
+	RBMModeChosenFx.warm(self)
 	_top_panel.visible = false
 	_mode_choice_panel.visible = true
 	_list_panel.visible = false

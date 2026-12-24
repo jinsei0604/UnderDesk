@@ -113,12 +113,32 @@ static func _style_nav_button(b: Button, kind: String, icon: String, icon_right:
 	b.set_meta("desktop_styles", true)
 	b.set_meta("world_semantic", true)
 
+## 「変更内容を保存しますか？」の窓と、後ろの暗い幕。窓の×は、設定の紙・テストバトル・クリアチェックの登場の途中でも押せるので、
+## 別の層（EXIT_DIALOG_LAYER）に置いて、どの画面より手前に描き、先に押した所を受け取る（2026-12-24: 画面の後ろに隠れて、
+## ×を押しても何も起きないように見えた）。Esc は「キャンセル」。後ろの戦闘などより先に受け取る。
+class ExitOverlay:
+	extends Control
+	const Escape = preload("res://src/bossmaker/rbm_escape.gd")
+	var main: RBMCreatorMain
+	func _input(event: InputEvent) -> void:
+		if Escape.pressed(self, event):
+			Escape.consume(self)
+			main._on_exit_confirm_cancel_pressed()
+
+## 登場・勝利の演出（40）や戦闘の入り（41）より手前。
+const EXIT_DIALOG_LAYER := 100
+
 ## 「変更内容を保存しますか？」: 画面の真ん中のパソコンの窓（暗くした画面の上）。
 static func _install_exit_dialog(main: RBMCreatorMain) -> void:
 	var p: PanelContainer = main._exit_confirm_panel
-	var overlay := Control.new()
+	var layer := CanvasLayer.new()
+	layer.name = "DesktopExitDialogLayer"
+	layer.layer = EXIT_DIALOG_LAYER
+	main.add_child(layer)
+	var overlay := ExitOverlay.new()
 	overlay.name = "DesktopExitDialogOverlay"
-	main.add_child(overlay)
+	overlay.main = main
+	layer.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(10 / 255.0, 22 / 255.0, 18 / 255.0, 0.62)
@@ -164,6 +184,10 @@ static func _install_exit_dialog(main: RBMCreatorMain) -> void:
 	row.move_child(save, row.get_child_count() - 1)
 	overlay.visible = p.visible
 	p.visibility_changed.connect(func(): overlay.visible = p.visible)
+	# 別の層は、親の画面を隠しても隠れない。ボス作成を離れたら一緒に隠す
+	main.visibility_changed.connect(func(): layer.visible = main.is_visible_in_tree())
+	# 窓が出ている間、Tab・矢印・決定で後ろの画面のボタンを押せないようにする
+	RBMDesktop.guard_focus(overlay, main)
 
 ## 右上の「ボスの名前（モード）」。名前を決めたその場でも呼ばれる（2026-12-23）。
 static func refresh_title(main: RBMCreatorMain) -> void:
