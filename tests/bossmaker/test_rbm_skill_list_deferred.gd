@@ -103,6 +103,25 @@ func test_a_list_built_on_the_next_frame_matches_one_built_at_once() -> void:
 		assert_eq(deferred, at_once, "%s: 次のコマで作っても、その場で作っても同じ" % tag)
 		await get_tree().process_frame
 
+## 隠れている間に作った技のボタンが文字の最小の幅のままだと、初めて開いた時に、技の名前が縦に折り返した高さで測られて、余白があるのに
+## 説明の一番上の技の名前が省かれていた（2026-12-24。登場の後に初めて開いた時、日本語・英語とも）。
+func test_the_hidden_list_already_has_the_width_of_the_window() -> void:
+	for view in await _views():
+		var tag := str(view.get_script().get_global_name())
+		view.act_defend(view.session.pending_ally_id())
+		await get_tree().process_frame
+		var width: float = (view._world_battle.command_scroll as ScrollContainer).size.x
+		assert_gt(width, 200.0, "%s: sanity" % tag)
+		for c in view._skill_list_panel.get_children():
+			if str(c.name).begins_with("SkillButton_"):
+				assert_gte((c as Button).size.x, width, "%s: %s は開く前から窓の幅" % [tag, c.name])
+		var unit: RBMUnit = view._unit_by_id(view.session.pending_ally_id())
+		(view.find_child("OpenSkillListButton", true, false) as Button).pressed.emit()
+		for i in range(6):
+			await get_tree().process_frame
+		var title := TranslationServer.translate(str(unit.skills[0].display_name))
+		assert_true(RBMBattleUiKit.skill_detail_shown_text(view._skill_detail_label).begins_with(title), "%s: 開いた直後から、説明の一番上に技の名前がある" % tag)
+
 func test_no_list_is_built_when_the_battle_is_not_waiting_for_an_ally() -> void:
 	var views := await _views()
 	var view: Control = views[0]

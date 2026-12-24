@@ -37,6 +37,7 @@ var boss_name := ""
 ## カセットの下に出す名前（長ければ「…」）と、その幅（試作のドット）
 var _shown_name := ""
 const NAME_WIDTH := 115.0
+const ID_LABEL_X := 140.0
 ## 終わった後にキーの操作を返す部品（初めは、演出の前に操作していた部品）。公開できた時は呼び出し側が安全な部品に変える
 ## （押したボタンは「公開を取り下げる」に変わるので、そのまま返すと続けて押した Enter で取り下げてしまう）。
 var return_focus: Control
@@ -356,9 +357,14 @@ func _draw() -> void:
 		if f >= _done_frame + 10:
 			RBMDesktop.draw_text(self, 140 + RBMDesktop.text_width(done_text) + 12, 222, tr("世界中の人が挑戦できます"), 10, Color("6b6355"))
 			if _public_id != "":
-				RBMDesktop.draw_text(self, 140, 266, tr("公開ID"), 10, Color("6b6355"))
-				RBMDesktop.draw_text(self, 180, 264, _public_id, 12, RBMDesktop.PX, true)
+				RBMDesktop.draw_text(self, ID_LABEL_X, 266, tr("公開ID"), 10, Color("6b6355"))
+				RBMDesktop.draw_text(self, id_value_x(tr("公開ID")), 264, _public_id, 12, RBMDesktop.PX, true)
 		RBMDesktop.draw_text(self, 440, 221, "100%", 12, RBMDesktop.PX, false, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+
+## 公開IDの番号を書く所（試作のドット）。日本語の「公開ID」は 180 のまま。英語の「Public ID」は長くて番号と重なっていたので、字の幅だけ右へずらす（2026-12-24）。
+static func id_value_x(label: String) -> float:
+	var w := RBMDesktop.font_for(10, false).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10 * RBMDesktop.K).x / RBMDesktop.K
+	return maxf(180.0, ceilf(ID_LABEL_X + w + 8.0))
 
 ## 届いた時の輪（地球の外側。地球そのものはシェーダー、光と明かりは ScanLayer）。
 func _draw_rings(f: int) -> void:

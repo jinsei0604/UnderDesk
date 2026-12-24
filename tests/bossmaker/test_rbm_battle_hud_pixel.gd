@@ -223,3 +223,42 @@ func test_window_layers_never_overlap_so_fading_stays_blue() -> void:
 		assert_eq(overlaps, 0, "no part is painted over another: %s" % rect)
 		# 外の四角（1ドット外まで）から、欠けた四隅の4ドットを引いた広さを、すき間なく塗っている
 		assert_almost_eq(covered, r.grow(Pixel.U).get_area() - 4.0 * Pixel.U * Pixel.U, 0.01, "no gap is left: %s" % rect)
+
+## 技の説明が、コマンドの窓の中に収まる（2026-12-24。覚醒の「効果時間：3ターン（次の自分の行動から）」が、窓の右端で切れていた）。
+## 長い説明は折り返し、その分だけ高くなっても「戻る」は窓の中に残る。作る場所の戦闘画面（テストバトル）も同じ部品を使うので一緒に見る。
+## 英語の時は、説明に日本語が残らない（対象の「味方全体」「味方単体（自分含む）」に英語が無かった）。
+func test_every_skill_detail_stays_inside_the_command_window() -> void:
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		for mode in ["challenge", "test"]:
+			for party in [["hero", "butler", "healer", "samurai"], ["tank"]]:
+				var view := await _open(mode, party)
+				for unit in view.session.battle.party:
+					await _check_skill_details(view, unit, "%s %s" % [locale, mode])
+				view.queue_free()
+				await get_tree().process_frame
+
+func _check_skill_details(view: Control, unit: RBMUnit, tag: String) -> void:
+	var japanese := RegEx.create_from_string("[\\x{3040}-\\x{30ff}\\x{4e00}-\\x{9fff}]")
+	var window := (view._world_battle.command_scroll as ScrollContainer).get_global_rect()
+	RBMBattleUiKit.clear_children_safely(view._skill_list_panel)
+	view._build_skill_list(unit)
+	view._main_command_row.visible = false
+	view._skill_list_panel.visible = true
+	view._world_battle.update()
+	for skill in unit.skills:
+		view._show_skill_detail(skill)
+		for i in range(4):
+			await get_tree().process_frame
+		window = (view._world_battle.command_scroll as ScrollContainer).get_global_rect()
+		var name_tag := "%s %s" % [tag, skill.id]
+		var table := view._skill_detail_label.get_node(RBMBattleUiKit.SKILL_DETAIL_TABLE) as Control
+		assert_gt(table.get_child_count(), 0, "%s: sanity" % name_tag)
+		if tag.begins_with("en"):
+			assert_null(japanese.search(RBMBattleUiKit.skill_detail_shown_text(view._skill_detail_label)), "%s: 英語の説明に日本語が残らない" % name_tag)
+		for c in table.get_children():
+			var l := c as Label
+			assert_lte(l.get_global_rect().end.x, window.end.x, "%s: 「%s」が窓の右端で切れない" % [name_tag, l.text])
+			assert_gte(l.size.y, l.get_line_height() * l.get_line_count() - 1.0, "%s: 「%s」の全部の行が見える" % [name_tag, l.text])
+		var back := view._skill_list_panel.find_child("SkillListBackButton", true, false) as Control
+		assert_lte(back.get_global_rect().end.y, window.end.y, "%s: 「戻る」が窓の中に見える" % name_tag)

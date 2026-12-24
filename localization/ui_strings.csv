@@ -269,6 +269,10 @@ Exiting now will discard them."
 対象,Target
 対象の不足HPまで,Up to the target's missing HP
 対象：%s,Target: %s
+味方全体,All allies
+味方単体（自分含む）,One ally (or self)
+味方単体（自分以外）,One other ally
+味方単体（ランダム）,Random ally
 居合の構え,Iaijutsu Stance
 属性,Attribute
 属性補正・一時強化前,Before attribute modifiers or buffs
@@ -410,6 +414,12 @@ to craft a detailed boss battle."
 覚醒！ 能力 ×%s　%dターン,Awakened! All stats ×%s for %d turns
 覚醒が解けた,Awakening wore off
 すでに覚醒しています,Already awakened
+行動が指定されていません,No action chosen
+不正な行動です,Invalid action
+不明なスキルです,Unknown skill
+対象が無効です,Invalid target
+SPが足りません,Not enough SP
+対象は戦闘不能です,Target is already down
 覚醒倍率,Awakening Multiplier
 SP消費率(%),SP Cost Rate (%)
 最大SPの%d%%,%d%% of Max SP

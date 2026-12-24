@@ -92,10 +92,24 @@ static func ensure_skill_list(view: Control) -> void:
 	if unit == null:
 		return
 	view.call("_build_skill_list", unit)
+	_widen_hidden_skill_list(view)
 	# 登場・勝利演出の間は、ほかのコマンドと同じく押せないようにする（refresh() の終わりと同じ）
 	var encounter = view.get("_encounter")
 	if is_instance_valid(encounter) and encounter.is_playing():
 		view.call("_set_presentation_input_locked", true)
+
+## 一覧は隠れている間に作るので、開くまで並べられず、技のボタンは文字の最小の幅のまま。開いた時にその幅で見た目を付けると、技の名前が
+## 縦に折り返した高さで測られて描かれるまで直らず、余白があるのに、説明の一番上の技の名前が「収まらない」と省かれていた
+## （fit_skill_detail。登場の後に初めて開いた時など）。一覧とボタンを、先に窓の幅にしておく（2026-12-24）。
+static func _widen_hidden_skill_list(view: Control) -> void:
+	var panel := view.get("_skill_list_panel") as Control
+	var scroll := _enclosing_scroll(panel)
+	if scroll == null:
+		return
+	panel.size.x = maxf(panel.size.x, scroll.size.x)
+	for child in panel.get_children():
+		if child is Button and str(child.name).begins_with("SkillButton_"):
+			(child as Button).size.x = maxf((child as Button).size.x, scroll.size.x)
 
 ## Phase 3.5 タイトル画面UI新設 §9/§10: 各戦闘View（TEST/Clear Check/
 ## CHALLENGE）自身のルートはbareなControlで、元々自前の背景を一切持たない
@@ -787,10 +801,9 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 				key.size = Vector2(key_width, key.get_minimum_size().y)
 				row_height = maxf(row_height, key.size.y + 2.0)
 				value_x = x + key_width + _DETAIL_KEY_GAP
-			var value := _detail_label(table, parts[2], value_size, RBMBattleHudPixel.WHITE if px else HudStyle.TEXT, px)
 			var last_in_row: bool = n == row.size() - 1
+			var value := _detail_label(table, parts[2], value_size, RBMBattleHudPixel.WHITE if px else HudStyle.TEXT, px, last_in_row)
 			var value_width: float = width - value_x if last_in_row else ceilf(font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, value_size).x)
-			value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if last_in_row else TextServer.AUTOWRAP_OFF
 			value.position = Vector2(value_x, y)
 			value.size = Vector2(maxf(1.0, value_width), 0.0)
 			value.size.y = value.get_minimum_size().y
@@ -810,9 +823,13 @@ static func _detail_item_width(font: Font, parts: PackedStringArray, key_width: 
 	var w := font.get_string_size(parts[2], HORIZONTAL_ALIGNMENT_LEFT, -1, value_size).x
 	return (key_width + _DETAIL_KEY_GAP if not parts[0].is_empty() else 0.0) + w
 
-static func _detail_label(parent: Control, text: String, font_size: int, color: Color, px := false) -> Label:
+## wrap（折り返し）は、画面に足す前に入れる。足した後に入れると、足した時に測った「折り返さない幅」より狭くできず、長い説明が
+## 折り返されずに窓の右端で切れる（2026-12-24。覚醒の効果時間・居合の構え・ハンマー使いの技など）。
+static func _detail_label(parent: Control, text: String, font_size: int, color: Color, px := false, wrap := false) -> Label:
 	var l := Label.new()
 	l.text = text
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if px:

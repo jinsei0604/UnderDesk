@@ -174,12 +174,25 @@ func test_every_publish_failure_reason_fits_in_its_window() -> void:
 				"demo_not_allowed", "inappropriate_text", "boss_blocked", "owner_blocked", "not_found", "network_error", "invalid_payload", "something_else"]:
 			var fx := RBMPublishTransferFx.new()
 			_view.add_child(fx)
+			fx.set_process(false)  # 演出を始めずに（start() を呼ばずに）失敗の窓だけ作るので、消えるまで動かさない
 			fx._message = summary._online_publish_failure_message(kind, "" if kind != "inappropriate_text" else LONG_JA)
 			fx._show_failure()
 			var label := fx._message_label
 			assert_lte(label.get_line_count(), label.get_visible_line_count(), "%s %s: 全部の行が見える" % [locale, kind])
 			assert_lte(label.position.y + label.get_line_count() * label.get_line_height(), fx._close_button.position.y, "%s %s: 「閉じる」に重ならない" % [locale, kind])
 			fx.queue_free()
+
+## 公開できた窓の「公開ID」と番号。英語の「Public ID」は長いので、番号と重なっていた（2026-12-24）。
+func test_published_window_keeps_the_id_clear_of_its_label() -> void:
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var label := tr("公開ID")
+		var right := RBMPublishTransferFx.ID_LABEL_X + RBMDesktop.font_small().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x / RBMDesktop.K
+		var x := RBMPublishTransferFx.id_value_x(label)
+		assert_gte(x, right + 8.0, "%s: 「%s」と番号の間があく" % [locale, label])
+		assert_lte(x + RBMDesktop.text_width("4f7a2199"), 500.0, "%s: 番号が窓の中に入る" % locale)
+	RBMLocale.set_locale("ja")
+	assert_eq(RBMPublishTransferFx.id_value_x(tr("公開ID")), 180.0, "日本語の位置は今までどおり")
 
 ## 字が実際に出ている所（折り返した行の数・行の高さ・そろえ方から）。
 func _ink(l: Label) -> Rect2:
