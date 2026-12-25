@@ -76,7 +76,10 @@ static func reconstruct_draft(payload: Dictionary) -> RBMCreatorDraft:
 	# 2段階復元——draft_fields(著作フィールド)だけでなく、Clear Check達成
 	# snapshotも復元する。これが無いとdraft.has_ever_cleared()等、Challenge
 	# 側UIが参照しうるClear Check関連の状態がオンラインpayloadだけ欠落する。
-	draft.restore_clear_check_snapshot(payload.get("clear_check_success_snapshot", {}))
+	# サーバーは snapshot の中身の型を調べていない。型の合わない物は使わない（挑戦の戦闘は draft_fields だけで決まる。2026-12-25）。
+	var snapshot: Variant = payload.get("clear_check_success_snapshot", {})
+	if RBMLocalStageRepository.validate_snapshot_shape_for_online(snapshot):
+		draft.restore_clear_check_snapshot(snapshot)
 	return draft
 
 ## 挑戦前の安全確認。schema_version確認 → 型検証(RBMLocalStageRepositoryの

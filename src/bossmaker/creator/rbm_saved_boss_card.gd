@@ -55,10 +55,13 @@ func setup_saved(entry: Dictionary) -> void:
 	if RBMDesktop.font_regular().get_string_size(boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x > name_label.size.x:
 		name_label.add_theme_font_override("font", RBMDesktop.font_small())
 		name_label.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
-	var date := _label("UpdatedLabel", short_date_text(int(entry.get("updated_unix_time", 0))), Rect2(10, LABEL_TOP + 32, 90, 26), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
-	date.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# 日付は、右の状態の字（済みは ✓）に届かない長さで出す
 	var status := str(entry.get("status", "draft"))
 	_status = status
+	var status_w := maxf(26.0, RBMDesktop.font_small().get_string_size(status_text(status), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x)
+	var date_w := SIZE.x - 20.0 - status_w - 8.0
+	var date := _label("UpdatedLabel", date_text_within(int(entry.get("updated_unix_time", 0)), date_w), Rect2(10, LABEL_TOP + 32, date_w, 26), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
+	date.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var status_label := _label("StatusLabel", status_text(status), Rect2(SIZE.x - 108, LABEL_TOP + 32, 98, 26), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, status_color(status))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -132,16 +135,24 @@ static func status_color(status: String) -> Color:
 static func status_text(status: String) -> String:
 	return TranslationServer.translate(str(STATUS_LABELS.get(status, status)))
 
-## 最終更新の短い表示: 今年なら MM/DD、それ以外は YYYY/MM/DD（端末の時刻帯）。
+## 最終更新の短い表示（端末の時刻帯）: 今年か、年をまたいだだけの近い日付（300日以内）は MM/DD、それより前は YYYY/MM/DD。
+## 2026-12-25: 「今年だけ MM/DD」だと、年が明けた時に先月の物まで全部 YYYY/MM/DD になり、札の幅で日付が切れていた。
 static func short_date_text(unix_time: int) -> String:
 	if unix_time <= 0:
 		return "—"
 	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	var date := Time.get_datetime_dict_from_unix_time(unix_time + bias)
 	var now := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_system()) + bias)
-	if int(date["year"]) == int(now["year"]):
+	if int(date["year"]) == int(now["year"]) or absi(int(Time.get_unix_time_from_system()) - unix_time) <= 300 * 86400:
 		return "%02d/%02d" % [date["month"], date["day"]]
 	return "%04d/%02d/%02d" % [date["year"], date["month"], date["day"]]
+
+## 札の幅に入る日付。入らない時は、日・月の順に省く（全部の日付と時刻は、選ぶと右の紙に出る）。
+static func date_text_within(unix_time: int, width: float) -> String:
+	var text := short_date_text(unix_time)
+	while text.rfind("/") > 3 and RBMDesktop.font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x > width:
+		text = text.left(text.rfind("/"))
+	return text
 
 ## 最終更新の詳しい表示: YYYY/MM/DD HH:MM（端末の時刻帯）。
 static func full_date_text(unix_time: int) -> String:

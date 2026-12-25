@@ -827,6 +827,25 @@ static func _validate_clear_check_snapshot_shape(snapshot: Dictionary, save_vers
 static func validate_draft_shape_for_online(draft_data: Dictionary) -> bool:
 	return _validate_draft_shape(draft_data)
 
+## オンラインの payload に付いているクリアチェックの記録（clear_check_success_snapshot）の型の確認（2026-12-25）。
+## 保存ファイルの確認（_validate_clear_check_snapshot_shape()）が見ていない、行動・覚醒・勝利条件の形も見る——
+## 配列のはずの所に大きな数が入っていると、復元の for が終わらずゲームが固まるため。
+static func validate_snapshot_shape_for_online(snapshot: Variant) -> bool:
+	if not (snapshot is Dictionary) or not _validate_clear_check_snapshot_shape(snapshot):
+		return false
+	var data: Dictionary = snapshot
+	if data.has("action_sequence") and (not (data["action_sequence"] is Array) or not _validate_action_sequence_array(data["action_sequence"])):
+		return false
+	if data.has("turn_actions") and (not (data["turn_actions"] is Array) or not _validate_turn_actions_array(data["turn_actions"])):
+		return false
+	if data.has("awakening") and (not (data["awakening"] is Dictionary) or not _validate_awakening_shape(data["awakening"])):
+		return false
+	if data.has("victory_condition"):
+		var victory: Variant = data["victory_condition"]
+		if not (victory is Dictionary) or not _optional_string_ok(victory, "type") or not _optional_numeric_ok(victory, "turns"):
+			return false
+	return true
+
 static func load_stage(stage_id: String) -> Dictionary:
 	if not _is_valid_stage_id(stage_id):
 		return {"ok": false, "error": "invalid_stage_id"}

@@ -765,7 +765,9 @@ func _build_bench(rect: Rect2, ids: Array[String]) -> void:
 		put.pressed.connect(_on_bench_put_pressed.bind(id))
 		bench.add_child(put)
 		return
-	_t(bench, tr("押すと空きに入ります") if room else tr("押すと選べます"), Rect2(84, 14, rect.size.x - 96, 28), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
+	# 見出しの長さは言語で違う（英語の Bench は「控え」より長く、説明とくっついていた。2026-12-25）
+	var note_x := maxf(84.0, 24.0 + RBMDesktop.font_bold().get_string_size(tr("控え"), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x + 12.0)
+	_t(bench, tr("押すと空きに入ります") if room else tr("押すと選べます"), Rect2(note_x, 14, rect.size.x - note_x - 12.0, 28), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY, false, "BenchNote")
 	# 試作 13b: 絵・名前・属性だけの札。4枚までは幅 132、5枚（まだ1人も入れていない時）は全部が見える幅に縮め、属性は絵の角に置く。
 	# 役割は札を選ぶと右の欄に出る（札では吹き出しに）
 	var few := ids.size() <= 4
@@ -1498,7 +1500,7 @@ func _add_skill_effect_lines(parent: Control, master: Dictionary, skill: Diction
 			var max_sp_value: Variant = master.get("max_sp", RBMConstants.NO_SP)
 			var max_sp := int(max_sp_value) if max_sp_value != null else RBMConstants.NO_SP
 			_add_info_label(parent, "SkillEffectLabel_%s" % skill_id, tr("全能力：%s倍") % str(float(skill.get("awakening_multiplier", 1.0))))
-			_add_info_label(parent, "SkillDurationLabel_%s" % skill_id, tr("効果時間：%dターン（次の自分の行動から）") % int(skill.get("awakening_turns", 1)))
+			_add_info_label(parent, "SkillDurationLabel_%s" % skill_id, RBMPlural.fix(tr("効果時間：%dターン（次の自分の行動から）") % int(skill.get("awakening_turns", 1))))
 			_add_info_label(parent, "SkillSpCostLabel_%s" % skill_id, tr("消費SP：最大SPの%d%%（%d）") % [percent, RBMDataLoader.awakening_sp_cost(max_sp, percent)])
 
 func _add_info_label(parent: Control, node_name: String, text: String) -> Label:

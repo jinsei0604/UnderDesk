@@ -400,6 +400,11 @@ func _build_list_panel() -> void:
 		title.size = RBMDesktop.text_size(title)
 	_list_count_label.position = Vector2(title.position.x + RBMDesktop.text_size(title).x + 20, 72)
 	_list_count_label.size = Vector2(NAME_SEARCH_RECT.position.x - _list_count_label.position.x - 12, 32)
+	# それでも届く時（英語で10本以上）は、数の字も小さくする
+	if count_w > _list_count_label.size.x:
+		_list_count_label.add_theme_font_override("font", RBMDesktop.font_small())
+		_list_count_label.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
+		_list_count_label.position.y += 4
 	_list_count_label.clip_text = true
 	_list_panel.add_child(_list_count_label)
 

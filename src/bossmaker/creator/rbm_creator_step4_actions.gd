@@ -452,7 +452,7 @@ func _refresh_preview_chip() -> void:
 	var data := _form.current_action_data()
 	var name_text := str(data.get("name", "")).strip_edges()
 	_preview_name.text = name_text if not name_text.is_empty() else RBMCreatorDraft.default_name()
-	_preview_detail.text = RBMActionPatternSummary.skill_performance_line(data)
+	_preview_detail.text = RBMActionPatternSummary.skill_performance_line_within(data, maxf(CHIP_DETAIL_WIDTH, _preview_detail.size.x))  # 威力が「…」で切れない長さで
 	var icon := RBMDesktopBoard.skill_icon(data)
 	var element := str(icon.get("element", ""))
 	if element != _preview_chip.element or str(icon.get("icon", "sword")) != _preview_chip.icon:

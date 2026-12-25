@@ -218,3 +218,73 @@ func test_reconstructed_draft_produces_the_same_definition_as_the_makers_draft()
 	(maker_definition["boss"] as Dictionary).erase("boss_id")
 	(challenger_definition["boss"] as Dictionary).erase("boss_id")
 	assert_eq(challenger_definition, maker_definition)
+
+# ---------------------------------------------------------------------------
+# クリアチェックの記録の型（2026-12-25）。サーバーは中身の型を調べていないので、配列のはずの所に
+# 大きな数が入ったボスを開くと、復元の for が終わらずゲームが固まっていた。
+# ---------------------------------------------------------------------------
+
+func _hardcore_draft() -> RBMCreatorDraft:
+	var draft := RBMCreatorDraft.new()
+	draft.boss_name = "高難度テスト"
+	draft.author_name = "作者A"
+	draft.appearance_id = "appearance_dragon"
+	draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	draft.hp = 5000
+	draft.atk = 100
+	draft.spd = 50
+	var fire := draft.add_skill({"name": "炎", "type": "attack", "target": "single", "attribute": "FIRE", "atk_multiplier": 1.0})
+	var heal := draft.add_skill({"name": "癒し", "type": "self_heal", "heal_amount": 100})
+	draft.add_turn_action({"mode": "fixed", "entries": [{"skill_id": fire}]})
+	draft.add_turn_action({"mode": "random", "entries": [{"skill_id": fire, "weight": 60.0}, {"skill_id": heal, "weight": 40.0}]})
+	draft.add_turn_action({"mode": "conditional", "entries": [{"skill_id": heal, "conditions": [{"type": "hp_at_most", "percent": 40.0}], "condition_logic": "AND"}], "else_skill_id": fire})
+	draft.add_scripted_action(2, fire, "turn_start_interrupt")
+	draft.set_awakening({"conditions": [{"type": "hp_at_most", "percent": 50.0}], "condition_logic": "AND", "buff": {"buff_multiplier": 1.5, "duration_turns": 3}, "heal_amount": 200})
+	draft.set_victory_survive_turns(12)
+	for ally in ["hero", "healer"]:
+		draft.add_party_character(ally)
+	draft.record_clear_check_success()
+	return draft
+
+func test_the_clear_check_snapshot_of_a_real_boss_passes_the_shape_check() -> void:
+	for draft in [_cleared_draft(), _hardcore_draft()]:
+		var built := RBMOnlineBossPayload.build_for_publish(draft)
+		assert_true(bool(built["ok"]), str(built))
+		var payload: Dictionary = JSON.parse_string(JSON.stringify(built["payload"]))
+		assert_true(RBMLocalStageRepository.validate_snapshot_shape_for_online(payload["clear_check_success_snapshot"]), "本物の記録ははじかない")
+		var validated := RBMOnlineBossPayload.validate_for_challenge(payload)
+		assert_true(bool(validated["ok"]), str(validated))
+		assert_true((validated["draft"] as RBMCreatorDraft).is_clear_check_currently_valid(), "記録も戻る")
+
+func test_a_snapshot_with_wrong_types_is_ignored_and_never_loops_forever() -> void:
+	var good: Dictionary = JSON.parse_string(JSON.stringify(RBMOnlineBossPayload.build_for_publish(_hardcore_draft())["payload"]))
+	var huge := 1.0e15
+	for broken in [
+			["turn_actions", [{"mode": "fixed", "entries": huge}]], ["turn_actions", huge], ["turn_actions", [huge]],
+			["turn_actions", [{"mode": "conditional", "entries": [{"skill_id": "a", "conditions": huge}]}]],
+			["action_sequence", huge], ["action_sequence", [{"conditions": huge}]], ["awakening", huge], ["awakening", {"conditions": huge}],
+			["normal_actions", huge], ["scripted_actions", huge], ["skills", huge], ["party", huge], ["weak_attributes", huge], ["victory_condition", huge]]:
+		var payload := good.duplicate(true)
+		(payload["clear_check_success_snapshot"] as Dictionary)[broken[0]] = broken[1]
+		var validated := RBMOnlineBossPayload.validate_for_challenge(payload)
+		assert_true(bool(validated.get("ok", false)), "%s: 戦闘は draft_fields で決まるので、挑戦はできる" % broken[0])
+		assert_false((validated["draft"] as RBMCreatorDraft).has_ever_cleared(), "%s: 型の合わない記録は使わない" % broken[0])
+	for not_a_dictionary in [huge, "x", [], true, null]:
+		var payload := good.duplicate(true)
+		payload["clear_check_success_snapshot"] = not_a_dictionary
+		assert_true(bool(RBMOnlineBossPayload.validate_for_challenge(payload).get("ok", false)))
+
+func test_a_turn_whose_actions_are_not_a_list_is_read_as_empty() -> void:
+	assert_eq(RBMCreatorDraft.normalized_turn_action({"mode": "fixed", "entries": 1.0e15})["entries"], [])
+	assert_eq(RBMCreatorDraft.normalized_turn_action({"mode": "random", "entries": null})["entries"], [])
+
+func test_a_hand_broken_record_or_background_is_read_as_empty_without_errors() -> void:
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_hardcore_draft().to_saved_dict()))
+	saved["battle_background"] = 5.0
+	var draft := RBMCreatorDraft.new()
+	draft.restore_from_saved_dict(saved)
+	assert_eq(draft.battle_background, "night")
+	assert_eq(draft.hp, 5000, "後ろの項目まで読めている")
+	draft.restore_clear_check_snapshot({"hp": 1, "action_sequence": 7.0, "awakening": [1], "turn_actions": [{"mode": "conditional", "entries": [{"skill_id": "a", "conditions": 3.0}]}]})
+	assert_true(draft.has_ever_cleared())
+	assert_false(draft.is_clear_check_currently_valid(), "中身の合わない記録は、今のボスのクリアにならない")

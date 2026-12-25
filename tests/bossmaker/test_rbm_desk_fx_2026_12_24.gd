@@ -293,6 +293,33 @@ func test_the_shelf_music_does_not_wait_for_a_slow_connection() -> void:
 	assert_false(fx.is_playing(), "届いた後は、いつもどおり終わる")
 	assert_signal_emit_count(fx, "music_ready", 1, "曲の合図は1回だけ")
 
+## 2026-12-25: つながらない時に、届く前の動きをクリックで飛ばすと、消えた演出を調べて途中で止まり、「一覧を取得できませんでした」が出なかった。
+class SlowBrokenApi:
+	extends RBMFakeBossApiAdapter
+	func list_popular_bosses(_limit: int = 20, _mode: String = "") -> Dictionary:
+		for i in range(30):
+			await get_tree().process_frame
+		return {"ok": false, "error_kind": "network", "message": ""}
+
+func test_a_failed_list_is_told_even_after_the_arrival_was_skipped() -> void:
+	var root := await _open_home()
+	var api := SlowBrokenApi.new()
+	add_child_autoqfree(api)
+	var list: RBMOnlineBossListView = root.challenge_entry._online_list_view
+	list.set_api_adapter_for_testing(api)
+	root._show_menu()
+	await _frames(2)
+	root._open_from_home(root._challenge_button)
+	await _frames(4)
+	var fx: RBMDeskFx = root.get_tree().get_nodes_in_group(RBMDeskFx.GROUP).filter(func(n): return n.is_playing()).front()
+	assert_true(fx is RBMWorldArrivalFx, "カセットが届く動きが出ている")
+	fx.skip()
+	await _frames(40)
+	assert_false(is_instance_valid(fx), "飛ばした動きは片付いている")
+	assert_eq(list._status_title_label.text, "一覧を取得できませんでした")
+	assert_true(list._status_title_label.is_visible_in_tree() and list._retry_button.is_visible_in_tree(), "失敗したことと「もう一度読み込む」が画面に出る")
+	root.free()
+
 func test_the_home_windows_open_the_same_screens_without_motions() -> void:
 	RBMDeskFx.mode = "off"
 	var root := await _open_home()

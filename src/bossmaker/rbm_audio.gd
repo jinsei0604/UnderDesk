@@ -28,7 +28,9 @@ func _ready() -> void:
 		_players.append(player)
 	if get_parent() is CanvasItem:
 		get_parent().visibility_changed.connect(func():
-			if not get_parent().is_visible_in_tree(): stop_all()
+			# 画面の中身を作り直した時（アカウントのページなど）は、外された後・消える前にも呼ばれる
+			var screen := get_parent() as CanvasItem
+			if screen == null or not screen.is_visible_in_tree(): stop_all()
 		)
 
 func play_sound(key: String, gain_db: float = 0.0) -> void:

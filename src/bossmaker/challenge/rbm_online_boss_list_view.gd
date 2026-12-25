@@ -781,7 +781,7 @@ func refresh(force: bool = false, select_id: String = "", fx: RBMDeskFx = null) 
 	_skeleton_container.visible = false
 	_count_label.text = ""
 	if not bool(response.get("ok", false)):
-		if _shelf_fx is RBMWorldArrivalFx:
+		if is_instance_valid(_shelf_fx) and _shelf_fx is RBMWorldArrivalFx:  # 飛ばされて、もう消えていることがある
 			_shelf_arrived([])  # カセットは届かないまま、店の明かりだけがつく
 		else:
 			_stop_shelf_fx()

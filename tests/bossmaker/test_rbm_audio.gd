@@ -46,3 +46,18 @@ func test_real_stage_counter_and_cancel_are_presentation_only() -> void:
 	stage.cancel()
 	assert_false(stage.is_playing())
 	for player in audio._players: assert_false(player.playing)
+
+## 2026-12-25: 中身を作り直す画面（アカウントのページなど）は、音の部品も外してから、自分を見せ直す。
+## 外された後・消える前の部品が、もう無い親を見に行ってエラーになっていた。
+func test_a_removed_audio_part_does_not_ask_its_missing_screen() -> void:
+	var screen := Control.new()
+	add_child_autofree(screen)
+	var audio: Node = load("res://src/bossmaker/rbm_audio.gd").for_owner(screen)
+	assert_eq(audio.get_parent(), screen)
+	screen.remove_child(audio)
+	audio.queue_free()
+	screen.visible = false
+	screen.visible = true
+	assert_push_error_count(0)
+	assert_engine_error_count(0)
+	assert_ne(load("res://src/bossmaker/rbm_audio.gd").for_owner(screen), audio, "次に鳴らす時は新しい部品")

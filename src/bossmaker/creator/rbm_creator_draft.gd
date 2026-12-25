@@ -327,11 +327,19 @@ func move_turn_action(from: int, to: int) -> bool:
 	turn_actions.insert(to, turn)
 	return true
 
+## 配列・辞書のはずの所に別の物が入っている壊れたデータを、空として読む（2026-12-25）。
+static func _array_or_empty(value: Variant) -> Array:
+	return value if value is Array else []
+
+static func _dictionary_or_empty(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
 ## 決め方に関係するフィールドだけを残す（決め方を切り替えた後の余分な値を保存しない）。
 static func normalized_turn_action(turn: Dictionary) -> Dictionary:
 	var mode := str(turn.get("mode", RBMActionPatternRules.TURN_MODE_FIXED))
 	var entries: Array = []
-	for entry_variant in turn.get("entries", []):
+	# 数が入っていると for が終わらないので、配列の時だけ見る（壊れたデータ。2026-12-25）
+	for entry_variant in _array_or_empty(turn.get("entries", [])):
 		if not (entry_variant is Dictionary):
 			continue
 		var entry: Dictionary = entry_variant
@@ -340,7 +348,7 @@ static func normalized_turn_action(turn: Dictionary) -> Dictionary:
 			RBMActionPatternRules.TURN_MODE_RANDOM:
 				out["weight"] = float(entry.get("weight", 0.0))
 			RBMActionPatternRules.TURN_MODE_CONDITIONAL:
-				out["conditions"] = (entry.get("conditions", []) as Array).duplicate(true)
+				out["conditions"] = _array_or_empty(entry.get("conditions", [])).duplicate(true)
 				out["condition_logic"] = str(entry.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC))
 		entries.append(out)
 	if mode == RBMActionPatternRules.TURN_MODE_FIXED:
@@ -1749,6 +1757,8 @@ func _resolved_action_slot_for_definition(slot: Dictionary) -> Dictionary:
 func _normalized_conditions(raw: Array) -> Array:
 	var out: Array = []
 	for condition_variant in raw:
+		if not (condition_variant is Dictionary):
+			continue
 		var condition: Dictionary = condition_variant
 		var condition_type := str(condition.get("type", ""))
 		var normalized := {"type": condition_type}
@@ -2081,7 +2091,7 @@ func clear_check_snapshot_for_save() -> Dictionary:
 func restore_from_saved_dict(data: Dictionary) -> void:
 	boss_name = str(data.get("boss_name", ""))
 	appearance_id = str(data.get("appearance_id", ""))
-	battle_background = "day" if data.get("battle_background", "night") == "day" else "night"
+	battle_background = "day" if str(data.get("battle_background", "night")) == "day" else "night"
 	hp = int(data.get("hp", 1))
 	atk = int(data.get("atk", 1))
 	spd = int(data.get("spd", 1))
@@ -2200,7 +2210,7 @@ func restore_clear_check_snapshot(raw: Dictionary) -> void:
 	## §23確定: 旧HARDCORE（"action_patterns"キー、旧schema）で記録された
 	## Clear Check成功記録は今回失効して構わない——ここでは新キー
 	## "action_sequence"のみを読む（旧キーからの移行読み取りは行わない）。
-	var normalized_action_sequence := _normalized_clear_check_action_sequence(raw.get("action_sequence", []))
+	var normalized_action_sequence := _normalized_clear_check_action_sequence(_array_or_empty(raw.get("action_sequence", [])))
 	# 覚醒: 記録された時点で既にbattle_content_snapshot()＝
 	# _resolved_awakening_for_definition()の解決済み形（conditions/
 	# condition_logic/buff/heal_amount、"mode"のような著作専用フィールドは
@@ -2210,7 +2220,7 @@ func restore_clear_check_snapshot(raw: Dictionary) -> void:
 	## このキー自体が存在しない——raw.get("awakening",{})が空Dictionaryの
 	## ままなら_normalized_clear_check_awakening()も空Dictionaryを返し、
 	## 「覚醒未設定のまま記録された」既存の成功記録は今後もそのまま有効。
-	var normalized_awakening := _normalized_clear_check_awakening(raw.get("awakening", {}))
+	var normalized_awakening := _normalized_clear_check_awakening(_dictionary_or_empty(raw.get("awakening", {})))
 
 	_clear_check_success_snapshot = {
 		"hp": int(raw.get("hp", 0)),
@@ -2244,7 +2254,7 @@ func _normalized_clear_check_awakening(raw: Dictionary) -> Dictionary:
 	if raw.is_empty():
 		return {}
 	var normalized := {
-		"conditions": _normalized_conditions(raw.get("conditions", [])),
+		"conditions": _normalized_conditions(_array_or_empty(raw.get("conditions", []))),
 		"condition_logic": str(raw.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)),
 	}
 	var buff: Variant = raw.get("buff", {})
@@ -2411,7 +2421,7 @@ func _restore_awakening(raw: Dictionary) -> Dictionary:
 	if raw.is_empty():
 		return {}
 	var restored := {
-		"conditions": _normalized_conditions(raw.get("conditions", [])),
+		"conditions": _normalized_conditions(_array_or_empty(raw.get("conditions", []))),
 		"condition_logic": str(raw.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)),
 		"buff": {},
 		"heal": {},
@@ -2448,13 +2458,15 @@ func _normalized_clear_check_action_sequence(raw: Array) -> Array:
 		var kind := str(slot.get("kind", RBMActionPatternRules.SLOT_KIND_SKILL))
 		var normalized := {
 			"kind": kind,
-			"conditions": _normalized_conditions(slot.get("conditions", [])),
+			"conditions": _normalized_conditions(_array_or_empty(slot.get("conditions", []))),
 			"condition_logic": str(slot.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)),
 			"max_uses": int(slot.get("max_uses", RBMActionPatternRules.UNLIMITED_USES)),
 		}
 		if kind == RBMActionPatternRules.SLOT_KIND_RANDOM:
 			var candidates: Array = []
-			for candidate in slot.get("candidates", []):
+			for candidate in _array_or_empty(slot.get("candidates", [])):
+				if not (candidate is Dictionary):
+					continue
 				candidates.append({"skill_id": str(candidate.get("skill_id", "")), "weight": float(candidate.get("weight", 0.0))})
 			normalized["candidates"] = candidates
 		else:
