@@ -8,6 +8,7 @@ extends "res://src/bossmaker/visuals/encounter/survival/rbm_survival_base.gd"
 
 const SOUNDS := ["enc:gent_bow", "enc:sparkle", "enc:gent_cock", "game:ice_impact_light", "game:ice_burst", "enc:gent_eyes", "enc:gent_bell", "enc:gent_vanish"]
 const GMotion = preload("res://src/bossmaker/visuals/rbm_gentleman_motion.gd")
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 ## 使うコマ（事前読み込み。RBMIntroPlayer.frame_paths_of）
 const FRAMES := ["hat_reach_00", "hat_reach_15", "legacy_hat_lift", "legacy_hat_replace"]
 const UNIT := 160.0 / 94.0
@@ -19,6 +20,7 @@ const BREAK := 1.72
 const EYES := 2.45
 const RED := Color(1.0, 0.18, 0.22)
 var frame := ""
+## かけら: {pts, c, v, delay, face: 面の形, rim: 縁の形}
 var _shards: Array = []
 var _pane := Rect2()
 var _hole := Vector2.ZERO
@@ -56,7 +58,8 @@ func advance(t: float, _dt: float) -> void:
 	p.at(SHOT, "shot", func():
 		p.sfx.play("enc:gent_cock", -8.0)
 		p.sfx.play("game:ice_impact_light", -4.0, 0.0, -1.0, 1.25)
-		p.camera.shake(2, 0.15))
+		p.camera.shake(2, 0.15)
+		_build_shard_meshes())
 	p.at(BREAK, "break", func():
 		p.sfx.play("game:ice_burst", -2.0, 0.0, -1.0, 1.15)
 		p.sfx.play("enc:gent_vanish", -8.0)
@@ -91,6 +94,23 @@ func _build_shards() -> void:
 			var dir := (c - _hole).normalized() if c != _hole else Vector2.UP
 			_shards.append({"pts": pts, "c": c, "v": dir * (50.0 + 90.0 * n1(i, j + 20)) + Vector2(20.0 * (n1(i, j + 21) - 0.5), -40.0 * n1(i, j + 22)), "delay": 0.04 * j + 0.03 * n1(i, j + 23)})
 
+## かけらの形を作っておく（1枚ごとに面・色・縁の3つを毎コマ作り直すと、ANGLE で描く PC では1コマ 25 ミリ秒かかった。2026-12-25）。
+## 絵の位置（UV）は砕ける時の姿で決まるので、砕ける少し前（銃声）に作る。
+func _build_shard_meshes() -> void:
+	var tr := _tex_rect()
+	var b := ShapeBatch.new()
+	for s in _shards:
+		var pts: PackedVector2Array = s.pts
+		var uvs := PackedVector2Array()
+		for v in pts:
+			uvs.append((v - tr.position) / tr.size)
+		b.polygon(pts, Color.WHITE)
+		s.face = b.take_mesh(uvs)
+		var closed := pts.duplicate()
+		closed.append(pts[0])
+		b.polyline(closed, Color.WHITE, 1.0)
+		s.rim = b.take_mesh()
+
 func _tex() -> Texture2D:
 	return GMotion.texture(frame) if not frame.is_empty() else Sprites.texture(asset, 0)
 
@@ -117,8 +137,9 @@ func _draw_body(ci: CanvasItem) -> void:
 		return
 	# 砕けた硝子のかけら（映っていた紳士の姿ごと落ちる）
 	var tex := _tex()
-	var tr := _tex_rect()
 	var a := age - BREAK
+	if not _shards.is_empty() and not _shards[0].has("face"):
+		_build_shard_meshes()
 	for s in _shards:
 		var la: float = a - float(s.delay)
 		var off := Vector2.ZERO
@@ -127,20 +148,12 @@ func _draw_body(ci: CanvasItem) -> void:
 		var fade := 1.0 - smoothstep(0.45, 0.9, la)
 		if fade <= 0.0:
 			continue
-		var pts: PackedVector2Array = s.pts
-		var moved := PackedVector2Array()
-		var uvs := PackedVector2Array()
-		var cols := PackedColorArray()
-		for v in pts:
-			moved.append((v + off).round())
-			uvs.append((v - tr.position) / tr.size)
-			cols.append(Color(1, 1, 1, fade))
-		ci.draw_polygon(moved, cols, uvs, tex)
+		# かけらの点はどれも整数の位置なので、動いた量を丸めれば、点を1つずつ丸めた時と同じ位置になる
+		var at := Transform2D(0.0, off.round())
+		ci.draw_mesh(s.face, tex, at, Color(1, 1, 1, fade))
 		# 硝子の面と縁
-		ci.draw_colored_polygon(moved, Color(0.75, 0.85, 1.0, 0.10 * fade))
-		var closed := moved.duplicate()
-		closed.append(moved[0])
-		ci.draw_polyline(closed, Color(0.92, 0.97, 1.0, 0.55 * fade), 1.0)
+		ci.draw_mesh(s.face, null, at, Color(0.75, 0.85, 1.0, 0.10 * fade))
+		ci.draw_mesh(s.rim, null, at, Color(0.92, 0.97, 1.0, 0.55 * fade))
 		if n1(int(s.c.x), int(s.c.y)) > 0.7 and la > 0.0:
 			var g := (Vector2(s.c) + off).snapped(Vector2(2, 2))
 			ci.draw_rect(Rect2(g, Vector2(2, 2)), Color(1, 1, 1, fade * (0.5 + 0.5 * sin(la * 30.0))))

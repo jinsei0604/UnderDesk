@@ -238,15 +238,34 @@ func _h(a: float, b: float) -> float:
 # まとめ描き: 円・多角形を1つずつエンジンへ渡すと、着弾の瞬間は1フレームに数百〜千個になり、実時間で重くなる
 # (1個ごとに描画の命令と頂点の入れ物が作られるため)。同じ描き先・同じ色で続く円・多角形を1つの三角形の並びにまとめて渡す。
 # 円はエンジンの draw_circle と同じ64角形、多角形はエンジンの draw_colored_polygon と同じ三角形分割
-# (Geometry2D.triangulate_polygon)なので、描かれる画素は1つずつ描いた場合と同じ。色が変わる時・線や矩形の前・各層を
-# 描き終えた時にまとめた分を出すので、重なり順も変わらない。
-# (頂点ごとに色を持たせて色が変わってもまとめ続ける方法は、頂点の色のデータが増えてかえって遅かった)
+# (Geometry2D.triangulate_polygon)なので、描かれる画素は1つずつ描いた場合と同じ。線や矩形の前・各層を描き終えた時に
+# まとめた分を出すので、重なり順も変わらない。
+# 色が変わった時: 同じ色が長く続いた後(LONG_RUN より多い頂点)は、そこまでを1色のまとまりとして出す(頂点ごとの色のデータは
+# 量が増えて遅い)。短い間に色が変わり続ける時(墨の粒ごとの照り。1フレームに400回)は、そこだけ頂点ごとに色を持たせて
+# まとめ続ける(まとまりを1つ出すごとに、ANGLE では約0.1ミリ秒かかる)。
+# 黒(INK)の円は数がとても多いので、まとまりが黒だけの間は三角形にせず「1つの円を並べる」描き方(rbm_musha_ink_dots.gd)に入れる。
 # ---------------------------------------------------------------------------
+const InkDots := preload("res://src/bossmaker/visuals/rbm_musha_ink_dots.gd")
 const CIRCLE_SEGMENTS := 64
+const LONG_RUN := 2400
 static var _unit_circle := PackedVector2Array()
 var _batch_ci: CanvasItem = null
 var _batch_col := Color()
 var _batch := PackedVector2Array()
+## 頂点ごとの色。空 = 全部 _batch_col。途中まで入っている時、残りの頂点は _batch_col。
+var _batch_colors := PackedColorArray()
+## 層ごとの黒い円の入れ物と、いま描いている層の物(加算の層では null)。
+var _dots_of := {}
+var _dots: InkDots = null
+## 何も描かれていない層は画面に重ねない(透明な絵でも、画面いっぱいに重ねる分の重さがかかる。覚醒前の待機では3枚とも空)。
+## 戦闘を開いてすぐの数コマは空でも重ねて、縁の照りの効果の準備を攻撃の途中にさせない。
+const WARM_FRAMES := 30
+var _drew := false
+var _warm_left := WARM_FRAMES
+## 層を描く部品 → その層を画面に重ねる表示
+var _disp_of := {}
+## 層を描く部品 → いま画面に重ねているか
+var _on_screen := {}
 
 ## 半径1の64角形を中心からの扇形の三角形に分けた頂点の並び(エンジンの draw_circle と同じ頂点)。
 static func _circle_tris() -> PackedVector2Array:
@@ -262,19 +281,52 @@ static func _circle_tris() -> PackedVector2Array:
 	return _unit_circle
 
 func _to_batch(ci: CanvasItem, col: Color) -> void:
-	if ci != _batch_ci or col != _batch_col:
+	if ci == _batch_ci and col == _batch_col:
+		return
+	if ci != _batch_ci or _batch.size() - _batch_colors.size() > LONG_RUN:
+		_flush()
+	else:
+		_paint_batch()
+	_batch_ci = ci
+	_batch_col = col
+
+## まだ色の入っていない頂点に、いまの色を入れる。
+func _paint_batch() -> void:
+	var run := PackedColorArray()
+	run.resize(_batch.size() - _batch_colors.size())
+	run.fill(_batch_col)
+	_batch_colors.append_array(run)
+
+## 黒い円の入れ物。まとまりにほかの色が入った後(重なりの順を守るため三角形で描く)は null。
+func _dots_for(ci: CanvasItem) -> InkDots:
+	if ci != _batch_ci:
 		_flush()
 		_batch_ci = ci
-		_batch_col = col
+		_batch_col = INK
+	return _dots if _batch_col == INK and _batch_colors.is_empty() else null
 
-## まとめた円・多角形を描き先へ出す。
+## まとめた円・多角形を描き先へ出す(黒い円は、まとまりが黒だけの間に入れた物なので先に出す)。
 func _flush() -> void:
+	if _dots != null and not _dots.is_empty() and is_instance_valid(_batch_ci):
+		_drew = true
+		_dots.flush(_batch_ci)
 	if not _batch.is_empty() and is_instance_valid(_batch_ci):
-		RenderingServer.canvas_item_add_triangle_array(_batch_ci.get_canvas_item(), PackedInt32Array(), _batch, PackedColorArray([_batch_col]))
+		_drew = true
+		if _batch_colors.is_empty():
+			_batch_colors.append(_batch_col)
+		else:
+			_paint_batch()
+		RenderingServer.canvas_item_add_triangle_array(_batch_ci.get_canvas_item(), PackedInt32Array(), _batch, _batch_colors)
 	_batch = PackedVector2Array()
+	_batch_colors = PackedColorArray()
 	_batch_ci = null
 
 func _circle(ci: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	if col == INK:
+		var dots := _dots_for(ci)
+		if dots != null:
+			dots.add(p, r)
+			return
 	_to_batch(ci, col)
 	_batch.append_array(Transform2D(0.0, Vector2(r, r), 0.0, p) * _circle_tris())
 
@@ -292,16 +344,32 @@ func _polygon(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
 
 func _line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, width: float) -> void:
 	_flush()
+	_drew = true
 	ci.draw_line(a, b, col, width)
 
 func _rect(ci: CanvasItem, r: Rect2, col: Color) -> void:
 	_flush()
+	_drew = true
 	ci.draw_rect(r, col)
 
 ## 各層の描画(描き終えたらまとめた分を出す)。
 func _draw_layer(cb: Callable, ci: Node2D) -> void:
+	_dots = _dots_of.get_or_add(ci, InkDots.new())
+	_dots.begin()
+	_drew = false
 	cb.call(ci)
 	_flush()
+	_dots = null
+	_show_layer(ci)
+
+## いま描いた層に何かあれば画面に重ねる。「表示」の設定(visible)は変えない(撃破の演出などが隠す時に使う)。
+func _show_layer(ci: Node2D) -> void:
+	var disp: Sprite2D = _disp_of.get(ci)
+	if not is_instance_valid(disp):
+		return
+	var has_pool: bool = is_instance_valid(pool) and pool.visible and ci == back.get("drawer")
+	_on_screen[ci] = disp.visible and (_drew or has_pool or _warm_left > 0)
+	RenderingServer.canvas_item_set_visible(disp.get_canvas_item(), _on_screen[ci])
 
 func _draw_accent_layer() -> void:
 	_draw_accent()
@@ -398,6 +466,7 @@ func _canvas(z: int, cb: Callable) -> Dictionary:
 	rim.shader.code = RIM_SHADER
 	disp.material = rim
 	stage.add_child(disp)
+	_disp_of[drawer] = disp
 	return {"vp": vp, "world": world, "drawer": drawer, "disp": disp}
 
 # ---------------------------------------------------------------------------
@@ -407,6 +476,8 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(stage):
 		return
 	aura_t += delta
+	if _warm_left > 0 and stage.is_visible_in_tree():
+		_warm_left -= 1
 	_sync_layout()
 	_refresh()
 
@@ -664,7 +735,11 @@ func _ribbon(ci: CanvasItem, pts: Array, ws: Array, col: Color) -> void:
 ## 太さの変わる液体の流れ(円を密に連ねる=塊の和になり、照りは和の縁にだけ付く)。
 ## (円が多いので、_circle() と同じ円をここで直接まとめる。描き先・色はこの中で変わらない)
 func _chain(ci: CanvasItem, pts: Array, rs: Array, col: Color = INK) -> void:
-	_to_batch(ci, col)
+	if not _batch_colors.is_empty():
+		_flush()   # 円がとても多いので、頂点ごとの色のまとまりには混ぜない
+	var dots := _dots_for(ci) if col == INK else null
+	if dots == null:
+		_to_batch(ci, col)
 	var tris := _circle_tris()
 	for i in range(pts.size() - 1):
 		var a: Vector2 = pts[i]
@@ -675,7 +750,11 @@ func _chain(ci: CanvasItem, pts: Array, rs: Array, col: Color = INK) -> void:
 		for k in range(n):
 			var f := float(k) / n
 			var r := lerpf(ra, rb, f)
-			if r >= 0.7:
+			if r < 0.7:
+				continue
+			if dots != null:
+				dots.add(a.lerp(b, f), r)
+			else:
 				_batch.append_array(Transform2D(0.0, Vector2(r, r), 0.0, a.lerp(b, f)) * tris)
 	var last: float = rs[rs.size() - 1]
 	if last >= 0.7:
@@ -768,6 +847,7 @@ func _brush(ci: CanvasItem, pts: Array, ws: Array, seed: float, reveal: float, d
 			var wb: float = ws[i + 1]
 			if maxf(wa, wb) < 0.5:
 				continue
+			_drew = true
 			ci.draw_line(a + nrm * cj * wa, b + nrm * cj * wb, INK2 if thin and dry > 0.0 else INK, maxf(2.0, maxf(wa, wb) / (B - 1) * 1.4))
 	if lim >= N and N >= 3 and dissolve < 0.5 and float(ws[N - 3]) >= 0.5:
 		var last: Vector2 = pts[N]
@@ -776,6 +856,7 @@ func _brush(ci: CanvasItem, pts: Array, ws: Array, seed: float, reveal: float, d
 		var wl: float = maxf(float(ws[N - 3]), 4.0)
 		for j in range(5):
 			var off := (float(j) - 2.0) * wl * 0.16
+			_drew = true
 			ci.draw_line(last + n2 * off, last + n2 * off * 1.7 + d2 * (6.0 + 12.0 * _h(seed, 400.0 + j)), INK, 2.0)
 
 func _catmull(pts: Array, samples: int) -> Array:
@@ -893,6 +974,7 @@ func _streak(ci: CanvasItem, path: Array, w: float, head: float, tail: float, se
 				continue
 			var nr := Vector2(-dd.y, dd.x).normalized()
 			var ww: float = float(ws[i]) * 1.1 + 3.0
+			_drew = true
 			ci.draw_line(a + nr * off * ww, b + nr * off * ww, INK, 2.0)
 
 ## 飛沫の運動: 空気抵抗で減速しながら重力で落ちる(はじけ飛んで、ふわりと止まって、落ちる)。
@@ -2575,6 +2657,7 @@ func _update_space() -> void:
 		m.set_shader_parameter("w_amp", 14.0 * (1.0 - a))
 		m.set_shader_parameter("w_width", 54.0)
 	space_rect.visible = on
+	_bbc.visible = on   # 画面の写しは、空間の斬線・波が読む時だけ取る
 
 # ---------------------------------------------------------------------------
 # 層ごとの描画

@@ -1,0 +1,246 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "golem",
+	"title": "岩砕き",
+	"title_en": "Stonebreaker",
+	"after": "砕けた岩のすき間から小さな芽が出た。今度こそ静かに眠れるだろう。",
+	"draft": {
+		"boss_name": "眠る巨石",
+		"appearance_id": "appearance_golem",
+		"battle_background": "night",
+		"hp": 98500,
+		"atk": 6720,
+		"spd": 50,
+		"weak_attributes": [],
+		"resist_attributes": [
+			"FIRE",
+			"ICE",
+			"LIGHTNING",
+			"WIND"
+		],
+		"skills": [
+			{
+				"type": "self_heal",
+				"name": "まどろみ",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 5100,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "岩の拳",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "地ならし",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.5,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "大地を吸い上げる",
+				"buff_multiplier": 2.0,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "山くずし",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.6,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"butler",
+			"healer",
+			"tank"
+		],
+		"ally_allowed_skill_ids": {
+			"butler": [
+				"butler_ice_bolt",
+				"butler_sp_gift",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"tank": [
+				"tank_smash",
+				"tank_hammer_smash",
+				"tank_guard_swap",
+				"tank_guard_boost",
+				"tank_iron_wall",
+				"tank_awakening"
+			]
+		},
+		"ally_overrides": {
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 3740
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 2380
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 16000
+					},
+					"healer_heal_all": {
+						"heal_amount": 8000
+					}
+				}
+			},
+			"tank": {
+				"stats": {
+					"hp": 38000,
+					"atk": 3400
+				}
+			}
+		},
+		"author_notes": "山だと思われるほど長く眠っていた。目を覚まさせたのは戦の音だった。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_3"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_4"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_5"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

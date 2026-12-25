@@ -189,6 +189,7 @@ func _start_intro() -> void:
 	p.author = author
 	p.setup(stage(), view, hud(), audio)
 	p.skip_fade_in = ScreenClose.intro_shown_behind(get_tree())
+	p.wait = ScreenClose.longest_intro_wait(get_tree())
 	_intro = p
 	p.finished.connect(_on_intro_player_finished)
 	p.play()

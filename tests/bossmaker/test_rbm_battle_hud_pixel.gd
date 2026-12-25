@@ -191,6 +191,36 @@ func test_the_active_and_awakening_line_stays_inside_its_card_in_english() -> vo
 	if active.visible:
 		assert_lte(active.get_global_rect().end.x, tag_rect.position.x + 0.5, "ACTIVE and the tag do not overlap")
 
+## 2026-12-26: 4人の時、けたの多い HP（「HAMALからの挑戦状」の仲間は 18000〜38000）の後ろが隣のカードの顔の下に隠れていた。
+func test_long_ally_hp_stays_inside_its_card() -> void:
+	var view := await _open("challenge", ["hero", "butler", "healer", "tank"])
+	var ui: Object = view._world_battle
+	var digits := Pixel.digits()
+	for hp: int in [450, 8400, 38000, 99999]:
+		for unit: RBMUnit in view.session.battle.party:
+			unit.max_hp = hp
+			unit.hp = hp
+		view.refresh()
+		await get_tree().process_frame
+		for unit: RBMUnit in view.session.battle.party:
+			var card := view.find_child("PartyRow_%d" % unit.id, true, false) as Control
+			var stat := card.find_child("PartyRowHP_%d" % unit.id, true, false) as Label
+			var bar := card.find_child("PartyRowHPBar_%d" % unit.id, true, false) as Control
+			var column_w: float = card.custom_minimum_size.x - ui.PX_CARD_COLUMN_X
+			var full := "%d/%d" % [hp, hp]
+			assert_eq(stat.text.trim_prefix("HP ").replace(" ", ""), full, "the card holds both numbers")
+			var place: Dictionary = ui.pixel_stat_place("HP", full, bar.size.x, column_w)
+			var value_w := Pixel.text_width(digits, full, Pixel.DIGIT_SIZE) - Pixel.U
+			var left: float = float(place["right"]) - value_w
+			assert_lte(float(place["right"]), column_w, "%s ends inside the card" % full)
+			assert_gte(left, Pixel.text_width(digits, "HP", Pixel.DIGIT_SIZE) + 4.0 if place["head"] else 0.0, "%s does not run over the caption or the face" % full)
+			assert_eq(place["head"], hp < 10000, "the caption is left out only when there is no room")
+			for now: int in [1, 77, 950, 1200]:
+				if now < hp:
+					assert_eq(ui.pixel_stat_place("HP", "%d/%d" % [now, hp], bar.size.x, column_w), place, "the numbers do not move while HP falls")
+	assert_eq(ui.pixel_stat_place("HP", "450/450", 126.0, 134.0), {"head": true, "right": 126.0}, "usual HP still ends at the bar")
+	assert_eq(ui.pixel_stat_place("HP", "38000/38000", 198.0, 208.0), {"head": true, "right": 198.0}, "three allies have room for the caption")
+
 func test_hidden_boss_hp_stays_hidden_in_the_pixel_window() -> void:
 	var view := RBMChallengeBattleView.new()
 	add_child_autofree(view)

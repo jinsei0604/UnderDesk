@@ -17,6 +17,7 @@ extends Control
 
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 const Palette = preload("res://src/bossmaker/visuals/rbm_attribute_vfx_palette.gd")
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 
 ## 帯の場所（1280×720 の論理座標。ボスの欄・行動順の下、ステージの上の空いた所）
 const BAND := Rect2(340, 104, 600, 64)
@@ -49,6 +50,8 @@ var _kind := ""
 var _color := HudStyle.CYAN
 var _bits: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
+## 多角形と折れ線はまとめて描く（氷のつららは1コマに130個ほど。1つずつ描くと ANGLE で1コマ30ミリ秒かかった）。
+var _batch := ShapeBatch.new()
 
 func _init() -> void:
 	name = "SkillBanner"
@@ -313,6 +316,7 @@ func _draw() -> void:
 		"WIND": _draw_wind(fade)
 		"NEUTRAL": _draw_stones(fade)
 		_: _draw_glint(fade, r)
+	_batch.flush(self)
 
 func _draw_band(r: Rect2) -> void:
 	# 両端は薄くして、戦場に溶かす
@@ -322,17 +326,19 @@ func _draw_band(r: Rect2) -> void:
 	var fill := Color(base.lerp(_color, 0.13), base.a)
 	var clear := Color(fill, 0.0)
 	draw_rect(Rect2(r.position.x + edge, r.position.y, r.size.x - edge * 2.0, r.size.y), fill)
+	# 四角（中央）と多角形（両端）は重ならないので、多角形は最後にまとめて描いてよい
 	for side in 2:
 		var x0 := r.position.x if side == 0 else r.end.x
 		var x1 := x0 + (edge if side == 0 else -edge)
-		draw_polygon(PackedVector2Array([Vector2(x0, r.position.y), Vector2(x1, r.position.y), Vector2(x1, r.end.y), Vector2(x0, r.end.y)]),
+		_batch.polygon_colors(PackedVector2Array([Vector2(x0, r.position.y), Vector2(x1, r.position.y), Vector2(x1, r.end.y), Vector2(x0, r.end.y)]),
 			PackedColorArray([clear, fill, fill, clear]))
 	for y in [r.position.y, r.end.y - 2.0]:
 		var solid := Color(_color, 0.95)
 		var none := Color(_color, 0.0)
 		draw_rect(Rect2(r.position.x + edge, y, r.size.x - edge * 2.0, 2.0), solid)
-		draw_polygon(PackedVector2Array([Vector2(r.position.x, y), Vector2(r.position.x + edge, y), Vector2(r.position.x + edge, y + 2.0), Vector2(r.position.x, y + 2.0)]), PackedColorArray([none, solid, solid, none]))
-		draw_polygon(PackedVector2Array([Vector2(r.end.x, y), Vector2(r.end.x - edge, y), Vector2(r.end.x - edge, y + 2.0), Vector2(r.end.x, y + 2.0)]), PackedColorArray([none, solid, solid, none]))
+		_batch.polygon_colors(PackedVector2Array([Vector2(r.position.x, y), Vector2(r.position.x + edge, y), Vector2(r.position.x + edge, y + 2.0), Vector2(r.position.x, y + 2.0)]), PackedColorArray([none, solid, solid, none]))
+		_batch.polygon_colors(PackedVector2Array([Vector2(r.end.x, y), Vector2(r.end.x - edge, y), Vector2(r.end.x - edge, y + 2.0), Vector2(r.end.x, y + 2.0)]), PackedColorArray([none, solid, solid, none]))
+	_batch.flush(self)
 
 ## 粒の今の割合（0〜1）。まだ出ていない・もう消えた時は -1。
 func _life(bit: Dictionary) -> float:
@@ -396,8 +402,8 @@ func _draw_ice(fade: float, r: Rect2) -> void:
 			var alpha := 0.95 * fade * edge_fade
 			if alpha <= 0.0 or tip < 1.0:
 				continue
-			draw_colored_polygon(PackedVector2Array([Vector2(x - half, root), Vector2(x + half, root), Vector2(x, root + tip * way)]), Color(c.lerp(_color, 0.35), alpha))
-			draw_colored_polygon(PackedVector2Array([Vector2(x - half, root), Vector2(x, root), Vector2(x, root + tip * way)]), Color(0.93, 0.98, 1.0, alpha))
+			_batch.polygon(PackedVector2Array([Vector2(x - half, root), Vector2(x + half, root), Vector2(x, root + tip * way)]), Color(c.lerp(_color, 0.35), alpha))
+			_batch.polygon(PackedVector2Array([Vector2(x - half, root), Vector2(x, root), Vector2(x, root + tip * way)]), Color(0.93, 0.98, 1.0, alpha))
 			continue
 		var t := _life(bit)
 		if t < 0.0:
@@ -411,7 +417,7 @@ func _draw_ice(fade: float, r: Rect2) -> void:
 		c.a = fade * twinkle * (minf(1.0, t / 0.15) if t < 0.15 else 1.0 - t * t)
 		var tall := float(bit["s"])
 		var wide := maxf(1.0, tall * absf(cos(s * 5.0 + float(bit["sway"]))) * 0.7)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -tall), at + Vector2(wide, 0), at + Vector2(0, tall), at + Vector2(-wide, 0)]), c)
+		_batch.polygon(PackedVector2Array([at + Vector2(0, -tall), at + Vector2(wide, 0), at + Vector2(0, tall), at + Vector2(-wide, 0)]), c)
 
 func _draw_lightning(fade: float, r: Rect2) -> void:
 	# 稲妻の先端が帯の上下の線を走り、通った所に少しだけ残る。形は0.05秒ごとに変わる（明滅は弱く、回数も少なく）
@@ -432,9 +438,9 @@ func _draw_lightning(fade: float, r: Rect2) -> void:
 				points.append(Vector2(px, y + (0.0 if i == 0 else jag * 9.0)).round())
 			if points.size() >= 2:
 				var a := fade * residue
-				draw_polyline(points, Color(_color, 0.4 * a), 7.0)
-				draw_polyline(points, Color(_color, 0.95 * a), 3.0)
-				draw_polyline(points, Color("fffbe0", a), 1.0)
+				_batch.polyline(points, Color(_color, 0.4 * a), 7.0)
+				_batch.polyline(points, Color(_color, 0.95 * a), 3.0)
+				_batch.polyline(points, Color("fffbe0", a), 1.0)
 	for bit in _bits:
 		var t := _life(bit)
 		if t < 0.0:
@@ -444,7 +450,7 @@ func _draw_lightning(fade: float, r: Rect2) -> void:
 		var step := Vector2(float(bit["ang"]) * 0.6, out) * float(bit["len"]) / 3.0
 		var zig := Vector2(4.0, 0.0)
 		var spark := PackedVector2Array([at, at + step + zig, at + step * 2.0 - zig, at + step * 3.0])
-		draw_polyline(spark, Color(_color if int(bit["c"]) else Color("fffbe0"), fade * (1.0 - t)), 2.0)
+		_batch.polyline(spark, Color(_color if int(bit["c"]) else Color("fffbe0"), fade * (1.0 - t)), 2.0)
 
 func _draw_wind(fade: float) -> void:
 	for bit in _bits:
@@ -464,7 +470,7 @@ func _draw_wind(fade: float) -> void:
 			var px := along if _dir > 0.0 else BAND.size.x - along
 			points.append(BAND.position + Vector2(px, float(bit["y"]) + sin(k * PI) * float(bit["bend"])))
 			colors.append(Color(c, a * k))
-		draw_polyline_colors(points, colors, float(bit["th"]))
+		_batch.polyline_colors(points, colors, float(bit["th"]))
 
 func _draw_stones(fade: float) -> void:
 	for bit in _bits:
@@ -485,8 +491,8 @@ func _draw_stones(fade: float) -> void:
 			var reach := half * (1.0 if i % 2 == 0 else 0.78)
 			outer.append(at + Vector2(cos(a), sin(a) * 0.85) * reach)
 			shade.append(at + Vector2(0, half * 0.28) + Vector2(cos(a), sin(a) * 0.6) * reach * 0.72)
-		draw_colored_polygon(outer, c)
-		draw_colored_polygon(shade, Color(c.darkened(0.42), c.a))
+		_batch.polygon(outer, c)
+		_batch.polygon(shade, Color(c.darkened(0.42), c.a))
 
 ## 属性の無い行動: 光が上下の線の上を1回だけ走る。
 func _draw_glint(fade: float, r: Rect2) -> void:
@@ -505,4 +511,4 @@ func _draw_glint(fade: float, r: Rect2) -> void:
 			var a0 := 0.0 if i == 0 else 1.0
 			var x0 := r.position.x + (from if _dir > 0.0 else r.size.x - from)
 			var x1 := r.position.x + (to if _dir > 0.0 else r.size.x - to)
-			draw_polyline_colors(PackedVector2Array([Vector2(x0, y), Vector2(x1, y)]), PackedColorArray([Color(1, 1, 1, a0 * fade * sin(t * PI)), Color(1, 1, 1, (1.0 - a0) * fade * sin(t * PI))]), 2.0)
+			_batch.polyline_colors(PackedVector2Array([Vector2(x0, y), Vector2(x1, y)]), PackedColorArray([Color(1, 1, 1, a0 * fade * sin(t * PI)), Color(1, 1, 1, (1.0 - a0) * fade * sin(t * PI))]), 2.0)

@@ -15,7 +15,11 @@ const ARGS = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] 
 const F = Number(ARGS.f || 8);
 const TEXT = !ARGS.notext; // 描き終わった後に「HAMAL」を出す（第3版）
 const SCALE = 6, CW = 320, CH = 180, FPS = 60, DUR = TEXT ? 5.3 : 4.8;
-const B = build(F, F === 8 ? { dotShift: { 3: [1, 0] } } : {});
+// おひつじ座の本物の並び（2026-12-25 ユーザーの決定。前は元のアイコンの星の位置で、一番大きい星が端にあった）。
+//  左上から おひつじ座41番星・ハマル（一番明るい星。曲がり角）・シェラタン・メサルティム。赤経・赤緯から、北を上・東を左にして、
+//  元のアイコンの線の向きに合わせて約8度回した位置。大きさは明るさの順。
+const STARS = [[-29, -8, 4], [-1, 8, 6], [6.5, 16.5, 5], [7.5, 22.5, 3]];
+const B = build(F, F === 8 ? { stars: STARS } : {});
 const T = {
   bg: [0.04, 0.11, 0.18], starA: 0.25, line0: 0.38, line1: 0.95,
   drop0: 1.05, drop1: 1.75, loop0: 1.4, loop1: 2.25, done: 2.28,
@@ -47,13 +51,12 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // 図の置き場所。縦はドットの範囲の中心を画面の中心へ。横は左右対称の本体（しずくと角＝太い線）の中心線を画面の中心へ
 //  （左上へ飛び出す星座を範囲に入れると、本体と HAMAL の文字が右へ 3 ドットずれて見える。2026-12-07 に直した）
-let minI = 1e9, maxI = -1, minJ = 1e9, maxJ = -1, bodyMinI = 1e9, bodyMaxI = -1;
-for (let j = 0; j < B.H; j++) for (let i = 0; i < B.W; i++) {
-  const kd = B.kind[j * B.W + i];
-  if (!kd) continue;
-  minI = Math.min(minI, i); maxI = Math.max(maxI, i); minJ = Math.min(minJ, j); maxJ = Math.max(maxJ, j);
-  if (kd === 1) { bodyMinI = Math.min(bodyMinI, i); bodyMaxI = Math.max(bodyMaxI, i); }
+//  範囲は太い線から決める（左と上は、左上の星の分だけ広い）。星の位置を変えても、本体・文字・背景の星は動かない
+let maxI = -1, maxJ = -1, bodyMinI = 1e9, bodyMinJ = 1e9;
+for (let j = 0; j < B.H; j++) for (let i = 0; i < B.W; i++) if (B.kind[j * B.W + i] === 1) {
+  bodyMinI = Math.min(bodyMinI, i); maxI = Math.max(maxI, i); bodyMinJ = Math.min(bodyMinJ, j); maxJ = Math.max(maxJ, j);
 }
+const bodyMaxI = maxI, minI = bodyMinI - 5, minJ = bodyMinJ - 8;
 const textH = TEXT ? FONT.H.length : 0;
 const groupH = (maxJ - minJ + 1) + (TEXT ? TEXT_GAP + textH : 0);
 const OX = Math.round(CW / 2 - (bodyMinI + bodyMaxI + 1) / 2), OY = Math.round((CH - groupH) / 2) - minJ;
@@ -90,8 +93,9 @@ for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
 }
 // 星（星座の点）
 const dots = B.dots.map((d) => ({ ...d, cx: OX + d.gx, cy: OY + d.gy, t: d.d === 0 ? T.starA : T.line0 + d.u * (T.line1 - T.line0) }));
+const MAIN = dots.reduce((a, d) => (d.dia > a.dia ? d : a)); // 一番大きい星
 fs.mkdirSync(__dirname + '/work', { recursive: true });
-fs.writeFileSync(__dirname + '/work/timeline.json', JSON.stringify({ T, dots: dots.map((d) => d.t), DUR }, null, 1));
+fs.writeFileSync(__dirname + '/work/timeline.json', JSON.stringify({ T, dots: dots.map((d) => d.t), main: MAIN.d, DUR }, null, 1));
 // 背景の星（図の周りは空ける）
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -113,7 +117,7 @@ const tipL = farthest(3, 'max'), tipR = farthest(4, 'max'), bottom = farthest(1,
 const burst = [
   { x: tipL.x, y: tipL.y, t: T.done + 0.02 }, { x: tipR.x, y: tipR.y, t: T.done + 0.06 },
   { x: bottom.x, y: bottom.y + 1, t: T.done + 0.1 }, { x: Math.floor(dots[0].cx), y: Math.floor(dots[0].cy), t: T.done + 0.04, inner: Math.ceil(dots[0].dia / 2), even: dots[0].dia % 2 === 0 },
-  { x: Math.floor(dots[3].cx), y: Math.floor(dots[3].cy), t: T.done + 0.08, inner: Math.ceil(dots[3].dia / 2), even: dots[3].dia % 2 === 0 },
+  { x: Math.floor(MAIN.cx), y: Math.floor(MAIN.cy), t: T.done + 0.08, inner: Math.ceil(MAIN.dia / 2), even: MAIN.dia % 2 === 0 },
 ];
 
 function frame(t) {
@@ -228,8 +232,8 @@ function frame(t) {
     }
   }
   // 一番大きい星の瞬き
-  { const d3 = dots[3], at = (t - T.twinkle) * 0.8; sparkle(Math.floor(d3.cx), Math.floor(d3.cy), at, Math.ceil(d3.dia / 2), d3.dia % 2 === 0);
-    if (at >= 0.05 && at < 0.25) for (const c of cells) if (c.kind === 3 && c.id === 13) put(c.x, c.y, C.white); }
+  { const at = (t - T.twinkle) * 0.8; sparkle(Math.floor(MAIN.cx), Math.floor(MAIN.cy), at, Math.ceil(MAIN.dia / 2), MAIN.dia % 2 === 0);
+    if (at >= 0.05 && at < 0.25) for (const c of cells) if (c.kind === 3 && c.id === 10 + MAIN.d) put(c.x, c.y, C.white); }
   // 段階の暗転
   let lv = 0;
   for (const f of T.fade) if (t >= f) lv++;
@@ -267,6 +271,7 @@ if (ARGS.export) {
     cell_u: cells.map((c) => c.u),
     halo1: halo1.flat(), halo2: halo2.flat(),
     dots: dots.map((d) => ({ ci: Math.floor(d.cx), cj: Math.floor(d.cy), dia: d.dia, t: d.t, cells: cells.filter((c) => c.kind === 3 && c.id === 10 + d.d).flatMap((c) => [c.x, c.y]) })),
+    main_dot: MAIN.d,
     bg_stars: bgStars.map((s) => [s.x, s.y, s.lv, s.ph, s.sp, s.step]),
     burst: burst.map((b) => [b.x, b.y, b.t, b.inner || 0, b.even ? 1 : 0]),
     text: { cells: textCells.flatMap((c) => [c.x, c.y, c.li, c.row]), height: textH },

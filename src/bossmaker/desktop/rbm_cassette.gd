@@ -6,6 +6,7 @@ extends Control
 ## その上にラベル（モードの帯・ボスの戦闘背景の一部・ボスの絵・名前の帯）を描く。試作 cassette_world_1221/pages の
 ## cass()・lab()・labm()・labs()・labName() と同じ寸法（試作の 1 ドット = 2px）。
 ## 名前は長さで字を小さくする: 24 → 18 → 12 → 12 の2行 → 10 の2行（ユーザー決定、ボス名は最大20字）。
+## HAMALからの挑戦状（2026-12-24）だけのカセット = mode "AUTHOR": 金の本体（cart_f_a_*.png）に、黒いラベルと金のふち（_label_author）。
 ## 表示だけの部品。
 
 const SIZES := [26, 36, 50, 60, 75, 100]
@@ -26,6 +27,10 @@ const NAME_TEXT := Color("fff3d0")
 const MODE_TEXT := Color("fff6e0")
 ## 2つに分ける時に、この字の後ろで切ると読みやすい
 const BREAK_AFTER := "のでしらをにがはと・ 　、"
+## HAMALからの挑戦状のラベル（黒・金・暗い金）
+const AUTHOR_BLACK := Color("1b1613")
+const AUTHOR_GOLD := Color("e9bd4a")
+const AUTHOR_LINE := Color("8d6420")
 ## 下の線より下に出る英字
 const DESCENDERS := ["g", "j", "p", "q", "y", "Q", ",", ";"]
 const CART_DIR := "res://assets_bossmaker/ui/cassette/"
@@ -42,10 +47,10 @@ var boss_name := "":
 	set(v):
 		boss_name = v
 		queue_redraw()
-## "SIMPLE" か "HARDCORE"
+## "SIMPLE" か "HARDCORE"、HAMALからの挑戦状は "AUTHOR"
 var mode := "SIMPLE":
 	set(v):
-		mode = "HARDCORE" if v == "HARDCORE" else "SIMPLE"
+		mode = v if v == "HARDCORE" or v == "AUTHOR" else "SIMPLE"
 		queue_redraw()
 var cart_size := 75:
 	set(v):
@@ -89,7 +94,7 @@ func set_from_draft(draft) -> void:
 	mode = "HARDCORE" if draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED else "SIMPLE"
 
 func cart_texture() -> Texture2D:
-	return _load(CART_DIR + "cart_f_%s_%d.png" % ["k" if mode == "HARDCORE" else "g", cart_size])
+	return _load(CART_DIR + "cart_f_%s_%d.png" % [{"HARDCORE": "k", "AUTHOR": "a"}.get(mode, "g"), cart_size])
 
 func _update_size() -> void:
 	var t := cart_texture()
@@ -126,6 +131,8 @@ func _draw() -> void:
 	if boss_id == "" or not RBMVisualAssets.BOSS_IDS.has(boss_id):
 		RBMDesktop.round_rect(self, lx, ly, lw, lh, Color("f6efdd"), 2)
 		RBMDesktop.outline_rect(self, lx + 3, ly + 3, lw - 6, lh - 6, Color("d9cdb0"))
+	elif mode == "AUTHOR":
+		_label_author(lx, ly, lw, lh)
 	elif cart_size >= 75:
 		_label_large(lx, ly, lw, lh)
 	elif cart_size == 60:
@@ -227,6 +234,40 @@ func _label_small(x: int, y: int, w: int, h: int) -> void:
 		var k := 0.5 if boss_id == "plush" else 1.0
 		_blit(t, x + 2 - f[0] + (fw - 36) / 2.0, y + 2 + band - f[1] + 2, k, Rect2(x + 2, y + 2 + band, fw, fh))
 	RBMDesktop.rect(self, x + 2, y + h - 3, w - 4, 1, c[0])
+
+## HAMALからの挑戦状のラベル（試作 p17.js の acart）: 黒い地に金のふち。60 以上は上に「HAMALからの挑戦状」・下に名前、50 は上に HAMAL、
+## 36 以下は金の線だけ。
+func _label_author(x: int, y: int, w: int, h: int) -> void:
+	var big := cart_size >= 60
+	var top := 17 if big else (12 if cart_size >= 50 else (8 if cart_size >= 36 else 6))
+	var bottom := 17 if big else (4 if cart_size >= 50 else 3)
+	var view := Rect2(x + 3, y + top, w - 6, h - top - bottom)
+	RBMDesktop.round_rect(self, x, y, w, h, AUTHOR_BLACK, 2 if big else 1)
+	RBMDesktop.outline_rect(self, x + 1, y + 1, w - 2, h - 2, AUTHOR_GOLD)
+	_bg(view.position.x, view.position.y, view.size.x, view.size.y, background_offset.x, background_offset.y)
+	var t := _boss_texture()
+	if t != null:
+		var k: float = 0.5 if boss_id == "plush" else (float(BOSS_SCALES.get(boss_id, 1.0)) if cart_size == 100 else 1.0)
+		if cart_size >= 50:
+			var foot := maxf(view.end.y - 1, view.position.y + 2 + t.get_height() * k)
+			_blit(t, x + w / 2.0 - t.get_width() * k / 2.0, foot - t.get_height() * k, k, view)
+		else:
+			var f: Array = SMALL_OFFSETS.get(boss_id, [0, 0])
+			_blit(t, view.position.x - f[0] * k + (view.size.x - 36) / 2.0, view.position.y - f[1] * k + 1, k, view)
+	RBMDesktop.rect(self, x + 3, y + top - 1, w - 6, 1, AUTHOR_LINE)
+	if big:
+		var head := tr("HAMALからの挑戦状")
+		var head_small := RBMDesktop.text_width(head) > w - 10
+		RBMDesktop.draw_text(self, x, y + (4 if head_small else 3), RBMDesktop.fit_text(head, w - 8, 10) if head_small else head, 10 if head_small else 12,
+			AUTHOR_GOLD, true, HORIZONTAL_ALIGNMENT_CENTER, w)
+		RBMDesktop.rect(self, x + 3, y + h - bottom, w - 6, 1, AUTHOR_LINE)
+		var small := RBMDesktop.text_width(boss_name) > w - 8
+		var shown := RBMDesktop.fit_text(boss_name, w - 6, 10) if small else boss_name
+		RBMDesktop.draw_text(self, x, y + h - (14 if small else 15), shown, 10 if small else 12, NAME_TEXT, not small, HORIZONTAL_ALIGNMENT_CENTER, w)
+	elif cart_size >= 50:
+		RBMDesktop.draw_dots(self, x + roundf((w - RBMDesktop.dots_width("HAMAL")) / 2.0), y + 3, "HAMAL", AUTHOR_GOLD)
+	else:
+		RBMDesktop.rect(self, x + 4, y + 3, w - 8, 3 if cart_size >= 36 else 1, AUTHOR_GOLD)
 
 ## ラベルの名前（試作の labName）: 24 → 18 → 12 → 12 の2行 → 10 の2行。
 func _label_name(x: int, y: int, w: int, h: int, c: Array) -> void:

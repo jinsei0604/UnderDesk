@@ -861,12 +861,17 @@ func _build_character_sheet(rect: Rect2) -> void:
 	_canvas.add_child(p)
 	_paper(p, Rect2(Vector2.ZERO, rect.size), "", Color(0, 0, 0, 0), "CharacterSheetPaper")
 	var name_w := RBMDesktop.font_bold().get_string_size(K.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x
-	_t(p, K.name_of(id), Rect2(20, 12, minf(name_w + 4, rect.size.x - 40), 32), RBMDesktop.SIZE, RBMDesktop.INK, true, "SheetName")
-	var x := 20.0 + name_w + 12.0
-	_element_mark(p, id, Vector2(x, 17))
-	_t(p, K.role_text(id), Rect2(x + 30, 14, rect.size.x - x - 40, 30), RBMDesktop.SIZE_SMALL, ROLE_INK, false, "SheetRole")
-	var joined := draft.party_character_ids.has(id)
 	var narrow := rect.size.x < 400.0
+	var role_w := RBMDesktop.font_at(RBMDesktop.SIZE_SMALL, false).get_string_size(K.role_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
+	# 狭い欄で「魔法攻撃役」まで入らない時は、左と間をつめる（2026-12-25）
+	var tight := narrow and 20.0 + name_w + 12.0 + 30.0 + role_w > rect.size.x - 10.0
+	var left := 12.0 if tight else 20.0
+	_t(p, K.name_of(id), Rect2(left, 12, minf(name_w + 4, rect.size.x - left * 2.0), 32), RBMDesktop.SIZE, RBMDesktop.INK, true, "SheetName")
+	var x := left + name_w + (6.0 if tight else 12.0)
+	_element_mark(p, id, Vector2(x, 17))
+	x += 26.0 if tight else 30.0
+	_t(p, K.role_text(id), Rect2(x, 14, rect.size.x - x - (6.0 if tight else 10.0), 30), RBMDesktop.SIZE_SMALL, ROLE_INK, false, "SheetRole")
+	var joined := draft.party_character_ids.has(id)
 	var bw := (rect.size.x - 40.0 - 16.0) * 0.5 if not narrow else rect.size.x - 32.0
 	var by := 58.0
 	var main_button: Button

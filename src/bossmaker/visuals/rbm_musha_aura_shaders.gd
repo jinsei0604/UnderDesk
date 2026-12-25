@@ -54,14 +54,17 @@ void fragment(){
 	// 画面端の墨ビネット: 筆で擦ったような不規則な縁。重すぎず、ゆっくり呼吸する。中央は潰さない。
 	vec2 q=(UV-0.5)*vec2(1.0,0.92);
 	float dd=length(q);
-	float ang=atan(q.y,q.x);
-	float fing=0.6*vnoise(vec2(ang*7.0,dd*2.0+time*0.03))+0.4*vnoise(vec2(ang*19.0+3.0,dd*3.0));
-	float blob=fbm(UV*vec2(5.0,3.5)+vec2(time*0.012,0.0));
-	float edge=dd+(fing-0.5)*0.20+(blob-0.5)*0.15;
-	float breathe=0.88+0.12*sin(time*0.55);
-	float vin=smoothstep(0.42,0.78,edge)*0.88*breathe*(1.0+0.55*jolt);
-	float vq=floor(clamp(vin,0.0,1.0)*6.0+bayer(floor(px/2.0)))/6.0;
-	c=mix(c,vec3(0.006,0.007,0.012),clamp(vq,0.0,1.0)*amount);
+	// 真ん中(dd < 0.24)は、むらが一番濃くても edge が 0.42 に届かず墨は乗らないので、計算しない(重さのため。絵は同じ)。
+	if(dd>0.24){
+		float ang=atan(q.y,q.x);
+		float fing=0.6*vnoise(vec2(ang*7.0,dd*2.0+time*0.03))+0.4*vnoise(vec2(ang*19.0+3.0,dd*3.0));
+		float blob=fbm(UV*vec2(5.0,3.5)+vec2(time*0.012,0.0));
+		float edge=dd+(fing-0.5)*0.20+(blob-0.5)*0.15;
+		float breathe=0.88+0.12*sin(time*0.55);
+		float vin=smoothstep(0.42,0.78,edge)*0.88*breathe*(1.0+0.55*jolt);
+		float vq=floor(clamp(vin,0.0,1.0)*6.0+bayer(floor(px/2.0)))/6.0;
+		c=mix(c,vec3(0.006,0.007,0.012),clamp(vq,0.0,1.0)*amount);
+	}
 	COLOR=vec4(c,1.0);
 }"""
 

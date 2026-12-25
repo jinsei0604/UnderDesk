@@ -5,3 +5,4 @@ extends "res://src/bossmaker/visuals/rbm_musha_awakened_vfx.gd"
 func _draw() -> void:
 	if kind != "awakening":
 		_draw_name_plaque(age)
+	_batch.flush(self)

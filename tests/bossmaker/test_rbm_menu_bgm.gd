@@ -50,6 +50,17 @@ const TRACKS := [
 ]
 
 var _saved_locale := "ja"
+## アカウントページを開くと画像を裏で一度に読み始める。headless の描画は裏で同時にテクスチャを作ると壊れるので、
+## 先に読んで持っておく（裏では読まずに「読み終わり」で返る。avatar_images_ready.gd）。
+const AvatarImagesReady := preload("res://tests/bossmaker/avatar_images_ready.gd")
+var _held_images: Array = []
+
+func before_all() -> void:
+	_held_images = AvatarImagesReady.hold()
+
+func after_all() -> void:
+	AvatarImagesReady.wait_for_background_loads()
+	_held_images.clear()
 
 func before_each() -> void:
 	_saved_locale = RBMLocale.current_locale()
@@ -409,12 +420,16 @@ func test_the_music_room_button_sits_next_to_settings() -> void:
 	var settings := root.find_child("SettingsButton", true, false) as Button
 	var account := root.find_child("AccountButton", true, false) as Button
 	assert_not_null(music)
-	# 2026-12-21（ホーム案A）: 右の列に上から アカウント・BGM・設定（同じ間隔）
+	# 2026-12-21（ホーム案A）: 右の列に上から アカウント・BGM・設定（同じ間隔）。2026-12-24: アカウントとBGMの間に「挑戦状」（HAMALからの挑戦状）
+	var letter := root.find_child("AuthorChallengeOpenButton", true, false) as Button
+	assert_eq(letter.global_position.x, music.global_position.x, "同じ列")
 	assert_eq(music.global_position.x, settings.global_position.x, "同じ列")
 	assert_eq(music.global_position.x, account.global_position.x, "同じ列")
 	assert_gte(settings.global_position.y, music.get_global_rect().end.y, "設定のすぐ上")
-	assert_gte(music.global_position.y, account.get_global_rect().end.y, "その上にアカウント")
-	assert_almost_eq(settings.global_position.y - music.global_position.y, music.global_position.y - account.global_position.y, 0.5, "同じ間隔")
+	assert_gte(music.global_position.y, letter.get_global_rect().end.y, "その上に挑戦状")
+	assert_gte(letter.global_position.y, account.get_global_rect().end.y, "その上にアカウント")
+	assert_almost_eq(settings.global_position.y - music.global_position.y, music.global_position.y - letter.global_position.y, 0.5, "同じ間隔")
+	assert_almost_eq(music.global_position.y - letter.global_position.y, letter.global_position.y - account.global_position.y, 0.5, "同じ間隔")
 	assert_eq(music.text, "BGM")
 	RBMLocale.set_locale("en")
 	await get_tree().process_frame

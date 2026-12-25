@@ -6,6 +6,7 @@ const ROCKET = preload("res://assets_bossmaker/battle/astronaut/props/rocket.png
 const PLANET = preload("res://assets_bossmaker/battle/astronaut/props/planet.png")
 const METEOR = preload("res://assets_bossmaker/battle/astronaut/props/meteor.png")
 const Palette = preload("res://src/bossmaker/visuals/rbm_attribute_vfx_palette.gd")
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 var kind := "single"
 var age := 0.0
 var boss := Vector2(492,270)
@@ -18,6 +19,15 @@ var attack_attribute := "NEUTRAL"
 var hit_points: Array[Vector2] = []
 var aura_only := false
 var power := 1.0
+## 多角形と線はここに溜めて、まとめて描く（1コマに約1000個。1個ずつ描くと ANGLE の PC で1コマ 0.1 秒かかる。2026-12-25）。
+## ほかの物（絵・四角）を描く時は、先に溜めた分を描く（重なりの順を守る）。
+var _batch := ShapeBatch.new()
+## 円の点（64等分の cos・sin）
+static var _cos := PackedFloat64Array()
+static var _sin := PackedFloat64Array()
+## 煙と炎の塊の点（22等分の cos・sin）
+static var _blob_cos := PackedFloat64Array()
+static var _blob_sin := PackedFloat64Array()
 
 func _init() -> void: texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -31,14 +41,14 @@ func line(points: Array, color: Color, width: float = 1) -> void:
 	if color.a <= 0: return
 	var p := PackedVector2Array()
 	for v in points: p.append(Vector2(v).round())
-	if p.size() > 1: draw_polyline(p,color,maxf(1,roundf(width)),false)
+	if p.size() > 1: _batch.polyline(p,color,maxf(1,roundf(width)))
 
 func poly(points: Array, color: Color) -> void:
 	if color.a <= 0: return
 	var p := PackedVector2Array()
 	for v in points: p.append(Vector2(v).round())
 	# Very small collapsing silhouettes can become degenerate after pixel snapping.
-	if absf(_area(p)) > .1: draw_colored_polygon(p,color)
+	if absf(_area(p)) > .1: _batch.polygon(p,color)
 
 func _area(p: PackedVector2Array) -> float:
 	var a := 0.0
@@ -47,28 +57,53 @@ func _area(p: PackedVector2Array) -> float:
 
 func ellipse(c: Vector2, radius: Vector2, color: Color, width: float = 0) -> void:
 	if radius.x < .6 or radius.y < .6 or color.a <= 0: return
-	var p: Array = []
-	for i in range(65): p.append(c + Vector2(cos(i*TAU/64)*radius.x,sin(i*TAU/64)*radius.y))
-	if width > 0: line(p,color,width)
-	else: poly(p.slice(0,64),color)
+	if _cos.is_empty():
+		for i in 65:
+			_cos.append(cos(i*TAU/64))
+			_sin.append(sin(i*TAU/64))
+	var n := 65 if width > 0 else 64
+	var p := PackedVector2Array()
+	p.resize(n)
+	for i in n: p[i] = (c+Vector2(_cos[i]*radius.x,_sin[i]*radius.y)).round()
+	if width > 0: _batch.polyline(p,color,maxf(1,roundf(width)))
+	elif minf(radius.x,radius.y) > 2 or absf(_area(p)) > .1: _batch.polygon(p,color)
 
 func star(c: Vector2, radius: float, color: Color) -> void:
-	line([c-Vector2(radius,0),c+Vector2(radius,0)],color)
-	line([c-Vector2(0,radius),c+Vector2(0,radius)],color)
+	if color.a > 0:
+		_batch.segment((c-Vector2(radius,0)).round(),(c+Vector2(radius,0)).round(),color,1)
+		_batch.segment((c-Vector2(0,radius)).round(),(c+Vector2(0,radius)).round(),color,1)
 	if radius > 4: ellipse(c,Vector2.ONE*radius*.35,color)
+
+func rect(area: Rect2, color: Color) -> void:
+	_batch.flush(self)
+	draw_rect(area,color)
+
+func picture(texture: Texture2D, at: Vector2) -> void:
+	_batch.flush(self)
+	draw_texture(texture,at)
 
 func glow(c: Vector2, radius: Vector2, color: Color, strength: float) -> void:
 	for i in range(8,0,-1): ellipse(c,radius*float(i)/8,Color(color.r,color.g,color.b,strength*.045))
 
 func blob(c: Vector2, radius: float, id: int, colors: Array, stretch: float, alpha: float) -> void:
+	# 爆発では1コマに約150個（色ごとに約600枚）あるので、点ごとに同じ計算をくり返さない（2026-12-25）
+	if alpha <= 0: return
+	if _blob_cos.is_empty():
+		for k in 22:
+			_blob_cos.append(cos(k*TAU/22))
+			_blob_sin.append(sin(k*TAU/22))
+	var rough := PackedFloat64Array()
+	rough.resize(22)
+	for k in 22: rough[k] = 1+.13*sin(k*2.4+id)+.07*sin(k*5.2-id+age*4)
 	for j in colors.size():
-		var pts: Array = []
-		for k in range(22):
-			var a := k*TAU/22
-			var rough := 1+.13*sin(k*2.4+id)+.07*sin(k*5.2-id+age*4)
-			var r := radius*(1-j*.19)*rough
-			pts.append(c-Vector2(j*radius*.12,j*radius*.15)+Vector2(cos(a)*r,sin(a)*r*stretch))
-		poly(pts,ink(colors[j],alpha))
+		var at := c-Vector2(j*radius*.12,j*radius*.15)
+		var size := radius*(1-j*.19)
+		var p := PackedVector2Array()
+		p.resize(22)
+		for k in 22:
+			var r := size*rough[k]
+			p[k] = (at+Vector2(_blob_cos[k]*r,_blob_sin[k]*r*stretch)).round()
+		if size*minf(1,stretch) > 4 or absf(_area(p)) > .1: _batch.polygon(p,ink(colors[j],alpha))
 
 func rays(c: Vector2, t: float, strength: float, reach: float, inward: bool, count: int, color: Color) -> void:
 	for i in count:
@@ -122,7 +157,7 @@ func reticle(t: float, all_party: bool) -> void:
 		var p := target-Vector2(0,89)
 		poly([p-Vector2(0,9),p+Vector2(-10,8),p+Vector2(10,8)],ink("ff6335",fade))
 		line([p-Vector2(0,4),p+Vector2(0,2)],ink("fff5c9"),2)
-		draw_rect(Rect2(p+Vector2(-1,5),Vector2(3,2)),ink("fff5c9"))
+		rect(Rect2(p+Vector2(-1,5),Vector2(3,2)),ink("fff5c9"))
 		for side in [-1,1]: line([p+Vector2(side*15,0),p+Vector2(side*28,0)],red,2)
 
 func console(t: float, large: bool = false) -> void:
@@ -215,7 +250,7 @@ func _single(t: float) -> void:
 			var col: Array = ["66242d","e83d18","ff8923","ffe089"]
 			var w := 15-j*3
 			poly([c+Vector2(-w,-6),c+Vector2(34-j*3,-85-45*p),c+Vector2(w,-2),c+Vector2(0,8)],ink(col[j],.9))
-		draw_texture(METEOR,(c-Vector2(METEOR.get_width()/2.0,METEOR.get_height()/2.0)).round())
+		picture(METEOR,(c-Vector2(METEOR.get_width()/2.0,METEOR.get_height()/2.0)).round())
 	explosion(target,t-3.27,1.18,false)
 
 func _rocket(t: float) -> void:
@@ -231,13 +266,13 @@ func _rocket(t: float) -> void:
 		for k in 40:
 			var x := target.x+(sample(k)-.5)*95; var y := bottom-20-sample(k,1)*240
 			line([Vector2(x,y-35-sample(k,2)*55),Vector2(x,y)],ink("ffc475",.6),1 if k%3 else 2)
-		draw_texture(ROCKET,(c-Vector2(ROCKET.get_width()/2.0,0)).round())
+		picture(ROCKET,(c-Vector2(ROCKET.get_width()/2.0,0)).round())
 	explosion(target,t-3.25,2.8,false)
 
 func _planet(t: float) -> void:
 	var pressure := smoothstep(.75,3.2,t)*(1-smoothstep(4.3,5.3,t))
 	if pressure > 0:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("030614",pressure*.30))
+		rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("030614",pressure*.30))
 		ellipse(target,Vector2(30+pressure*87,8+pressure*25),ink("01040f",pressure*.53))
 		fissures(target,t-.95,105,true)
 	if 2.8 < t and t < 4.15:
@@ -247,14 +282,14 @@ func _planet(t: float) -> void:
 			var q := c+Vector2((sample(k)-.5)*263,-80+sample(k,1)*130)
 			line([q-Vector2(0,20+sample(k,2)*64),q],ink("7bb6f7",.4+.35*p),1 if k%3 else 2)
 		for j in 4: ellipse(c,Vector2.ONE*(117+j*2),ink("5ea4fb",.45-j*.08),2)
-		draw_texture(PLANET,(c-PLANET.get_size()/2).round())
+		picture(PLANET,(c-PLANET.get_size()/2).round())
 	explosion(target,t-4.15,3.05,true)
 	if t >= 4.15: rays(target-Vector2(0,38),t-4.15,1-smoothstep(.2,1.5,t-4.15),300,false,85,ink("a5d5ff"))
 
 func _awakening(t: float) -> void:
 	var build := smoothstep(.7,6.2,t); var after := smoothstep(6.45,10.7,t)
 	var c := boss-Vector2(0,85)
-	draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("04091f",build*(1-after*.75)*.62))
+	rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("04091f",build*(1-after*.75)*.62))
 	for k in range(28):
 		var a := k*.74+t*.2
 		var r := 15+sample(k)*290*build
@@ -279,7 +314,7 @@ func _awakening(t: float) -> void:
 			if u < 0 or u > 2.1: continue
 			ellipse(boss-Vector2(0,45),Vector2(1,.5)*(20+350*pow(u/2.1,.7)),ink("bfe2ff",pow(1-u/2.1,1.5)),5*(1-u/2.1))
 		rays(boss-Vector2(0,45),dt,1-smoothstep(.5,2.4,dt),650,false,110,ink("bfe2ff"))
-		if dt < .13: draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("dfe8ff",.88*(1-dt/.13)))
+		if dt < .13: rect(Rect2(Vector2.ZERO,canvas_size).grow(edge_margin),ink("dfe8ff",.88*(1-dt/.13)))
 
 func _rift(t: float) -> void:
 	if t < 1.15 or t >= 2.40: return
@@ -340,7 +375,7 @@ func _blackhole(t: float) -> void:
 		var blast_time := dt if dt < .8 else lerpf(.8,4.0,clampf((dt-.8)/1.15,0,1))
 		explosion(center,blast_time,2.5,true)
 		rays(center,dt,1-smoothstep(.3,1.6,dt),213,false,90,ink("becefe"))
-		if dt < .11: draw_rect(Rect2(Vector2(maxf(0,center.x-220),0),Vector2(minf(canvas_size.x,center.x+220)-maxf(0,center.x-220),canvas_size.y)).grow_individual(edge_margin if center.x < 220 else 0,edge_margin,0,edge_margin),ink("e8f0ff",.6*(1-dt/.11)))
+		if dt < .11: rect(Rect2(Vector2(maxf(0,center.x-220),0),Vector2(minf(canvas_size.x,center.x+220)-maxf(0,center.x-220),canvas_size.y)).grow_individual(edge_margin if center.x < 220 else 0,edge_margin,0,edge_margin),ink("e8f0ff",.6*(1-dt/.11)))
 
 func _support(t: float) -> void:
 	console(t)
@@ -354,7 +389,11 @@ func _support(t: float) -> void:
 	ellipse(boss,Vector2(20+age*8,6+age*2),Color(color.r,color.g,color.b,strength),2)
 
 func _draw() -> void:
-	if aura_only: aura(age,power); return
+	if aura_only: aura(age,power)
+	else: _draw_kind()
+	_batch.flush(self)
+
+func _draw_kind() -> void:
 	match kind:
 		"single": _single(age)
 		"all": _rocket(age)

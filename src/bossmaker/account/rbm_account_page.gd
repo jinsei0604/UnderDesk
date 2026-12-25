@@ -20,6 +20,11 @@ signal closed
 signal avatar_chosen(id: String)
 ## 名前を決め直した時（RBMAccountStats.sanitize_name 済み。空＝無名）。
 signal name_chosen(player_name: String)
+## 称号を選び直した時（RBMAuthorChallenges の称号の id。空＝つけない）。HAMALからの挑戦状を倒すともらえる称号を付けると、
+## 会員証が黒と金になる（RBMBlackCard、2026-12-25）。
+signal title_chosen(id: String)
+## 称号の言語を選び直した時（"ja"・"en"）
+signal title_language_chosen(language: String)
 
 const M := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
@@ -62,7 +67,8 @@ const GOLD := Color("b98a14")
 const PREVIEW_FILL := Color("cfe0ec")
 const INK_COLOR := RBMDesktop.PX
 
-## 値を返す Callable（RBMGameRoot が渡す）: {name, since_unix, counts{simple,hardcore,hard}, challenges, wins, avatar, defeated[], made[]}
+## 値を返す Callable（RBMGameRoot が渡す）: {name, since_unix, counts{simple,hardcore,hard}, challenges, wins, avatar, title, titles[],
+## title_language, defeated[], made[]}
 ## defeated: [{boss_id, name, appearance, author, author_avatar, mode, hard, at}]、made: RBMLocalStageRepository.list() の行
 var data_source: Callable
 var values: Dictionary = {}
@@ -71,6 +77,9 @@ var _content: Control
 var _picker: Control
 var _picker_choice := RBMAvatar.DEFAULT
 var _name_editor: Control
+var _title_picker: Control
+## 会員証の称号の言語が変わった（会員証の箱を閉じた時に作り直す）
+var _stale_card := false
 
 func _ready() -> void:
 	name = "AccountPage"
@@ -97,17 +106,22 @@ func refresh_locale() -> void:
 	if visible:
 		var picking := is_instance_valid(_picker)
 		var naming := is_instance_valid(_name_editor)
+		var titling := is_instance_valid(_title_picker)
 		var typed := name_editor_text() if naming else ""
 		show_page(page)
 		if picking:
 			open_picker(_picker_choice)
 		if naming:
 			open_name_editor(typed)
+		if titling:
+			open_title_picker()
 
 func show_page(which: String) -> void:
 	page = which
+	_stale_card = false
 	_picker = null
 	_name_editor = null
+	_title_picker = null
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -150,7 +164,50 @@ func _build_main(bar: RBMDesktopParts.Bar) -> void:
 	var block_h := CARD_SIZE.y + CARD_NAV_GAP + NAV_SIZE.y
 	var top := roundf(CONTENT_TOP + (CONTENT_BOTTOM - CONTENT_TOP - block_h) * 0.5)
 	var card_rect := Rect2(roundf((1280.0 - CARD_SIZE.x) * 0.5), top, CARD_SIZE.x, CARD_SIZE.y)
-	# 会員証とフォルダは窓の上に重ねて置く（位置は画面の px）
+	# 会員証とフォルダは窓の上に重ねて置く（位置は画面の px）。称号を付けていれば、黒と金の会員証
+	var rename: Button
+	var change: Button
+	var retitle: Button = null
+	if current_title().is_empty():
+		var cream := _build_cream_card(card_rect)
+		rename = cream.get_node("ChangeNameButton")
+		change = cream.get_node("ChangeAvatarButton")
+		retitle = cream.get_node_or_null("ChangeTitleButton")
+	else:
+		var black := RBMBlackCard.create(values, current_title(), title_language())
+		black.name = "ProfileCard"
+		black.position = card_rect.position
+		_content.add_child(black)
+		rename = black.rename
+		change = black.change
+		retitle = black.retitle
+	rename.pressed.connect(func(): open_name_editor(current_name()))
+	change.pressed.connect(func(): open_picker(current_avatar()))
+	if retitle != null:
+		retitle.pressed.connect(open_title_picker)
+	# 3つのフォルダ（試作 x=46+i*186、y=239）
+	var made: Array = values.get("made", [])
+	var published := made.filter(func(r): return bool(r.get("online_published", false)))
+	var defeated := _defeated_rows()
+	var navs := [["defeated", tr("倒したボス"), defeated.size(), "DefeatedBossesButton", Color("e0b04a"), defeated],
+		["made", tr("作ったボス"), made.size(), "MadeBossesButton", Color("7fb0cf"), _made_rows(false)],
+		["published", tr("公開中のボス"), published.size(), "PublishedBossesButton", Color("a6c36f"), _made_rows(true)]]
+	var left := card_rect.position.x + (CARD_SIZE.x - (NAV_SIZE.x * 3 + NAV_GAP * 2)) * 0.5
+	var nav_y := card_rect.end.y + CARD_NAV_GAP
+	for i in range(navs.size()):
+		_nav(_content, Rect2(Vector2(left + i * (NAV_SIZE.x + NAV_GAP), nav_y), NAV_SIZE), navs[i])
+
+## 会員証（RBMBlackCard か、いつものクリーム色）。
+func profile_card() -> Control:
+	return _content.get_node_or_null("ProfileCard") as Control if is_instance_valid(_content) else null
+
+## 会員証だけを出す・全部出す（称号をもらう演出で、ほかの部品を後から出すため）。
+func show_card_only(only: bool) -> void:
+	for c in _content.get_children():
+		if c is CanvasItem and c != profile_card():
+			(c as CanvasItem).visible = not only
+
+func _build_cream_card(card_rect: Rect2) -> Control:
 	var card := _IdCard.new()
 	card.name = "ProfileCard"
 	card.position = card_rect.position
@@ -170,9 +227,7 @@ func _build_main(bar: RBMDesktopParts.Bar) -> void:
 	frame.add_child(pic)
 	# 右上に「名前を変える」、その下に「画像を変える」（試作 pbtn(452,84,126)・pbtn(452,110,126)）
 	var rename := _pc_button(card, "ChangeNameButton", tr("名前を変える"), Rect2(812, 64, 252, 40))
-	rename.pressed.connect(func(): open_name_editor(current_name()))
-	var change := _pc_button(card, "ChangeAvatarButton", tr("画像を変える"), Rect2(812, 116, 252, 40))
-	change.pressed.connect(func(): open_picker(current_avatar()))
+	_pc_button(card, "ChangeAvatarButton", tr("画像を変える"), Rect2(812, 116, 252, 40))
 	var text_x := 284.0
 	# 名前は自分で決めた物だけ（Steam の名前は出さない）。決めていなければ「無名」。
 	var player_name := current_name()
@@ -180,6 +235,9 @@ func _build_main(bar: RBMDesktopParts.Bar) -> void:
 	_fit_pixel(name_label, NAME_FONT_STEPS)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	# 称号を1つでも持っていれば、右に「称号を変える」
+	if not owned_titles().is_empty():
+		_pc_button(card, "ChangeTitleButton", tr("称号を変える"), Rect2(812, 168, 252, 40))
 	# 記録を始めた日（試作 T(188,128) の小さい灰色の字）
 	var since := int(values.get("since_unix", 0))
 	if since > 0:
@@ -214,17 +272,64 @@ func _build_main(bar: RBMDesktopParts.Bar) -> void:
 		(hard_box.get_node("SubLabel") as Label).visible = false  # 同じ行に「≤5%」を出すので、重ならないように
 		# 見出しの下の左（数は右寄せの大きな字なので、2桁・3桁になっても重ならない）
 		_label(hard_box, "RareClearThreshold", "≤5%", Rect2(caption.position.x, caption.position.y + caption.size.y - 2, 70, 28), Color(GOLD, 0.8), false, true)
-	# 3つのフォルダ（試作 x=46+i*186、y=239）
-	var made: Array = values.get("made", [])
-	var published := made.filter(func(r): return bool(r.get("online_published", false)))
-	var defeated := _defeated_rows()
-	var navs := [["defeated", tr("倒したボス"), defeated.size(), "DefeatedBossesButton", Color("e0b04a"), defeated],
-		["made", tr("作ったボス"), made.size(), "MadeBossesButton", Color("7fb0cf"), _made_rows(false)],
-		["published", tr("公開中のボス"), published.size(), "PublishedBossesButton", Color("a6c36f"), _made_rows(true)]]
-	var left := card_rect.position.x + (CARD_SIZE.x - (NAV_SIZE.x * 3 + NAV_GAP * 2)) * 0.5
-	var nav_y := card_rect.end.y + CARD_NAV_GAP
-	for i in range(navs.size()):
-		_nav(_content, Rect2(Vector2(left + i * (NAV_SIZE.x + NAV_GAP), nav_y), NAV_SIZE), navs[i])
+	return card
+
+## つけている称号の id（空＝なし）と、持っている称号の id。
+func current_title() -> String:
+	var id := str(values.get("title", ""))
+	return id if owned_titles().has(id) else ""
+
+func owned_titles() -> Array:
+	return values.get("titles", [])
+
+## 称号の言語（"ja"・"en"・空＝画面の言語と同じ）。
+func title_language() -> String:
+	return str(values.get("title_language", ""))
+
+# --- 会員証の箱（称号を選ぶ窓、2026-12-25。RBMTitleBox） ---------------------------------
+## 持っている称号だけ選べる。
+func open_title_picker() -> void:
+	close_title_picker(false)
+	var box := RBMTitleBox.create(owned_titles(), current_title(), title_language())
+	_title_picker = box
+	add_child(box)
+	RBMDesktop.guard_focus(box, self)
+	box.chosen.connect(_choose_title)
+	box.language_chosen.connect(_choose_title_language)
+	box.close_requested.connect(close_title_picker)
+
+func close_title_picker(refocus := true) -> void:
+	if is_instance_valid(_title_picker):
+		remove_child(_title_picker)
+		_title_picker.queue_free()
+	_title_picker = null
+	if _stale_card:
+		show_page("main")
+	if refocus:
+		_focus_title_button()
+
+func _focus_title_button() -> void:
+	var retitle := find_child("ChangeTitleButton", true, false) as Button
+	if retitle != null:
+		_grab_later.call_deferred(retitle)
+
+func _choose_title(id: String) -> void:
+	var changed := id != current_title()
+	values["title"] = id
+	show_page("main")
+	_focus_title_button()
+	if changed:
+		if profile_card() is RBMBlackCard:
+			(profile_card() as RBMBlackCard).shine()
+		title_chosen.emit(id)
+
+## 称号の言語を変える（会員証の称号も、箱を閉じた時にはその言語になっている）。
+func _choose_title_language(language: String) -> void:
+	if language == title_language():
+		return
+	values["title_language"] = language
+	_stale_card = true
+	title_language_chosen.emit(language)
 
 func _nav(win: Control, r: Rect2, n: Array) -> void:
 	var b := _Folder.new()

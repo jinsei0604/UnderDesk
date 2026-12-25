@@ -229,6 +229,21 @@ func test_the_screen_close_calls_back_once_and_is_released() -> void:
 	await get_tree().process_frame
 	assert_eq(ScreenClose.active_count(get_tree()), 0)
 
+## 登場は、画面を閉じている層へ「待ってほしいか・後ろに見えているか・何秒待つか」をきく。ただの黒い幕でも、テレビの演出でも答えられる。
+## 2026-12-25: 何秒待つかをきく関数が、層の側の関数と同じ名前だったため、ただの黒い幕（もう一度挑戦・クリアチェック）で
+## 自分を引数なしで呼んでエラーになっていた。
+func test_every_closing_layer_answers_what_the_intro_asks() -> void:
+	var host := Node.new()
+	add_child_autofree(host)
+	ScreenClose.start(host, func(): pass)
+	assert_false(ScreenClose.intro_held(get_tree()))
+	assert_false(ScreenClose.intro_shown_behind(get_tree()))
+	assert_eq(ScreenClose.longest_intro_wait(get_tree()), 0.0, "ただの黒い幕は待たせない")
+	for path in ["res://src/bossmaker/visuals/encounter/rbm_screen_close.gd", "res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd", "res://src/bossmaker/author/fx/rbm_author_tv.gd"]:
+		for m: Dictionary in (load(path) as GDScript).get_script_method_list():
+			if m.name in ["release", "holds_intro", "intro_wait"]:
+				assert_eq((m.args as Array).size() - (m.default_args as Array).size(), 0, "%s の %s は引数なしで呼ばれる" % [path.get_file(), m.name])
+
 ## 閉じる音は事前読み込みの宣言に入っている（再生中に初めて読まない）。登場は閉じ終わった所から始まる。
 func test_the_screen_close_plays_its_declared_sound_and_the_intro_starts_where_it_ends() -> void:
 	var source := (ScreenClose as GDScript).source_code
@@ -291,13 +306,17 @@ func test_the_stage_motion_speed_changes_only_the_current_motion() -> void:
 	tw.kill()
 	stage._tween = null
 
-## 粒の煙のかたまり（puff）の円は、同じ色で続く物を1つの三角形の並びにまとめて描く（2026-12-05、ぬいぐるみの覚醒後の
-## 耐久勝利の退場で綿が噴き出す瞬間の停止の修正）。画素が1つずつ描いた時と同じかは実GPU（tools/verify_encounter_fx_batch_gpu.gd）で比べる。
+## 粒の煙のかたまり（puff）の円は、1つの三角形の並びにまとめて描く（2026-12-05、ぬいぐるみの覚醒後の
+## 耐久勝利の退場で綿が噴き出す瞬間の停止の修正。2026-12-25 に残りの粒も同じまとめ描きにした）。画素が1つずつ描いた時と同じかは実GPU（tools/verify_encounter_fx_batch_gpu.gd）で比べる。
 ## ここでは、既定でまとめて描くこと・円がエンジンの draw_circle と同じ64角形の扇形の並びであること・描いて残らないことを確かめる。
 func test_the_smoke_puffs_are_drawn_as_batched_circles_like_draw_circle() -> void:
 	const FX = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_fx.gd")
-	assert_true(FX.batch_circles, "batched by default")
-	var tris: PackedVector2Array = FX._circle_tris()
+	assert_true(FX.batch_shapes, "batched by default")
+	var circle := FX.ShapeBatch.new()
+	circle.circle(Vector2.ZERO, 1.0, Color.WHITE)
+	var tris := PackedVector2Array()
+	for i in circle._indices:
+		tris.append(circle._points[i])
 	assert_eq(tris.size(), 64 * 3, "64 fan triangles like draw_circle")
 	for i in range(64):
 		assert_eq(tris[i * 3], Vector2.ZERO, "every triangle starts at the centre")

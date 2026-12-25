@@ -131,13 +131,7 @@ func _boot_challenge(boss: String, hp: int) -> void:
 	game = RBMGameRoot.new()
 	tree.root.add_child(game)
 	await _frames(12)
-	(game.find_child("ChallengeModeButton", true, false) as Button).pressed.emit()
-	await _frames(4)
 	var challenge: Node = game.get("challenge_entry")
-	view = challenge.get("_battle_view")
-	recorder = OfflineRecorder.new()
-	challenge.add_child(recorder)
-	challenge.set("_online_recorder_instance", recorder)
 	var api := RBMFakeBossApiAdapter.new()
 	challenge.add_child(api)
 	api.configure_list_response({"ok": true, "bosses": [{"id": "verify_boss", "boss_name": draft.boss_name, "author_name": draft.author_name,
@@ -145,8 +139,15 @@ func _boot_challenge(boss: String, hp: int) -> void:
 		"unique_challengers": 10, "unique_clearers": 1}]})
 	api.configure_get_response({"ok": true, "boss": {"id": "verify_boss", "boss_name": draft.boss_name, "author_name": draft.author_name, "revision": 1,
 		"payload": RBMOnlineBossPayload.build_for_publish(draft)["payload"]}})
+	# 2026-12-25: 偽のサーバーは、画面を開く前に渡す（開いた後だと、つながらない本物の通信先への最初の一覧が終わるまで箱の中身を待つ）
 	var online: Control = challenge.get("_online_list_view")
 	online.call("set_api_adapter_for_testing", api)
+	(game.find_child("ChallengeModeButton", true, false) as Button).pressed.emit()
+	await _frames(4)
+	view = challenge.get("_battle_view")
+	recorder = OfflineRecorder.new()
+	challenge.add_child(recorder)
+	challenge.set("_online_recorder_instance", recorder)
 	# 2026-12-15: 挑戦トップの下のページの「オンライン」→「一覧を見る」と同じ経路
 	challenge.call("_on_hub_list_requested", RBMChallengeHubView.CATEGORY_FEATURED, "")
 	var rows: Control = online.get("_rows_container")

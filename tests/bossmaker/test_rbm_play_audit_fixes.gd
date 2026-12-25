@@ -14,6 +14,18 @@ extends GutTest
 var _saved_locale := "ja"
 var _dir := ""
 
+## アカウントページ（とBGMのページ）は、開くと画像を裏で一度に読み始める。headless の描画は裏で同時にテクスチャを作ると壊れるので、
+## 先に読んで持っておく（裏では読まずに「読み終わり」で返る。avatar_images_ready.gd）。
+const AvatarImagesReady := preload("res://tests/bossmaker/avatar_images_ready.gd")
+var _held_images: Array = []
+
+func before_all() -> void:
+	_held_images = AvatarImagesReady.hold()
+
+func after_all() -> void:
+	AvatarImagesReady.wait_for_background_loads()
+	_held_images.clear()
+
 func before_each() -> void:
 	_saved_locale = RBMLocale.current_locale()
 	_dir = "user://bossmaker_test_play_audit_fixes/stages"

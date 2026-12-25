@@ -1474,7 +1474,8 @@ func _rebuild_awakening_card() -> void:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", -2)
 	card.add_child(info)
-	_chip_name(info, RBMActionPatternSummary.when_line(awakening.get("conditions", []), str(awakening.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)), draft), "AwakeningWhen")
+	var when := _chip_name(info, RBMActionPatternSummary.when_line(awakening.get("conditions", []), str(awakening.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)), draft), "AwakeningWhen")
+	card.tooltip_text = when.text  # 長い条件2つ（英語）は「…」で切れるので、全部の文をツールチップで読める（HARDCORE の札と同じ）
 	_chip_detail(info, RBMActionPatternSummary.awakening_buff_line(awakening), "AwakeningBuff")
 	_chip_detail(info, RBMActionPatternSummary.awakening_heal_line(awakening), "AwakeningHeal")
 	_finish_card(card)

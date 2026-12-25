@@ -25,6 +25,8 @@ const LEAD := {
 	"desk_pickup": 1, "desk_paper_slide": 2, "desk_spin_start": 1, "desk_spin_stop": 2, "desk_flip10": -2, "desk_card_up": 4, "desk_tabs": -2,
 	"desk_peel": 2, "desk_shine": 1, "desk_chip_air": 1, "desk_chip_in": 7, "desk_cart_glow": 1, "desk_stamp": 1, "desk_lock_open": 2, "desk_lock_fall": -5,
 	"desk_shelf_up": 4, "desk_slot_in": 1, "desk_window_open": 1, "desk_record_out": 3,
+	"desk_env_fly": 1, "desk_env_stop": 2, "desk_wax_fall": -16, "desk_flap": 1, "desk_slide_letter": 2, "desk_turn_page": 2, "desk_look_down": 2, "desk_latch_gold": 2,
+	"desk_lid_up": 2, "desk_stamp_seal": -3, "desk_title_card_up": 4, "desk_press_down": 2, "desk_press_hit": 1, "desk_card_move": -2, "desk_plate_set": 2,
 }
 
 ## 出すかどうか: "" = 画面のある環境だけ、"on"・"off" = テストや検証の道具が決める
@@ -107,6 +109,14 @@ func add_cue(at: float, key: String, gain_db := 0.0) -> void:
 ## すぐ終わりまで進める。
 func skip() -> void:
 	stop()
+
+## そのコマまで飛ばす（間の音は鳴らさない）。
+func jump(to: float) -> void:
+	_time = maxf(_time, to / FPS)
+	for i in cues.size():
+		if to >= float(cues[i][0]) - float(LEAD.get(cues[i][1], 0)):
+			_fired[i] = true
+	_advance(0.0)
 
 func stop() -> void:
 	if not _playing:
@@ -202,21 +212,28 @@ func shift(node: Control, offset: Vector2) -> void:
 
 ## 部品を縦につぶす（札が裏返る時。k = 1 でそのまま、0 で線。pivot は部品の中のドット）。
 func squash(node: Control, k: float, pivot: Vector2) -> void:
+	press_flat(node, Vector2(1.0, k), pivot)
+
+## 部品を横・縦につぶす（紙が横に裏返る時は、横だけ）。offset は同時に動かす分（ドット）。
+func press_flat(node: Control, k: Vector2, pivot: Vector2, offset := Vector2.ZERO) -> void:
 	if not is_instance_valid(node):
 		return
-	shift(node, Vector2.ZERO)
+	shift(node, offset)
 	node.offset_transform_pivot_ratio = Vector2.ZERO
 	node.offset_transform_pivot = pivot * K
-	node.offset_transform_scale = Vector2(1.0, k)
+	node.offset_transform_scale = k
 
 ## 部品の濃さ（1 = そのまま、0 = 見えない）。
 func fade(node: CanvasItem, alpha: float) -> void:
+	tint(node, Color(1, 1, 1, alpha))
+
+## 部品の色と濃さに掛ける（白 = そのまま）。
+func tint(node: CanvasItem, by: Color) -> void:
 	if not is_instance_valid(node):
 		return
 	if not _faded.has(node):
 		_faded[node] = node.modulate
-	var c: Color = _faded[node]
-	node.modulate = Color(c, c.a * alpha)
+	node.modulate = (_faded[node] as Color) * by
 
 func _restore() -> void:
 	for node in _moved:

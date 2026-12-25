@@ -14,3 +14,4 @@ func _draw() -> void:
 		var p: Vector2 = Vector2(cos(a)*(7+i)*5,sin(a)*(5+i%2)*5).round()
 		star(p,4 if i%2 else 7,ink("e9f5ff" if i==0 else "ada4f4",intensity*(.70+.20*sin(age*3+i))))
 	star(Vector2(0,-2),3,ink("827afa",intensity*.85))
+	_batch.flush(self)

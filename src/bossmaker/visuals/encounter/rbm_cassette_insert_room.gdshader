@@ -17,6 +17,7 @@ uniform float noise_k = 0.0;
 uniform float pic_zoom = 0.0;
 uniform float time = 0.0;
 uniform float title_mix = 0.0;      // 最後の2コマは、くっきりした題の画面へつなぐ
+uniform float glass_k = 1.0;        // 画面のガラスに映る光の強さ（HAMALからの挑戦状は、字が読めるように弱くする）
 const vec2 SCR = vec2(2.62, 1.74);
 const vec2 SCR_C = vec2(-0.55, 3.90);
 
@@ -50,7 +51,7 @@ void fragment() {
 		float glass = clamp((1.0 - plate.a) * 255.0 / 127.0, 0.0, 1.0);
 		if (glass > 0.01 && power > 0.0) {
 			vec3 f = normalize(tar - cam), r = normalize(cross(f, vec3(0.0, 1.0, 0.0))), u = cross(r, f);
-			vec3 base = inv_aces(pow(col, vec3(2.2))) / expo;
+			vec3 base = inv_aces(pow(col, vec3(2.2))) / expo * mix(0.25, 1.0, glass_k);
 			vec3 sum = vec3(0.0);
 			for (int i = 0; i < 4; i++) {
 				vec2 s = ((p * 2.0 + vec2(float(i % 2), float(i / 2)) + 0.5) / vec2(1280.0, 720.0) - 0.5) * 2.0; s.x *= 1.77778; s.y = -s.y;
@@ -60,7 +61,7 @@ void fragment() {
 				vec2 w = abs(q / SCR);
 				vec3 em = inv_aces(pow(picture(q), vec3(2.2))) / expo * smoothstep(1.0, 0.93, max(w.x, w.y)) * 1.10;
 				em *= 0.86 + 0.14 * cos(q.y * 3.14159 * 2.0 * 36.0);
-				em += vec3(0.006, 0.008, 0.012) * power * (1.0 - pic_zoom);
+				em += vec3(0.006, 0.008, 0.012) * power * (1.0 - pic_zoom) * glass_k;
 				sum += pow(aces((base + em) * expo), vec3(1.0 / 2.2));
 			}
 			col = mix(col, sum * 0.25, glass);

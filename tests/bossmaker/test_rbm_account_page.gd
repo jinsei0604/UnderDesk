@@ -5,12 +5,26 @@ extends GutTest
 ## 画像の保存・サーバーへ伝えたかの印・選ぶ窓・作者の画像。
 
 const TEST_DIR := "user://test_account_page"
+## ページを開いた時に裏で読み始める画像の補助（avatar_images_ready.gd。headless の描画は裏で同時にテクスチャを作ると壊れるため）。
+const AvatarImagesReady := preload("res://tests/bossmaker/avatar_images_ready.gd")
+## 裏で本当に読ませる画像（これ以外は先に読んで持っておく。1枚だけなら裏のスレッド同士がぶつからない）。
+const BACKGROUND_ID := "tank_awakened"
+
+var _held_images: Array = []
+
+func before_all() -> void:
+	_held_images = AvatarImagesReady.hold([BACKGROUND_ID])
+
+func after_all() -> void:
+	AvatarImagesReady.wait_for_background_loads()
+	_held_images.clear()
 
 func before_each() -> void:
 	RBMLocalStageRepository.set_stages_dir_for_testing(TEST_DIR + "/stages")
 	_clear(TEST_DIR)
 
 func after_each() -> void:
+	assert_true(AvatarImagesReady.wait_for_background_loads(), "no picture is still loading in the background (nothing carries over)")
 	_clear(TEST_DIR)
 	RBMLocalStageRepository.set_stages_dir_for_testing("")
 	TranslationServer.set_locale("ja")
@@ -100,6 +114,8 @@ func _page(values: Dictionary) -> RBMAccountPage:
 	page.data_source = func(): return values
 	add_child_autofree(page)
 	page.open()
+	# 開いた時に裏で読み始めた画像が読み終わるまで、フレームを進めない（読んでいる間に本体のスレッドでテクスチャを作らない）
+	assert_true(AvatarImagesReady.wait_for_background_loads(), "the pictures started in the background finish loading")
 	await get_tree().process_frame
 	return page
 
@@ -360,11 +376,18 @@ func test_awakened_pictures_have_an_aura() -> void:
 	assert_eq((plain.get_theme_stylebox("panel") as StyleBoxFlat).border_color, Color.WHITE)
 
 func test_pictures_load_in_the_background_when_the_page_opens() -> void:
+	# 前のテストで読んだ（または読み始めた）分を受け取ってから捨て、画像がメモリに無い状態から始める
+	if RBMAvatar._requested.has(BACKGROUND_ID):
+		RBMAvatar.texture(BACKGROUND_ID)
 	RBMAvatar.clear_cache()
+	var path := RBMAvatar.image_path(BACKGROUND_ID)
+	assert_false(ResourceLoader.has_cached(path), "the picture is not in memory before the page opens")
 	await _page(_values())
-	var t := RBMAvatar.texture("tank_awakened")
-	assert_eq(t, load(RBMAvatar.image_path("tank_awakened")), "the same image, read in the background")
-	assert_eq(RBMAvatar.texture("tank_awakened"), t, "read once")
+	assert_true(RBMAvatar._requested.has(BACKGROUND_ID), "opening the page started reading it in the background")
+	var t := RBMAvatar.texture(BACKGROUND_ID)
+	assert_false(RBMAvatar._requested.has(BACKGROUND_ID), "texture() took the background result")
+	assert_eq(t, load(path), "the same image, read in the background")
+	assert_eq(RBMAvatar.texture(BACKGROUND_ID), t, "read once")
 
 func test_the_card_shows_the_chosen_picture() -> void:
 	var v := _values()
@@ -601,6 +624,7 @@ func test_the_game_saves_the_chosen_name_for_the_account() -> void:
 	await get_tree().process_frame
 	assert_eq(str(root.account_values().get("name", "x")), "", "無名 at first")
 	root._account_page.open()
+	assert_true(AvatarImagesReady.wait_for_background_loads(), "the pictures started in the background finish loading")
 	await get_tree().process_frame
 	assert_eq(_text(root._account_page, "PlayerNameLabel"), "無名")
 	root._account_page.name_chosen.emit("ホームの名前")

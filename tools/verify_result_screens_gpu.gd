@@ -114,8 +114,10 @@ func _check_text(tag: String, root: Node) -> void:
 		var b := n as Button
 		if b.is_visible_in_tree() and not b.text.is_empty():
 			var w := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
-			if w > b.size.x - 16.0:
-				bad.append("%s（ボタン %d > %d）" % [b.text.substr(0, 30), int(w), int(b.size.x - 16.0)])
+			# 左右の余白は、そのボタンの枠の余白（上の帯のボタンは左右6px。2026-12-25、前は16px決め打ち）
+			var room := b.size.x - b.get_theme_stylebox("normal").get_minimum_size().x
+			if w > room + 0.5:
+				bad.append("%s（ボタン %d > %d）" % [b.text.substr(0, 30), int(w), int(room)])
 			if not Rect2(0, 0, 1280, 720).encloses(b.get_global_rect()):
 				bad.append("%s（ボタンが画面の外）" % b.text.substr(0, 30))
 	_check("%s の文字が切れない・画面の中" % tag, bad.is_empty(), ", ".join(bad))

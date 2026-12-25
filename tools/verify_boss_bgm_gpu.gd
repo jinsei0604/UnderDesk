@@ -173,22 +173,20 @@ func _check_home_monitor() -> void:
 	var home := RBMGameRoot.new()
 	tree.root.add_child(home)
 	var monitors: Array = []
-	var arts: Array = []
 	for i in range(240):
 		await _tick()
 		monitors = home.find_children("*", "RBMHomeMonitorPanel", true, false)
-		arts = home.find_children("*", "RBMHomeCardArt", true, false)
-		if monitors.size() >= 2 and arts.size() >= 2:
+		if monitors.size() >= 2:
 			break
 	var names := []
 	for m in monitors:
 		names.append(str((m as Node).name))
-	_check("ホーム画面: 今のホーム画面（「挑戦」「ボス作成」のモニターと絵のカード）が出ている",
-		names.has("ChallengeHomeMonitor") and names.has("CreatorHomeMonitor") and arts.size() == 2, "モニター %s・カード %d 枚" % [names, arts.size()])
+	# 2026-12-25: 絵のカード（RBMHomeCardArt）は、パソコンの画面のホーム（2026-12-23）では使わない
+	_check("ホーム画面: 今のホーム画面（「挑戦」「ボス作成」の窓）が出ている", names.has("ChallengeHomeMonitor") and names.has("CreatorHomeMonitor"), "窓 %s" % [names])
 	var inside := 0
 	for m in monitors:
 		inside += (m as Node).find_children("*", "RBMBattleBgm", true, false).size()
-	_check("ホーム画面: モニター・カードの中に戦闘の BGM の部品が無い", inside == 0, "%d 個" % inside)
+	_check("ホーム画面: 窓の中に戦闘の BGM の部品が無い", inside == 0, "%d 個" % inside)
 	var waiting := home.find_children("*", "RBMBattleBgm", true, false)
 	var every_boss := {}
 	for id in RBMVisualAssets.APPEARANCES.values():

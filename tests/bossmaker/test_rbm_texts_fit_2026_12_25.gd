@@ -103,3 +103,32 @@ func test_the_preview_of_a_new_action_shows_its_power_and_the_bench_note_keeps_i
 		if child is Label and child != note:
 			var heading := child as Label
 			assert_lte(heading.position.x + _text_width(heading) + 6.0, note.position.x, "見出し「%s」と説明が離れている" % heading.text)
+
+## 選んだ人の札の「名前・属性・役割」。狭い欄（控えが並んでいる時）で「魔法攻撃役」が「魔法攻…」と切れていた。
+func test_the_role_of_the_chosen_ally_is_never_cut() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var root := RBMGameRoot.new()
+		add_child_autoqfree(root)
+		await get_tree().process_frame
+		root._show_only(root.creator_entry)
+		root.creator_entry.enter_create()
+		root.creator_entry._on_new_pressed()
+		root.creator_entry._on_choose_simple_mode_pressed()
+		var main: RBMCreatorMain = root.creator_entry.main
+		for id in ["butler", "healer", "samurai", "tank"]:
+			main.draft.add_party_character(id)
+			main._refresh()
+			main.go_to_step(main.party_step())
+			for i in 3: await get_tree().process_frame
+			(main._step_views[3] as RBMCreatorStep5Party)._selected_character_id = id
+			main._step_views[3].refresh()
+			for i in 2: await get_tree().process_frame
+			var sheet := main.find_children("CharacterSheet", "Control", true, false).back() as Control
+			var who := sheet.get_node("SheetName") as Label
+			var role := sheet.get_node("SheetRole") as Label
+			_assert_fits(who, locale + " " + id)
+			_assert_fits(role, locale + " " + id)
+			assert_lte(who.position.x + _text_width(who) + 24.0, role.position.x, "名前と役割の間に属性の印が入る")
+			assert_lte(role.position.x + _text_width(role), sheet.size.x - 6.0, "紙の右端に付かない")

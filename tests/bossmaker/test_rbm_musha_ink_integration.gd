@@ -301,6 +301,46 @@ func test_the_fullscreen_battle_ui_hands_its_hud_to_the_stage() -> void:
 	assert_eq(str(hud.name), "BattleHUD")
 	assert_eq(hud.z_index, 20)
 
+## 何も描かれていない墨の層は画面に重ねず、画面の写しは空間の斬線・波が読む間だけ取る（重さのため。絵は同じ。2026-12-25）。
+func test_empty_ink_layers_and_unused_screen_copies_are_skipped() -> void:
+	var f := _fixture("single")
+	var stage: RBMBattleStage = f.stage
+	var ink = stage.musha_ink_director()
+	var layers: Array = [ink.back, ink.mid, ink.top]
+	var shown := func() -> Array: return layers.map(func(c): return ink._on_screen.get(c.drawer))
+	await wait_physics_frames(2)
+	assert_eq(shown.call(), [true, true, true], "right after opening: laid over once even when empty (the effect is prepared before the fight)")
+	for i in range(Ink.WARM_FRAMES + 2):
+		await get_tree().process_frame
+	assert_eq(shown.call(), [false, false, false], "before the awakening nothing is drawn while idle")
+	for c in layers:
+		assert_true((c.disp as Sprite2D).visible, "the visible flag stays for the defeat, which hides the layers itself")
+	assert_false(ink._bbc.visible, "no copy of the screen while nothing reads it")
+
+func test_the_awakened_ink_is_laid_over_the_screen_only_where_something_is_drawn() -> void:
+	var f := _fixture("single", true)
+	var stage: RBMBattleStage = f.stage
+	var ink = stage.musha_ink_director()
+	for i in range(Ink.WARM_FRAMES + 3):
+		await get_tree().process_frame
+	assert_true(ink.pool.visible)
+	assert_true(ink._on_screen[ink.back.drawer], "the ink pool at the feet")
+	assert_true(ink._on_screen[ink.mid.drawer], "the ink on the blade")
+	assert_false(ink._on_screen[ink.top.drawer], "nothing in front while idle")
+	assert_false(ink._bbc.visible, "no copy of the screen while nothing reads it")
+	stage.play_entry(f.entry, f.skill)
+	stage._tween.custom_step(Ink.S_CUT + 0.1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(ink.space_rect.visible)
+	assert_true(ink._bbc.visible, "the cut through space reads the screen")
+	assert_true(ink._on_screen[ink.back.drawer] and ink._on_screen[ink.top.drawer], "the ink of the impact is laid over the screen, behind and in front")
+	(ink.top.disp as Sprite2D).hide()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(ink._on_screen[ink.top.drawer], "a layer hidden by the defeat stays hidden")
+	stage.cancel()
+
 func test_batched_shapes_keep_the_engine_shapes_and_the_drawing_order() -> void:
 	var f := _fixture("single", true)
 	var ink = f.stage.musha_ink_director()
@@ -315,11 +355,27 @@ func test_batched_shapes_keep_the_engine_shapes_and_the_drawing_order() -> void:
 	ink._circle(ci, Vector2(104, 50), 2.0, Ink.INK)
 	assert_eq(ink._batch.size(), 2 * tris.size(), "same place and colour: one batch")
 	assert_eq(ink._batch[1], Vector2(103, 50), "the circle is moved and scaled, not changed")
+	# 色が変わっても1つのまとまりのまま、描いた順に並び、頂点ごとに自分の色を持つ（2026-12-25。長く続く色の後は先に出す）
 	ink._circle(ci, Vector2(100, 50), 1.0, Ink.GLOSS)
-	assert_eq(ink._batch.size(), tris.size(), "another colour: the earlier shapes were handed over first (order kept)")
+	assert_eq(ink._batch.size(), 3 * tris.size(), "another colour: added after the earlier shapes (order kept)")
+	assert_eq(ink._batch[2 * tris.size()], Vector2(100, 50))
 	assert_eq(ink._batch_col, Ink.GLOSS)
 	ink._polygon(ci, PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)]), Ink.INK)
-	assert_eq(ink._batch.size(), 6, "a square: the engine's two triangles")
+	assert_eq(ink._batch.size(), 3 * tris.size() + 6, "a square: the engine's two triangles")
+	var colours := Array(ink._batch_colors)
+	assert_eq(colours.size(), 3 * tris.size(), "every earlier corner keeps its own colour, the rest has the latest one")
+	assert_eq(colours.slice(0, 2 * tris.size()).count(Ink.INK), 2 * tris.size())
+	assert_eq(colours.slice(2 * tris.size()).count(Ink.GLOSS), tris.size())
+	assert_eq(ink._batch_col, Ink.INK)
+	ink._flush()
+	assert_true(ink._batch_colors.is_empty())
+	# 別の層へ描く時は、前の層の分を先に出す
+	var other := Node2D.new()
+	add_child_autofree(other)
+	ink._circle(ci, Vector2(100, 50), 1.0, Ink.GLOSS)
+	ink._circle(other, Vector2(100, 50), 1.0, Ink.GLOSS)
+	assert_eq(ink._batch.size(), tris.size(), "another layer: the earlier shapes were handed over first")
+	assert_eq(ink._batch_ci, other)
 	ink._flush()
 	# 凹んだ形(L字)も、エンジンの draw_colored_polygon と同じ三角形分割になる
 	var ell := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 6), Vector2(6, 6), Vector2(6, 20), Vector2(0, 20)])

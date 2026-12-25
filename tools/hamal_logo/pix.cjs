@@ -2,7 +2,7 @@
 //  build(f): 元の 1024px の f 画素 = ドット 1 つ。
 //   太い線（しずく・角）: 面積の平均の濃さを、左右を鏡にした大きい方で取り、しきい値で 0/1（左右対称になる）
 //   星座の線: 星の中心どうしを 1 ドットの線で結ぶ（Bresenham）
-//   星: 半径に合わせたドットの円
+//   星: 半径に合わせたドットの円。opt.stars で置き直せる: [横（左右対称の軸から）, 縦（太い線の一番上から）, 直径]（ドット）
 //  返す: { W, H, kind[]（0 なし・1 太い線・2 星座の線・3 星）, id[]（描く順の道筋 0..4・星 10..13）, u[]（道筋の上の位置 0..1）, dots[] }
 const fs = require('fs');
 const L = __dirname + '/work/';
@@ -75,7 +75,8 @@ function build(f, opt = {}) {
   }
   // 星: 直径 d（元の半径から）。奇数なら中心をドットの真ん中、偶数ならドットの角に
   const toG = (x, y) => [(x - ox) / f, (y - oy) / f];
-  const dots = P.dots.map(([x, y, r], d) => {
+  const top = Math.floor(kind.indexOf(1) / W);
+  const dots = opt.stars ? opt.stars.map(([x, y, dia], d) => ({ gx: W / 2 + x, gy: top + y, dia, d })) : P.dots.map(([x, y, r], d) => {
     const dia = (opt.dia && opt.dia[d]) || Math.max(2, Math.round((2 * r) / f));
     let [gx, gy] = toG(x, y);
     if (dia % 2) { gx = Math.floor(gx) + 0.5; gy = Math.floor(gy) + 0.5; } else { gx = Math.round(gx); gy = Math.round(gy); }

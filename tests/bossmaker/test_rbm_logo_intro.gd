@@ -45,6 +45,27 @@ func test_the_mark_and_the_word_sit_on_the_screen_center() -> void:
 		thi = maxi(thi, logo._text_cells[k])
 	assert_almost_eq((tlo + thi + 1) / 2.0, center, 0.5, "HAMAL の文字の範囲の中心も真ん中（文字の幅が奇数なので半ドットまで）")
 
+## 星座は、おひつじ座の本物の並び（41番星 → ハマル → シェラタン → メサルティム）。一番大きい星が、線の曲がり角にあるハマル
+## （作者の名前 HAMAL の由来。2026-12-25 ユーザーの決定で、元の絵の並びから直した）。
+func test_the_constellation_is_aries_with_hamal_as_the_biggest_star() -> void:
+	var logo := RBMLogoIntro.new()
+	autofree(logo)
+	assert_eq(logo._dots.size(), 4)
+	var at: Array[Vector2] = []
+	for i in logo._dots.size():
+		var d: Dictionary = logo._dots[i]
+		at.append(Vector2(d.ci, d.cj) + Vector2.ONE * (0.5 if int(d.dia) % 2 == 1 else 0.0))
+		if i != logo._main_dot:
+			assert_lt(int(d.dia), int(logo._dots[logo._main_dot].dia), "ハマルが一番大きい")
+	assert_eq(logo._main_dot, 1, "左上の端の次＝曲がり角の星")
+	for i in range(1, 4):
+		assert_true(at[i].x > at[i - 1].x and at[i].y > at[i - 1].y, "左上から右下へ並ぶ")
+	assert_gt(at[0].distance_to(at[1]), at[1].distance_to(at[2]) + at[2].distance_to(at[3]), "41番星だけが遠い")
+	var bend: Array[float] = []
+	for i in [1, 2]:
+		bend.append(absf((at[i] - at[i - 1]).angle_to(at[i + 1] - at[i])))
+	assert_gt(bend[0], deg_to_rad(15.0), "ハマルの所で曲がる（本物の空では約21度）")
+
 func test_timeline_fade_and_sound() -> void:
 	var logo := RBMLogoIntro.new()
 	autofree(logo)

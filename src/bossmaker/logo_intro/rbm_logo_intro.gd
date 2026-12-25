@@ -45,6 +45,8 @@ var _cell_u := PackedFloat64Array()
 var _halo1 := PackedInt32Array()
 var _halo2 := PackedInt32Array()
 var _dots: Array = []
+## 一番大きい星（ハマル）が、_dots の何番目か
+var _main_dot := 0
 var _stars: Array = []
 var _burst: Array = []
 var _text_cells := PackedInt32Array()  # x, y, 何文字目, 上から何段目
@@ -64,6 +66,8 @@ var _player: AudioStreamPlayer
 
 var _wait := 0.0
 var _started := false
+## ロゴの前に済ませる準備（RBMShaderPrep。最初の起動だけ）。終わって消えるまで、ロゴは始めない。
+var _prep: Control
 var _last_t := 0.0
 var _since_start := 0.0
 var _finishing := false
@@ -104,8 +108,13 @@ func _ready() -> void:
 	_player.bus = RBMGameSettings.SE_BUS if AudioServer.get_bus_index(RBMGameSettings.SE_BUS) >= 0 else &"Master"
 	add_child(_player)
 
+## ロゴを始める前に、p が終わる（自分で消える）のを待つ。
+func wait_for(p: Control) -> void:
+	_prep = p
+	add_child(p)
+
 func _process(delta: float) -> void:
-	if _finishing:
+	if _finishing or is_instance_valid(_prep):
 		return
 	# 起動直後の1コマは画面を作る時間を含んで長いので、待ち時間・飛ばせるまでの時間は1コマ 1/30 秒までで数える
 	var dt := minf(delta, 1.0 / 30.0)
@@ -367,13 +376,13 @@ func render_frame(t: float) -> Image:
 		for k in range(0, _text_cells.size(), 4):
 			_shine_put(_text_cells[k], _text_cells[k + 1], s_pos, white, hi)
 	# 一番大きい星の瞬き
-	var d3: Dictionary = _dots[3]
+	var main: Dictionary = _dots[_main_dot]
 	var at := (t - float(_t["twinkle"])) * 0.8
-	_sparkle(d3["ci"], d3["cj"], at, int(ceil(int(d3["dia"]) / 2.0)), int(d3["dia"]) % 2 == 0)
+	_sparkle(main["ci"], main["cj"], at, int(ceil(int(main["dia"]) / 2.0)), int(main["dia"]) % 2 == 0)
 	if at >= 0.05 and at < 0.25:
-		var c3: PackedInt32Array = d3["cells"]
-		for k in range(0, c3.size(), 2):
-			_put(c3[k], c3[k + 1], white)
+		var body: PackedInt32Array = main["cells"]
+		for k in range(0, body.size(), 2):
+			_put(body[k], body[k + 1], white)
 	_image.set_data(_w, _h, false, Image.FORMAT_RGB8, _buf)
 	return _image
 
@@ -454,6 +463,7 @@ func _load_data() -> void:
 	_halo2 = _ints(data.get("halo2", []))
 	for d in data.get("dots", []):
 		_dots.append({"ci": int(d["ci"]), "cj": int(d["cj"]), "dia": int(d["dia"]), "t": float(d["t"]), "cells": _ints(d["cells"])})
+	_main_dot = int(data.get("main_dot", 0))
 	for s in data.get("bg_stars", []):
 		_stars.append([int(s[0]), int(s[1]), int(s[2]), float(s[3]), float(s[4]), int(s[5])])
 	for b in data.get("burst", []):

@@ -1,6 +1,6 @@
 extends RefCounted
-## 登場・勝利の演出の粒（rbm_encounter_fx.gd）の円のまとめ描き（2026-12-05、ぬいぐるみの覚醒後の耐久勝利の退場の重さの修正）が、
-## 今までどおり1つずつ draw_circle で描いた時と同じ画素になるかを、実際の描画で確かめる。
+## 登場・勝利の演出の粒（rbm_encounter_fx.gd）のまとめ描き（2026-12-05 は煙の円、2026-12-25 に全部の粒）が、
+## 1つずつエンジンの描き方（draw_circle・draw_colored_polygon・draw_line・draw_rect）で描いた時と同じ画素になるかを、実際の描画で確かめる。
 ## 粒は本番の退場と同じ呼び方（ぬいぐるみの綿の噴き出し 6か所×8粒＋光の粒、ヒーローの片膝の土煙、煙の柱、火花・霊気）を混ぜ、
 ## 種類の違う粒の描く順（重なり）も比べる。揺れで戦場がずれた時（奇数の画素）も確かめる。
 ## 起動: godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_encounter_fx_batch_gpu.gd --output=<dir> [--1080]
@@ -52,6 +52,18 @@ func run_gpu_verification(tree: SceneTree, directory: String) -> int:
 	fx.smoke(Vector2(620, 620), 8, Color(0.3, 0.3, 0.34, 0.85))
 	fx.wisps(Vector2(700, 540), 6, Color(0.8, 0.8, 0.82, 0.4), 10.0, 40.0, 0.9)
 	fx.puff(Vector2(160, 640), 12, 90, Color(0.62, 0.5, 0.36, 1.0), 1.0, 1.0, 1.4)
+	# 残りの粒と形: 岩・落ちる小石・火の粉・しずく・墨・きらめき・地割れ・衝撃の輪・命中の光・放射の線・速さの線（2026-12-25）
+	fx.rocks(Vector2(240, 560), 14, Color(0.45, 0.42, 0.40), 1.0, 1.4)
+	fx.fall(Rect2(420, 200, 300, 60), 16, Color(0.5, 0.47, 0.44))
+	fx.embers(Vector2(520, 500), 14, Color(1.0, 0.7, 0.4), 40.0, 60.0, 1.2)
+	fx.drops(Vector2(780, 560), 16, Color(0.35, 0.75, 0.5, 0.95))
+	fx.ink(Vector2(820, 420), 12, -1.0, Color(0.05, 0.05, 0.08, 0.9))
+	fx.stars(Vector2(1040, 380), 8, Color(1.0, 0.95, 0.7))
+	fx.crack(Vector2(900, 640), 220.0, Color(0.06, 0.05, 0.08, 0.9))
+	fx.shock(Vector2(560, 600), 30.0, 260.0, 1.0, Color(1.0, 0.85, 0.6, 0.8), 14.0, 0.3)
+	fx.flash(Vector2(700, 380), 50.0, 1.0, Color(1.0, 0.9, 0.7, 0.9))
+	fx.ray_burst(Vector2(700, 380), 14, 180.0, 1.0, Color(1.0, 0.95, 0.85, 0.85))
+	fx.speed_lines(Rect2(200, 120, 700, 200), 14, Vector2(-1, 0.2), Color(1, 1, 1, 0.7), 1.0)
 	var total := 0
 	var worst := 0
 	var t := 0.0
@@ -61,10 +73,10 @@ func run_gpu_verification(tree: SceneTree, directory: String) -> int:
 			t += 1.0 / 60.0
 		for shake in SHAKES:
 			stage.position = shake
-			FX.batch_circles = false
+			FX.batch_shapes = false
 			fx.queue_redraw()
 			var a := await _grab(tree)
-			FX.batch_circles = true
+			FX.batch_shapes = true
 			fx.queue_redraw()
 			var b := await _grab(tree)
 			var d := _diff(a, b)
@@ -75,7 +87,7 @@ func run_gpu_verification(tree: SceneTree, directory: String) -> int:
 			if int(d.pixels) > 0:
 				a.save_png(directory.path_join("fx_%.2f_%d_%d_single.png" % [age, shake.x, shake.y]))
 				b.save_png(directory.path_join("fx_%.2f_%d_%d_batch.png" % [age, shake.x, shake.y]))
-	FX.batch_circles = true
+	FX.batch_shapes = true
 	if fx.parts.is_empty():
 		report.errors.append("no particles were drawn")
 	report.total_differing_pixels = total

@@ -1,0 +1,238 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "astronaut",
+	"title": "地球は青かった",
+	"title_en": "The Earth Was Blue",
+	"after": "宇宙の果てで知った真理はひとつだけ。帰りたい場所は青かった。",
+	"draft": {
+		"boss_name": "宇宙の真理",
+		"appearance_id": "appearance_astronaut",
+		"battle_background": "night",
+		"hp": 97600,
+		"atk": 6000,
+		"spd": 65,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "船外作業",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.9,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "流星雨",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.4,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "self_heal",
+				"name": "酸素の補給",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 12000,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "attack",
+				"name": "事象の地平線",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 99.0,
+				"skill_id": "boss_skill_4"
+			}
+		],
+		"next_skill_ordinal": 5,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 26000,
+					"atk": 2400
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 2200
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 1400
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 16000
+					},
+					"healer_heal_all": {
+						"heal_amount": 8000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 28000,
+					"atk": 2800
+				}
+			}
+		},
+		"author_notes": "星の外に答えがあると信じて飛び立った。見つけた答えを誰にも伝えられずにいる。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 50.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {
+				"buff_multiplier": 1.3,
+				"duration_turns": 3
+			},
+			"heal": {
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 15000,
+				"heal_percent": 0.0
+			}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

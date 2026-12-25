@@ -1,0 +1,299 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "lava",
+	"title": "炉が冷めるまで",
+	"title_en": "Until It Cools",
+	"after": "もう燃やすものは残っていない。炉が冷めるまでそばにいてくれ。",
+	"draft": {
+		"boss_name": "灼熱の炉心",
+		"appearance_id": "appearance_lava",
+		"battle_background": "night",
+		"hp": 97000,
+		"atk": 5000,
+		"spd": 60,
+		"weak_attributes": [
+			"ICE"
+		],
+		"resist_attributes": [
+			"FIRE"
+		],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "火の粉",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 0.5,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "熱風",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 0.65,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "赤い息",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 0.8,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "attack",
+				"name": "溶けた拳",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "炉の唸り",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.2,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "白熱",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.45,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "attack",
+				"name": "溶岩の波",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.75,
+				"skill_id": "boss_skill_7"
+			},
+			{
+				"type": "attack",
+				"name": "炉心の咆哮",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 2.1,
+				"skill_id": "boss_skill_8"
+			},
+			{
+				"type": "attack",
+				"name": "臨界",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 2.6,
+				"skill_id": "boss_skill_9"
+			},
+			{
+				"type": "self_heal",
+				"name": "灰をかぶる",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 11300,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_10"
+			}
+		],
+		"next_skill_ordinal": 11,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"butler",
+			"healer",
+			"samurai",
+			"tank"
+		],
+		"ally_allowed_skill_ids": {
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			],
+			"tank": [
+				"tank_smash",
+				"tank_hammer_smash",
+				"tank_guard_swap",
+				"tank_guard_boost",
+				"tank_iron_wall",
+				"tank_awakening"
+			]
+		},
+		"ally_overrides": {
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 1650
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 1050
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 16000
+					},
+					"healer_heal_all": {
+						"heal_amount": 8000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 28000,
+					"atk": 2100
+				}
+			},
+			"tank": {
+				"stats": {
+					"hp": 38000,
+					"atk": 1500
+				}
+			}
+		},
+		"author_notes": "火を落とすなと言われた。言った人がいなくなった今も火を守り続けている。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_7"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_8"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_9"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_10"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 50.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {
+				"buff_multiplier": 1.2,
+				"duration_turns": 2
+			},
+			"heal": {
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 15000,
+				"heal_percent": 0.0
+			}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

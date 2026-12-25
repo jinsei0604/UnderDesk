@@ -5,6 +5,8 @@ extends SceneTree
 ##       -s <リポジトリ>/tools/check_release_pack.gd -- --report=<出力.json>
 ## 確かめること: 配布用の公開設定が入っている（https・公開用の鍵だけ）、ローカルの設定・Steam の開発用 ID・
 ## テスト・検証の道具・資料が入っていない、ゲームの起動に要るものが入っている。値は出力しない。
+## 2026-12-25: HAMALからの挑戦状の15体が読める・最初の起動の準備が描く効果が入っている（どちらも、無くてもエラーにならず、
+## 手紙が出ない・最初の戦闘で止まるだけなので、ここで見つける）。
 
 const REQUIRED := ["supabase_public.env", "project.binary", "src/bossmaker/rbm_game_root.tscn", "localization/ui_strings.en.translation"]
 const FORBIDDEN_FILES := ["supabase_poc.local.env", "supabase_poc.local.env.example", "steam_dev_appid.local.txt", "steam_appid.txt", "export_presets.cfg"]
@@ -33,7 +35,15 @@ func _initialize() -> void:
 		problems.append("public config: " + public_problem)
 	if values.keys().size() != 2:
 		problems.append("public config must hold exactly 2 keys")
+	var letters := RBMAuthorChallenges.ORDER.filter(func(id): return not RBMAuthorChallenges.raw(id).is_empty() and RBMAuthorChallenges.draft(id) != null)
+	if letters.size() != RBMAuthorChallenges.ORDER.size():
+		problems.append("author challenges: %d of %d" % [letters.size(), RBMAuthorChallenges.ORDER.size()])
+	var shaders := RBMShaderPrep.shader_paths().size()
+	if shaders < 40:
+		problems.append("shaders for the first launch: %d" % shaders)
 	var report := {
+		"author_challenges": letters.size(),
+		"shaders": shaders,
 		"files": files.size(),
 		"tools_files": tools_in_pack,
 		"public_config_ok": public_problem.is_empty() and values.keys().size() == 2,
@@ -48,7 +58,7 @@ func _initialize() -> void:
 		var fa := FileAccess.open(out, FileAccess.WRITE)
 		fa.store_string(JSON.stringify(report, "\t"))
 		fa.close()
-	print("PACK_CHECK files=%d tools=%d public_config_ok=%s problems=%d" % [files.size(), tools_in_pack.size(), report.public_config_ok, problems.size()])
+	print("PACK_CHECK files=%d tools=%d letters=%d shaders=%d public_config_ok=%s problems=%d" % [files.size(), tools_in_pack.size(), letters.size(), shaders, report.public_config_ok, problems.size()])
 	for p in problems:
 		printerr("PACK_PROBLEM ", p)
 	quit(0 if problems.is_empty() else 1)

@@ -4,6 +4,10 @@ const Motion=preload("res://src/bossmaker/visuals/rbm_slime_motion.gd")
 const Palette=preload("res://src/bossmaker/visuals/rbm_attribute_vfx_palette.gd")
 const Support=preload("res://src/bossmaker/visuals/rbm_boss_support_vfx.gd")
 const SUPPORT=Support.COLORS
+const ShapeBatch=preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
+## 多角形と線はここに溜めて、まとめて描く（1個ずつ描くと ANGLE の PC で重い。rbm_shape_batch.gd、2026-12-25）。
+## ほかの物（四角・絵）を描く時は、先に溜めた分を描く（重なりの順を守る）。
+var _batch:=ShapeBatch.new()
 var motion: RefCounted
 var kind:="single"
 var age:=-1.0
@@ -35,7 +39,7 @@ func poly(points: Array,c: Color) -> void:
 	var area=0.0
 	for i in range(out.size()): area+=out[i].cross(out[(i+1)%out.size()])
 	if absf(area)<8: return
-	draw_colored_polygon(out,c)
+	_batch.polygon(out,c)
 func blob(pos: Vector2,r: Vector2,c: Color) -> void:
 	var pts=[]
 	for i in range(12):
@@ -43,7 +47,7 @@ func blob(pos: Vector2,r: Vector2,c: Color) -> void:
 		pts.append(pos+Vector2(cos(a)*r.x,sin(a)*r.y))
 	poly(pts,c)
 func line(a: Vector2,b: Vector2,c: Color,w: float) -> void:
-	draw_line(snap(a),snap(b),c,w,false)
+	_batch.segment(snap(a),snap(b),c,w)
 
 
 func advance(t: float) -> void:
@@ -56,10 +60,12 @@ func _draw() -> void:
 	blob(motion.home+Vector2(0,1),Vector2(101*state.scale.x,12),Color(.07,.03,.06,.3))
 	if kind in SUPPORT: support_back()
 	if kind=="single" and state.arm>.001: arm()
+	_batch.flush(self)
 	body()
 	if kind=="aoe": splash()
 	if kind=="single": impact(motion.contact,age-.91,.36,Palette.color_for(attack_attribute),1.0)
 	if kind in SUPPORT: support_front()
+	_batch.flush(self)
 
 func body() -> void:
 	var sc=state.scale*pixel_scale

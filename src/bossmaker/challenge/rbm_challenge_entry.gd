@@ -933,6 +933,10 @@ func _defeat_book() -> RBMDefeatRecord:
 		_defeat_record = RBMDefeatRecord.new(account, RBMSteamCloud.new() if real_steam else null)
 	return _defeat_record
 
+## 今 Steam にログインしているか（HAMALからの挑戦状の実績、2026-12-24）。テスト・画面の無い実行では Steam に触れない。
+func steam_logged_on() -> bool:
+	return _uses_real_steam_records() and _online_recorder().steam_logged_on()
+
 ## 今のアカウントの「挑戦」「勝利」の回数（アカウントページ、2026-12-03）。討伐記録と同じアカウントの決め方。
 func account_stats() -> RBMAccountStats:
 	if _account_stats_for_testing != null:

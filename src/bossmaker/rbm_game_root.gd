@@ -121,6 +121,8 @@ func _start_logo_intro() -> void:
 	_logo_intro.name = "LogoIntro"
 	_logo_intro.finished.connect(_on_logo_intro_finished)
 	add_child(_logo_intro)
+	if RBMShaderPrep.needed():
+		_logo_intro.wait_for(RBMShaderPrep.new())
 
 func _on_logo_intro_finished() -> void:
 	if is_instance_valid(_title_boot_launcher):
@@ -454,6 +456,7 @@ func _build_ui() -> void:
 
 	_build_creator_entry()
 	_build_challenge_entry()
+	_build_author_ui()
 
 	_show_menu()
 
@@ -476,23 +479,64 @@ func _build_settings_ui() -> void:
 	for corner_button in [_account_button, _music_room_button]:
 		_title_screen.move_child(corner_button, _settings_panel.get_index())
 
+## ホームの右の列の「挑戦状」と、HAMALからの挑戦状の画面（2026-12-24 ユーザーの依頼。RBMAuthorChallengeEntry）。体験版には出さない。
+var author_entry: RBMAuthorChallengeEntry
+var _author_button: Button
+
+func _build_author_ui() -> void:
+	if not RBMAuthorChallenges.is_available():
+		return
+	_author_button = RBMHomeCornerButton.create("AuthorChallengeOpenButton", "person", 4)
+	_author_button.text = tr("挑戦状")
+	_title_screen.add_child(_author_button)
+	_title_screen.move_child(_author_button, _account_button.get_index() + 1)
+	RBMDesktopHome.style_icon_button(_author_button, "letter")
+	_author_button.pressed.connect(_on_author_pressed)
+	_build_author_entry()
+
+func _build_author_entry() -> void:
+	author_entry = RBMAuthorChallengeEntry.new()
+	author_entry.name = "AuthorChallengeEntry"
+	author_entry.set_anchors_preset(Control.PRESET_FULL_RECT)
+	author_entry.visible = false
+	author_entry.account_source = func() -> String: return challenge_entry.account_stats().account_id if is_instance_valid(challenge_entry) else ""
+	author_entry.steam_online = func() -> bool: return is_instance_valid(challenge_entry) and challenge_entry.steam_logged_on()
+	author_entry.account_page_source = _new_account_page
+	author_entry.exit_requested.connect(func():
+		_show_menu()
+		_author_button.grab_focus(true))
+	add_child(author_entry)
+
+## 封筒が届く演出（RBMLetterOpenFx）は、押した時のホームの写しを使う。
+func _on_author_pressed() -> void:
+	var shot := RBMScreenShot.take(self) if RBMDeskFx.enabled() and is_visible_in_tree() else null
+	_show_only(author_entry)
+	author_entry.enter(shot)
+
 ## ホーム右上の「BGM」の左の「アカウント」と、アカウントページ（2026-12-03、案C。RBMAccountPage）。
 ## 2026-12-07: 「設定」の横に「BGM」を入れたので、1つ左へずらした（右から 言語・設定・BGM・アカウント）。
 func _build_account_ui() -> void:
 	_account_button = RBMHomeCornerButton.create("AccountButton", "person", 3)
 	_account_button.text = tr("アカウント")
 	_title_screen.add_child(_account_button)
-	_account_page = RBMAccountPage.new()
-	_account_page.data_source = account_values
+	_account_page = _new_account_page()
 	_title_screen.add_child(_account_page)
 	_account_button.pressed.connect(_account_page.open)
 	_account_button.pressed.connect(func(): _play_window_open("account", _account_page))
 	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
 	_account_button.pressed.connect(sync_account_avatar)
-	_account_page.avatar_chosen.connect(_on_account_avatar_chosen)
-	_account_page.name_chosen.connect(_on_account_name_chosen)
 	_account_page.closed.connect(func(): _account_button.grab_focus(true))
 	_build_music_room_ui()
+
+## アカウントのページを1つ作る（ホームの「アカウント」と、挑戦状で称号をもらった後）。
+func _new_account_page() -> RBMAccountPage:
+	var made := RBMAccountPage.new()
+	made.data_source = account_values
+	made.avatar_chosen.connect(_on_account_avatar_chosen)
+	made.name_chosen.connect(_on_account_name_chosen)
+	made.title_chosen.connect(func(id: String): author_entry.wear_title(id))
+	made.title_language_chosen.connect(func(language: String): author_entry.set_title_language(language))
+	return made
 
 ## ホーム右上の「設定」の横（左）の「BGM」と、ゲームの全部の曲を聴くページ（2026-12-07、ユーザーの依頼。RBMMusicRoom）。
 ## メニューの BGM（RBMMenuBgm）も、ここで作る。どの画面でどの曲を流すかは menu_bgm_track()。
@@ -542,6 +586,8 @@ func menu_bgm_track() -> String:
 	if is_instance_valid(challenge_entry) and challenge_entry.visible:
 		# 「挑戦する」を押したら、戦闘の画面が出る前（閉じてからテレビと題の画面の間）も流さない（2026-12-16 ユーザーの決定）
 		return "" if RBMBattleBgm.battle_screen_shown(challenge_entry) or ScreenClose.active_count(get_tree()) > 0 else "challenge"
+	if is_instance_valid(author_entry) and author_entry.visible:
+		return "" if RBMBattleBgm.battle_screen_shown(author_entry) or ScreenClose.active_count(get_tree()) > 0 else "challenge"
 	return ""
 
 ## アカウントページに出す値（開くたびに読み直す）。討伐記録・挑戦と勝利の回数・アカウントの画像は挑戦の画面と同じアカウントの物。
@@ -564,6 +610,11 @@ func account_values() -> Dictionary:
 		out["avatar"] = stats.avatar()
 		# 名前は自分で決めた物だけ（2026-12-07。前は Steam の名前を出していて、個人情報がもれるので止めた）。空＝無名。
 		out["name"] = stats.player_name()
+	if is_instance_valid(author_entry):
+		var author_record := author_entry.record()
+		out["title"] = author_record.worn_title()
+		out["titles"] = author_record.owned_titles()
+		out["title_language"] = author_record.title_language()
 	return out
 
 ## アカウントの名前を決め直した時（2026-12-07）: 手元に保存して、公開したボスの作者名もサーバーで書き換える（2026-12-08
@@ -863,6 +914,8 @@ func _refresh_demo_ui_locale() -> void:
 		_account_button.text = tr("アカウント")
 	if is_instance_valid(_account_page):
 		_account_page.refresh_locale()
+	if is_instance_valid(_author_button):
+		_author_button.text = tr("挑戦状")
 	if is_instance_valid(_music_room_button):
 		_music_room_button.text = tr("BGM")
 	if is_instance_valid(_music_room):
@@ -891,6 +944,9 @@ func _rebuild_creator_and_challenge_entries_for_current_locale() -> void:
 	_build_challenge_entry()
 	creator_entry.visible = false
 	challenge_entry.visible = false
+	if is_instance_valid(author_entry):
+		author_entry.queue_free()
+		_build_author_entry()
 
 func _build_creator_entry() -> void:
 	creator_entry = RBMCreatorEntry.new()
@@ -973,6 +1029,8 @@ func _show_menu() -> void:
 	_menu_panel.visible = true
 	creator_entry.visible = false
 	challenge_entry.visible = false
+	if is_instance_valid(author_entry):
+		author_entry.visible = false
 	# Challenge/Creatorから戻った時(またはBOOT演出の途中で二重に呼ばれた
 	# 場合でも)、モニターがBOOT/拡大の途中状態のまま残らないよう、必ず
 	# 通常表示(home_rect・演出無し)へ戻す。
@@ -983,6 +1041,8 @@ func _show_menu() -> void:
 	# 2つの窓を押した時の演出の絵とシェーダーを、裏で用意しておく（押した時に止まらないように）
 	RBMWorkbenchFx.warm()
 	RBMDeskFx.warm_shaders(self, RBMWorldArrivalFx.shaders() + RBMWorkbenchFx.shaders())
+	if RBMAuthorChallenges.is_available() and DisplayServer.get_name() != "headless":
+		RBMAuthorChallengeEntry.warm()
 	_challenge_monitor_sfx.stop_all()
 	_creator_monitor_sfx.stop_all()
 	if is_instance_valid(_desktop_home):
@@ -1009,6 +1069,8 @@ func _show_only(node: Control) -> void:
 	_menu_panel.visible = false
 	creator_entry.visible = (node == creator_entry)
 	challenge_entry.visible = (node == challenge_entry)
+	if is_instance_valid(author_entry):
+		author_entry.visible = (node == author_entry)
 
 var _se_audio: Node
 func _se_node_added(node: Node) -> void:

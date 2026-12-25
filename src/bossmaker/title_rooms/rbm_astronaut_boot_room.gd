@@ -125,19 +125,32 @@ func ep(p: Vector2) -> Vector2:
 	var b := Vector2(lerpf(view_focus.x - hw, view_focus.x + hw, p.x / 144.0), lerpf(view_focus.y - hh, view_focus.y + hh, p.y / 84.0))
 	return a.lerp(hp(Hinv, b), expand)
 
+## 起動の画面を、8×8 の網の目に分けて貼る（モニターの形に合わせてゆがめるため）。
+## 64枚を1回で描く。1枚ずつ描くと、1枚ごとに GPU のバッファを作り直し、ANGLE で描く PC では寄る間ずっと 50コマ/秒に落ちた（2026-12-25）。
 func tex_quad(r: Rect2, tex: Texture2D, a: float) -> void:
 	var n := 8
-	var c := Color(1, 1, 1, a)
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
 	for j in range(n):
 		for i in range(n):
 			var u0 := float(i) / n
 			var u1 := float(i + 1) / n
 			var v0 := float(j) / n
 			var v1 := float(j + 1) / n
-			var pts := PackedVector2Array([
+			var corner := pts.size()
+			var quad := PackedVector2Array([
 				ep(r.position + r.size * Vector2(u0, v0)), ep(r.position + r.size * Vector2(u1, v0)),
 				ep(r.position + r.size * Vector2(u1, v1)), ep(r.position + r.size * Vector2(u0, v1))])
-			draw_polygon(pts, PackedColorArray([c, c, c, c]), PackedVector2Array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]), tex)
+			for k in Geometry2D.triangulate_polygon(quad):
+				indices.append(corner + k)
+			pts.append_array(quad)
+			uvs.append_array(PackedVector2Array([Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]))
+	var colors := PackedColorArray()
+	colors.resize(pts.size())
+	colors.fill(Color(1, 1, 1, a))
+	if indices.is_empty(): return
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, pts, colors, uvs, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
 
 func flat_quad(r: Rect2, col: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([ep(r.position), ep(r.position + Vector2(r.size.x, 0)), ep(r.end), ep(r.position + Vector2(0, r.size.y))]), col)

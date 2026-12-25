@@ -62,6 +62,16 @@ static func intro_shown_behind(tree: SceneTree) -> bool:
 				return true
 	return false
 
+## 登場が、始まりの1枚のまま待つ秒（HAMALからの挑戦状は、手紙が燃えて戦場が見えるまで。rbm_author_tv.gd）。
+## 層の側の intro_wait() と同じ名前にしない（同じにすると、ただの黒い幕の時に自分を引数なしで呼んでエラーになる）。
+static func longest_intro_wait(tree: SceneTree) -> float:
+	var out := 0.0
+	if tree != null:
+		for n in tree.get_nodes_in_group(GROUP):
+			if n.has_method("intro_wait"):
+				out = maxf(out, float(n.call("intro_wait")))
+	return out
+
 ## 黒い幕を出している層があるか（テスト・検証用）。
 static func active_count(tree: SceneTree) -> int:
 	return tree.get_nodes_in_group(GROUP).size() if tree != null else 0

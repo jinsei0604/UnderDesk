@@ -33,53 +33,43 @@ func clear() -> void:
 func count() -> int:
 	return parts.size() + shocks.size() + cracks.size() + flashes.size() + rays.size() + streaks.size()
 
-# --- 円のまとめ描き（2026-12-05） ------------------------------------------------
-## 円を1つずつエンジンへ渡すと、1個ごとに描画の命令と頂点の入れ物が作られ、煙の粒が一度に数十個出る瞬間に重くなる
-## （ぬいぐるみの覚醒後の耐久勝利の退場で、綿が噴き出す瞬間に煙48粒×円7個 → 1280×720 で 35ms のコマが2つ）。
-## 煙のかたまり（puff）の同じ色で続く円を、1つの三角形の並びにまとめて渡す（rbm_musha_ink_director.gd と同じ）。
-## 円はエンジンの draw_circle と同じ64角形・同じ三角形の並び（中心・周の i 番・i+1 番）なので、描かれる画素は1つずつ描いた場合と同じ。
-## 色が変わる時と、その粒を描き終えた時にまとめた分を出すので、重なり順も変わらない。
-## false で今までどおり1つずつ描く（比較・計測用。tools/verify_encounter_fx_batch_gpu.gd）。
-static var batch_circles := true
-const CIRCLE_SEGMENTS := 64
-static var _unit_circle := PackedVector2Array()
-var _batch_col := Color()
-var _batch := PackedVector2Array()
-
-## 半径1の64角形を中心からの扇形の三角形に分けた頂点の並び（エンジンの draw_circle と同じ頂点）。
-## 角度はエンジン（RendererCanvasCull::canvas_item_add_circle）と同じく 32bit の浮動小数で求める
-## （GDScript の 64bit で求めると、周の点が最後の桁でずれ、縁の画素がまれに1つ変わった。2026-12-05 実測 1コマ最大3画素）。
-static func _circle_tris() -> PackedVector2Array:
-	if _unit_circle.is_empty():
-		var ring := PackedVector2Array()
-		var step := _f32(TAU / CIRCLE_SEGMENTS)
-		for i in range(CIRCLE_SEGMENTS + 1):
-			var a := _f32(i * step)
-			ring.append(Vector2(cos(a), sin(a)))
-		for i in range(CIRCLE_SEGMENTS):
-			_unit_circle.append(Vector2.ZERO)
-			_unit_circle.append(ring[i])
-			_unit_circle.append(ring[i + 1])
-	return _unit_circle
-
-static func _f32(x: float) -> float:
-	return PackedFloat32Array([x])[0]
+# --- 形のまとめ描き（2026-12-05 は煙の円だけ、2026-12-25 に全部の粒） ------------------------
+## 円や多角形を1つずつエンジンへ渡すと、1個ごとに描画の命令と頂点の入れ物が作られ、粒が一度に数十個出る瞬間に重くなる
+## （ぬいぐるみの覚醒後の耐久勝利の退場で、綿が噴き出す瞬間に煙48粒×円7個 → 1280×720 で 35ms のコマが2つ。ANGLE で描く PC では
+## 1個 0.15 ミリ秒ほどで、溶岩の退場の湯気でも1コマ 20ms になった）。
+## 粒の円・四角・多角形を、描く順のまま1つのまとまり（rbm_shape_batch.gd）に溜めて渡す。頂点はエンジンと同じなので、
+## 描かれる画素は1つずつ描いた場合と同じで、重なり順も変わらない。輪（shock）は変形を使うので、今までどおり描く。
+## false で1つずつ描く（比較・計測用。tools/verify_encounter_fx_batch_gpu.gd）。
+static var batch_shapes := true
+const ShapeBatch := preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
+var _batch := ShapeBatch.new()
 
 ## 塗りの円（draw_circle(c, r, col, true, -1.0, false) と同じ画素）。
 func _circle(c: Vector2, r: float, col: Color) -> void:
-	if not batch_circles:
+	if batch_shapes:
+		_batch.circle(c, r, col)
+	else:
 		draw_circle(c, r, col, true, -1.0, false)
-		return
-	if col != _batch_col:
-		_flush()
-		_batch_col = col
-	_batch.append_array(Transform2D(0.0, Vector2(r, r), 0.0, c) * _circle_tris())
 
-## まとめた円を出す。
-func _flush() -> void:
-	if not _batch.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array(), _batch, PackedColorArray([_batch_col]))
-	_batch = PackedVector2Array()
+## 塗りの多角形（draw_colored_polygon と同じ画素）。
+func _polygon(points: PackedVector2Array, col: Color) -> void:
+	if batch_shapes:
+		_batch.polygon(points, col)
+	else:
+		draw_colored_polygon(points, col)
+
+## 塗りの四角（draw_rect と同じ画素）。
+func _rect(r: Rect2, col: Color) -> void:
+	if batch_shapes:
+		_batch.rect(r, col)
+	else:
+		draw_rect(r, col)
+
+## 線。続けて引く線はエンジンが自分でまとめるので、そのまま渡す（三角形にして渡すと、色の丸め方の違いで明るさが 1/255 だけ
+## 変わる画素が出た）。
+func _line(a: Vector2, b: Vector2, col: Color, width: float) -> void:
+	_batch.flush(self)
+	draw_line(a, b, col, width, false)
 
 func advance(dt: float) -> void:
 	for p in parts:
@@ -275,13 +265,17 @@ func _draw_rocks() -> void:
 			outer.append(c + (q * 1.35 + q.normalized()).round())
 		shapes.append([pts, outer, Color(p.base, a), a, p.base])
 	for s in shapes:
-		draw_colored_polygon(s[1], Color(0.05, 0.04, 0.07, s[3]))
+		_polygon(s[1], Color(0.05, 0.04, 0.07, s[3]))
 	for s in shapes:
-		draw_colored_polygon(s[0], s[2])
+		_polygon(s[0], s[2])
 	for s in shapes:
-		draw_rect(Rect2((s[0] as PackedVector2Array)[0] - Vector2(1, 1), Vector2(2, 2)), Color((s[4] as Color).lightened(0.35), s[3]))
+		_rect(Rect2((s[0] as PackedVector2Array)[0] - Vector2(1, 1), Vector2(2, 2)), Color((s[4] as Color).lightened(0.35), s[3]))
 
 func _draw() -> void:
+	_paint()
+	_batch.flush(self)
+
+func _paint() -> void:
 	_draw_rocks()
 	for c in cracks:
 		var k: float = clampf(c.age / c.grow, 0.0, 1.0)
@@ -295,10 +289,12 @@ func _draw() -> void:
 			var a: Vector2 = pts[i - 1]
 			var b: Vector2 = pts[i]
 			var x0 := minf(a.x, b.x)
-			draw_rect(Rect2(Vector2(x0, a.y), Vector2(absf(b.x - a.x) + 4, 4)), col)
+			_rect(Rect2(Vector2(x0, a.y), Vector2(absf(b.x - a.x) + 4, 4)), col)
 			if b.y != a.y:
-				draw_rect(Rect2(Vector2(b.x, minf(a.y, b.y)), Vector2(4, absf(b.y - a.y) + 4)), col)
-			draw_rect(Rect2(Vector2(x0, a.y + 4), Vector2(absf(b.x - a.x) + 4, 2)), lit)
+				_rect(Rect2(Vector2(b.x, minf(a.y, b.y)), Vector2(4, absf(b.y - a.y) + 4)), col)
+			_rect(Rect2(Vector2(x0, a.y + 4), Vector2(absf(b.x - a.x) + 4, 2)), lit)
+	if not shocks.is_empty():
+		_batch.flush(self)
 	for s in shocks:
 		var t: float = s.age / s.life
 		var e := 1.0 - pow(1.0 - t, 3.0)
@@ -316,11 +312,11 @@ func _draw() -> void:
 		var a: float = col.a * (1.0 - t) * (1.0 - t)
 		var c: Vector2 = _snap(f.c)
 		var r: float = f.r * (0.7 + 0.3 * t)
-		draw_circle(c, r * 0.9, Color(col, a * 0.35), true, -1.0, false)
-		draw_circle(c, r * 0.45, Color(col.lightened(0.5), a * 0.85), true, -1.0, false)
+		_circle(c, r * 0.9, Color(col, a * 0.35))
+		_circle(c, r * 0.45, Color(col.lightened(0.5), a * 0.85))
 		var arm := r * (1.6 - 0.6 * t)
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-arm, 0), c + Vector2(0, -3), c + Vector2(arm, 0), c + Vector2(0, 3)]), Color(col.lightened(0.6), a))
-		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -arm * 0.8), c + Vector2(3, 0), c + Vector2(0, arm * 0.8), c + Vector2(-3, 0)]), Color(col.lightened(0.6), a))
+		_polygon(PackedVector2Array([c + Vector2(-arm, 0), c + Vector2(0, -3), c + Vector2(arm, 0), c + Vector2(0, 3)]), Color(col.lightened(0.6), a))
+		_polygon(PackedVector2Array([c + Vector2(0, -arm * 0.8), c + Vector2(3, 0), c + Vector2(0, arm * 0.8), c + Vector2(-3, 0)]), Color(col.lightened(0.6), a))
 	for r in rays:
 		var t: float = r.age / r.life
 		var col: Color = r.color
@@ -328,13 +324,13 @@ func _draw() -> void:
 		var dir := Vector2(cos(r.angle), sin(r.angle))
 		var a: Vector2 = r.c + dir * r.len * (0.15 + 0.4 * t)
 		var b: Vector2 = r.c + dir * r.len * (0.45 + 0.55 * t)
-		draw_line(_snap(a), _snap(b), col, r.w, false)
+		_line(_snap(a), _snap(b), col, r.w)
 	for s in streaks:
 		var t: float = s.age / s.life
 		var p: Vector2 = s.p + s.dir * s.speed * s.age
 		var col: Color = s.color
 		col.a *= 1.0 - t
-		draw_line(_snap(p), _snap(p - s.dir * s.len), col, 2.0, false)
+		_line(_snap(p), _snap(p - s.dir * s.len), col, 2.0)
 	for p in parts:
 		var t: float = p.age / p.life
 		match p.kind:
@@ -350,50 +346,49 @@ func _draw() -> void:
 				for l in lobes:
 					_circle(c + (Vector2(l) * r * 0.75).round(), roundf(r * 0.75), Color(p.base, p.base.a * a))
 				_circle(c + (Vector2(lobes[2]) * r * 0.75 + Vector2(-r * 0.2, -r * 0.2)).round(), roundf(r * 0.4), Color(p.light, p.light.a * a * 0.8))
-				_flush()
 			"rock":
 				pass   # 岩はまとめて描く（下の _draw_rocks）
 			"spark":
 				var a := 1.0 - t
 				var head := _snap(p.p)
 				var tail := _snap(p.p - p.v * 0.035)
-				draw_line(head, tail, Color(p.glow, a * 0.6), 4.0, false)
-				draw_line(head, tail, Color(p.core, a), 2.0, false)
+				_line(head, tail, Color(p.glow, a * 0.6), 4.0)
+				_line(head, tail, Color(p.core, a), 2.0)
 			"ember":
 				var flick := 0.65 + 0.35 * sin(p.age * 18.0 + p.phase)
 				var a := (1.0 - smoothstep(0.55, 1.0, t)) * flick
 				if p.get("soft", false):
 					a *= smoothstep(0.0, 0.2, t)
 				var c := _snap(p.p)
-				draw_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), Color(p.core, 0.22 * a))
-				draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(p.core.lightened(0.4), a))
+				_rect(Rect2(c - Vector2(2, 2), Vector2(4, 4)), Color(p.core, 0.22 * a))
+				_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(p.core.lightened(0.4), a))
 			"wisp":
 				var r: float = maxf(1.0, roundf(lerpf(p.r0, p.r1, t)))
 				var a := (1.0 - t) * smoothstep(0.0, 0.15, t)
 				var c := _snap(p.p)
-				draw_circle(c, r + 1, Color(p.base, p.base.a * a * 0.35), true, -1.0, false)
-				draw_circle(c, r, Color(p.base.lightened(0.3), p.base.a * a), true, -1.0, false)
+				_circle(c, r + 1, Color(p.base, p.base.a * a * 0.35))
+				_circle(c, r, Color(p.base.lightened(0.3), p.base.a * a))
 			"drop":
 				var c := _snap(p.p)
 				if p.get("landed", false):
 					var lt: float = (p.age - float(p.land_age)) / maxf(0.01, p.life - float(p.land_age))
 					var w: float = roundf(float(p.r) * (2.4 - 1.6 * lt))
 					var a := 1.0 - lt
-					draw_rect(Rect2(c - Vector2(w, 1), Vector2(w * 2, 2)), Color(p.base.darkened(0.2), a))
-					draw_rect(Rect2(c - Vector2(w * 0.5, 2), Vector2(w, 1)), Color(p.base.lightened(0.3), a))
+					_rect(Rect2(c - Vector2(w, 1), Vector2(w * 2, 2)), Color(p.base.darkened(0.2), a))
+					_rect(Rect2(c - Vector2(w * 0.5, 2), Vector2(w, 1)), Color(p.base.lightened(0.3), a))
 				else:
 					var r: float = roundf(p.r)
-					draw_circle(c, r, p.base, true, -1.0, false)
-					draw_rect(Rect2(c - Vector2(r * 0.5, r * 0.6).round(), Vector2(2, 2)), p.base.lightened(0.5))
+					_circle(c, r, p.base)
+					_rect(Rect2(c - Vector2(r * 0.5, r * 0.6).round(), Vector2(2, 2)), p.base.lightened(0.5))
 			"ink":
 				var a := 1.0 - smoothstep(0.5, 1.0, t)
 				var head := _snap(p.p)
 				var tail := _snap(p.p - p.v * 0.025)
-				draw_line(head, tail, Color(p.base, p.base.a * a), p.w, false)
+				_line(head, tail, Color(p.base, p.base.a * a), p.w)
 			"star":
 				var a := 1.0 - t
 				var c := _snap(p.p)
 				var s: float = roundf(p.size * (1.0 - t * 0.5))
-				draw_rect(Rect2(c + Vector2(-s, -1), Vector2(s * 2, 2)), Color(p.core, a))
-				draw_rect(Rect2(c + Vector2(-1, -s), Vector2(2, s * 2)), Color(p.core, a))
-				draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, a))
+				_rect(Rect2(c + Vector2(-s, -1), Vector2(s * 2, 2)), Color(p.core, a))
+				_rect(Rect2(c + Vector2(-1, -s), Vector2(2, s * 2)), Color(p.core, a))
+				_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, a))

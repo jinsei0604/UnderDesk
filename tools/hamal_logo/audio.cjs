@@ -5,7 +5,7 @@
 const fs = require('fs');
 const MODE = process.argv[2] || 'chip';
 const TL = JSON.parse(fs.readFileSync(__dirname + '/work/timeline.json', 'utf8'));
-const T = TL.T, DOT_T = TL.dots;
+const T = TL.T, DOT_T = TL.dots, MAIN = TL.main; // MAIN = 一番大きい星
 const SR = 48000, DUR = TL.DUR;
 const N = Math.round(SR * DUR);
 const L = new Float32Array(N), R = new Float32Array(N);
@@ -79,7 +79,7 @@ function chipArp(t0, notes, step, amp, opt) { notes.forEach((m, k) => chipNote(t
 
 if (MODE === 'bell') {
   const DOT_NOTE = [88, 91, 93, 96];
-  DOT_T.forEach((t, d) => bell(t, midi(DOT_NOTE[d]), d === 3 ? 0.2 : 0.15, d === 3 ? 0.55 : 0.4, [-0.4, 0.1, 0.25, 0.0][d]));
+  DOT_T.forEach((t, d) => bell(t, midi(DOT_NOTE[d]), d === MAIN ? 0.2 : 0.15, d === MAIN ? 0.55 : 0.4, [-0.4, 0.0, 0.2, 0.25][d]));
   shimmerBell(T.line0 + 0.02, T.line1 - 0.01, 0.025, 6);
   whoosh(T.drop0 - 0.1, T.loop1 + 0.05, 0.035, (T.drop0 + T.loop1) / 2);
   pad(T.drop0, 3.6, [48, 55, 64, 71], 0.1, 0.6, 1.0);
@@ -93,7 +93,7 @@ if (MODE === 'bell') {
 } else {
   // 星: 短い「ピッ」（12.5% の細い音）を星ごとに上げる
   const DOT_NOTE = [76, 79, 81, 84];
-  DOT_T.forEach((t, d) => { chipNote(t, DOT_NOTE[d], 0.16, d === 3 ? 0.11 : 0.085, { duty: 0.125, decay: 14, pan: [-0.4, 0.1, 0.25, 0][d] }); chipNote(t + 0.05, DOT_NOTE[d] + 12, 0.1, 0.035, { duty: 0.125, decay: 18 }); });
+  DOT_T.forEach((t, d) => { chipNote(t, DOT_NOTE[d], 0.16, d === MAIN ? 0.11 : 0.085, { duty: 0.125, decay: 14, pan: [-0.4, 0, 0.2, 0.25][d] }); chipNote(t + 0.05, DOT_NOTE[d] + 12, 0.1, 0.035, { duty: 0.125, decay: 18 }); });
   // 星座の線: 小さな「ピロピロ」
   for (let k = 0; k < 6; k++) chipNote(T.line0 + 0.04 + k * 0.08, [88, 91, 93, 95, 96, 98][k], 0.05, 0.022, { duty: 0.125, decay: 30, pan: k % 2 ? 0.3 : -0.3 });
   // 描く間: 三角波の低い音の歩み＋上の細かい分散和音（1/16 の刻み）

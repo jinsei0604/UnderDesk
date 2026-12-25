@@ -43,7 +43,22 @@ func _shot(tag: String) -> void:
 ## 画面の座標（1280×720 の論理座標）でマウスを動かして押す。ウィンドウが 1920×1080 でも同じ位置を押せるよう、
 ## 論理座標のまま渡す（push_input の in_local_coords）。
 func _click(c: Control) -> void:
-	var at := c.get_global_rect().get_center()
+	await _end_motion()
+	await _press_at(c.get_global_rect().get_center())
+
+## 押した時の短い演出（RBMDeskFx）が出ている間のクリックは、演出を飛ばすだけ（つながらない時の「世界から届く」演出は長く続く）。
+## 遊ぶ人と同じように、1回押して飛ばしてから次を押す。
+func _end_motion() -> void:
+	var playing := func() -> bool: return tree.get_nodes_in_group(RBMDeskFx.GROUP).any(func(n: RBMDeskFx) -> bool: return n.is_playing())
+	if not playing.call():
+		return
+	await _press_at(Vector2(640, 700))
+	var limit := Time.get_ticks_msec() + 4000
+	while playing.call() and Time.get_ticks_msec() < limit:
+		await tree.process_frame
+	await _frames(2)
+
+func _press_at(at: Vector2) -> void:
 	var move := InputEventMouseMotion.new()
 	move.position = at
 	move.global_position = at
@@ -189,7 +204,7 @@ func _run(edition: String, locale: String) -> void:
 	var ar := account_button.get_global_rect()
 	# 2026-12-21: 右の列に縦に並ぶアイコン（アカウント → BGM → 設定）
 	_check(tag + " 設定のすぐ上（同じ列）", is_equal_approx(mr.position.x, sr.position.x) and sr.position.y >= mr.end.y and sr.position.y - mr.end.y < 40.0, "%s / %s" % [mr, sr])
-	# 作者の挑戦状（2026-12-24、製品版）のアイコンがある時は、アカウント → 挑戦状 → BGM の順にすぐ下へ並ぶ
+	# HAMALからの挑戦状（2026-12-24、製品版）のアイコンがある時は、アカウント → 挑戦状 → BGM の順にすぐ下へ並ぶ
 	var letter := game.find_child("AuthorChallengeOpenButton", true, false) as Button
 	var above: Array[Rect2] = [ar]
 	if letter != null and letter.is_visible_in_tree():

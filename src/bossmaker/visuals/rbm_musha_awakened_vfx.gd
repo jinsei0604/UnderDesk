@@ -6,6 +6,7 @@ extends Node2D
 ## 持続オーラ(覚醒後に本体を包み続けるもの)はここではなくrbm_musha_aura.gdに
 ## 独立している。wind_release()(覚醒の瞬間的な風圧解放)はオーラとは無関係。
 const Motion = preload("res://src/bossmaker/visuals/rbm_musha_awakened_motion.gd")
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 
 ## "awakening" | "single" | "all"
 var kind := "awakening"
@@ -20,6 +21,9 @@ var center := Vector2.ZERO
 var screen := Rect2(0, 0, 1280, 720)
 ## 毛筆の中心(画面右上)。技名が読めるよう、背後に薄い明色の下地を敷く。
 var brush_at := Vector2.ZERO
+## 多角形と線はここに溜めて、まとめて描く（1個ずつ描くと ANGLE の PC で重い。rbm_shape_batch.gd、2026-12-25）。
+## ほかの物（四角・絵）を描く時は、先に溜めた分を描く（重なりの順を守る）。
+var _batch := ShapeBatch.new()
 
 func advance(t: float) -> void:
 	age = t
@@ -30,6 +34,10 @@ func col(alpha: float = 1.0) -> Color:
 	c.a = alpha
 	return c
 
+func _rect(area: Rect2, c: Color) -> void:
+	_batch.flush(self)
+	draw_rect(area, c)
+
 func _cover() -> Rect2:
 	return Rect2(screen.position - Vector2(80, 80), screen.size + Vector2(160, 160))
 
@@ -37,15 +45,14 @@ func poly(points: Array, c: Color) -> void:
 	var p := PackedVector2Array()
 	for v in points:
 		p.append(Vector2(v).snapped(Vector2(2, 2)))
-	if Geometry2D.triangulate_polygon(p).size() > 0:
-		draw_colored_polygon(p, c)
+	_batch.polygon(p, c)
 
 func ring(at: Vector2, r: float, c: Color, w: float, flat: float = 1.0) -> void:
 	var p := PackedVector2Array()
 	for i in range(97):
 		var a := i * TAU / 96.0
 		p.append((at + Vector2(cos(a), sin(a) * flat) * r).snapped(Vector2(2, 2)))
-	draw_polyline(p, c, maxf(2.0, w), false)
+	_batch.polyline(p, c, maxf(2.0, w))
 
 func cloud(at: Vector2, r: float, c: Color) -> void:
 	var p: Array = []
@@ -68,19 +75,18 @@ func wind_arc(at: Vector2, r: float, start: float, span: float, c: Color, width:
 		inner.append(at + d * (r - half))
 		centerline.append(at + d * r)
 	if width <= 2.0:
-		draw_polyline(centerline, c, width, false)
+		_batch.polyline(centerline, c, width)
 	else:
 		for i in range(23, 0, -1):
 			outer.append(inner[i])
-		if Geometry2D.triangulate_polygon(outer).size() > 0:
-			draw_colored_polygon(outer, c)
+		_batch.polygon(outer, c)
 
 ## 攻撃爆発。5重の圧力波(85ms間隔、各1.12秒)、白閃光.15秒、煙/破片32個、2.05秒で消滅。
 func cataclysm(at: Vector2, u: float, factor: float, c: Color) -> void:
 	if u < 0.0 or u > 2.05:
 		return
 	if u < .15:
-		draw_rect(_cover(), Color(.98, .96, .90, (1.0 - u / .15) * .96))
+		_rect(_cover(), Color(.98, .96, .90, (1.0 - u / .15) * .96))
 	for i in range(5):
 		var dt := u - i * .085
 		if dt < 0.0 or dt > 1.12:
@@ -140,8 +146,8 @@ func incision(at: Vector2, u: float, huge: bool) -> void:
 		outer.append(right[i])
 		core.append(core_right[i])
 	poly(outer, Color(.008, .009, .014, alpha))
-	draw_polyline(PackedVector2Array(left), col(alpha * .86), 4.0 if huge else 2.0, false)
-	draw_polyline(PackedVector2Array(right), col(alpha * .86), 4.0 if huge else 2.0, false)
+	_batch.polyline(PackedVector2Array(left), col(alpha * .86), 4.0 if huge else 2.0)
+	_batch.polyline(PackedVector2Array(right), col(alpha * .86), 4.0 if huge else 2.0)
 	poly(core, Color(.96, .975, .975, alpha))
 	# 少数の角状の黒片(多数の枝状裂け目や楕円・目の形にはしない)。
 	for i in range(5):
@@ -157,7 +163,7 @@ func wind_release(at: Vector2, u: float) -> void:
 	if u < 0.0 or u > 2.05:
 		return
 	if u < .11:
-		draw_rect(_cover(), Color(.79, .85, .85, (1.0 - u / .11) * .78))
+		_rect(_cover(), Color(.79, .85, .85, (1.0 - u / .11) * .78))
 	for i in range(5):
 		var dt := u - i * .085
 		if dt < 0.0 or dt > 1.12:
@@ -185,11 +191,12 @@ func _draw() -> void:
 		_draw_awakening(t)
 	else:
 		_draw_attack(t)
+	_batch.flush(self)
 
 func _draw_awakening(t: float) -> void:
 	var c := home - Vector2(0, 95)
 	var power := smoothstep(1.4, 4.4, t) * (1.0 - smoothstep(4.8, 6.2, t))
-	draw_rect(_cover(), Color(.07, .095, .12, power * .72))
+	_rect(_cover(), Color(.07, .095, .12, power * .72))
 	for i in range(22):
 		var a := i * 2.399 + t * .10
 		var radius := 250.0 + fmod(i * 71.0 - t * 100.0 + 1600.0, 640.0)
@@ -200,7 +207,7 @@ func _draw_awakening(t: float) -> void:
 		wind_arc(c, r, -2.9 + i * .8, 1.45, Color(.52, .60, .63, power * .45), 8.0, .65)
 	if t > 3.3 and t < 4.8:
 		var a := smoothstep(3.3, 4.6, t) * .78
-		draw_rect(_cover(), Color(.025, .045, .058, a))
+		_rect(_cover(), Color(.025, .045, .058, a))
 		# 暗がりに灯る赤い眼: 本体のその時のコマの眼の位置に、登場演出(rbm_intro_musha.gd)と同じ光で描く
 		# (2026-11-04 ユーザー指示。前は足元から決まった位置の赤い線で、眼より約6px上=笠のふちに出ていた)。
 		_eye_glow(_eye_point(t), 1.0)
@@ -208,7 +215,7 @@ func _draw_awakening(t: float) -> void:
 		for i in range(14):
 			var p := screen.position + Vector2(50.0 + fposmod(i * 197.0, 1180.0), 100.0 + fposmod(i * 119.0, 510.0))
 			var d := Vector2.from_angle(-.7 + i * .83) * 150.0
-			draw_line(p - d, p + d, Color(.7, .68, .64, (1.0 - (t - Motion.AWAKENING_RELEASE) / .24) * .8), 3.0, false)
+			_batch.segment(p - d, p + d, Color(.7, .68, .64, (1.0 - (t - Motion.AWAKENING_RELEASE) / .24) * .8), 3.0)
 	wind_release(c, t - Motion.AWAKENING_RELEASE)
 	# 小さなロックバーが外側へ順に解錠する(肩左右→腕左右→脚左右)。
 	for i in range(6):
@@ -217,7 +224,7 @@ func _draw_awakening(t: float) -> void:
 			continue
 		var at: Vector2 = home + Motion.LOCK_OFFSETS[i]
 		var side := -1 if i % 2 == 0 else 1
-		draw_rect(Rect2(at + Vector2(side * minf(u * 18.0, 7.0), 0), Vector2(7, 3)), Color(.62, .59, .51, 1.0 - u / .6))
+		_rect(Rect2(at + Vector2(side * minf(u * 18.0, 7.0), 0), Vector2(7, 3)), Color(.62, .59, .51, 1.0 - u / .6))
 
 ## 覚醒演出の時刻 t に本体(rbm_musha_awakened_body.gd)が描いているコマの、眼の位置(ステージ座標)。
 func _eye_point(t: float) -> Vector2:
@@ -227,13 +234,13 @@ func _eye_point(t: float) -> Vector2:
 ## 赤い眼の光(登場演出の眼と同じ形: 淡い光の輪・外側の淡い四角・十字のにじみ・明るい芯)。k は強さ(0〜1)。
 func _eye_glow(at: Vector2, k: float) -> void:
 	var col := Color(1.0, 0.16, 0.12)
-	draw_circle(at, 16.0, Color(col, 0.05 * k), true, -1.0, false)
-	draw_circle(at, 7.0, Color(col, 0.10 * k), true, -1.0, false)
-	draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(col, 0.08 * k))
-	draw_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), Color(col, 0.22 * k))
+	_batch.circle(at, 16.0, Color(col, 0.05 * k))
+	_batch.circle(at, 7.0, Color(col, 0.10 * k))
+	_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(col, 0.08 * k))
+	_rect(Rect2(at - Vector2(3, 3), Vector2(6, 6)), Color(col, 0.22 * k))
 	for d in [Vector2(-5, -1), Vector2(3, -1), Vector2(-1, -4), Vector2(-1, 2)]:
-		draw_rect(Rect2(at + d, Vector2(2, 2)), Color(col, 0.45 * k))
-	draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(col.lightened(0.6), minf(1.0, 1.2 * k)))
+		_rect(Rect2(at + d, Vector2(2, 2)), Color(col, 0.45 * k))
+	_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(col.lightened(0.6), minf(1.0, 1.2 * k)))
 
 func _draw_attack(t: float) -> void:
 	# 100msの空切り(薄い空気の筋を.24秒だけ)。白い棒状/発光する刀軌跡は描かない。
@@ -249,21 +256,21 @@ func _draw_attack(t: float) -> void:
 			wind_arc(c + Vector2(-u * 35.0, i * 4), 100.0 + i * 10.0, angle, .28 + u * .8, Color(.55, .65, .66, fade * .60), 1.0)
 	if kind == "single":
 		if t >= 1.3 and t < Motion.SINGLE_IMPACT:
-			draw_line(hit_at - Vector2(30, 220), hit_at + Vector2(30, 220), col(), 2.0, false)
+			_batch.segment(hit_at - Vector2(30, 220), hit_at + Vector2(30, 220), col(), 2.0)
 		if t >= Motion.SINGLE_IMPACT and t < 3.5:
 			incision(hit_at, t - Motion.SINGLE_IMPACT, false)
 		cataclysm(hit_at, t - Motion.SINGLE_IMPACT, .78, tint)
 	else:
 		if t >= 2.15 and t < 4.55:
 			var power := smoothstep(2.15, 4.55, t)
-			draw_rect(_cover(), Color(.005, .01, .02, power * .45))
-			draw_line(center + Vector2(-64, -445), center + Vector2(64, 435), col(.5 + power * .5), 2.0 + power * 3.0, false)
+			_rect(_cover(), Color(.005, .01, .02, power * .45))
+			_batch.segment(center + Vector2(-64, -445), center + Vector2(64, 435), col(.5 + power * .5), 2.0 + power * 3.0)
 			# 空間が一本の巨大な断裂へ引き寄せられる(多数の亀裂にはしない)。
 			var shift := center - Vector2(340, 365)
 			for i in range(14):
 				var x := 90.0 + fposmod(i * 157.0 - t * 85.0 + 1000.0, 600.0)
 				var y := 150.0 + fposmod(i * 117.0, 410.0)
-				draw_line(Vector2(x, y) + shift, Vector2(x + 13.0, y - 2.0) + shift, col(power * .3), 2.0, false)
+				_batch.segment(Vector2(x, y) + shift, Vector2(x + 13.0, y - 2.0) + shift, col(power * .3), 2.0)
 		if t >= 4.55 and t < 5.95:
 			incision(center, t - 4.55, true)
 		cataclysm(center, t - Motion.ALL_IMPACT, 1.25, tint)
@@ -279,4 +286,4 @@ func _draw_name_plaque(t: float) -> void:
 	if u > .95:
 		for i in range(18):
 			var p := Vector2(804.0 + fposmod(i * 73.0, 380.0), 125.0 + fposmod(i * 51.0, 180.0)) + o
-			draw_rect(Rect2(p + Vector2(40, -30) * (u - .95), Vector2(3, 3)), Color(0, 0, 0, a))
+			_rect(Rect2(p + Vector2(40, -30) * (u - .95), Vector2(3, 3)), Color(0, 0, 0, a))

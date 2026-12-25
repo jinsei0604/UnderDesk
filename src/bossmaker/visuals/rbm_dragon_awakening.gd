@@ -35,6 +35,9 @@ var _shake := Vector2.ZERO
 ## 2026-11-26 ユーザー承認: 今の流れのまま、画面全体に黒い雷を重ねる（dragon/rbm_dragon_awaken_bolts.gd）
 const Bolts = preload("res://src/bossmaker/visuals/dragon/rbm_dragon_awaken_bolts.gd")
 var _bolts: Node2D
+## 炎と煙（1コマに約90個の多角形）はまとめて描く（1つずつ描くと、ANGLE で1コマ10ミリ秒ほどかかった。2026-12-25）
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
+var _batch := ShapeBatch.new()
 
 ## 事前読み込み（rbm_presentation_warmup.gd）: 黒い雷が使う画面全体の処理のシェーダー（中身の準備まで済ませる）
 static func warm_paths(_asset_id: String, _kind: String) -> Array[String]:
@@ -152,10 +155,19 @@ func stop() -> void:
 	_stage = null
 
 func _draw() -> void:
+	_paint()
+	_batch.flush(self)
+
+## 四角は、溜めた形より上に描く
+func _rect(r: Rect2, color: Color) -> void:
+	_batch.flush(self)
+	draw_rect(r, color)
+
+func _paint() -> void:
 	if age<0 or age>5.4: return
 	# Opaque blackout leaves only the eye visible.
 	if age>=2.32 and age<2.68:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color.BLACK)
+		_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color.BLACK)
 		_draw_eye(1.0)
 		return
 	var gather=smoothstep(.08,.55,age)*(1-smoothstep(.60,.80,age))
@@ -186,8 +198,8 @@ func _draw() -> void:
 			var points=PackedVector2Array()
 			for j in range(7):
 				points.append(center+dir*(70+j*24)+side*(1 if j%2 else -1)*(22+fposmod(i*13+j*7+int(age*11)*5,21)))
-			draw_polyline(_snap(points),Color(.36,.012,.032,.9),6,false)
-			draw_polyline(_snap(points),Color(.98,.075,.13,1),3,false)
+			_batch.polyline(_snap(points),Color(.36,.012,.032,.9),6)
+			_batch.polyline(_snap(points),Color(.98,.075,.13,1),3)
 	if age>=REVEAL and age<4.5:
 		var q=(age-REVEAL)/1.46
 		for i in range(36):
@@ -203,13 +215,13 @@ func _draw() -> void:
 		for i in range(54):
 			var q=fposmod(age*.72+i*.173,1)
 			var p=home+Vector2(sin(i*8.53)*(140+scatter*240),-q*(220+80*escalation)-scatter*30)
-			draw_rect(Rect2(p.snapped(Vector2(3,3)),Vector2(3,6)),Color(.93,.035,.07,sin(q*PI)*fade))
+			_rect(Rect2(p.snapped(Vector2(3,3)),Vector2(3,6)),Color(.93,.035,.07,sin(q*PI)*fade))
 	if age>=2.16 and age<2.32:
-		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,smoothstep(2.16,2.32,age)))
+		_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,smoothstep(2.16,2.32,age)))
 		_draw_eye(smoothstep(2.16,2.32,age))
 	elif age>=2.68 and age<2.87:
 		var fade=1-smoothstep(2.68,2.87,age)
-		draw_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,fade))
+		_rect(Rect2(Vector2.ZERO,canvas_size).grow(VEIL_MARGIN),Color(0,0,0,fade))
 		_draw_eye(fade)
 
 func circle(center: Vector2,radius: float,c: Color,width: float) -> void:
@@ -217,13 +229,13 @@ func circle(center: Vector2,radius: float,c: Color,width: float) -> void:
 	for i in range(49):
 		var a=i*TAU/48
 		points.append(center+Vector2(cos(a),sin(a))*radius)
-	draw_polyline(_snap(points),c,width,false)
+	_batch.polyline(_snap(points),c,width)
 
 func release_blast(t: float) -> void:
 	var center=home-Vector2(0,105)
 	# A short flash, then three pressure fronts sweep beyond the entire viewport.
 	if t<.13:
-		draw_rect(Rect2(Vector2(-100,-100),canvas_size+Vector2(200,200)),Color(.93,.87,.88,(1-t/.13)*.88))
+		_rect(Rect2(Vector2(-100,-100),canvas_size+Vector2(200,200)),Color(.93,.87,.88,(1-t/.13)*.88))
 	for i in range(3):
 		var dt=t-i*.09
 		if dt<0 or dt>.95: continue
@@ -235,7 +247,7 @@ func release_blast(t: float) -> void:
 		for j in range(65):
 			var a=j*TAU/64
 			points.append(home+Vector2(cos(a)*radius*1.12,sin(a)*radius*.25))
-		draw_polyline(_snap(points),Color(.8,.73,.76,(1-q)*.85),20*(1-q)+4,false)
+		_batch.polyline(_snap(points),Color(.8,.73,.76,(1-q)*.85),20*(1-q)+4)
 	for i in range(28):
 		var q=clampf(t/1.46,0,1)
 		var a=i*TAU/28
@@ -282,8 +294,7 @@ func _flame(origin: Vector2, width: float, height: float, bend: float, color: Co
 	var outline := PackedVector2Array()
 	for point in points:
 		if not outline.has(point): outline.append(point)
-	if outline.size() >= 3 and not Geometry2D.triangulate_polygon(outline).is_empty():
-		draw_colored_polygon(outline, color)
+	_batch.polygon(outline, color) # つぶれて三角形に切れない形は描かれない
 
 func _draw_smoke(eruption: float, scatter: float) -> void:
 	var fade := 1.0 - smoothstep(3.2, 3.7, age)
@@ -306,8 +317,7 @@ func _block_cloud(center: Vector2, radius: Vector2, color: Color) -> void:
 		center + Vector2(radius.x * 0.48, radius.y), center + Vector2(-radius.x * 0.63, radius.y),
 		center + Vector2(-radius.x * 0.63, radius.y * 0.60), center + Vector2(-radius.x, radius.y * 0.60),
 	])
-	if not Geometry2D.triangulate_polygon(_snap(points)).is_empty():
-		draw_colored_polygon(_snap(points), color)
+	_batch.polygon(_snap(points), color)
 
 func _draw_roar() -> void:
 	for i in range(3):
@@ -320,7 +330,7 @@ func _draw_roar() -> void:
 		for j in range(13):
 			var a := -PI * 0.91 + float(j) / 12.0 * PI * 0.78
 			points.append(mouth + Vector2(cos(a), sin(a)) * radius)
-		draw_polyline(_snap(points), Color(0.64, 0.033, 0.07, (1.0 - q) * 0.63), pixel, false)
+		_batch.polyline(_snap(points), Color(0.64, 0.033, 0.07, (1.0 - q) * 0.63), pixel)
 
 func _draw_lightning() -> void:
 	var pulse := int(age * 13.0)
@@ -337,15 +347,15 @@ func _draw_lightning() -> void:
 			path.append(start.lerp(end, q) + Vector2(-sin(angle), cos(angle)) * zigzag)
 		path.append(end)
 		path = _snap(path)
-		draw_polyline(path, Color(0.34, 0.008, 0.035, 0.90), pixel * 3.0, false)
-		draw_polyline(path, Color(0.93, 0.045, 0.11, 0.98), pixel, false)
+		_batch.polyline(path, Color(0.34, 0.008, 0.035, 0.90), pixel * 3.0)
+		_batch.polyline(path, Color(0.93, 0.045, 0.11, 0.98), pixel)
 
 func _draw_eye(amount: float) -> void:
 	var anchor := eye.snapped(Vector2.ONE * pixel)
 	# Crisp stepped halo and one visible eye preserve the existing side profile.
-	draw_rect(Rect2(anchor - Vector2(12, 6), Vector2(24, 12)), Color(0.35, 0.0, 0.025, amount * 0.60))
-	draw_rect(Rect2(anchor - Vector2(8, 3), Vector2(16, 6)), Color(0.95, 0.018, 0.06, amount))
-	draw_rect(Rect2(anchor - Vector2(2, 3), Vector2(4, 6)), Color(1.0, 0.52, 0.48, amount))
+	_rect(Rect2(anchor - Vector2(12, 6), Vector2(24, 12)), Color(0.35, 0.0, 0.025, amount * 0.60))
+	_rect(Rect2(anchor - Vector2(8, 3), Vector2(16, 6)), Color(0.95, 0.018, 0.06, amount))
+	_rect(Rect2(anchor - Vector2(2, 3), Vector2(4, 6)), Color(1.0, 0.52, 0.48, amount))
 	_segment(anchor - Vector2(24, 0), anchor + Vector2(29, 0), Color(0.88, 0.018, 0.045, amount * 0.55), pixel)
 
 func _draw_release() -> void:
@@ -364,7 +374,7 @@ func _draw_release() -> void:
 		for i in range(25):
 			var angle := TAU * float(i) / 24.0
 			ring.append(home + Vector2(cos(angle) * (80.0 + t * 750.0), sin(angle) * (14.0 + t * 115.0)))
-		draw_polyline(_snap(ring), Color(0.65, 0.023, 0.07, (1.0 - t / 0.26) * 0.86), pixel * 2.0, false)
+		_batch.polyline(_snap(ring), Color(0.65, 0.023, 0.07, (1.0 - t / 0.26) * 0.86), pixel * 2.0)
 
 func _draw_embers(cover: float, scatter: float) -> void:
 	if age < 0.50:
@@ -375,9 +385,10 @@ func _draw_embers(cover: float, scatter: float) -> void:
 		var side := sin(float(i) * 8.53)
 		var point := home + Vector2(side * (body_height * 0.84 + scatter * 130.0) + sin(age * 4.0 + float(i)) * 10.0, -q * (body_height * 1.75) - scatter * 32.0)
 		var alpha := sin(q * PI) * fade
-		draw_rect(Rect2(point.snapped(Vector2.ONE * pixel), Vector2(pixel, pixel * 2.0)), Color(0.85, 0.04 + float(i % 3) * 0.03, 0.07, alpha))
+		_rect(Rect2(point.snapped(Vector2.ONE * pixel), Vector2(pixel, pixel * 2.0)), Color(0.85, 0.04 + float(i % 3) * 0.03, 0.07, alpha))
 
 func _segment(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	_batch.flush(self)
 	draw_line(a.snapped(Vector2.ONE * pixel), b.snapped(Vector2.ONE * pixel), color, width, false)
 
 func _snap(points: PackedVector2Array) -> PackedVector2Array:

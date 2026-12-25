@@ -1,0 +1,237 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "gentleman",
+	"title": "ロンドンの奇術師",
+	"title_en": "Magician of London",
+	"after": "種も仕掛けもございません。今夜の奇術師はあなたでした。",
+	"draft": {
+		"boss_name": "霧の都の紳士",
+		"appearance_id": "appearance_gentleman",
+		"battle_background": "night",
+		"hp": 98700,
+		"atk": 8000,
+		"spd": 95,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "満席の大奇術",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "銀のナイフ投げ",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.55,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "霧隠れの一礼",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.95,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "シルクハットの仕込み",
+				"buff_multiplier": 1.8,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "消失の幕切れ",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.05,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 26000,
+					"atk": 3840
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 3520
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 2240
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 16000
+					},
+					"healer_heal_all": {
+						"heal_amount": 8000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 28000,
+					"atk": 4480
+				}
+			}
+		},
+		"author_notes": "霧の夜にだけ開く劇場がある。客席から帰った者はまだひとりもいない。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2",
+						"conditions": [
+							{
+								"type": "allies_exactly",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3",
+						"conditions": [
+							{
+								"type": "allies_exactly",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4",
+						"conditions": [
+							{
+								"type": "allies_exactly",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5",
+						"conditions": [
+							{
+								"type": "allies_exactly",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 55.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {
+				"buff_multiplier": 1.3,
+				"duration_turns": 2
+			},
+			"heal": {
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 24000,
+				"heal_percent": 0.0
+			}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

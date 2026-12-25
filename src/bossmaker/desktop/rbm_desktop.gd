@@ -742,8 +742,12 @@ static func _settle_focus(id: int, open: bool, back: WeakRef) -> void:
 	var target: Control = null
 	if open and front.has_meta("focus_guard"):
 		target = front.find_next_valid_focus()
+		var seen := {}
 		while target != null and front.is_ancestor_of(target) and not (target is BaseButton):
+			seen[target] = true
 			target = target.find_next_valid_focus()  # 入力欄に置くと、打ち込みが始まってしまう
+			if seen.has(target):
+				target = null  # ひと回りした（選べるボタンが1つも無い）。止めないと終わらない
 		if target != null and not front.is_ancestor_of(target):
 			target = null
 	elif not open and back != null:
@@ -800,11 +804,11 @@ static func break_sentences(text: String, width: float, px: int = SIZE, bold: bo
 			lines.append(paragraph)
 			continue
 		var line := ""
-		for sentence in _cut_after(paragraph, ["。", ". "]):
+		for sentence in cut_after(paragraph, ["。", ". "]):
 			if fits.call(line + sentence):
 				line += sentence
 				continue
-			for piece in ([sentence] if fits.call(sentence) else Array(_cut_after(sentence, ["、"]))):
+			for piece in ([sentence] if fits.call(sentence) else Array(cut_after(sentence, ["、"]))):
 				# 新しい文は必ず次の行から。入らない1文の中だけ、「、」の切れ目を入るだけつなぐ
 				if not line.is_empty() and (piece == sentence or sentence.begins_with(piece) or not fits.call(line + piece)):
 					lines.append(line.strip_edges(false, true))
@@ -814,7 +818,7 @@ static func break_sentences(text: String, width: float, px: int = SIZE, bold: bo
 			lines.append(line.strip_edges(false, true))
 	return "\n".join(lines)
 
-static func _cut_after(text: String, ends: Array) -> PackedStringArray:
+static func cut_after(text: String, ends: Array) -> PackedStringArray:
 	var out := PackedStringArray()
 	var start := 0
 	for i in text.length():

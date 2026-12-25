@@ -1,0 +1,210 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "slime",
+	"title": "はじまり",
+	"title_en": "The Beginning",
+	"after": "負けたのに悪い気はしない。ここから君の冒険がはじまるのなら。",
+	"draft": {
+		"boss_name": "はじまりのスライム",
+		"appearance_id": "appearance_slime",
+		"battle_background": "night",
+		"hp": 89700,
+		"atk": 3800,
+		"spd": 80,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "体当たり",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "ぐにゃりと力をためる",
+				"buff_multiplier": 3.0,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "大とびはね",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.0,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "attack",
+				"name": "のしかかり",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.5,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "self_heal",
+				"name": "ちぎれた体を集める",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 10700,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "self_heal",
+				"name": "何もなかったことにする",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 99999,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_6"
+			}
+		],
+		"next_skill_ordinal": 7,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 26000,
+					"atk": 9840
+				}
+			}
+		},
+		"author_notes": "どの冒険でも最初に倒されてきた。一度くらいは最後まで立っていたかった。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_4"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_3"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_6",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 30.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_5"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

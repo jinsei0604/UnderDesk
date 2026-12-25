@@ -942,7 +942,7 @@ func _build_card_pixel(card: PanelContainer) -> void:
 	name_label.clip_text = false
 	name_label.position = Vector2(PX_CARD_COLUMN_X,PX_CARD_NAME_Y)
 	name_label.size = Vector2(column_w,32)
-	name_label.draw.connect(_draw_name_pixel.bind(name_label,Pixel.attribute_mark(attribute)))
+	name_label.draw.connect(_draw_name_pixel.bind(name_label,Pixel.attribute_mark(attribute),column_w))
 	# HP・SP（文字 "HP 408 / 450" はそのまま持ち、見出しと数値に分けてドットの字で描く）とバー
 	var places := {"PartyRowHP_%d":PX_CARD_HP_Y,"PartyRowSP_%d":PX_CARD_SP_Y}
 	for key in places:
@@ -953,7 +953,7 @@ func _build_card_pixel(card: PanelContainer) -> void:
 		stat.add_theme_color_override("font_shadow_color",Color(0,0,0,0))
 		stat.position = Vector2(PX_CARD_COLUMN_X,places[key])
 		stat.size = Vector2(bar_w,16)
-		stat.draw.connect(_draw_stat_pixel.bind(stat))
+		stat.draw.connect(_draw_stat_pixel.bind(stat,bar_w,column_w))
 	var bars := {"PartyRowHPBar_%d":PX_CARD_HP_BAR_Y,"PartyRowSPBar_%d":PX_CARD_SP_BAR_Y}
 	for key in bars:
 		var bar := body.find_child(key % uid,true,false) as ProgressBar
@@ -1028,12 +1028,13 @@ func _draw_card_pixel(card: Control) -> void:
 
 ## 名前: 24px（PixelMplus12）で入らなければ 20px（PixelMplus10）、それでも入らなければ「…」。すぐ後ろに属性の印。
 ## 「（戦闘不能）」は名前の後ろに付けず、下の行（ACTIVE の場所。戦闘不能の味方は行動しない）に札として出す（名前を切らない）。
-func _draw_name_pixel(l: Label, mark: Texture2D) -> void:
+## 部品の幅（l.size）は、持っている文字（「（戦闘不能）」も入る）の長さまで勝手に広がるので、列の幅で測る（2026-12-26）。
+func _draw_name_pixel(l: Label, mark: Texture2D, column_w: float) -> void:
 	var text := l.text
 	var down_suffix := tr("（戦闘不能）")
 	var downed := not down_suffix.is_empty() and text.ends_with(down_suffix) and text.length() > down_suffix.length()
 	if downed: text = text.substr(0,text.length()-down_suffix.length())
-	var room := l.size.x-mark.get_width()-2.0
+	var room := column_w-mark.get_width()-2.0
 	var font := Pixel.jp()
 	var font_size := Pixel.JP_SIZE
 	if Pixel.text_width(font,text,font_size) > room:
@@ -1058,17 +1059,29 @@ func _draw_name_pixel(l: Label, mark: Texture2D) -> void:
 			Pixel.draw_text(l,Pixel.small(),at+Vector2(0,20),word,Pixel.SMALL_SIZE,Pixel.HP_HI)
 
 ## HP・SP: 左に見出し（HP は黄色、SP は水色）、右にそろえて数値（"408/450"）。数値が長くて見出しと重なる時は見出しを省く。
-func _draw_stat_pixel(stat: Label) -> void:
+func _draw_stat_pixel(stat: Label, bar_w: float, column_w: float) -> void:
 	var text := stat.text
 	var cut := text.find(" ")
 	var head := text.substr(0,cut) if cut > 0 else text
 	var value := text.substr(cut+1).replace(" ","") if cut > 0 else ""
 	var digits := Pixel.digits()
-	var value_w := Pixel.text_width(digits,value,Pixel.DIGIT_SIZE)-Pixel.U
-	var head_w := Pixel.text_width(digits,head,Pixel.DIGIT_SIZE)
-	if head_w+4.0+value_w <= stat.size.x:
+	var place := pixel_stat_place(head,value,bar_w,column_w)
+	if place["head"]:
 		Pixel.draw_text(stat,digits,Vector2(0,14),head,Pixel.DIGIT_SIZE,Pixel.YELLOW if head == "HP" else Pixel.SP_CAPTION)
-	Pixel.draw_text(stat,digits,Vector2(stat.size.x-value_w,14),value,Pixel.DIGIT_SIZE,Pixel.WHITE)
+	Pixel.draw_text(stat,digits,Vector2(float(place["right"])-Pixel.text_width(digits,value,Pixel.DIGIT_SIZE)+Pixel.U,14),value,Pixel.DIGIT_SIZE,Pixel.WHITE)
+
+## HP・SP の見出しを出すか（head）と、数値の右はし（right）。ふだんはバーの右はしにそろえる。4人の時、けたの多い HP（最大 99999）は
+## バーより長い: 4けたは見出しごと列の幅いっぱい、5けたは見出しを省いて左はしから。戦闘の間に数が減っても見出しと「/最大」が
+## 動かないよう、いちばん長い形（最大/最大）で決める。部品の幅（stat.size）は文字の長さまで勝手に広がるので使わない
+## （2026-12-26。広がった幅の右にそろえて、数の後ろが隣のカードの顔の下に隠れていた）。
+static func pixel_stat_place(head: String, value: String, bar_w: float, column_w: float) -> Dictionary:
+	var top := value.get_slice("/",1) if value.contains("/") else ""
+	var longest := value if top.is_empty() else top+"/"+top
+	var digits := Pixel.digits()
+	var value_w := Pixel.text_width(digits,longest,Pixel.DIGIT_SIZE)-Pixel.U
+	var both_w := Pixel.text_width(digits,head,Pixel.DIGIT_SIZE)+4.0+value_w
+	if both_w <= column_w: return {"head": true, "right": maxf(bar_w,both_w)}
+	return {"head": false, "right": maxf(bar_w,value_w)}
 
 func _apply_pixel_active() -> void:
 	for card in view._party_rows.get_children():
@@ -1262,10 +1275,15 @@ func _boss_asset() -> String:
 
 ## 味方の足元の影（案C）。横は今の足元、縦は立っている地面（跳んでも影は地面に残る）。味方の絵が隠れている間
 ## （専用の技の演出が自分で絵を描く間など）は薄くして消す。戦闘の状態には触れない。
+## 場所か濃さが変わった時だけ描き直し、1人分の5つの円はまとめて描く（毎コマ20個の円を作り直すと、ANGLE で1コマ約3ミリ秒かかる）。
 class GroundShadows extends Control:
+	const ShapeBatch := preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 	const FADE_TIME := 0.12
 	var stage: Control
 	var _alpha: Dictionary = {}
+	var _batch := ShapeBatch.new()
+	## いま描いてある影 [[場所, 濃さ]]
+	var _shown: Array = []
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(delta: float) -> void:
@@ -1275,10 +1293,16 @@ class GroundShadows extends Control:
 			var visual: Control = stage._visuals.get(key)
 			var target := 1.0 if is_instance_valid(visual) and visual.visible else 0.0
 			_alpha[key] = move_toward(float(_alpha.get(key,target)),target,delta/FADE_TIME)
-		queue_redraw()
-	func _draw() -> void:
+		_refresh.call_deferred()   # ほかの部品がこのコマの分を動き終えた後の場所で見る
+	func _refresh() -> void:
 		if not is_instance_valid(stage):
 			return
+		var now := _now()
+		if now != _shown:
+			_shown = now
+			queue_redraw()
+	func _now() -> Array:
+		var out := []
 		for key in stage._party_keys:
 			var visual: Control = stage._visuals.get(key)
 			var a := float(_alpha.get(key,0.0))
@@ -1287,11 +1311,16 @@ class GroundShadows extends Control:
 			var foot := Vector2.ZERO
 			if visual.has_method("foot_position"):
 				foot = visual.call("foot_position")
-			var at := Vector2((visual.position+foot).x,(Vector2(stage._homes[key])+foot).y-2).round()
-			draw_set_transform(at,0,Vector2(1,0.28))
+			out.append([Vector2((visual.position+foot).x,(Vector2(stage._homes[key])+foot).y-2).round(),a])
+		return out
+	func _draw() -> void:
+		for shadow in _shown:
+			var a := float(shadow[1])
+			draw_set_transform(shadow[0],0,Vector2(1,0.28))
 			for k in range(4,0,-1):
-				draw_circle(Vector2.ZERO,22+k*5,Color(0,0,0,0.12*a))
-			draw_circle(Vector2.ZERO,22,Color(0,0,0,0.34*a))
+				_batch.circle(Vector2.ZERO,22+k*5,Color(0,0,0,0.12*a))
+			_batch.circle(Vector2.ZERO,22,Color(0,0,0,0.34*a))
+			_batch.flush(self)
 		draw_set_transform(Vector2.ZERO)
 
 ## 行動を選んでいる味方の頭の上の印（水色の菱形と輪）。

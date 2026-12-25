@@ -22,9 +22,10 @@ const FIRST_FRAME := 18
 const FRAMES := 178
 
 const LENS := 5.0
-## カセットの樹脂の色（SIMPLE=灰、HARDCORE=黒）。
+## カセットの樹脂の色（SIMPLE=灰、HARDCORE=黒、HAMALからの挑戦状=金）。
 const GRAY := Color(0.44, 0.435, 0.45)
 const BLACK := Color(0.060, 0.057, 0.070)
+const GOLD := Color(0.46, 0.295, 0.062)
 ## 始まりの場所: 画面の 640×360 のドットでのカセットの中心と、1単位のドット数（「はこのうら」の大きいカセットと同じ）。
 const START := Vector3(149.0, 158.0, 100.0)
 const SCREEN_CENTER := Vector3(-0.55, 3.90, -0.42)

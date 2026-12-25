@@ -1,0 +1,195 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "ghost",
+	"title": "魂を継ぐ者",
+	"title_en": "Heir of Souls",
+	"after": "もう待たなくていいと教えてくれてありがとう。この灯りは君が持っていて。",
+	"draft": {
+		"boss_name": "置き去りの魂",
+		"appearance_id": "appearance_ghost",
+		"battle_background": "night",
+		"hp": 99600,
+		"atk": 4000,
+		"spd": 60,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "冷たい手",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.7,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "すすり泣き",
+				"target": "all",
+				"attribute": "ICE",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "暗がりの抱擁",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.6,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "self_heal",
+				"name": "命の灯",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 5900,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "いっしょに来て",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.6,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 26000,
+					"atk": 1560
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 1430
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 910
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 28000,
+					"atk": 1820
+				}
+			}
+		},
+		"author_notes": "すぐ戻ると言った人を待っている。灯りを消すと見つけてもらえないから。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5",
+						"conditions": [
+							{
+								"type": "allies_at_most",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5",
+						"conditions": [
+							{
+								"type": "allies_at_most",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_3"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

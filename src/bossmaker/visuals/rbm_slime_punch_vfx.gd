@@ -64,3 +64,4 @@ func advance(t: float) -> void:
 func _draw() -> void:
 	if state.is_empty() or age<0: return
 	impact(motion.contact,age-.91,.36,Palette.color_for(attack_attribute),1.0)
+	_batch.flush(self)

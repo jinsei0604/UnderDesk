@@ -20,6 +20,9 @@ const R_MAX := 74.0
 const CORE := Vector2(-6, -60)
 var _r := 0.0
 var _pull := 0.0
+## にじみ・輪・弧はまとめて描く（1つずつ描くと ANGLE で描く PC で重い。2026-12-25）
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
+var _batch := ShapeBatch.new()
 
 func duration() -> float:
 	return 3.2
@@ -112,10 +115,10 @@ func _draw_flat(ci: CanvasItem) -> void:
 func _disk(c: Vector2, a: float, r: float) -> Vector2:
 	return c + Vector2(cos(a) * r * 2.3, sin(a) * r * 0.36).rotated(-0.16)
 
-func _poly(ci: CanvasItem, pts: PackedVector2Array, col: Color) -> void:
+func _poly(pts: PackedVector2Array, col: Color) -> void:
 	if col.a <= 0.003 or pts.size() < 2:
 		return
-	ci.draw_polyline(pts, col, 2.0)
+	_batch.polyline(pts, col, 2.0)
 
 func draw_top(ci: CanvasItem) -> void:
 	var c := (home() + CORE).snapped(Vector2(2, 2))
@@ -132,20 +135,21 @@ func draw_top(ci: CanvasItem) -> void:
 	var formation := smoothstep(GROW, GROW + 0.4, age) * (1.0 - smoothstep(CLOSE, GONE, age) * 0.5)
 	# 光のにじみ → 降着円盤の輪 → 縁 → 黒い円 → 手前の光の弧
 	for i in range(8, 0, -1):
-		ci.draw_circle(c, r * 2.6 * float(i) / 8.0, ink("4b367f", 0.8 * formation * 0.045))
+		_batch.circle(c, r * 2.6 * float(i) / 8.0, ink("4b367f", 0.8 * formation * 0.045))
 	for layer in range(9):
 		var pts := PackedVector2Array()
 		for j in range(97):
 			pts.append(_disk(c, j * TAU / 96.0, r * (1.0 + layer * 0.018)).snapped(Vector2(2, 2)))
-		_poly(ci, pts, ink("6859b0" if layer % 2 else "adbcf9", (0.17 + layer * 0.045) * formation))
-	ci.draw_circle(c, r * 1.15, ink("4a3c82", 0.7))
-	ci.draw_circle(c, r, ink("010006"))
+		_poly(pts, ink("6859b0" if layer % 2 else "adbcf9", (0.17 + layer * 0.045) * formation))
+	_batch.circle(c, r * 1.15, ink("4a3c82", 0.7))
+	_batch.circle(c, r, ink("010006"))
 	for k in range(5):
 		var pts := PackedVector2Array()
 		for j in range(34):
 			var a := j * PI / 33.0 + age * 1.8 + k * 0.25
 			pts.append(_disk(c, a, r * (1.03 + k * 0.024)).snapped(Vector2(2, 2)))
-		_poly(ci, pts, ink("d7e5ff", formation * 0.48))
+		_poly(pts, ink("d7e5ff", formation * 0.48))
+	_batch.flush(ci)
 	# 吸い込まれる光の筋（黒い点が生まれた時から細く始まり、ふくらむと強くなる）
 	if age > DOT and age < CLOSE + 0.1:
 		var force := _pull

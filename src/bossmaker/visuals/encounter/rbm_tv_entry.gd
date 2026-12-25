@@ -240,22 +240,15 @@ static func is_night(hour: int) -> bool:
 func _init() -> void:
 	layer = 41
 	add_to_group(ScreenClose.GROUP)
-	var night := _night_now()
-	_night = night
-	picture_id = Pictures.draw_next()
-	_board = Pictures.board(picture_id)
-	_edge = Pictures.edge(picture_id, night)
-	_request_picture(Pictures.paths(picture_id, night))
-	_plate_path = PLATE_PATH % ("night" if night else "day")
+	_night = _night_now()
+	_plate_path = PLATE_PATH % ("night" if _night else "day")
 	if DisplayServer.get_name() != "headless" and not _warm_paths.has(_plate_path):
 		ResourceLoader.load_threaded_request(_plate_path)
 	_viewport = SubViewport.new()
-	_viewport.size = Vector2i(320, 180)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_viewport.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	_title = Title.new()
-	_title.board = _board
-	_title.size = Vector2(320, 180)
+	_title = _make_title()
+	_viewport.size = Vector2i(_title.size)
 	_viewport.add_child(_title)
 	add_child(_viewport)
 	# 画面いっぱいの題の画面（看板が開く所）。それまでは 2×2 px だけ描いておく（初めて描く時の準備を、部屋が見える前に済ませる）
@@ -305,6 +298,17 @@ func _init() -> void:
 	_audio = Audio.new()
 	add_child(_audio)
 
+## テレビに映す絵を選んで作る（HAMALからの挑戦状は、ここで燃える挑戦状に替える。rbm_author_tv.gd）。
+func _make_title() -> Title:
+	picture_id = Pictures.draw_next()
+	_board = Pictures.board(picture_id)
+	_edge = Pictures.edge(picture_id, _night)
+	_request_picture(Pictures.paths(picture_id, _night))
+	var out := Title.new()
+	out.board = _board
+	out.size = Pictures.SIZE
+	return out
+
 func _ready() -> void:
 	_material.set_shader_parameter("title_tex", _viewport.get_texture())
 	_setup_cassette()
@@ -347,7 +351,7 @@ func _setup_cassette() -> void:
 	_label_view.add_child(cart)
 	_cart_view.add_child(_label_view)
 	_cart_material.set_shader_parameter("label_tex", _label_view.get_texture())
-	_cart_material.set_shader_parameter("ccol", Insert.BLACK if mode == "HARDCORE" else Insert.GRAY)
+	_cart_material.set_shader_parameter("ccol", {"HARDCORE": Insert.BLACK, "AUTHOR": Insert.GOLD}.get(mode, Insert.GRAY))
 	_cart_material.set_shader_parameter("lens", Insert.LENS)
 	var glow: Color = GLOW[_night]
 	_cart_material.set_shader_parameter("glow", _rgb(glow))
@@ -385,6 +389,10 @@ func _take_picture() -> void:
 		_title.sheet = _loaded[0]
 		_title.plate = _loaded[1]
 		_title.queue_redraw()
+
+## 登場が始まってから、動き出すまで待ってほしい秒（登場は始まりの1枚で止まっている）。看板はすぐ開くので 0。
+func intro_wait() -> float:
+	return 0.0
 
 ## 登場をまだ始めないでほしいか（看板が押され、画面の中へ入り終わるまで）。
 func holds_intro() -> bool:
@@ -462,9 +470,10 @@ func _prepare_plates(frame: int) -> void:
 		_take_plates()
 	_stream.show(frame, not headless)
 
-func _apply_room() -> void:
+## 部屋（コマ画像・カセット・テレビの中の絵）を描く。room_age = 部屋の時刻（ふつうは始めてからの秒そのもの）。
+func _apply_room(room_age := _age) -> void:
 	# コマ画像と同じ 1/60 秒ごとの時刻で描く（カセット・画面の絵が部屋からずれない）
-	var frame := Insert.frame_of(_age)
+	var frame := Insert.frame_of(room_age)
 	var t := frame / Insert.FPS
 	var at := Insert.pose(t, _night, _start_at)
 	if _title.sheet == null and _age >= T_ON - 0.15:

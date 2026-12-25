@@ -31,6 +31,9 @@ const EYE_COLOR := Color(0.95, 0.15, 0.2)
 const EYE_TOL := 0.45
 const EYE_RED_0 := Vector2(117.0286, 56.74286)
 var _eye := Vector2(-1, -1)
+## 綿の丸と布の切れ端（1コマに約150個の形）はまとめて描く（ANGLE で描く PC で1コマ 20 ミリ秒かかっていた。2026-12-25）
+const ShapeBatch = preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
+var _batch := ShapeBatch.new()
 
 func duration() -> float:
 	return 3.7
@@ -107,7 +110,7 @@ func _blob(i: int, t: float) -> Array:
 	var pos := (1.0 - q) * (1.0 - q) * start + 2.0 * (1.0 - q) * q * mid + q * q * end
 	return [pos, rad * (0.5 + 0.5 * smoothstep(0.0, 0.15, a))]
 
-func _draw_cotton(ci: CanvasItem) -> void:
+func _draw_cotton() -> void:
 	if age < BURST:
 		return
 	# 奥（上の段）から手前（下の段）の順に描く
@@ -119,12 +122,12 @@ func _draw_cotton(ci: CanvasItem) -> void:
 		var b: Array = _blob(i, age)
 		var c: Vector2 = Vector2(b[0]).snapped(Vector2(2, 2))
 		var rr: float = roundf(float(b[1]) / 2.0) * 2.0
-		ci.draw_circle(c + Vector2(2, 2), rr, COTTON_SHADE)
-		ci.draw_circle(c, rr, COTTON)
-		ci.draw_rect(Rect2(c + Vector2(-rr * 0.5, -rr * 0.5).snapped(Vector2(2, 2)), Vector2(2, 2)), Color(1, 1, 1, 0.9))
+		_batch.circle(c + Vector2(2, 2), rr, COTTON_SHADE)
+		_batch.circle(c, rr, COTTON)
+		_batch.rect(Rect2(c + Vector2(-rr * 0.5, -rr * 0.5).snapped(Vector2(2, 2)), Vector2(2, 2)), Color(1, 1, 1, 0.9))
 
 ## 布の切れ端・ボタン: 噴き出して、山の上に落ちる
-func _draw_scraps(ci: CanvasItem) -> void:
+func _draw_scraps() -> void:
 	if age < BURST:
 		return
 	var h := home()
@@ -142,25 +145,26 @@ func _draw_scraps(ci: CanvasItem) -> void:
 			# 舞う間は向きが変わる（横長・縦長の切り替え）、落ちたら横に寝る
 			var flat := a >= 1.0 or int(age * 14.0 + i) % 2 == 0
 			var sz := Vector2(14, 6) if flat else Vector2(8, 10)
-			ci.draw_rect(Rect2(pos, sz), col.darkened(0.25))
-			ci.draw_rect(Rect2(pos, sz - Vector2(2, 2)), col)
+			_batch.rect(Rect2(pos, sz), col.darkened(0.25))
+			_batch.rect(Rect2(pos, sz - Vector2(2, 2)), col)
 		elif i == SCRAPS:
 			# ボタンの目
-			ci.draw_circle(pos, 8.0, Color(0.16, 0.2, 0.24))
-			ci.draw_circle(pos, 6.0, Color(0.28, 0.34, 0.38))
+			_batch.circle(pos, 8.0, Color(0.16, 0.2, 0.24))
+			_batch.circle(pos, 6.0, Color(0.28, 0.34, 0.38))
 			for d in [Vector2(-2, -2), Vector2(2, -2), Vector2(-2, 2), Vector2(2, 2)]:
-				ci.draw_rect(Rect2(pos + d - Vector2(1, 1), Vector2(2, 2)), Color(0.1, 0.12, 0.14))
+				_batch.rect(Rect2(pos + d - Vector2(1, 1), Vector2(2, 2)), Color(0.1, 0.12, 0.14))
 		else:
 			# 光の消えた赤い目
 			var k := smoothstep(BURST, SETTLE + 0.4, age)
-			ci.draw_circle(pos, 6.0, Color(0.2, 0.06, 0.08))
-			ci.draw_circle(pos, 4.0, Color(0.9, 0.15, 0.2).lerp(Color(0.32, 0.12, 0.14), k))
-			ci.draw_rect(Rect2(pos + Vector2(-2, -2), Vector2(2, 2)), Color(1, 1, 1, 0.6 * (1.0 - k)))
+			_batch.circle(pos, 6.0, Color(0.2, 0.06, 0.08))
+			_batch.circle(pos, 4.0, Color(0.9, 0.15, 0.2).lerp(Color(0.32, 0.12, 0.14), k))
+			_batch.rect(Rect2(pos + Vector2(-2, -2), Vector2(2, 2)), Color(1, 1, 1, 0.6 * (1.0 - k)))
 
 func draw_top(ci: CanvasItem) -> void:
 	var h := home()
-	_draw_cotton(ci)
-	_draw_scraps(ci)
+	_draw_cotton()
+	_draw_scraps()
+	_batch.flush(ci)
 	if age >= BURST:
 		return
 	var red := _eye_red()

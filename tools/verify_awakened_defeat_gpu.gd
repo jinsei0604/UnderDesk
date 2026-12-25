@@ -6,6 +6,8 @@ var awakened_case := false
 var selected_checked := false
 var warmup_seen := false
 var warmup_tail := 0
+## 決着より前に鳴った同じ音の数（機械武者の登場 rbm_intro_musha.gd も musha_break を1回鳴らす。2026-12-25）
+var sounds_before := 0
 var warmup_frames: Array = []
 const SOUNDS := {"dragon":"dragon_detonation","musha":"musha_break","astronaut":"astro_collapse","gentleman":"gentleman_burst"}
 
@@ -27,6 +29,7 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 				awakened_case = awakened
 				selected_checked = false
 				warmup_seen = false
+				sounds_before = 0
 				await _run(subject,route,false,false)
 	var failed := checks.filter(func(c): return not c.ok).size()
 	FileAccess.open(out.path_join("encounter-report.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failed":failed,"perf":perf_results,"warmup_frames":warmup_frames},"\t"))
@@ -65,12 +68,16 @@ func _perf_sample() -> void:
 		warmup_seen = true
 	if not selected_checked and is_instance_valid(director) and is_instance_valid(director.get("_victory")):
 		selected_checked = true
+		sounds_before = _detonations()
 		var p = director.get("_victory")
 		if subject != "dragon":
 			_check("Material preparation only for a possible awakening",warmup_seen == awakened_case)
 			_check("Material preparation freed before final impact",not is_instance_valid(director.get("_defeat_warmup")))
 		var expected = Victory.defeat_script(subject+"_awakened" if awakened_case else subject)
 		_check("Production defeat dispatch: "+("awakened" if awakened_case else "normal"),p.defeat.get_script()==expected)
+
+func _detonations() -> int:
+	return director.audio.history.filter(func(e): return e[1]=="enc:"+SOUNDS[subject]).size()
 
 func _shutdown() -> void:
 	if is_instance_valid(director) and is_instance_valid(director.get("_victory")):
@@ -83,8 +90,7 @@ func _shutdown() -> void:
 				_check("Musha separate ink stays invisible at result",not st._musha_ink.back.disp.visible and not st._musha_ink.mid.disp.visible and not st._musha_ink.top.disp.visible and not st._musha_idle.visible)
 			await RenderingServer.frame_post_draw
 			tree.root.get_texture().get_image().save_png(out.path_join("result_"+str(checks.size())+".png"))
-		var sounds: Array = director.audio.history.filter(func(e): return e[1]=="enc:"+SOUNDS[subject])
-		_check("Detonation sound occurs only once for the awakened form",sounds.size()==(1 if awakened_case else 0))
+		_check("Detonation sound occurs only once for the awakened form",_detonations()-sounds_before==(1 if awakened_case else 0))
 		var volume_ref: WeakRef
 		if awakened_case and subject != "dragon":
 			var field = director.get("_victory").defeat.field

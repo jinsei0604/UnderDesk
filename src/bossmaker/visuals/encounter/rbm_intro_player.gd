@@ -50,6 +50,8 @@ var hud: Control
 var sfx: Node
 ## 始まりの黒い幕を出さない（挑戦の入り rbm_tv_entry.gd。看板が開いた中に、始まりから見えている）。
 var skip_fade_in := false
+## 動き出すまで、始まりの1枚のまま待つ秒（HAMALからの挑戦状の入り。手紙が燃えて戦場が見えてくるまで）
+var wait := 0.0
 
 var age := 0.0
 var duration := 4.5
@@ -190,6 +192,9 @@ func shader(l: Node2D, key: String, value: Variant) -> void:
 	(l.material as ShaderMaterial).set_shader_parameter(key, value)
 
 func _process(delta: float) -> void:
+	if wait > 0.0:
+		wait -= delta
+		return
 	_tick(delta)
 
 func _tick(delta: float) -> void:

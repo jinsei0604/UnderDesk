@@ -19,6 +19,8 @@ const ICON_LEFT := 576.0
 const ICON_WIDTH := 60.0
 const ICON_HEIGHT := 50.0
 const ICON_TOPS := {"account": 34.0, "bgm": 92.0, "gear": 150.0, "lang": 208.0, "power": 300.0}
+## 挑戦状のアイコンがある時（製品版、2026-12-24）: 6つを同じ間で並べる
+const ICON_TOPS_WITH_LETTER := {"account": 34.0, "letter": 87.0, "bgm": 140.0, "gear": 193.0, "lang": 246.0, "power": 300.0}
 const ART_DIR := "res://assets_bossmaker/ui/desktop/"
 const RED_BUTTON := Color("c9473a")
 const RED_HI := Color("e0796a")
@@ -101,7 +103,8 @@ static func window_rect(which: String) -> Rect2:
 
 ## 右の列のボタンの場所（ゲームの px）。
 static func icon_rect(kind: String) -> Rect2:
-	return Rect2(Vector2(ICON_LEFT, float(ICON_TOPS[kind])) * K, Vector2(ICON_WIDTH, ICON_HEIGHT) * K)
+	var tops := ICON_TOPS_WITH_LETTER if RBMAuthorChallenges.is_available() else ICON_TOPS
+	return Rect2(Vector2(ICON_LEFT, float(tops[kind])) * K, Vector2(ICON_WIDTH, ICON_HEIGHT) * K)
 
 func _refresh_continue() -> void:
 	_continue_face = null

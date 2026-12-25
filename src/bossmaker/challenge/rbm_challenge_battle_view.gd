@@ -591,6 +591,10 @@ func _on_quit_confirmed() -> void:
 	release_presentations()
 	returned_to_list.emit()
 
+## 結果の画面の戻るボタンの字（初めは「挑戦一覧へ」。HAMALからの挑戦状は戻る先が違うので変える、2026-12-24）。
+func set_return_text(text: String) -> void:
+	_return_button.text = text
+
 func _on_return_pressed() -> void:
 	_cancel_presentation()
 	release_presentations()

@@ -9,6 +9,7 @@ const RED := Color("b32a41")
 const FIRE := Color("f16a36")
 const GOLD := Color("ffbb66")
 const HOT := Color("fff0c6")
+const ShapeBatch := preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 var core := Vector2.ZERO
 var active := false
 var veil: Node2D
@@ -17,12 +18,23 @@ var cloud_indices := PackedInt32Array()
 var batch_vertices := PackedVector2Array()
 var batch_colors := PackedColorArray()
 var batch_indices := PackedInt32Array()
+## 光の筋・輪・火の粉（1コマに最大200個ほど）はまとめて描く（1つずつ描くと、ANGLE で1コマ15ミリ秒ほどかかった。2026-12-25）
+var _batch := ShapeBatch.new()
 
 func duration() -> float:
 	return 2.65
 
 func setup() -> void:
 	super.setup()
+	_make_cloud_shapes()
+	core = chest_point() + Vector2(10, 12)
+	veil = p._layer("VictoryDragonDetonationLighting", 0, -1)
+	veil.draw_fn = _draw_veil
+	p.stage.add_child(veil)
+	# The owning victory layer exits on cancel, retry, hidden view, or tree teardown.
+	p.top.tree_exiting.connect(cleanup, CONNECT_ONE_SHOT)
+
+func _make_cloud_shapes() -> void:
 	# Cached star-shaped fans remain valid even when adjacent pixel-snapped points coincide.
 	for j in range(48): cloud_indices.append_array(PackedInt32Array([0,j+1,(j+1)%48+1]))
 	for seed in range(24):
@@ -32,12 +44,6 @@ func setup() -> void:
 			var r := 1.0+0.10*sin(a*5+seed)+0.075*sin(a*9+seed*2.1)+0.045*sin(a*17+seed)
 			shape.append(Vector2(cos(a),sin(a))*r)
 		cloud_shapes.append(shape)
-	core = chest_point() + Vector2(10, 12)
-	veil = p._layer("VictoryDragonDetonationLighting", 0, -1)
-	veil.draw_fn = _draw_veil
-	p.stage.add_child(veil)
-	# The owning victory layer exits on cancel, retry, hidden view, or tree teardown.
-	p.top.tree_exiting.connect(cleanup, CONNECT_ONE_SHOT)
 
 func begin() -> void:
 	super.begin()
@@ -72,6 +78,7 @@ func draw_top(ci: CanvasItem) -> void:
 	if not active: return
 	if age < BLAST:
 		_charge(ci)
+		_batch.flush(ci)
 		return
 	var e := age - BLAST
 	var light := (1.0 - smoothstep(0.04, 0.50, e))
@@ -80,8 +87,10 @@ func draw_top(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(-40, -40, 1360, 800), Color(1.0, 0.65, 0.38, light * 0.23))
 	_pressure_front(ci, e)
 	_rays(ci, e)
+	_batch.flush(ci)
 	_fireball(ci, e)
 	_embers(ci, e)
+	_batch.flush(ci)
 
 func _charge(ci: CanvasItem) -> void:
 	var q := smoothstep(0.0, BLAST, age)
@@ -100,11 +109,11 @@ func _charge(ci: CanvasItem) -> void:
 		var perp := dir.orthogonal()
 		var r := 26 + q * 90
 		var pts := PackedVector2Array([core+dir*14, core+dir*r*0.48+perp*12, core+dir*r*0.59-perp*8, core+dir*r])
-		ci.draw_polyline(pts, Color(RED, q*0.9), 7, false)
-		ci.draw_polyline(pts, Color(HOT, q*q*0.9), 2, false)
+		_batch.polyline(pts, Color(RED, q*0.9), 7)
+		_batch.polyline(pts, Color(HOT, q*q*0.9), 2)
 	if q > 0.6:
 		var r := (q-0.6)*24
-		ci.draw_rect(Rect2(core-Vector2(r,r),Vector2(r*2,r*2)), Color(HOT,q))
+		_batch.rect(Rect2(core-Vector2(r,r),Vector2(r*2,r*2)), Color(HOT,q))
 
 func _pressure_front(ci: CanvasItem, e: float) -> void:
 	if e > 0.66: return
@@ -202,7 +211,7 @@ func _embers(ci: CanvasItem, e: float) -> void:
 			_streak(ci,pos-dir*minf(110,speed*0.09),pos,size*0.5,Color(FIRE,alpha*0.7))
 		if i%7 == 0:
 			_streak(ci,pos-Vector2(18,0),pos+Vector2(18,0),1.0,Color(HOT,alpha*0.65))
-		ci.draw_rect(Rect2(pos.snapped(Vector2(2,2)),Vector2(size,size)),Color(color,alpha))
+		_batch.rect(Rect2(pos.snapped(Vector2(2,2)),Vector2(size,size)),Color(color,alpha))
 	# A fading scorched energy pool anchors the vanished dragon to its old footprint.
 	if e > 0.48:
 		_ring(ci,home(),220+e*75,0.18,Color(RED,(1.0-smoothstep(0.65,1.8,e))*0.4),4)
@@ -220,15 +229,15 @@ func _cloud(_ci: CanvasItem, pos: Vector2, size: Vector2, seed: int, color: Colo
 		batch_colors.append(color)
 	for index in cloud_indices: batch_indices.append(offset+index)
 
-func _streak(ci: CanvasItem, start: Vector2, end: Vector2, width: float, color: Color) -> void:
+func _streak(_ci: CanvasItem, start: Vector2, end: Vector2, width: float, color: Color) -> void:
 	if color.a < 0.01 or start.distance_squared_to(end)<4: return
 	var perp := (end-start).normalized().orthogonal()*width
-	ci.draw_colored_polygon(PackedVector2Array([start-perp,start+perp,end]),color)
+	_batch.polygon(PackedVector2Array([start-perp,start+perp,end]),color)
 
-func _ring(ci: CanvasItem, center: Vector2, radius: float, sy: float, color: Color, width: float) -> void:
+func _ring(_ci: CanvasItem, center: Vector2, radius: float, sy: float, color: Color, width: float) -> void:
 	if color.a<0.01: return
 	var points := PackedVector2Array()
 	for i in range(65):
 		var a := i*TAU/64.0
 		points.append((center+Vector2(cos(a)*radius,sin(a)*radius*sy)).snapped(Vector2(2,2)))
-	ci.draw_polyline(points,color,width,false)
+	_batch.polyline(points,color,width)

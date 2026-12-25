@@ -1,0 +1,231 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "hero_boss",
+	"title": "堕ちた英雄",
+	"title_en": "Fallen Hero",
+	"after": "やっと休めると英雄は笑った。その背中を覚えている人がここにいる。",
+	"draft": {
+		"boss_name": "孤独の英雄",
+		"appearance_id": "appearance_hero_boss",
+		"battle_background": "night",
+		"hp": 98400,
+		"atk": 8400,
+		"spd": 105,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "正義の拳",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.6,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "閃光キック",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "流星ダイブ",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.4,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "attack",
+				"name": "逆転の必殺技",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 3.4,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "self_heal",
+				"name": "何度でも立ち上がる",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 10500,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 26000,
+					"atk": 2520
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 18000,
+					"atk": 2310
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 32000,
+					"atk": 1470
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 16000
+					},
+					"healer_heal_all": {
+						"heal_amount": 8000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 28000,
+					"atk": 2940
+				}
+			}
+		},
+		"author_notes": "誰かを救うたびにひとりになった。名前を呼ぶ声はもう聞こえない。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 50.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_1"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 50.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 50.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_5"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4",
+						"conditions": [
+							{
+								"type": "hp_at_most",
+								"percent": 50.0
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_3"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 50.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {},
+			"heal": {}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}
