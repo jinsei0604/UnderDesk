@@ -404,7 +404,9 @@ function press() {
 	}
 	// 溜めの土台: 黒い炎と放電が、振り下ろしまで強くなり続ける
 	const base = ST - t.dock;
-	const swell = (_, u) => (0.35 + 0.65 * u) * smooth(0, 0.1, u) * (1 - smooth(0.98, 1, u));
+	// 姿を消している間（leap〜appear）は、炎も放電もほとんど聞こえなくなる
+	const away = (u) => { const x = t.dock + u * base; return 1 - 0.86 * smooth(t.leap, t.leap + 0.05, x) * (1 - smooth(t.appear - 0.01, t.appear + 0.05, x)); };
+	const swell = (_, u) => (0.35 + 0.65 * u) * smooth(0, 0.1, u) * (1 - smooth(0.98, 1, u)) * away(u);
 	tr.put(drone({ sec: base, f0: 52, f1: 96, curve: 1.3, cutoff: (_, u) => lerp(240, 1000, u), env: swell }), t.dock, { db: -16, pan: 0.15 });
 	tr.put(flame({ sec: base, f: 360, q: 0.6, seed: 307, flutter: 0.45, env: swell }), t.dock, { db: -18, pan: 0.2, send: 0.12 });
 	tr.put(electric({ sec: base, density: 80, seed: 308, f: 2300, env: swell }), t.dock, { db: -24, pan: 0.25, send: 0.12 });
@@ -412,8 +414,8 @@ function press() {
 	// 炎の刃が伸びる
 	tr.sfx("fire_burst", t.edge, { db: -14, speed: 0.6, pan: 0.3, send: 0.25 });
 	tr.put(sweepNoise({ sec: 0.7, f0: 180, f1: 1100, q: 0.8, curve: 0.8, seed: 311, env: (_, u) => smooth(0, 0.25, u) * fall(u, 1.1) }), t.edge, { db: -15, pan: 0.3, send: 0.2 });
-	const eg = t.edge_off - t.edge;
-	tr.put(flame({ sec: eg, f: 620, q: 0.5, seed: 312, flutter: 0.5, env: (_, u) => smooth(0, 0.3, u) * (1 - smooth(0.9, 1, u)) }), t.edge, { db: -17, pan: 0.3, send: 0.1 });
+	const eg = t.leap + 0.04 - t.edge;
+	tr.put(flame({ sec: eg, f: 620, q: 0.5, seed: 312, flutter: 0.5, env: (_, u) => smooth(0, 0.3, u) * (1 - smooth(0.94, 1, u)) }), t.edge, { db: -17, pan: 0.3, send: 0.1 });
 	// 断罪の線: 一本ごとに鋭く打ち込む
 	const sp = [-0.55, -0.3, -0.55, -0.3];
 	t.sentence.forEach((at, i) => {
@@ -424,10 +426,19 @@ function press() {
 	});
 	// 跳ぶ
 	armor(tr, 1.8, -21, 0.8);
-	hop(tr, t.leap - 0.02, -13, 0.2);
-	tr.sfx("fire_swing", t.leap, { db: -16, speed: 0.7, pan: 0.2, send: 0.2 });
+	// 床を蹴る音と、姿が消える鋭い風切り
+	tr.put(subDrop({ sec: 0.42, f0: 104, f1: 40, decay: 8, click: 0.1, seed: 345 }), t.leap, { db: -13, pan: 0.2 });
+	tr.put(sweepNoise({ sec: 0.24, f0: 900, f1: 6400, q: 1.1, curve: 0.6, seed: 346, env: (_, u) => smooth(0, 0.08, u) * fall(u, 1.7) }), t.leap - 0.01, { db: -13, pan: 0.2, send: 0.35 });
+	tr.sfx("wind_move", t.leap, { db: -18, speed: 1.15, pan: 0.2, send: 0.2 });
+	// 空中: 三つの灯がともり、刃が一気に燃え上がる
+	tr.put(electric({ sec: 0.22, density: 120, seed: 347, f: 2500, env: (_, u) => fall(u, 1.3) }), t.appear, { db: -21, pan: 0.2, send: 0.25 });
+	tr.put(metalRing({ sec: 0.8, base: 980, decay: 6, seed: 348 }), t.appear, { db: -24, pan: 0.2, send: 0.45 });
+	tr.sfx("fire_burst", t.appear + 0.04, { db: -14, speed: 0.72, pan: 0.3, send: 0.25 });
+	tr.put(flame({ sec: t.edge_off - t.appear, f: 620, q: 0.5, seed: 349, flutter: 0.5, env: (_, u) => smooth(0, 0.16, u) * (1 - smooth(0.95, 1, u)) }), t.appear + 0.02, { db: -16, pan: 0.3, send: 0.1 });
+	// 一気に降りる風
+	tr.put(sweepNoise({ sec: 0.2, f0: 3600, f1: 700, q: 0.9, curve: 0.8, seed: 350, env: (_, u) => smooth(0, 0.35, u) * (1 - smooth(0.8, 1, u)) }), t.dive - 0.01, { db: -12, pan: 0.1, send: 0.15 });
 	// 空中で力が刃に集まる: 振り下ろしの直前に頂点へ（直前で一瞬途切れる）
-	const pullAt = 2.35;
+	const pullAt = t.appear + 0.03;
 	const pull = ST - pullAt - 0.02;
 	const up = (_, u) => Math.pow(u, 1.2) * (1 - smooth(0.965, 1, u));
 	tr.put(sweepNoise({ sec: pull, f0: 240, f1: 5800, q: 0.9, curve: 1.9, seed: 351, env: up }), pullAt, { db: -11, pan: 0.2, send: 0.15 });

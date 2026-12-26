@@ -26,6 +26,9 @@ const SHAPED := [
 	["res://src/bossmaker/visuals/encounter/rbm_encounter_sprite.gdshader", Shape.LINE],
 	["res://src/bossmaker/visuals/encounter/shaders/rbm_intro_musha_ink.gdshader", Shape.POLYGON],
 	["res://src/bossmaker/visuals/hero_boss/shaders/ribbon.gdshader", Shape.POLYGON],
+	["res://src/bossmaker/visuals/fxbook/shaders/puffs.gdshader", Shape.POLYGON],
+	["res://src/bossmaker/visuals/fxbook/shaders/rocks.gdshader", Shape.POLYGON],
+	["res://src/bossmaker/visuals/fxbook/shaders/liquid_field.gdshader", Shape.POLYGON],
 ]
 const BLENDS := [CanvasItemMaterial.BLEND_MODE_MIX, CanvasItemMaterial.BLEND_MODE_ADD, CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA]
 enum Shape { QUAD, POLYGON, LINE, COPIES, BOX }

@@ -2,6 +2,17 @@ extends GutTest
 const Driver = preload("res://src/bossmaker/visuals/rbm_astronaut_presentation.gd")
 const Timeline = preload("res://src/bossmaker/visuals/rbm_astronaut_timeline.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
+const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd")
+## 演出の契約は、事前読み込みが素材を読み終えた状態で検証する(QA-06。2026-12-26 から爆発の絵とシェーダーを事前に読む。
+## 読み終えていない時の待ちは test_rbm_presentation_warmup.gd が検証する)。
+var _ready_assets: Array = []
+
+func before_all() -> void:
+	_ready_assets = AssetsReady.hold(["astronaut"])
+
+func after_all() -> void:
+	_ready_assets.clear()
+
 func _fixture(kind: String, attribute: String = "NEUTRAL", awakened: bool = false, counter: bool = false) -> Dictionary:
 	var draft := RBMCreatorDraft.new()
 	draft.appearance_id = "appearance_astronaut"

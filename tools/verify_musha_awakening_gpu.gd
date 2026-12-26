@@ -6,9 +6,9 @@ extends RefCounted
 ## 本番のTEST BATTLE/CLEAR CHECK/CHALLENGEの実戦闘で、①覚醒エントリが専用演出で再生され
 ## 外見が覚醒後へ切り替わる ②覚醒後の単体/全体が属性ごとに専用演出で再生される
 ## ③impactが確定エントリで1回だけ ④完成トラック1回のみ ⑤終了後に本体/位置が戻り
-## 覚醒状態と持続オーラは残る ⑥シミュレーションが変化しない ⑦着弾の瞬間は墨の層(着弾の閃光)が全画面の戦闘画面の
-## UI欄の上にも実際に見え(UI欄の画素が明るくなる)、攻撃が終わるとUI欄が前に戻る ⑧全体攻撃の白い画面(見えない速さの抜刀)の
-## 間はUI欄も白くなり、白が引いた直後にはUI欄が元の明るさへ戻る、を確認する。
+## 覚醒状態と持続オーラは残る ⑥シミュレーションが変化しない ⑦着弾の瞬間も、全画面の戦闘画面のUI欄は墨の
+## 前に見えたまま(UI欄の明るさが変わらない。2026-12-26 の作り直しで変更: 前はUI欄の上にも墨を重ねていた) ⑧全体攻撃の白い画面
+## (見えない速さの抜刀)の間はUI欄も白くなり、白が引いた直後にはUI欄が元の明るさへ戻る、を確認する。
 const Awakening = preload("res://src/bossmaker/visuals/rbm_musha_awakening.gd")
 const Ink = preload("res://src/bossmaker/visuals/rbm_musha_ink_director.gd")
 const Attack = preload("res://src/bossmaker/visuals/rbm_musha_awakened_presentation.gd")
@@ -184,18 +184,18 @@ func _case(mode: String, kind: String, attribute: String, counter: bool = false)
 			if absf(hud_back - hud_before) > 0.05: _fail(tag + ": the battle HUD does not return right after the white screen (%.3f -> %.3f)" % [hud_before, hud_back])
 		if not hud_checked and is_instance_valid(drv) and float(drv.age) >= impact_at - 0.15:
 			hud_checked = true
-			# 着弾の閃光は0.12秒しかないので、実時間のコマの揺れに左右されないよう、演出の時計を止めて
-			# ちょうど着弾+0.03秒まで進め、そのコマを描かせてから測る(測った後は実時間の再生へ戻す)
+			# 墨が一番大きく広がる所を、実時間のコマの揺れに左右されずに測るため、演出の時計を止めて
+			# ちょうど着弾+0.12秒まで進め、そのコマを描かせてから測る(測った後は実時間の再生へ戻す)
 			stage._tween.pause()
-			stage._tween.custom_step(maxf(0.0, impact_at + 0.03 - float(drv.age)))
+			stage._tween.custom_step(maxf(0.0, impact_at + 0.12 - float(drv.age)))
 			await _tree().process_frame
 			await RenderingServer.frame_post_draw
 			var hud_at := _mean_lum(hud_rect)
-			var shown: bool = ink.hud_over.size() == 3 and (ink.hud_over[2] as Sprite2D).visible
+			var covered: bool = ink.hud_over.any(func(s): return (s as Sprite2D).visible)
 			report.metrics[tag + "_hud_lum_before_impact"] = [hud_before, hud_at, float(drv.age) - impact_at]
-			if not shown: _fail(tag + ": the ink layer is not shown over the battle HUD at the impact")
-			if hud_at < hud_before * 1.8: _fail(tag + ": the impact flash does not reach over the battle HUD (%.3f -> %.3f)" % [hud_before, hud_at])
-			if take_shots: _save(tag + "_impact_over_hud")
+			if covered: _fail(tag + ": the ink covers the battle HUD at the impact")
+			if absf(hud_at - hud_before) > 0.05: _fail(tag + ": the battle HUD does not stay readable at the impact (%.3f -> %.3f)" % [hud_before, hud_at])
+			if take_shots: _save(tag + "_impact_behind_hud")
 			stage._tween.play()
 		if observed and not stage.is_playing() and not view._presenter.is_playing(): break
 	if not observed: _fail(tag + ": dedicated presentation never observed")

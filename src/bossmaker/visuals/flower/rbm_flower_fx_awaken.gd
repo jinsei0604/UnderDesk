@@ -1,4 +1,5 @@
 extends RBMFlowerFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「どちらも実装して大丈夫」）: 試作 prototypes/four_bosses_2026-11-11/scripts/flower/awaken.gd でユーザーが採用した内容をそのまま移した。
 ## 白磁のカラー → 喪華のカラー女王「喪色の開花」（2026-11-13 作り直し。ユーザー案: ボスが大きな花の咲く木に変わり、
 ## その木が一気に枯れて、その中からボスが出てくる。変化が難しければ画面を花びらで覆う）:
@@ -47,10 +48,16 @@ var b_tree: RBMHeroFxBatch
 var b_glow: RBMHeroFxBatch
 var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
+var light: ColorRect
+var kit: Dictionary
 var blast: ColorRect
+var crown: ColorRect
+var root_slab: ColorRect
+var wave_a: ColorRect
+var wave_b: ColorRect
+var rk: RBMFxSprites
 var mourn: ColorRect
 var blossoms: Array = []
-var rings: Array = []
 
 func duration() -> float:
 	return T.end
@@ -66,17 +73,22 @@ func pose_keys() -> Array:
 
 func _build() -> void:
 	b_back = batch(back, false)
-	blast = blast_quad(back, DARKBLOOM, DARKBLOOM, {"amp": 34., "k": .05, "seed": 4.4, "glow": .6, "glow_col": Vector3(.8, .2, .45), "glow_r": 50.})
+	light = light_quad(back, 152.0, {"wall": 0.55})
+	root_slab = slab_quad(back, "slab_up", RBMFxBook.MOURNFIRE, RBMFxBook.FLAGSTONE)
+	wave_a = wave_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#fff0f4"], {"seed": 3.0, "gaps": .45})
+	wave_b = wave_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#fff0f4"], {"seed": 8.0, "gaps": .55})
+	kit = boom_kit("burst_a", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 5.0, "slab": "slab_slam", "rock": RBMFxBook.FLAGSTONE, "halo_col": Vector3(0.95, 0.3, 0.6), "lit": Vector3(1.0, 0.55, 0.75), "halo": 1.0})
+	blast = book_quad(back, "air_b", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 7.0, "halo": .9, "halo_col": Vector3(0.95, 0.3, 0.6)})
 	mourn = bloom_quad(back, MOURN, [], {"petals": 12.0, "seed": 9.0, "outline_col": Vector3(.06, .01, .04), "core_a": Vector3(.95, .6, 1.0), "core_b": Vector3(.55, .2, .7), "glow_col": Vector3(.9, .4, .8), "tilt": Vector3(8., 24., 44.)})
 	b_cloak = batch(back, false)
 	b_glow = batch(front)
-	b_tree = batch(front, false)
+	b_tree = pixel_batch(front, false)
 	for i in range(12):
 		blossoms.append(bloom_quad(front, BLOSSOM, [], {"petals": 8.0, "seed": 20.0 + i, "outline_col": Vector3(.2, .08, .12), "core_a": Vector3(1., .86, .4), "core_b": Vector3(.8, .5, .2)}))
-	for i in range(3):
-		rings.append(ring_quad(front, ["#5a1a32", "#c06080", "#e8b8c8", "#fff0f4"], {"squash": .34, "breakup": .45, "seed": 2.0 + i * 2.2, "glow": .4, "glow_col": Vector3(.8, .2, .45)}))
-	b_front = batch(front, false)
-	b_add = batch(front)
+	crown = book_quad(front, "air_a", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 5.0, "halo": .9, "halo_col": Vector3(0.95, 0.3, 0.6)})
+	rk = rock_layer(front, RBMFxBook.FLAGSTONE, RBMFxBook.MOURNFIRE)
+	b_front = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 # --- 木 ----------------------------------------------------------------------
 
@@ -180,7 +192,8 @@ func blossom_spots() -> Array:
 	return out
 
 func _step(t: float) -> void:
-	b_back.reset(); b_cloak.reset(); b_glow.reset(); b_tree.reset(); b_add.reset(); b_front.reset()
+	b_back.reset(); b_cloak.reset(); b_glow.reset(); b_tree.reset(); b_add.reset(); b_front.reset(); rk.reset()
+	var ground := HOME + Vector2(0, 4)
 	var a2 := t - T.done
 	var ab := t - T.burst
 	var wither := RBMHeroFx.ramp(t, T.wither, T.wither_end)
@@ -203,7 +216,8 @@ func _step(t: float) -> void:
 		for ri in range(ROOTS.size()):
 			limb(b_tree, smooth_path(at_home(ROOTS[ri], HOME), 4), 13.0 - ri * 1.2, 1.6, rg, bark)
 		if rg > 0.0 and rg < 1.0:
-			rocks(b_front, HOME + Vector2(0, 2), t - T.roots, 0.5, 10, 5, 90.0, 2.0, 30.0)
+			pass
+		debris(rk, null, ground, t - T.roots, 12, 5, {"speed": 90.0, "up": 170.0, "size": 6.0, "life": 0.7, "area": Vector2(40, 8)})
 		# 幹が伸びて体を包む
 		var tg := RBMHeroFx.ramp(t, T.trunk, T.trunk_end)
 		tg = 1.0 - pow(1.0 - tg, 2.0)
@@ -271,7 +285,7 @@ func _step(t: float) -> void:
 			var p2 := p1 + d.rotated(0.6 * (1.0 if ci % 2 == 0 else -1.0)) * ln * 0.7
 			b_add.line(p0, p1, 2.0, Color(VIOLET, 0.9), Color(PINK, 0.9))
 			b_add.line(p1, p2, 1.5, Color(PINK, 0.9), Color(VIOLET, 0.6))
-			disc(b_glow, p0, 10.0, Color(VIOLET, 0.25))
+			disc(b_glow, p0, 16.0, Color(VIOLET, 0.5), 1.0, Color(VIOLET, 0.0))
 			view["shake"] += hit_shake(ct, 4.0, 90.0, 0.15)
 		var tm := RBMHeroFx.ramp(t, T.crack, T.burst)
 		inward(b_add, trunk_point(0.4), t, 90, 17, 8.0, 220.0, 2.0, PINK, tm, 2.2)
@@ -284,18 +298,30 @@ func _step(t: float) -> void:
 		shards(b_front, trunk_point(0.45), ab, 1.2, 60, 91, 520.0, 6.0, bark[2], bark[0], 260.0)
 		shards(b_front, trunk_point(0.85), ab, 1.2, 40, 93, 460.0, 5.0, bark[2], bark[0], 260.0)
 		petal_wind(b_front, ab, 260, 95, 1.0 - RBMHeroFx.ramp(ab, 0.55, 1.1))
-		petal_cloud(b_front, trunk_point(0.4), ab, 160, 97, 520.0, 7.0, DEEP, PINK, 1.0, "burst", 0.45, Color("#1a0610", 0.85))
+		petal_cloud(b_front, trunk_point(0.4), ab + 0.10 if ab > 0.015 else 9.0, 160, 97, 520.0, 7.0, DEEP, PINK, 1.0, "burst", 0.45, Color("#1a0610", 0.85))
 		if ab < 0.14:
 			view["hero"]["flash"] = 1.0 - ab / 0.14
 			view["hero"]["flash_col"] = PALE
-	var bf := 1.0 - RBMHeroFx.ramp(ab, 0.55, 1.0)
-	blast.visible = ab >= 0.0 and bf > 0.0
-	if blast.visible:
-		var c2 := HOME + Vector2(0, -50)
-		show_blast(blast, blobs(c2, ab, 40, 29, 380.0, 200.0, 90.0, 120.0, .6, 0.0, 6.4), ab, {"flow": ab * .22, "cool": .05 + RBMHeroFx.ramp(ab, .2, 1.0) * .22, "erode": RBMHeroFx.ramp(ab, .3, .98), "fade": bf, "erode_noise": .4,
-			"polar": 1.0, "detail": .55, "amp": 34.0, "radial_heat": .45, "heat_center": w(c2), "heat_radius": 360.0 * RBMHeroFx.burst(ab, 6.4), "erode_radial": 180.0, "tone_cap": .95})
-		refract_wave(HOME, ab, 0.8, 560.0, 5.0, 0.03)
-	show_ring(rings[0], HOME, ab, 0.7, 520.0, 8.0, 5.0, 0.03)
+	# 根が石畳を割って持ち上げる → 砕ける時は喪色の光が床を突き破る
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 1.0, T.end - 0.4)
+	if t >= T.roots and ab < 0.0:
+		show_slab(root_slab, ground, t - T.roots, {"speed": 0.9, "start": 0.02, "unit": 0.62, "heat": 0.0, "fade": 1.0})
+	else:
+		root_slab.visible = false
+	var c2 := HOME + Vector2(0, -56)
+	show_book(blast, c2 + Vector2(0, -26), 2.10, ab, {"speed": 1.2, "start": 0.10, "kick": 0.16, "heat": 0.82 - 0.36 * RBMHeroFx.ramp(ab, 0.3, 0.9), "erode": RBMHeroFx.ramp(ab, 0.34, 1.15), "light": 1.0})
+	show_kit(kit, ground, 2.05, ab, {"life": 1.35, "out": out2, "dust": 1.6, "light": 1.0, "heat": 0.86, "cool": 0.55})
+	show_book(crown, c2 + Vector2(0, 14), 1.05, ab, {"speed": 1.5, "start": 0.11, "kick": 0.06, "heat": 1.12 - 0.4 * RBMHeroFx.ramp(ab, 0.15, 0.4), "erode": RBMHeroFx.ramp(ab, 0.05, 0.42), "light": 1.0})
+	show_wave(wave_a, ground, ab, {"reach": 640.0, "speed": 3.3, "life": 0.95, "trail": 110.0, "lead": 3.8})
+	var lights := []
+	if ab >= 0.0:
+		debris(rk, null, ground, ab, 20, 61, {"speed": 230.0, "up": 420.0, "size": 10.0, "life": 1.3, "area": Vector2(46, 13)})
+		lights.append([ground, 40.0, 240.0, Color(1.0, 0.45, 0.68), 1.7 * exp(-2.6 * ab) + 0.35 * exp(-0.8 * ab) * out2])
+	elif t >= T.crack:
+		lights.append([ground, 30.0, 110.0, Color(0.85, 0.42, 1.0), 1.0 * RBMHeroFx.ramp(t, T.crack, T.burst)])
+	elif t >= T.bloom:
+		lights.append([ground, 40.0, 150.0, Color(1.0, 0.8, 0.86), 0.5 * RBMHeroFx.env(t, T.bloom, T.bloom_end, T.wither, T.wither + 0.3)])
+	show_lights(light, lights, [[ground, 40.0 + 660.0 * (1.0 - exp(-2.8 * ab)), 0.9 * exp(-3.2 * ab)]] if ab >= 0.0 else [], {"wave_col": Vector3(1.0, 0.4, 0.62)})
 	view["shake"] += hit_shake(ab, 15.0, 70.0, 0.55)
 	# 覚醒後の常時オーラ（喪華の深紅〜紫。2026-11-14 ユーザー「覚醒後はオーラ、ボスに合った色で」）
 	view["hero"]["sun_aura"] = RBMHeroFx.ramp(ab, 0.1, 0.8)
@@ -306,8 +332,7 @@ func _step(t: float) -> void:
 		show_bloom(mourn, HOME + Vector2(6, -62), 92.0, {"open": om, "rot": t * 0.1, "squash": 0.92, "glow": 0.45 * om * mf, "fade": mf})
 	else:
 		mourn.visible = false
-	show_ring(rings[1], HOME + Vector2(0, -50), a2, 0.7, 300.0, 6.0, 5.0, 0.025)
-	show_ring(rings[2], HOME, a2 - 0.1, 0.8, 420.0, 7.0, 5.0, 0.02)
+	show_wave(wave_b, ground, a2 - 0.04, {"reach": 380.0, "speed": 3.6, "life": 0.8, "trail": 70.0, "lead": 2.6})
 	if a2 >= 0.0:
 		view["hero"]["lit"] = 0.5 * (1.0 - RBMHeroFx.ramp(a2, 0.2, 0.9))
 		view["hero"]["lit_col"] = BLUSH
@@ -317,7 +342,7 @@ func _step(t: float) -> void:
 	ally_light(0.5 * RBMHeroFx.env(ab, 0.0, 0.05, 0.3, 0.8), BLUSH, -1.0)
 	petal_cloud(b_front, Vector2(240, 140), t, 34, 61, 200.0, 4.5, DEEP, PINK, RBMHeroFx.env(a2, 0.5, 1.0, T.end - T.done - 0.4, T.end - T.done), "fall", 0.45, Color("#1a0610", 0.8))
 	set_post({"desat": 0.45 * wither * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.3)), "vig": 0.5 * wither * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.4)) + 0.15, "vig_col": Vector3(.03, .0, .02), "vig_r": .26})
-	b_back.commit(); b_cloak.commit(); b_glow.commit(); b_tree.commit(); b_add.commit(); b_front.commit()
+	b_back.commit(); b_cloak.commit(); b_glow.commit(); b_tree.commit(); b_add.commit(); b_front.commit(); rk.commit()
 
 ## 画面を横切る花びらの壁（砕けた瞬間から右から左へ吹き抜ける。画面を覆って変わり目を隠す）
 func petal_wind(b: RBMHeroFxBatch, age: float, n: int, seed_: int, alpha: float) -> void:

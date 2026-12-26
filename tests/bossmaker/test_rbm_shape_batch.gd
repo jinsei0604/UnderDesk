@@ -5,11 +5,12 @@ extends GutTest
 ## 絵そのものが同じ事は実GPUで画素を比べて確かめた。
 const Batch := preload("res://src/bossmaker/visuals/rbm_shape_batch.gd")
 const AstronautVfx := preload("res://src/bossmaker/visuals/rbm_astronaut_vfx.gd")
+const AstronautFx := preload("res://src/bossmaker/visuals/rbm_astronaut_fx.gd")
 const SkillBanner := preload("res://src/bossmaker/rbm_battle_skill_banner.gd")
 const BattleUi := preload("res://src/bossmaker/rbm_fullscreen_battle_ui.gd")
 const InkDirector := preload("res://src/bossmaker/visuals/rbm_musha_ink_director.gd")
 const InkDots := preload("res://src/bossmaker/visuals/rbm_musha_ink_dots.gd")
-const DragonAwakening := preload("res://src/bossmaker/visuals/rbm_dragon_awakening.gd")
+const DragonAwakenFx := preload("res://src/bossmaker/visuals/dragon/rbm_dragon_awaken_fx.gd")
 const DragonDefeat := preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_dragon_awakened.gd")
 const GentlemanExit := preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_gentleman.gd")
 const PlushExit := preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_plush_awakened.gd")
@@ -291,44 +292,84 @@ func test_black_ink_circles_are_placed_as_copies_of_one_circle() -> void:
 	assert_eq(dots._pool[0].visible_instance_count, 1)
 	ink._dots = null
 
-## 宇宙飛行士: 1コマの形（数百個）を数回の描画にまとめ、描き残しが無い
-func test_the_astronaut_draws_hundreds_of_shapes_with_a_few_calls() -> void:
+## 見えている部品（1つ＝1回の描画）の数と、その中の形（粒・線・破片）の数
+func _drawn(layers: Array) -> Dictionary:
+	var out := {"calls": 0, "shapes": 0}
+	for layer: Node in layers:
+		for node in layer.find_children("*", "CanvasItem", true, false):
+			if not (node as CanvasItem).is_visible_in_tree():
+				continue
+			if node is RBMFxSprites:
+				out.calls += int(not node._p.is_empty())
+				out.shapes += node._p.size() / 6
+			elif node is RBMHeroFxBatch:
+				out.calls += int(not node._p.is_empty())
+				out.shapes += node._p.size() / 3
+			elif node is ColorRect and ((node as ColorRect).color.a > 0.0 or (node as ColorRect).material != null):
+				out.calls += 1
+	return out
+
+## 宇宙飛行士の操作盤・照準・落ちてくる物の光・覚醒の星・支援の光: 1コマの形を数回の描画にまとめ、描き残しが無い
+func test_the_astronaut_draws_its_shapes_with_a_few_calls() -> void:
 	var most := 0
-	for spec: Array in [["single", 3.6], ["all", 3.7], ["planet", 4.6], ["awakening", 5.0], ["blackhole", 5.5], ["aura", 2.0]]:
+	for spec: Array in [["single", 1.5, 8], ["single", 2.6, 10], ["all", 2.0, 8], ["awakening", 5.0, 400], ["heal", 1.6, 60], ["buff", 1.6, 60]]:
 		var vfx: Node2D = AstronautVfx.new()
 		var count := Counting.new()
 		vfx._batch = count
 		vfx.kind = str(spec[0])
-		vfx.aura_only = spec[0] == "aura"
+		vfx.boss = Vector2(440, 270)
+		vfx.target = Vector2(200, 270)
 		vfx.age = float(spec[1])
 		add_child_autoqfree(vfx)
 		for i in 3:
 			await get_tree().process_frame
-		assert_gt(count.shapes, 90, str(spec[0]))
+		assert_gt(count.shapes, int(spec[2]), str(spec[0]))
 		assert_between(count.flushes, 1, 4, "%s: 形 %d 個を %d 回で描く" % [spec[0], count.shapes, count.flushes])
 		assert_true(count.is_empty(), "描き残しが無い")
 		most = maxi(most, count.shapes)
 		vfx.queue_free()
 	assert_gt(most, 400)
 
-## 黒竜の覚醒: 炎と煙（約90個の形）を数回の描画にまとめ、描き残しが無い
+## 宇宙飛行士の爆発・岩・砂ぼこり・ブラックホール（2026-12-26 から rbm_astronaut_fx.gd）: 何百個の粒も、層ごとに1回の描画にまとまる
+func test_the_astronaut_explosions_are_drawn_with_a_few_calls() -> void:
+	for spec: Array in [["single", 3.45], ["all", 3.45], ["planet", 4.4], ["blackhole", 5.3], ["awakening", 6.7]]:
+		var layers: Array = []
+		for i in 5:
+			layers.append(add_child_autoqfree(Node2D.new()))
+		var fx = AstronautFx.new()
+		fx.kind = str(spec[0])
+		fx.under = layers[1]
+		fx.mid = layers[2]
+		fx.top = layers[4]
+		fx.hits = [Vector2(105, 150), Vector2(173, 172), Vector2(108, 210), Vector2(173, 228)]
+		layers[0].add_child(fx)
+		fx.setup(layers[0], layers[3], [])
+		fx.advance(float(spec[1]), "normal", Vector2(390, 238))
+		await get_tree().process_frame
+		var drawn := _drawn(layers)
+		assert_gt(drawn.shapes, 60, str(spec[0]))
+		assert_between(drawn.calls, 4, 30, "%s: 形 %d 個を %d 回で描く" % [spec[0], drawn.shapes, drawn.calls])
+
+## 黒竜の覚醒（2026-12-26 から dragon/rbm_dragon_awaken_fx.gd）: 炎・煙・岩・火の粉（数百個）は、層ごとに1回の描画にまとまる
 func test_the_dragon_awakening_draws_its_flames_with_a_few_calls() -> void:
+	var back: Node2D = add_child_autoqfree(Node2D.new())
+	var front: Node2D = add_child_autoqfree(Node2D.new())
+	var fx = DragonAwakenFx.new()
+	fx.awakened = true
+	fx.mid = front
+	fx.home = Vector2(480, 260)
+	fx.mouth = Vector2(440, 170)
+	fx.eye = Vector2(446, 176)
+	back.add_child(fx)
+	fx.setup(back, front, [])
 	var most := 0
 	for at: float in [0.6, 0.95, 1.4, 1.8, 2.2, 3.1, 3.3, 3.9]:
-		var vfx: Node2D = DragonAwakening.new()
-		var count := Counting.new()
-		vfx._batch = count
-		vfx.home = Vector2(960, 520)
-		vfx.mouth = Vector2(880, 340)
-		vfx.age = at
-		add_child_autoqfree(vfx)
-		for i in 3:
-			await get_tree().process_frame
-		assert_gt(count.shapes, 5, "%.2f 秒" % at)
-		assert_between(count.flushes, 1, 3, "%.2f 秒: 形 %d 個を %d 回で描く" % [at, count.shapes, count.flushes])
-		assert_true(count.is_empty(), "描き残しが無い")
-		most = maxi(most, count.shapes)
-		vfx.queue_free()
+		fx.advance(at, "", fx.home)
+		await get_tree().process_frame
+		var drawn := _drawn([back, front])
+		assert_gt(drawn.shapes, 5, "%.2f 秒" % at)
+		assert_between(drawn.calls, 1, 26, "%.2f 秒: 形 %d 個を %d 回で描く" % [at, drawn.shapes, drawn.calls])
+		most = maxi(most, drawn.shapes)
 	assert_gt(most, 100)
 
 class DefeatPlayer:

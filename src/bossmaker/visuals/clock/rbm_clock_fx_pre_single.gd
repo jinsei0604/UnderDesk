@@ -1,4 +1,5 @@
 extends RBMClockFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「これが終わったら実装していいよ」）: 試作 prototypes/four_bosses_2026-11-11/scripts/clock/pre_single.gd でユーザーが採用した内容をそのまま移した。
 ## 振り子の給仕長・覚醒前単体「指針突き」（2026-11-16 v3。ユーザー「迫力がない・技の一つ一つに意味があるように。ぽいやつをつなげているように見える」）:
 ## 意味: 「お前が打たれる時刻はもう決まっている」。
@@ -20,7 +21,11 @@ var b_add: RBMHeroFxBatch
 var b_line: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
 var watch: ColorRect
+var light: ColorRect
 var blast: ColorRect
+var puff_b: ColorRect
+var puff_f: ColorRect
+var b_px: RBMHeroFxBatch
 
 func duration() -> float:
 	return T.end
@@ -42,18 +47,22 @@ func move_keys() -> Array:
 	return [[0.0, Vector2.ZERO, "snap"], [T.appear, Vector2.ZERO, "snap"], [T.appear + 0.001, r, "snap"], [T.back, r, "snap"], [T.back + 0.001, Vector2.ZERO, "snap"]]
 
 func _build() -> void:
-	blast = blast_quad(back, ["#145a78", "#1e78a0", "#2aa0c0", "#5ac8dc", "#9ae8f0", "#d8fafc", "#f0feff", "#ffffff"], BRASS_PAL, {"amp": 16., "k": .08, "seed": 2.6, "glow": .5, "glow_col": Vector3(.5, .9, 1.), "glow_r": 26.})
+	light = light_quad(back, 147.0, {"wall": 0.6})
+	puff_b = book_quad(back, "dust_back", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 3.0, "halo": 0.0})
+	blast = book_quad(back, "air_a", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 2.0, "halo": .9, "halo_col": Vector3(0.45, 0.88, 1.0)})
 	watch = dial_quad(front, {"seed": 4.0, "thick": 3.0})
 	b_line = batch(front, false)
 	b_front = batch(front, false)
-	b_add = batch(front)
+	puff_f = book_quad(front, "dust_front", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 5.0, "halo": 0.0})
+	b_px = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## 移った後の指先（構えの前でも、移った先の指先の位置を出す）
 func _finger() -> Vector2:
 	return at("front", 3) - Vector2(body.get("off", Vector2.ZERO)) + _reach()
 
 func _step(t: float) -> void:
-	b_add.reset(); b_line.reset(); b_front.reset()
+	b_add.reset(); b_line.reset(); b_front.reset(); b_px.reset()
 	var hit := target_chest(3)
 	var finger := _finger()
 	# 懐中時計は指先と胸を結ぶ線の上（針が真ん中を通る）
@@ -99,21 +108,23 @@ func _step(t: float) -> void:
 			b_add.line(finger, tip, 4.0, Color(TEAL_L, 0.0), Color(TEAL_L, 0.3))
 	# 時が動き出す: 止めていた一撃がまとめて届く（色が一気に戻る・閃光・砕け散る・大きな揺れ）
 	if a >= 0.0:
-		set_post({"flash": 0.3 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.12)), "flash_col": Vector3(.85, .98, 1.0), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.2))})
-		glass_shards(b_front, wc, a, 0.85, 30, 11, 420.0, 4.6, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 220.0, -0.3, 2.4)
-		glass_shards(b_front, wc, a, 0.75, 12, 19, 360.0, 3.6, BRASS, BRASS_D, 260.0, -0.3, 2.4)
+		set_post({"flash": 0.08 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.12)), "flash_col": Vector3(.85, .98, 1.0), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.2))})
+		glass_shards(b_px, wc, a, 0.85, 30, 11, 420.0, 4.6, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 220.0, -0.3, 2.4)
+		glass_shards(b_px, wc, a, 0.75, 12, 19, 360.0, 3.6, BRASS, BRASS_D, 260.0, -0.3, 2.4)
 		glass_shards(b_add, hit, a, 0.6, 16, 13, 380.0, 3.4, Color(TEAL_L, 0.9), Color(TEAL, 0.7), 160.0, -0.2, 2.0)
-		sparks(b_add, hit, a, 0.5, 60, 15, 560.0, Color("#eafcff"), TEAL_L, -0.2, PI * 1.2, 120.0, 1.8)
+		flecks(b_add, hit, a, 0.5, 40, 15, 600.0, Color("#eafcff"), TEAL_L, PI, PI * 0.9, 120.0, 1.3)
 		view["shake"] += hit_shake(a, 15.0, 85.0, 0.35)
 		view["hero"]["lit"] = 0.4 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.25))
 		view["hero"]["lit_col"] = TEAL_L
 	ally_hits(t, [[T.resume, 3]], 1.5)
-	var ba := a + 0.06
-	var bf := 1.0 - RBMHeroFx.ramp(a, 0.15, 0.35)
-	blast.visible = a >= 0.0 and bf > 0.0
-	if blast.visible:
-		show_blast(blast, blobs(hit, ba, 14, 21, 70.0, 46.0, 26.0, 16.0, .4, 0.0, 10.0), ba, {"flow": ba * .3, "cool": .05, "erode": RBMHeroFx.ramp(ba, .1, .3), "fade": bf, "erode_noise": .4, "polar": 0.6, "detail": .5, "radial_heat": .5, "heat_center": w(hit), "heat_radius": 80.0 * RBMHeroFx.burst(ba, 10.0), "erode_radial": 60.0, "tone_cap": .98})
+	# 止めていた一撃の力が、胸を貫いて背中へ抜ける: 時の光の噴き出しと、丸く弾ける光
+	var ground: Vector2 = targets[3] + Vector2(0, 3)
+	var back_dir := (finger - hit).normalized()
+	show_book(blast, hit + back_dir * -12.0, 1.02, a, {"speed": 1.8, "start": 0.09, "kick": 0.10, "heat": 1.08 - 0.4 * RBMHeroFx.ramp(a, 0.12, 0.3), "erode": RBMHeroFx.ramp(a, 0.08, 0.38), "light": 1.0})
+	for q in [puff_b, puff_f]:
+		show_book(q, ground, 0.56, a, {"speed": 1.25, "start": 0.05, "erode": RBMHeroFx.ramp(a, 0.14, 0.62), "light": 1.0, "lit": Vector3(0.6, 0.95, 1.0), "lit_k": 0.6 * exp(-4.0 * maxf(a, 0.0))})
+	show_lights(light, [[ground, 22.0, 110.0, Color(0.5, 0.9, 1.0), 1.7 * exp(-5.0 * a)]] if a >= 0.0 else [], [[ground, 16.0 + 210.0 * (1.0 - exp(-5.0 * a)), 0.8 * exp(-6.0 * a)]] if a >= 0.0 else [], {"wave_col": Vector3(0.45, 0.85, 1.0)})
 	# 戻る: 一瞬で元の位置へ（相手の前に残像）
 	if t >= T.back and t < T.back + 0.3:
 		ghost(4, _reach(), 0.4 * (1.0 - RBMHeroFx.ramp(t, T.back, T.back + 0.3)), TEAL, 0.6)
-	b_add.commit(); b_line.commit(); b_front.commit()
+	b_add.commit(); b_line.commit(); b_front.commit(); b_px.commit()

@@ -1,4 +1,5 @@
 extends Node2D
+## 2026-12-26 爆発・ブラックホール・銀河は rbm_astronaut_fx.gd が描く（動き・時刻・音・当たりは前と同じ）
 ## Plays resolved entries only. Combat still owns hits, guarding, counters and RNG.
 const Timeline = preload("res://src/bossmaker/visuals/rbm_astronaut_timeline.gd")
 const PixelLayer = preload("res://src/bossmaker/visuals/rbm_astronaut_pixel_layer.gd")
@@ -7,6 +8,7 @@ const EDGE_MARGIN := 22
 const Gravity = preload("res://src/bossmaker/visuals/rbm_astronaut_gravity.gdshader")
 const Audio = preload("res://src/bossmaker/rbm_audio_catalog.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
+const Fx = preload("res://src/bossmaker/visuals/rbm_astronaut_fx.gd")
 var kind := "single"
 var action_kind := "single"
 var duration := 7.2
@@ -18,6 +20,9 @@ var _stage: Control
 var _layer: Node2D
 var _vfx: Node2D
 var _post: ColorRect
+var _fx: RBMHeroFxBase
+var _fx_nodes: Array = []
+var _ally_z := 2
 var _copy: BackBufferCopy
 var _audio: AudioStreamPlayer
 var _hit := false
@@ -25,6 +30,26 @@ var _reveal := false
 var _boss_z := 1
 var target := Vector2.ZERO
 var center := Vector2.ZERO
+
+## 事前読み込み（rbm_presentation_warmup.gd、2026-12-26）: 技のポーズ・通しの音・焼いた爆発の本・シェーダー。覚醒は、覚醒した後にまとう宇宙の体の形も。
+static func warm_paths(asset_id: String, asked: String) -> Array[String]:
+	var out: Array[String] = [Gravity.resource_path]
+	var after := asset_id == "astronaut_awakened"
+	var actions: Array = {"single": ["planet" if after else "single"], "all": ["blackhole" if after else "all"], "support": ["buff", "heal"], "awakening": ["awakening"]}.get(asked, [])
+	for action: String in actions:
+		if Audio.FILES.has("astronaut_" + action):
+			out.append(str(Audio.FILES["astronaut_" + action]))
+		var t := 0.0
+		while t <= float(Timeline.DURATIONS[action]):
+			var form := after or (action == "awakening" and t >= float(Timeline.IMPACTS[action]))
+			var path := RBMVisualAssets.frame_path("astronaut_awakened" if form else "astronaut", Timeline.pose(action, t, form))
+			if not out.has(path):
+				out.append(path)
+			t += 0.05
+		RBMFxBook.add_warm(out, "astronaut:" + action)
+	if asked == "awakening":
+		out.append_array(Fx.Cosmos.field_paths())
+	return out
 
 func play(stage: Control) -> Tween:
 	_stage = stage
@@ -74,9 +99,14 @@ func play(stage: Control) -> Tween:
 	material_instance.shader = Gravity
 	_post.material = material_instance
 	add_child(_post)
+	var fx_back := _fx_layer(1)
+	var fx_under := _fx_layer(17)
+	var fx_mid := _fx_layer(16)
 	_layer = PixelLayer.new()
 	_layer.z_index = 17
 	add_child(_layer)
+	var fx_front := _fx_layer(17)
+	var fx_top := _fx_layer(19)
 	_layer.configure(stage.size,EDGE_MARGIN)
 	_vfx = _layer.effects
 	_vfx.kind = action_kind
@@ -86,6 +116,22 @@ func play(stage: Control) -> Tween:
 	_vfx.center = center/_layer.unit
 	for key in stage._targets:
 		if key != "boss": _vfx.hit_points.append((stage._chest(key)+Vector2(stage._guard_offsets.get(key,Vector2.ZERO)))/_layer.unit)
+	if not action_kind in ["buff", "heal"]:
+		_fx = Fx.new()
+		_fx.set("kind", action_kind)
+		_fx.set("target", target*.5)
+		_fx.set("center", center*.5)
+		_fx.set("home", stage._foot("boss")*.5)
+		_fx.set("unit", _layer.unit*.5)
+		_fx.set("under", fx_under)
+		_fx.set("top", fx_top)
+		_fx.set("mid", fx_mid)
+		_fx.set("accent", preload("res://src/bossmaker/visuals/rbm_attribute_vfx_palette.gd").color_for(_vfx.attack_attribute))
+		var points := []
+		for p in _vfx.hit_points: points.append(Vector2(p)*_layer.unit*.5)
+		_fx.set("hits", points)
+		fx_back.add_child(_fx)
+		_fx.setup(fx_back, fx_front, [])
 	if Audio.FILES.has("astronaut_"+action_kind):
 		_audio = AudioStreamPlayer.new()
 		_audio.stream = load(Audio.FILES["astronaut_"+action_kind])
@@ -114,9 +160,19 @@ func play(stage: Control) -> Tween:
 	tween.tween_callback(stage._finish)
 	return tween
 
+func _fx_layer(z: int) -> Node2D:
+	var n := Node2D.new()
+	n.scale = Vector2(2,2)
+	n.z_index = z
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(n)
+	_fx_nodes.append(n)
+	return n
+
 func _advance(t: float) -> void:
 	if not active or not is_instance_valid(_stage): return
 	age = t
+	if _fx != null: _fx.advance(4.75 if action_kind=="blackhole" and 4.75<=t and t<4.86 else t, "normal", Vector2(_stage._foot("boss"))*.5)
 	if kind == "awakening" and t >= 6.45 and not _reveal:
 		_reveal = true
 		_stage._awakened_appearance_applied = true
@@ -126,13 +182,12 @@ func _advance(t: float) -> void:
 	var jolt := Timeline.shake(action_kind,t)
 	_stage._visuals["boss"].position = _stage._homes["boss"]
 	if action_kind != "blackhole": _stage._visuals["boss"].position -= (jolt*_layer.unit).round()
+	if action_kind == "blackhole":
+		for key in _stage._party_keys: _stage._visuals[key].z_index = 17 if t >= 5.12 else _ally_z
 	_layer.place((-jolt*_layer.unit).round())
+	for i in _fx_nodes.size():
+		if i > 0: _fx_nodes[i].position = (-jolt*_layer.unit).round()
 	_layer.advance(4.75 if action_kind=="blackhole" and 4.75<=t and t<4.86 else t)
-	if action_kind == "awakening":
-		_layer.cosmos.visible = true
-		_layer.set_cosmos_center(_vfx.boss-Vector2(0,75))
-		_layer.cosmos.material.set_shader_parameter("reach",430.0)
-		_layer.cosmos.material.set_shader_parameter("strength",smoothstep(1.5,5.7,t)*(1-smoothstep(6.6,10.7,t)))
 	var mat := _post.material as ShaderMaterial
 	# The gravity shader works in render-target pixels (SCREEN_UV/SCREEN_PIXEL_SIZE). Those are scaled by
 	# the window stretch (canvas_items) but do not include the letterbox offset, which is only applied when
@@ -148,7 +203,7 @@ func _advance(t: float) -> void:
 	var cutoff: float = lerpf(center.x,_stage._foot("boss").x,.62) if action_kind=="blackhole" else _stage.size.x+200
 	mat.set_shader_parameter("cutoff",cutoff*global_scale.x)
 	mat.set_shader_parameter("jolt",jolt*_layer.unit*global_scale)
-	mat.set_shader_parameter("amount",Timeline.pull(t) if action_kind=="blackhole" else 0.0)
+	mat.set_shader_parameter("amount",(Timeline.pull(t) if t < 5.12 else 1.0-smoothstep(5.12,5.38,t)) if action_kind=="blackhole" else 0.0)
 	mat.set_shader_parameter("seam",smoothstep(1.15,1.8,t)*(1-smoothstep(2.34,2.40,t)) if action_kind=="blackhole" else 0.0)
 	mat.set_shader_parameter("fold",smoothstep(1.95,2.38,t) if action_kind=="blackhole" else 0.0)
 	for key in _stage._guards:
@@ -188,6 +243,10 @@ func _restore() -> void:
 	if is_instance_valid(_audio): _audio.stop()
 	if is_instance_valid(_post): _post.visible = false
 	if is_instance_valid(_copy): _copy.visible = false
+	for n in _fx_nodes:
+		if is_instance_valid(n): n.visible = false
+	if action_kind == "blackhole" and is_instance_valid(_stage):
+		for key in _stage._party_keys: _stage._visuals[key].z_index = _ally_z
 	if is_instance_valid(_layer):
 		_layer.visible = false
 		_layer.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED

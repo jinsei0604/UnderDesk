@@ -129,6 +129,7 @@ static func warm_paths(asset_id: String, action_kind: String) -> Array[String]:
 	if m == "awaken":
 		out.append(RBMVisualAssets.frame_path("clock_awakened", 0))
 	out.append_array(SHADER_PATHS)
+	RBMFxBook.add_warm(out, "clock:" + m)
 	return out
 
 func play(stage: Control) -> Tween:

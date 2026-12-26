@@ -244,6 +244,8 @@ func _case(mode: String, kind: String, attribute: String, awakened: bool, counte
 	stage.impact.connect(func(e): seen.append(e))
 	stage._sound.history.clear()
 	var edge_samples:=0
+	var edge_before: Image = null
+	var edge_cover: Array = []
 	var observed := false
 	var body_motion_seen := false
 	var colored_pixels := -1
@@ -268,7 +270,9 @@ func _case(mode: String, kind: String, attribute: String, awakened: bool, counte
 				if kind in ["single", "aoe"]:
 					if not is_instance_valid(driver._host): _fail(tag + ": attack host missing")
 					elif driver._host._fx.attr != attribute: _fail(tag + ": wrong attribute input")
-				if driver.action_kind in ["breath","focused_breath"] and driver.age>1.1 and driver.age<2.3 and frame%20==0:
+				if driver.action_kind=="breath" and edge_before==null and driver.age<.6: edge_before=_tree().root.get_texture().get_image()
+				# 覚醒前の全体は、流れの先が画面の端に着くまで約0.5秒かかる（2026-12-26）
+				if driver.action_kind in ["breath","focused_breath"] and driver.age>(1.3 if driver.action_kind=="breath" else 1.1) and driver.age<2.3 and frame%20==0:
 					# 炎の帯（口の先の玉から出る）の中心線を、画面の左端まで追う
 					var root: Node2D=driver._host._fx.outer.get_parent()
 					var transform: Transform2D=root.get_global_transform_with_canvas()
@@ -281,7 +285,19 @@ func _case(mode: String, kind: String, attribute: String, awakened: bool, counte
 					var brightest:=0.0
 					for sx in range(2,7,2):
 						for sy in range(-8,9,2): brightest=maxf(brightest,shot.get_pixel(sx,clampi(int(y)+sy,0,719)).get_luminance())
-					if brightest<.55: _fail(tag+": rendered breath missing at screen edge")
+					if driver.action_kind=="focused_breath" and brightest<.55: _fail(tag+": rendered breath missing at screen edge")
+					# 覚醒前の全体は、先へ行くほど冷えて煙になる（2026-12-26 の作り直し）。明るさではなく、解放の前の絵と比べて、
+					# 煙が画面の端まで届いていること（中心線の上下40画素の半分以上が、前より明るい）を見る
+					if driver.action_kind=="breath":
+						var covered:=0
+						var points:=0
+						for sx in range(2,31,4):
+							for sy in range(-40,41,8):
+								var at:=Vector2i(sx,clampi(int(y)+sy,0,719))
+								points+=1
+								covered+=int(shot.get_pixelv(at).get_luminance()>edge_before.get_pixelv(at).get_luminance()+.08)
+						edge_cover.append([snappedf(driver.age,.01),covered,points])
+						if covered*2<points: _fail(tag+": rendered breath missing at screen edge (%d/%d at %0.2f)"%[covered,points,driver.age])
 					edge_samples+=1
 				var body_state: Dictionary = driver._body.state
 				if body_state.get("scale", Vector2.ONE) != Vector2.ONE or int(body_state.get("pose", 0)) != 0: body_motion_seen = true
@@ -311,7 +327,7 @@ func _case(mode: String, kind: String, attribute: String, awakened: bool, counte
 	if seen.size() != 1 or seen[0] != entry: _fail(tag + ": impact contract")
 	_check_restored(tag, awakened)
 	if view.session.battle.snapshot() != resolved: _fail(tag + ": simulation changed during playback")
-	report.cases.append({"mode": mode, "kind": kind, "action": _expected_action(kind, awakened), "awakened": awakened, "attribute": attribute, "expected_color": expected.to_html(), "rendered_color_pixels": colored_pixels, "edge_samples":edge_samples,"dedicated_sfx":ranged_key,"audio_history":stage._sound.history.duplicate(),"counter_count": counters, "impact_events": seen.size(), "body_motion": body_motion_seen, "simulation_unchanged": view.session.battle.snapshot() == resolved})
+	report.cases.append({"mode": mode, "kind": kind, "action": _expected_action(kind, awakened), "awakened": awakened, "attribute": attribute, "expected_color": expected.to_html(), "rendered_color_pixels": colored_pixels, "edge_samples":edge_samples,"edge_cover":edge_cover,"dedicated_sfx":ranged_key,"audio_history":stage._sound.history.duplicate(),"counter_count": counters, "impact_events": seen.size(), "body_motion": body_motion_seen, "simulation_unchanged": view.session.battle.snapshot() == resolved})
 	print("DRAGON_CASE ", tag, " pixels=", colored_pixels)
 	await _close_view()
 

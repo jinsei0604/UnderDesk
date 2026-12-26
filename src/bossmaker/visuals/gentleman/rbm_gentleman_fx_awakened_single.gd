@@ -1,4 +1,5 @@
 extends RBMGentlemanFxLayer
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 異形紳士・覚醒後の単体「裂け目の二発」のエフェクト（2026-11-23 強化。動き・時刻は rbm_gentleman_vfx.gd のまま）。
 ## 世界が深紅の黒に沈み、相手のまわりの闇に赤い目が開く → 二丁の銃身の先に空間の裂け目が開き、撃ち込んだ弾が相手のそばの
 ## 裂け目から飛び出す（1発目は斜め上から、2発目は真横から）→ 2発目が当たると深紅の墨の大きな弾け・足元の割れ目・二重の衝撃の輪・
@@ -13,23 +14,27 @@ var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
 var blast: ColorRect
 var small: ColorRect
-var cracks: ColorRect
-var rings: Array = []
+var light: ColorRect
+var kit: Dictionary
+var gust: ColorRect
+var rk: RBMFxSprites
 
 func _build() -> void:
+	light = light_quad(back, 112.0, {"wall": 0.5})
+	gust = wave_quad(back, ["#30060f", "#701222", "#d23446", "#ffa79c", "#fff0ea"], {"seed": 1.4, "gaps": .5})
+	kit = boom_kit("burst_a", RBMFxBook.GUNFIRE, RBMFxBook.INKSMOKE, {"seed": 5.0, "slab": "slab_slam", "rock": RBMFxBook.COBBLE, "halo_col": Vector3(1.0, 0.22, 0.28), "lit": Vector3(1.0, 0.45, 0.42)})
 	b_back = batch(back, false)
 	b_back_add = batch(back)
-	cracks = quad(back, RBMHeroFx.WORLD, "cracks", {"size": RBMHeroFx.WORLD.size, "pal": RBMHeroFx.pal(["#120308", "#7a1026", "#ff5a6a", "#fff0f2"]), "seed": 4.6, "squash": .34, "line_w": .05, "glow_col": Vector3(1., .2, .3), "glow": .6})
 	b_mid = batch(mid, false)
-	small = blast_quad(front, CRIMSON_INK, INK_SMOKE, {"amp": 16., "k": .07, "seed": 2.6, "glow": .6, "glow_col": Vector3(.95, .15, .25), "glow_r": 22.})
-	blast = blast_quad(front, CRIMSON_INK, INK_SMOKE, {"amp": 26., "k": .06, "seed": 8.8, "glow": .7, "glow_col": Vector3(.95, .15, .25), "glow_r": 40.})
-	for i in range(3):
-		rings.append(ring_quad(front, RBMHeroFx.A4_RED if i != 1 else RBMHeroFx.A4_DARK, {"squash": .45, "breakup": .5, "seed": 1.4 + i * 1.6, "glow": .5, "glow_col": Vector3(.95, .15, .25)}))
+	small = pop_quad(back, 1, RBMFxBook.GUNFIRE, RBMFxBook.INKSMOKE, {"halo": .9, "halo_col": Vector3(1.0, 0.22, 0.28)})
+	blast = book_quad(back, "air_b", RBMFxBook.GUNFIRE, RBMFxBook.INKSMOKE, {"seed": 6.0, "halo": .8, "halo_col": Vector3(1.0, 0.22, 0.28)})
+	rk = rock_layer(front, RBMFxBook.COBBLE, RBMFxBook.GUNFIRE)
 	b_add = batch(front)
 	b_front = batch(front, false)
 
 func _step(t: float) -> void:
-	b_back.reset(); b_back_add.reset(); b_mid.reset(); b_add.reset(); b_front.reset()
+	b_back.reset(); b_back_add.reset(); b_mid.reset(); b_add.reset(); b_front.reset(); rk.reset()
+	var lights := []
 	var evs: Array = shots()
 	var imp := impact()
 	var a := t - imp
@@ -52,30 +57,24 @@ func _step(t: float) -> void:
 	# 1発目が当たる: 小さな深紅の弾け
 	if not evs.is_empty():
 		var a1 := t - first_hit
-		var fin1 := 1.0 - RBMHeroFx.ramp(a1, 0.25, 0.6)
-		small.visible = a1 >= 0.0 and fin1 > 0.0
-		if small.visible:
-			show_blast(small, blobs(tgt, a1, 12, 33, 22.0, 18.0, 10.0, 12.0, .5, .4, 8.0), a1, {"flow": a1 * .4, "cool": .05 + RBMHeroFx.ramp(a1, .1, .6) * .2, "erode": RBMHeroFx.ramp(a1, .1, .6), "fade": fin1, "erode_noise": .5,
-				"polar": 1.0, "detail": .7, "amp": 16.0, "radial_heat": .4, "heat_center": w(tgt), "heat_radius": 40.0 * RBMHeroFx.burst(a1, 8.0), "erode_radial": 28.0, "tone_cap": 1.0})
-		show_ring(rings[2], tgt, a1, 0.4, 50.0, 3.0, 7.0, 0.0)
+		show_pop(small, tgt, 0.72, a1, {"life": 0.62, "speed": 1.7, "start": 0.08, "heat": 0.82 - 0.6 * RBMHeroFx.ramp(a1, 0.06, 0.3)})
+		if a1 >= 0.0:
+			lights.append([tf + Vector2(0, 3), 18.0, 70.0, Color(1.0, 0.30, 0.32), 1.3 * exp(-6.0 * a1)])
 		view["shake"] += hit_shake(a1, 5.0, 90.0, 0.25)
 	# 2発目（最後の一撃）: 深紅の墨の大きな弾け・足元の割れ目・二重の衝撃の輪・屈折・火花・花びら
-	var bfin := 1.0 - RBMHeroFx.ramp(a, 0.4, 0.95)
-	blast.visible = a >= 0.0 and bfin > 0.0
-	if blast.visible:
-		var c := tgt + Vector2(0, -4)
-		show_blast(blast, blobs(c, a, 22, 41, 60.0, 44.0, 22.0, 40.0, .5, .4, 7.5), a, {"flow": a * .3, "cool": .02 + RBMHeroFx.ramp(a, .2, 1.0) * .14, "erode": RBMHeroFx.ramp(a, .2, .95), "fade": bfin, "erode_noise": .5,
-			"polar": 1.0, "detail": .7, "amp": 26.0, "radial_heat": .4, "heat_center": w(c), "heat_radius": 110.0 * RBMHeroFx.burst(a, 7.0), "erode_radial": 70.0, "tone_cap": 1.0})
-	cracks.visible = a >= 0.0 and a < 2.0
-	if cracks.visible:
-		sp(cracks, {"center": w(tf + Vector2(0, 2)), "reveal": 16.0 + 60.0 * RBMHeroFx.burst(a, 6.0), "fade": 1.0 - RBMHeroFx.ramp(a, 1.1, 2.0), "glow": 0.3 + 0.5 * (1.0 - RBMHeroFx.ramp(a, 0.0, 1.0))})
-	show_ring(rings[0], tgt, a, 0.6, 140.0, 6.0, 6.0, 0.025)
-	show_ring(rings[1], tgt, a - 0.07, 0.65, 110.0, 4.0, 5.5, 0.0)
+	var ground := tf + Vector2(0, 3)
+	var out2 := 1.0 - RBMHeroFx.ramp(a, 1.0, 1.6)
+	show_book(blast, tgt + Vector2(-6, -4), 1.08, a, {"speed": 1.45, "start": 0.08, "kick": 0.12, "heat": 0.80 - 0.52 * RBMHeroFx.ramp(a, 0.08, 0.42), "erode": RBMHeroFx.ramp(a, 0.24, 0.9), "light": 0.95})
+	show_kit(kit, ground, 1.36, a, {"life": 1.0, "out": out2, "dust": 1.05, "speed": 1.3, "heat": 0.80, "cool": 0.75, "slab_unit": 0.8})
+	show_wave(gust, ground, a, {"reach": 270.0, "speed": 4.4, "life": 0.65, "trail": 56.0, "lead": 2.8})
 	if a >= 0.0:
-		refract_wave(tgt, a, 0.6, 220.0, 5.5, 0.035)
-		sparks(b_add, tgt, a, 0.9, 110, 47, 520.0, PALE, RED, 0.0, TAU, 160.0, 2.0)
+		debris(rk, null, ground, a, 14, 71, {"speed": 170.0, "up": 330.0, "size": 8.0, "life": 0.9, "area": Vector2(24, 8)})
+		lights.append([ground, 26.0, 140.0, Color(1.0, 0.32, 0.34), 1.8 * exp(-3.6 * a) + 0.3 * exp(-1.0 * a) * out2])
+	show_lights(light, lights, [[ground, 30.0 + 380.0 * (1.0 - exp(-3.4 * a)), 0.9 * exp(-4.0 * a)]] if a >= 0.0 else [], {"wave_col": Vector3(1.0, 0.3, 0.34)})
+	if a >= 0.0:
+		flecks(b_add, tgt, a, 0.9, 54, 47, 580.0, PALE, RED, 0.0, TAU, 160.0, 1.4)
 		ally_light(RBMHeroFx.env(a, 0.0, 0.04, 0.2, 0.6), RED, 0.0)
-		set_post({"flash": 0.16 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.1)), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.3))})
+		set_post({"flash": 0.05 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.1)), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.3))})
 		view["shake"] += hit_shake(a, 12.0, 80.0, 0.45)
 	petals(b_front, tgt, a, 1.8, 50, 53, 200.0, 1.0, 0.5)
-	b_back.commit(); b_back_add.commit(); b_mid.commit(); b_add.commit(); b_front.commit()
+	b_back.commit(); b_back_add.commit(); b_mid.commit(); b_add.commit(); b_front.commit(); rk.commit()

@@ -17,6 +17,7 @@ const Rig = preload("res://src/bossmaker/visuals/rbm_musha_frames.gd")
 const PlaqueVFX = preload("res://src/bossmaker/visuals/rbm_musha_name_plaque_vfx.gd")
 const AudioCatalog = preload("res://src/bossmaker/rbm_audio_catalog.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
+const AwakenedFx = preload("res://src/bossmaker/visuals/rbm_musha_awakened_fx.gd")
 const SD := 2.4
 const ALL_SKIP_AT := 2.45
 const ALL_HOLD := 4.07
@@ -45,6 +46,9 @@ const ALL_KEYS := [
 	[10.09, "kc1"], [10.22, "a0f"], [10.36, "a1"], [10.50, "a2"], [10.64, "a3"],
 ]
 var director
+## 2026-12-26: 斬撃・着弾のエフェクト（奥の層・手前の層）
+var _fx: Node2D
+var _fx_nodes: Array = []
 ## ダメージの通知(_strike)を出す演出の時刻と、完成トラックを鳴らし始める演出の時刻(play()で決まる)。
 var strike_at := 0.0
 var track_at := 0.0
@@ -139,8 +143,40 @@ func play(stage: Control) -> Tween:
 	# 何回も当たる攻撃（2026-10-23）: 先に入る斬撃のたびに小さな数字、着弾（最後の一撃）で合計（stage.begin_multi_hit()）
 	if kind in ["single", "all"]:
 		stage.begin_multi_hit(_multi_hit_plan(), 0.6 if kind == "single" else 0.4)
+	if is_instance_valid(director) and not _target_keys.is_empty():
+		_make_fx()
 	_advance(0.0)
 	return tw
+
+func _make_fx() -> void:
+	for z in [-2, 2]:
+		var n := Node2D.new()
+		n.scale = Vector2(2, 2)
+		n.z_index = z
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(n)
+		_fx_nodes.append(n)
+	_fx = AwakenedFx.new()
+	_fx.set("director", director)
+	_fx.set("home", _home * 0.5)
+	_fx.set("kind", kind)
+	_fx.set("tone", Color.WHITE)
+	_fx.set("center", _vfx.center * 0.5)
+	_fx.set("hits", [_vfx.hit_at * 0.5])
+	var key := _target_keys[0]
+	_fx.set("feet", (_stage._foot(key) + Vector2(_stage._guard_offsets.get(key, Vector2.ZERO))) * 0.5)
+	if kind == "single":
+		var up := Rig.blade(Rig.state("s0c", _home))
+		var down := Rig.blade(Rig.state("s3i", _home))
+		_fx.set("swipes", [[3.335, 0.22, Vector2(up[1]) * 0.5, (_home + Vector2(-250, -230)) * 0.5, Vector2(down[1]) * 0.5, 7.0]])
+	_fx_nodes[0].add_child(_fx)
+	_fx.setup(_fx_nodes[0], _fx_nodes[1], [])
+
+func _restore_transform() -> void:
+	super._restore_transform()
+	for n in _fx_nodes:
+		if is_instance_valid(n):
+			n.visible = false
 
 ## 単体の先に入る斬撃の時刻(演出の時刻 T。着弾は strike_at)。
 const SINGLE_FIRST_T := 3.70
@@ -205,6 +241,7 @@ static func warm_paths(_asset_id: String, kind: String) -> Array[String]:
 	else:
 		for key in ["musha_awakened_aoe", "samurai_iai_draw", "neutral_sword_swing", "musha_single", "musha_aoe"]:
 			out.append(str(AudioCatalog.FILES[key]))
+	RBMFxBook.add_warm(out, "musha:awakened_" + ("single" if kind == "single" else "all"))
 	return out
 
 func _frame_at(T: float) -> Dictionary:
@@ -253,6 +290,10 @@ func _advance(T: float) -> void:
 			if key != "boss":
 				al.append(_stage._foot(key))
 		director.advance_attack(kind, T, shake, {"hit": _vfx.hit_at, "center": _vfx.center, "feet": fs, "allies": al})
+		if _fx != null:
+			_fx.advance(T, "normal", _home * 0.5)
+			for n in _fx_nodes:
+				n.position = shake
 	_stage.advance_multi_hit(T)
 	if T >= _delay and t >= impact_time and not _hit:
 		_hit = true

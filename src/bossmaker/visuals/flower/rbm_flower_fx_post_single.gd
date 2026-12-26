@@ -1,4 +1,5 @@
 extends RBMFlowerFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「どちらも実装して大丈夫」）: 試作 prototypes/four_bosses_2026-11-11/scripts/flower/post_single.gd でユーザーが採用した内容をそのまま移した。
 ## 喪華のカラー女王・覚醒後単体「女王の鉤指」（2026-11-13 作り直し: 片手だけでなく両手で蔦を放ち、もっと派手に）:
 ## 構え → 両腕を振りかぶる（両手に蔦が絡み、喪色の光が集まる。相手の足元に暗い輪）
@@ -34,9 +35,12 @@ var b_coil_back: RBMHeroFxBatch
 var b_glow: RBMHeroFxBatch
 var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
+var light: ColorRect
+var kit: Dictionary
 var burst: ColorRect
+var wave_a: ColorRect
+var rk: RBMFxSprites
 var flower: ColorRect
-var rings: Array = []
 var final_share := 0.5
 
 func duration() -> float:
@@ -59,14 +63,16 @@ func move_keys() -> Array:
 
 func _build() -> void:
 	b_back = batch(back, false)
-	burst = blast_quad(back, DARKBLOOM, DARKBLOOM, {"amp": 26., "k": .07, "seed": 3.7, "glow": .6, "glow_col": Vector3(.8, .2, .45), "glow_r": 36.})
-	b_coil_back = batch(back, false)
+	light = light_quad(back, 152.0, {"wall": 0.55})
+	wave_a = wave_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#fff0f4"], {"seed": 3.0, "gaps": .5})
+	kit = boom_kit("burst_a", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 4.0, "slab": "slab_slam", "rock": RBMFxBook.FLAGSTONE, "flip": true, "halo_col": Vector3(0.95, 0.3, 0.6), "lit": Vector3(1.0, 0.55, 0.75)})
+	burst = book_quad(back, "air_a", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 6.0, "halo": .8, "halo_col": Vector3(0.95, 0.3, 0.6)})
+	b_coil_back = pixel_batch(back, false)
 	flower = bloom_quad(front, MOURN, [], {"petals": 10.0, "seed": 5.0, "outline_col": Vector3(.05, .01, .03), "core_a": Vector3(.95, .6, 1.0), "core_b": Vector3(.55, .2, .7), "glow_col": Vector3(.9, .4, .8)})
-	for i in range(2):
-		rings.append(ring_quad(front, ["#5a1a32", "#c06080", "#e8b8c8", "#fff0f4"], {"squash": .4, "breakup": .45, "seed": 5.0 + i * 2.1, "glow": .4, "glow_col": Vector3(.8, .2, .45)}))
+	rk = rock_layer(front, RBMFxBook.FLAGSTONE, RBMFxBook.MOURNFIRE)
 	b_glow = batch(front)
-	b_front = batch(front, false)
-	b_add = batch(front)
+	b_front = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## 蔦（p0 → p1 の二次曲線。ctrl で曲がる）。濃い縁・本体・照り・丸い節・縁取りの葉。grow まで伸びる。先の位置を返す。
 func vine2(b: RBMHeroFxBatch, p0: Vector2, ctrl: Vector2, p1: Vector2, grow: float, width: float, seed_: int, leaves: bool = true) -> Vector2:
@@ -130,7 +136,7 @@ func coil(c: Vector2, height: float, rad: float, turns: float, grow: float, widt
 		prev = p
 
 func _step(t: float) -> void:
-	b_back.reset(); b_coil_back.reset(); b_glow.reset(); b_add.reset(); b_front.reset()
+	b_back.reset(); b_coil_back.reset(); b_glow.reset(); b_add.reset(); b_front.reset(); rk.reset()
 	var hit := target_chest(3)
 	var foot: Vector2 = targets[3]
 	var a1 := t - T.wrap
@@ -147,7 +153,7 @@ func _step(t: float) -> void:
 				var p0: Vector2 = hand + Vector2(cos(ang) * 9.0, sin(ang) * 4.0)
 				var p1: Vector2 = hand + Vector2(cos(ang + 2.0) * 13.0, -16.0 + sin(ang) * 4.0)
 				vine2(b_front, p0, (p0 + p1) * 0.5 + Vector2(6, -4), p1, ch_on, 1.8, 3 + i, false)
-			disc(b_glow, hand, 6.0 + 8.0 * ch, Color(BLUSH, 0.25 * ch_on))
+			disc(b_glow, hand, 10.0 + 14.0 * ch, Color(BLUSH, 0.45 * ch_on), 1.0, Color(BLUSH, 0.0))
 			inward(b_add, hand, t, 30, 5, 3.0, 50.0, 1.2, PINK, ch_on, 2.2)
 		petal_cloud(b_front, at("center", 2, 0, -14), t, 14, 7, 34.0, 4.0, DEEP, MAUVE, ch_on, "orbit", 0.5, Color(VINE_D, 0.8))
 	var mark := RBMHeroFx.env(t, T.windup + 0.2, T.lash, T.squeeze + 0.2, T.back)
@@ -183,7 +189,7 @@ func _step(t: float) -> void:
 		petal_cloud(b_front, hit, a1, 18, 13, 70.0, 4.0, DEEP, PINK, 1.0, "burst", 0.45, Color(VINE_D, 0.8))
 		view["shake"] += hit_shake(a1, 7.0, 90.0, 0.22)
 	if tight > 0.0 and a2 < 0.0:
-		disc(b_glow, hit, 16.0 * tight, Color(BLUSH, 0.16 * tight))
+		disc(b_glow, hit, 30.0 * tight, Color(BLUSH, 0.4 * tight), 1.0, Color(BLUSH, 0.0))
 		inward(b_add, hit, t, 40, 15, 4.0, 60.0, 1.2, PINK, tight, 2.6)
 	# 最後の一撃: 相手の上に喪色の花が咲いて弾ける
 	var open := RBMHeroFx.ramp(a2, 0.0, 0.16)
@@ -193,20 +199,23 @@ func _step(t: float) -> void:
 	else:
 		flower.visible = false
 	if a2 >= 0.0:
-		disc(b_add, hit, 14.0 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.07)), Color(PINK, 0.6 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.07))))
-		petal_cloud(b_front, hit, a2, 70, 21, 200.0, 5.5, DEEP, PINK, 1.0, "burst", 0.45, Color(VINE_D, 0.85))
+		petal_cloud(b_front, hit, a2 + 0.08 if a2 > 0.015 else 9.0, 70, 21, 200.0, 5.5, DEEP, PINK, 1.0, "burst", 0.45, Color(VINE_D, 0.85))
 		shards(b_front, hit, a2, 0.9, 24, 23, 300.0, 3.0, VINE_M, VINE_D, 260.0)
-		sparks(b_add, hit, a2, 0.6, 70, 25, 520.0, PALE, BLUSH, 0.0, TAU, 120.0, 2.0)
+		flecks(b_add, hit, a2, 0.6, 40, 25, 560.0, PALE, BLUSH, 0.0, TAU, 120.0, 2.0)
 		view["shake"] += hit_shake(a2, 15.0, 80.0, 0.45)
 		view["allies"][3]["force"] = maxf(float(view["allies"][3].get("force", 0.0)), RBMHeroFx.env(a2, 0.0, 0.05, 0.15, 0.5))
-		set_post({"flash": 0.18 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.15)), "flash_col": Vector3(1.0, 0.8, 0.9)})
-	var bf := 1.0 - RBMHeroFx.ramp(a2, 0.3, 0.65)
-	burst.visible = a2 >= 0.0 and bf > 0.0
-	if burst.visible:
-		show_blast(burst, blobs(hit, a2, 26, 31, 140.0, 90.0, 42.0, 50.0, .7, 0.0, 9.0), a2, {"flow": a2 * .3, "cool": .06, "erode": RBMHeroFx.ramp(a2, .15, .6), "fade": bf, "erode_noise": .4, "polar": 1.0, "detail": .5, "radial_heat": .5, "heat_center": w(hit), "heat_radius": 120.0 * RBMHeroFx.burst(a2, 9.0), "erode_radial": 120.0, "tone_cap": .95})
-		refract_wave(hit, a2, 0.5, 200.0, 6.0, 0.03)
-	show_ring(rings[0], hit, a2, 0.5, 150.0, 6.0, 6.0, 0.025)
-	show_ring(rings[1], foot, a2 - 0.06, 0.6, 200.0, 5.0, 5.0, 0.0)
+		set_post({"flash": 0.05 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.15)), "flash_col": Vector3(1.0, 0.8, 0.9)})
+	# 締め上げた力が弾け、喪色の光が石畳を割って噴き上がる
+	var ground := foot + Vector2(0, 3)
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 0.5, T.end - 0.04)
+	show_book(burst, hit + Vector2(0, -6), 1.10, a2, {"speed": 1.4, "start": 0.09, "kick": 0.12, "heat": 0.86 - 0.36 * RBMHeroFx.ramp(a2, 0.18, 0.55), "erode": RBMHeroFx.ramp(a2, 0.16, 0.68), "light": 1.0})
+	show_kit(kit, ground, 1.38, a2, {"life": 0.86, "out": out2, "dust": 1.10, "speed": 1.3, "heat": 0.84, "slab_unit": 0.8})
+	show_wave(wave_a, ground, a2, {"reach": 280.0, "speed": 4.4, "life": 0.65, "trail": 56.0, "lead": 3.0})
+	var lights := [[ground, 24.0, 70.0, Color(1.0, 0.42, 0.62), 0.5 * mark]]
+	if a2 >= 0.0:
+		debris(rk, null, ground, a2, 14, 71, {"speed": 170.0, "up": 330.0, "size": 8.0, "life": 0.9, "area": Vector2(26, 8)})
+		lights.append([ground, 28.0, 140.0, Color(1.0, 0.48, 0.68), 1.5 * exp(-4.0 * a2)])
+	show_lights(light, lights, [[ground, 30.0 + 380.0 * (1.0 - exp(-3.4 * a2)), 0.8 * exp(-4.0 * a2)]] if a2 >= 0.0 else [], {"wave_col": Vector3(1.0, 0.4, 0.62)})
 	ally_hits(t, [[T.wrap, 3], [T.squeeze, 3]], 0.9)
 	set_post({"vig": 0.3 * RBMHeroFx.env(t, T.windup, T.lash, T.squeeze + 0.3, T.back), "vig_col": Vector3(.04, .0, .03), "vig_r": .3})
-	b_back.commit(); b_coil_back.commit(); b_glow.commit(); b_add.commit(); b_front.commit()
+	b_back.commit(); b_coil_back.commit(); b_glow.commit(); b_add.commit(); b_front.commit(); rk.commit()

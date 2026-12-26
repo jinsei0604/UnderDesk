@@ -1,4 +1,5 @@
 extends RBMGentlemanFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 異形紳士・覚醒前の全体「跳弾」（2026-11-23 作り直し。前の版は影が四人の横に並んで撃つ）。
 ## ユーザー「覚醒前の全体攻撃はこのアイデア自体が良くない。異形紳士はクールなキャラだから、それに合った技を考えて」
 ## → クールに: 動きは少なく、一発で全部が決まる。
@@ -32,7 +33,7 @@ var b_front: RBMHeroFxBatch
 var b_top: RBMHeroFxBatch
 var blasts: Array = []
 var ring: ColorRect
-var ring2: ColorRect
+var light: ColorRect
 ## 弾の通る点: 0=銃口、1〜COUNT+1=星の頂点（一つ飛ばし。COUNT+1 は最初の頂点）、最後=止まる所（一人の胸）
 var last_target := -1
 var path: Array = []
@@ -76,13 +77,14 @@ func _stop_time() -> float:
 	return _seg_end(COUNT + 1)
 
 func _build() -> void:
+	light = light_quad(back, 112.0, {"wall": 0.5})
 	b_back = batch(back, false)
 	b_back_add = batch(back)
 	b_mid = batch(mid, false)
 	# 性能（2026-11-23）: 四人ぶんの深紅の弾けを1枚の矩形にまとめて描く（4枚を重ねると同じ所を何度も計算し、1920×1080 で重い）
-	blasts.append(blast_quad(front, CRIMSON_INK, INK_SMOKE, {"amp": 16., "k": .08, "seed": 3.0, "glow": .7, "glow_col": Vector3(.95, .15, .25), "glow_r": 18.}))
-	ring = ring_quad(front, RBMHeroFx.A4_RED, {"squash": .36, "breakup": .5, "seed": 2.0, "glow": .5, "glow_col": Vector3(.95, .15, .25)})
-	ring2 = ring_quad(front, RBMHeroFx.A4_DARK, {"squash": .36, "breakup": .55, "seed": 3.7, "glow": .3, "glow_col": Vector3(.95, .15, .25)})
+	ring = wave_quad(back, ["#30060f", "#701222", "#d23446", "#ffa79c", "#fff0ea"], {"seed": 2.0, "gaps": .5})
+	for i in range(4):
+		blasts.append(pop_quad(back, i, RBMFxBook.GUNFIRE, RBMFxBook.INKSMOKE, {"halo": .9, "halo_col": Vector3(1.0, 0.22, 0.28)}))
 	b_add = batch(front)
 	b_front = batch(front, false)
 	var top := Node2D.new()
@@ -278,24 +280,20 @@ func _step(t: float) -> void:
 			for k in range(4):
 				var q := p0.lerp(p1, (k + 0.5) / 4.0)
 				shards(b_front, q, a, 0.7, 2, 500 + i * 13 + k, 90.0, 2.2, Color(PALE, 0.95), Color(RED, 0.9), 220.0)
-		var q: ColorRect = blasts[0]
-		var fin := 1.0 - RBMHeroFx.ramp(a, 0.25, 0.65)
-		var data := PackedVector4Array()
+		var lights := []
 		for i in range(4):
 			if present[i]:
-				data.append_array(blobs(target_chest(i), a, 12, 60 + i * 7, 20.0, 16.0, 9.0, 10.0, .5, .4, 8.5))
-		q.visible = fin > 0.0 and not data.is_empty()
-		if q.visible:
-			show_blast(q, data, a, {"flow": a * .4, "cool": .05 + RBMHeroFx.ramp(a, .1, .6) * .2, "erode": RBMHeroFx.ramp(a, .1, .65), "fade": fin, "erode_noise": .5,
-				"polar": 0.0, "detail": .7, "amp": 16.0, "tone_cap": 1.0})
+				show_pop(blasts[i], target_chest(i) + Vector2(0, 2), 0.84, a, {"life": 0.78, "speed": 1.6, "start": 0.08, "kick": 0.10, "heat": 0.82 - 0.6 * RBMHeroFx.ramp(a, 0.06, 0.34), "light": 0.95})
+				lights.append([Vector2(targets[i]) + Vector2(0, 3), 18.0, 74.0, Color(1.0, 0.30, 0.32), 1.4 * exp(-4.4 * a)])
+			else:
+				(blasts[i] as ColorRect).visible = false
+		show_lights(light, lights, [[pc + Vector2(0, 4), 30.0 + 300.0 * (1.0 - exp(-4.0 * a)), 0.7 * exp(-4.6 * a)]], {"wave_col": Vector3(1.0, 0.3, 0.34)})
 		for i in range(4):
 			if present[i]:
-				sparks(b_add, target_chest(i), a, 0.6, 40, 70 + i * 9, 260.0, PALE, RED, 0.0, TAU, 160.0, 1.5)
-		show_ring(ring, pc + Vector2(0, -6), a, 0.6, 200.0, 7.0, 6.0, 0.02)
-		show_ring(ring2, pc + Vector2(0, -6), a - 0.06, 0.65, 160.0, 5.0, 5.5, 0.0)
-		refract_wave(pc + Vector2(0, -16), a, 0.6, 260.0, 5.5, 0.03)
+				flecks(b_add, target_chest(i), a, 0.6, 22, 70 + i * 9, 320.0, PALE, RED, 0.0, TAU, 160.0, 1.2)
+		show_wave(ring, pc + Vector2(0, 4), a, {"reach": 300.0, "speed": 4.4, "life": 0.6, "trail": 60.0, "lead": 2.6})
 		ally_light(RBMHeroFx.env(a, 0.0, 0.03, 0.2, 0.6), RED, 0.0)
-		set_post({"flash": 0.14 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.08)), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.25))})
+		set_post({"flash": 0.05 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.08)), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.25))})
 		view["shake"] += hit_shake(a, 12.0, 80.0, 0.45)
 		var finals: Array = []
 		for i in range(4):
@@ -303,7 +301,8 @@ func _step(t: float) -> void:
 				finals.append([T.impact, i])
 		ally_hits(t, finals, 1.1)
 	else:
-		(blasts[0] as ColorRect).visible = false
+		for q in blasts:
+			(q as ColorRect).visible = false
 		ring.visible = false
-		ring2.visible = false
+		show_lights(light, [], [])
 	b_back.commit(); b_back_add.commit(); b_mid.commit(); b_add.commit(); b_front.commit(); b_top.commit()

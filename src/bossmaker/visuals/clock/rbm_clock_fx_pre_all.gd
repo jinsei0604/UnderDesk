@@ -1,4 +1,5 @@
 extends RBMClockFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「これが終わったら実装していいよ」）: 試作 prototypes/four_bosses_2026-11-11/scripts/clock/pre_all.gd でユーザーが採用した内容をそのまま移した。
 ## 振り子の給仕長・覚醒前全体「時刻の指揮」（2026-11-16 v3。ユーザー「迫力がない・技の一つ一つに意味があるように」）:
 ## 意味: 「この戦場は私の時計。お前たちの時刻を私が打つ」。
@@ -24,7 +25,13 @@ var b_line: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
 var big: ColorRect
 var gears: Array = []
+var light: ColorRect
 var blast: ColorRect
+var toll: ColorRect
+var kit: Dictionary
+var pops: Array = []
+var rk: RBMFxSprites
+var b_px: RBMHeroFxBatch
 var final_share := 0.45
 
 func duration() -> float:
@@ -67,13 +74,20 @@ func _dial_center() -> Vector2:
 
 func _build() -> void:
 	b_back = batch(back, false)
-	blast = blast_quad(back, BRASS_PAL, ["#06121e", "#0c2a40", "#145a78", "#2aa0c0", "#7ee0ec", "#c8f6fa", "#eafcff", "#ffffff"], {"amp": 28., "k": .055, "seed": 3.6, "glow": .7, "glow_col": Vector3(.9, .9, .7), "glow_r": 44.})
+	light = light_quad(back, 147.0, {"wall": 0.6})
+	toll = wave_quad(back, ["#5a3c14", "#8a6020", "#dcb458", "#faeab8", "#ffffff"], {"seed": 3.0, "gaps": .45})
+	kit = boom_kit("burst_b", RBMFxBook.BRASSLIGHT, RBMFxBook.BRASS_DUST, {"seed": 3.0, "slab": "slab_slam", "rock": RBMFxBook.PARQUET, "halo_col": Vector3(1.0, 0.86, 0.55), "lit": Vector3(1.0, 0.86, 0.55), "halo": .9})
 	for g in GEARS:
 		gears.append(gear_quad(back, {"teeth": g[2], "spokes": 5.0 if float(g[1]) > 20.0 else 4.0}))
 	big = dial_quad(back, {"seed": 7.0, "thick": 6.0})
+	blast = book_quad(back, "air_b", RBMFxBook.BRASSLIGHT, RBMFxBook.BRASS_DUST, {"seed": 6.0, "halo": .9, "halo_col": Vector3(1.0, 0.86, 0.55)})
+	for i in range(4):
+		pops.append(pop_quad(back, i, RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"halo_col": Vector3(0.45, 0.88, 1.0)}))
 	b_line = batch(front, false)
 	b_front = batch(front, false)
-	b_add = batch(front)
+	rk = rock_layer(front, RBMFxBook.PARQUET, RBMFxBook.BRASSLIGHT)
+	b_px = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## 拍の数（0〜4。拍の瞬間に 0.06秒で次へ）
 func _beat_k(t: float) -> float:
@@ -83,7 +97,8 @@ func _beat_k(t: float) -> float:
 	return k
 
 func _step(t: float) -> void:
-	b_back.reset(); b_add.reset(); b_line.reset(); b_front.reset()
+	b_back.reset(); b_add.reset(); b_line.reset(); b_front.reset(); b_px.reset(); rk.reset()
+	var lights := []
 	var dc := _dial_center()
 	var a := t - T.chime
 	var rise := RBMHeroFx.ramp(t, T.rise, T.rise + 0.4)
@@ -141,9 +156,12 @@ func _step(t: float) -> void:
 			var fade := 1.0 - RBMHeroFx.ramp(u, 0.16, 0.32)
 			breguet_hand(b_line, b_front, tip - dir * 40.0, tip, 2.2, STEEL, fade)
 			b_add.line(dpos + dir * 20.0, tip - dir * 40.0, 2.0, Color(TEAL_L, 0.0), Color(TEAL_L, 0.35 * fade))
+		var dir2 := (chest - dpos).normalized()
+		show_pop(pops[i], chest + dir2 * 6.0, 0.40, u - 0.04, {"life": 0.42, "speed": 2.2})
 		if u >= 0.04:
 			glass_shards(b_add, chest, u - 0.04, 0.45, 12, 21 + i * 7, 260.0, 2.6, Color(TEAL_L, 0.9), Color(TEAL, 0.7), 140.0)
-			sparks(b_add, chest, u - 0.04, 0.38, 30, 23 + i, 360.0, Color("#eafcff"), BRASS, 0.0, TAU, 100.0, 1.5)
+			sparks(b_add, chest, u - 0.05, 0.38, 22, 23 + i, 380.0, Color("#eafcff"), BRASS, dir2.angle(), PI * 0.8, 100.0, 1.2)
+			lights.append([Vector2(targets[i]) + Vector2(0, 3), 24.0, 56.0, Color(0.5, 0.9, 1.0), 1.5 * exp(-7.0 * (u - 0.04))])
 			view["shake"] += hit_shake(u - 0.04, 7.0, 90.0, 0.2)
 	var evs := []
 	for j in range(4):
@@ -151,18 +169,23 @@ func _step(t: float) -> void:
 	ally_hits(t, evs, 1.0)
 	# 鐘: 両針が12時で重なり、光が満ちて一気に砕ける（最後の一撃）
 	if a >= 0.0:
-		set_post({"flash": 0.34 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.14)), "flash_col": Vector3(1.0, 0.97, 0.88), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.25))})
-		glass_shards(b_front, dpos, a, 1.3, 52, 31, 680.0, 7.0, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 260.0)
-		glass_shards(b_front, dpos, a, 1.2, 28, 37, 600.0, 6.0, BRASS, BRASS_D, 300.0)
+		set_post({"flash": 0.09 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.14)), "flash_col": Vector3(1.0, 0.97, 0.88), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.25))})
+		glass_shards(b_px, dpos, a, 1.3, 52, 31, 680.0, 7.0, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 260.0)
+		glass_shards(b_px, dpos, a, 1.2, 28, 37, 600.0, 6.0, BRASS, BRASS_D, 300.0)
 		glass_shards(b_add, dpos, a, 0.9, 26, 33, 560.0, 4.0, Color(TEAL_L, 0.9), Color(TEAL, 0.6), 220.0)
-		sparks(b_add, dpos, a, 0.8, 130, 35, 820.0, CREAM, BRASS, 0.0, TAU, 160.0, 2.0)
+		flecks(b_add, dpos, a, 0.8, 70, 35, 860.0, CREAM, BRASS, 0.0, TAU, 160.0, 1.4)
 		view["shake"] += hit_shake(a, 18.0, 70.0, 0.55)
 		ally_light(RBMHeroFx.env(a, 0.0, 0.05, 0.3, 0.7), CREAM, 0.0)
 		for i in range(4):
 			view["allies"][i]["force"] = maxf(float(view["allies"][i].get("force", 0.0)), 1.2 * RBMHeroFx.env(a, 0.0, 0.05, 0.14, 0.5))
-	var ba := a + 0.08
-	var bf := 1.0 - RBMHeroFx.ramp(a, 0.3, 0.6)
-	blast.visible = a >= 0.0 and bf > 0.0
-	if blast.visible:
-		show_blast(blast, blobs(dpos, ba, 32, 19, 240.0, 110.0, 60.0, 50.0, .6, 0.3, 8.0), ba, {"flow": ba * .3, "cool": .04, "erode": RBMHeroFx.ramp(ba, .15, .6), "fade": bf, "erode_noise": .4, "polar": 0.6, "detail": .5, "radial_heat": .5, "heat_center": w(dpos), "heat_radius": 220.0 * RBMHeroFx.burst(ba, 8.0), "erode_radial": 150.0, "tone_cap": .98})
-	b_back.commit(); b_add.commit(); b_line.commit(); b_front.commit()
+	# 鐘の一打: 時計の真ん中から真鍮色の光が膨れ上がり、床の寄せ木をめくりながら四人を包む
+	var ground := dc + Vector2(0, 46)
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 0.8, T.end - 0.25)
+	show_book(blast, dpos, 1.72, a - 0.005, {"speed": 1.35, "start": 0.05, "kick": 0.10, "heat": 1.06 - 0.35 * RBMHeroFx.ramp(a, 0.25, 0.6), "erode": RBMHeroFx.ramp(a, 0.16, 0.66), "light": 1.0})
+	show_kit(kit, ground, 1.72, a, {"life": 0.76, "out": out2, "dust": 1.45, "light": 1.0, "heat": 1.0, "cool": 0.35, "speed": 1.2})
+	show_wave(toll, ground, a, {"reach": 560.0, "speed": 3.6, "life": 0.85, "trail": 90.0, "lead": 3.4})
+	if a >= 0.0:
+		debris(rk, null, ground, a, 18, 61, {"speed": 200.0, "up": 360.0, "size": 9.0, "life": 1.1, "area": Vector2(44, 12)})
+		lights.append([ground, 36.0, 220.0, Color(1.0, 0.86, 0.6), 1.6 * exp(-3.2 * a) + 0.3 * exp(-1.0 * a) * out2])
+	show_lights(light, lights.slice(-6), [[ground, 40.0 + 600.0 * (1.0 - exp(-3.0 * a)), 0.9 * exp(-3.4 * a)]] if a >= 0.0 else [], {"wave_col": Vector3(1.0, 0.82, 0.5)})
+	b_back.commit(); b_add.commit(); b_line.commit(); b_front.commit(); b_px.commit(); rk.commit()

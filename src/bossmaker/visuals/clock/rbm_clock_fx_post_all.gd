@@ -1,4 +1,5 @@
 extends RBMClockFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「これが終わったら実装していいよ」）: 試作 prototypes/four_bosses_2026-11-11/scripts/clock/post_all.gd でユーザーが採用した内容をそのまま移した。
 ## 終刻の給仕長・覚醒後全体「終刻の制止」（2026-11-16 v3。ユーザー「迫力がない・技の一つ一つに意味があるように」。覚醒後全体は最大の見せ場）:
 ## 意味: 「お前たちの時間（寿命）は私が止め、壊す」。
@@ -19,8 +20,6 @@ const TEAL := Color("#4ab8c0")
 const INK := Color("#141418")
 const DARK_BRASS := {"brass_l": Vector3(.86, .72, .45), "brass": Vector3(.55, .40, .20), "brass_d": Vector3(.22, .14, .07), "face_l": Vector3(.86, .84, .80), "face_d": Vector3(.5, .48, .46),
 	"steel": Vector3(.2, .04, .07), "sec_col": Vector3(.95, .2, .25)}
-const FINAL_A := ["#145a78", "#1e78a0", "#2aa0c0", "#5ac8dc", "#9ae8f0", "#d8fafc", "#f0feff", "#ffffff"]
-const FINAL_B := ["#6a0c18", "#a01830", "#d03040", "#f07080", "#ffb8c0", "#ffe0e4", "#fff4f6", "#ffffff"]
 ## 懐中時計のかけらの数（一人分）
 const PIECES := 18
 const DIAL_R := 22.0
@@ -30,7 +29,15 @@ var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
 var sky: ColorRect
 var dials: Array = []
+var light: ColorRect
+var kit: Dictionary
 var blast: ColorRect
+var plume: ColorRect
+var toll: ColorRect
+var pops: Array = []
+var rk: RBMFxSprites
+var rk_back: RBMFxSprites
+var b_px: RBMHeroFxBatch
 var final_share := 0.4
 
 func duration() -> float:
@@ -62,13 +69,22 @@ func _dial_pos(i: int) -> Vector2:
 	return target_chest(i) + Vector2(4, -48 - (i % 2) * 6)
 
 func _build() -> void:
+	light = light_quad(back, 147.0, {"wall": 0.6})
+	toll = wave_quad(back, ["#0e3a4e", "#1f86a4", "#6cd2e2", "#d2fafa", "#ffffff"], {"seed": 6.0, "gaps": .45})
 	b_back = batch(back, false)
 	sky = dial_quad(back, DARK_BRASS.merged({"seed": 21.0, "thick": 10.0}))
 	for i in range(4):
 		dials.append(dial_quad(front, DARK_BRASS.merged({"seed": 31.0 + i, "thick": 3.0})))
-	blast = blast_quad(front, FINAL_A, FINAL_B, {"amp": 38., "k": .048, "seed": 5.3, "glow": .7, "glow_col": Vector3(.6, .9, 1.), "glow_r": 52.})
+	kit = boom_kit("burst_a", RBMFxBook.TIME, RBMFxBook.VERDICT_SMOKE, {"seed": 8.0, "dust_pal": RBMFxBook.TIME_MIST, "slab": "slab_slam", "rock": RBMFxBook.PARQUET, "flip": true, "halo_col": Vector3(0.45, 0.88, 1.0), "lit": Vector3(0.6, 0.95, 1.0), "halo": 1.0})
+	plume = book_quad(back, "column_back", RBMFxBook.TIME, RBMFxBook.VERDICT_SMOKE, {"seed": 4.0, "halo": .8, "halo_col": Vector3(0.45, 0.88, 1.0)})
+	blast = book_quad(back, "air_a", RBMFxBook.TIME, RBMFxBook.VERDICT_SMOKE, {"seed": 6.0, "halo": .8, "halo_col": Vector3(0.45, 0.88, 1.0)})
+	rk_back = rock_layer(back, RBMFxBook.PARQUET, RBMFxBook.TIME)
+	for i in range(4):
+		pops.append(pop_quad(back, i, RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"halo_col": Vector3(0.45, 0.88, 1.0)}))
 	b_front = batch(front, false)
-	b_add = batch(front)
+	rk = rock_layer(front, RBMFxBook.PARQUET, RBMFxBook.TIME)
+	b_px = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## かけらの止まった位置（割れて 0.07秒だけ広がった所）
 func _piece_frozen(o: Vector2, k: int, seed_: int) -> Vector2:
@@ -77,7 +93,8 @@ func _piece_frozen(o: Vector2, k: int, seed_: int) -> Vector2:
 	return o + Vector2.from_angle(th) * (6.0 + 14.0 * RBMHeroFx.r(k, seed_ + 7) + sp_ * 0.07)
 
 func _step(t: float) -> void:
-	b_back.reset(); b_add.reset(); b_front.reset()
+	b_back.reset(); b_add.reset(); b_front.reset(); b_px.reset(); rk.reset(); rk_back.reset()
+	var lights := []
 	var center := _center()
 	var ar := t - T.resume
 	var ab := t - T.burst
@@ -141,32 +158,39 @@ func _step(t: float) -> void:
 			view["shake"] += hit_shake(t - bt, 3.0, 90.0, 0.12)
 		# 飛び込んだ瞬間: 胸で光が弾ける
 		var hi := ar - 0.12
+		show_pop(pops[i], chest, 0.50, hi, {"life": 0.40, "speed": 2.0})
 		if hi >= 0.0:
-			sparks(b_add, chest, hi, 0.5, 40, 93 + i, 460.0, Color("#e6fcff"), CYAN, 0.0, TAU, 120.0, 1.8)
-			sparks(b_add, chest, hi, 0.45, 22, 97 + i, 380.0, Color("#ffd0d4"), CRIMSON, 0.0, TAU, 120.0, 1.6)
+			flecks(b_add, chest, hi, 0.5, 22, 93 + i, 460.0, Color("#e6fcff"), CYAN, 0.0, TAU, 120.0, 1.8)
+			flecks(b_add, chest, hi, 0.45, 12, 97 + i, 380.0, Color("#ffd0d4"), CRIMSON, 0.0, TAU, 120.0, 1.6)
 	var evs := []
 	for i in range(4):
 		evs.append([T.resume + 0.12, i])
 	ally_hits(t, evs, 1.0)
 	if ar >= 0.0 and ab < 0.0:
-		set_post({"flash": 0.14 * (1.0 - RBMHeroFx.ramp(ar, 0.0, 0.1)), "flash_col": Vector3(.85, .97, 1.0)})
+		set_post({"flash": 0.04 * (1.0 - RBMHeroFx.ramp(ar, 0.0, 0.1)), "flash_col": Vector3(.85, .97, 1.0)})
 	view["shake"] += hit_shake(ar - 0.12, 8.0, 90.0, 0.2)
 	# 最後の一撃: 空の大時計が砕け、四人の所で光が弾ける
 	if ab >= 0.0:
-		glass_shards(b_front, sky_c, ab, 1.8, 54, 101, 560.0, 9.0, Color(CREAM, 0.9), Color("#7a8a90", 0.9), 300.0, PI * 0.5, PI * 1.2)
-		glass_shards(b_front, sky_c, ab, 1.7, 28, 103, 500.0, 7.0, BRASS, BRASS_D, 320.0, PI * 0.5, PI * 1.2)
+		glass_shards(b_px, sky_c, ab, 1.8, 54, 101, 560.0, 9.0, Color(CREAM, 0.9), Color("#7a8a90", 0.9), 300.0, PI * 0.5, PI * 1.2)
+		glass_shards(b_px, sky_c, ab, 1.7, 28, 103, 500.0, 7.0, BRASS, BRASS_D, 320.0, PI * 0.5, PI * 1.2)
 		view["shake"] += hit_shake(ab, 22.0, 60.0, 0.85)
 		ally_light(RBMHeroFx.env(ab, 0.0, 0.05, 0.4, 1.0), CYAN, 0.0)
 		for i in range(4):
 			view["allies"][i]["force"] = maxf(float(view["allies"][i].get("force", 0.0)), 1.4 * RBMHeroFx.env(ab, 0.0, 0.05, 0.18, 0.65))
-		set_post({"flash": 0.34 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.2)), "flash_col": Vector3(.85, .97, 1.0), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.3))})
-	var ba := ab + 0.08
-	var bf := 1.0 - RBMHeroFx.ramp(ab, 0.35, 0.8)
-	blast.visible = ab >= 0.0 and bf > 0.0
-	if blast.visible:
-		show_blast(blast, blobs(center, ba, 36, 29, 300.0, 140.0, 76.0, 70.0, .6, 0.15, 7.0), ba, {"flow": ba * .25, "cool": .05 + RBMHeroFx.ramp(ba, .2, .9) * .2, "erode": RBMHeroFx.ramp(ba, .25, .8), "fade": bf, "erode_noise": .4,
-			"polar": 0.6, "detail": .5, "radial_heat": .45, "heat_center": w(center), "heat_radius": 300.0 * RBMHeroFx.burst(ba, 7.0), "erode_radial": 180.0, "tone_cap": .98})
+		set_post({"flash": 0.09 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.2)), "flash_col": Vector3(.85, .97, 1.0), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.3))})
+	# 四人の時間が一度に弾ける: 足元の寄せ木を吹き飛ばして、時の光が柱になって大時計まで突き抜ける
+	var ground := center + Vector2(4, 26)
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 1.0, T.end - 0.4)
+	show_book(plume, ground + Vector2(0, -2), 1.50, ab, {"speed": 1.45, "start": 0.10, "kick": 0.42, "heat": 1.05 - 0.6 * RBMHeroFx.ramp(ab, 0.35, 0.9), "erode": RBMHeroFx.ramp(ab, 0.34, 1.05), "light": 1.1, "light_add": 0.12, "stretch": Vector2(1.3, 1.0)})
+	show_book(blast, ground + Vector2(10, -56), 1.55, ab, {"speed": 1.3, "start": 0.09, "kick": 0.12, "heat": 1.08 - 0.5 * RBMHeroFx.ramp(ab, 0.2, 0.6), "erode": RBMHeroFx.ramp(ab, 0.24, 0.8), "light": 1.0})
+	show_kit(kit, ground, 2.15, ab, {"life": 1.18, "out": out2, "dust": 1.7, "light": 1.0, "heat": 0.98, "cool": 0.6})
+	show_wave(toll, ground, ab, {"reach": 680.0, "speed": 3.2, "life": 1.0, "trail": 120.0, "lead": 4.0})
+	if ab >= 0.0:
+		debris(rk, null, ground, ab, 20, 61, {"speed": 230.0, "up": 440.0, "size": 10.0, "life": 1.4, "area": Vector2(54, 15)})
+		debris(rk_back, null, ground + Vector2(0, -8), ab, 16, 81, {"speed": 250.0, "up": 500.0, "size": 9.0, "life": 1.4, "area": Vector2(54, 15)})
+		lights.append([ground, 42.0, 260.0, Color(0.5, 0.9, 1.0), 1.9 * exp(-2.6 * ab) + 0.35 * exp(-0.9 * ab) * out2])
+	show_lights(light, lights, [[ground, 40.0 + 720.0 * (1.0 - exp(-2.6 * ab)), 1.0 * exp(-3.0 * ab)]] if ab >= 0.0 else [], {"wave_col": Vector3(0.45, 0.85, 1.0)})
 	# 余韻: 真鍮の歯車とガラスが降る・青緑の粒
 	embers(b_add, Rect2(-20, 0, 680, 300), t, 50, 107, -50.0, Color(CREAM, 0.7), RBMHeroFx.env(ab, 0.5, 1.0, 1.8, 2.4), 2.0, 14.0)
 	embers(b_add, Rect2(HOME.x - 80, HOME.y - 150, 160, 150), t, 24, 109, 40.0, Color(CYAN, 0.8), RBMHeroFx.env(t, T.dark, T.charge, T.burst, T.burst + 0.5), 2.0, 8.0)
-	b_back.commit(); b_add.commit(); b_front.commit()
+	b_back.commit(); b_add.commit(); b_front.commit(); b_px.commit(); rk.commit(); rk_back.commit()

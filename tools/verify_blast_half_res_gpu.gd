@@ -1,7 +1,8 @@
 extends RefCounted
 ## 爆炎（blast.gdshader）を、元の層へ直接描いた時と、半分の解像度で描いて2倍に拡大した時（RBMHeroFxHalfRes、2026-11-19 の性能の修正）の
 ## 画素が同じかを、実際の描画で確かめる。爆炎の値は採用済みの技（全体技 array・覚醒後全体 press・覚醒 breach）の組み合わせ。
-## 衝撃波の輪（ring.gdshader）も同じ形で比べる（2026-12-04 から熔鉱炉の番人の単体攻撃の輪を半分の解像度で描く。RING_CASES）。
+## 衝撃波の輪（ring.gdshader）も同じ形で比べる（RING_CASES。2026-12-04〜12-26 の熔鉱炉の番人の単体攻撃の輪の値。
+## 2026-12-26 の作り直しでその技から輪は無くなり、いま輪を半分の解像度で描く技は無い。部品が同じ絵を描けることの確認として残す）。
 ## 起動: godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_blast_half_res_gpu.gd --output=<dir> [--1080]
 ## 揺れで戦場がずれた時（奇数の画素）も確かめる。違う画素があれば、両方の画像を保存する。
 var _gpu_verification_completed := false
@@ -71,7 +72,7 @@ func run_gpu_verification(tree: SceneTree, directory: String) -> int:
 				total += int(d.pixels)
 				worst = maxi(worst, int(d.max))
 				worst_strong = maxi(worst_strong, int(d.strong))
-	# 衝撃波の輪（ring.gdshader）。2026-12-04 から熔鉱炉の番人の単体攻撃（rbm_lava_fx_pre_single.gd）の輪3枚を半分の解像度で描く。値はその輪と同じ。
+	# 衝撃波の輪（ring.gdshader）。値は 2026-12-26 より前の熔鉱炉の番人の単体攻撃の輪と同じ。
 	for c in RING_CASES:
 		var direct := fx.ring_quad(back, RBMHeroFx.A4_AMBER, c.quad)
 		var half := fx.ring_quad(back, RBMHeroFx.A4_AMBER, c.quad)

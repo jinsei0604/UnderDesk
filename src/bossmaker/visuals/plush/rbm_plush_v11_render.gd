@@ -1,4 +1,5 @@
 extends "res://src/bossmaker/visuals/plush/rbm_plush_v9_render.gd"
+## 2026-12-26 攻撃のエフェクトは rbm_plush_cotton_fx.gd が描く（動き・時刻・音・当たりは前と同じ）
 ## AoE-only review revision. Every other action delegates to the approved V10.
 const Approved=preload("res://src/bossmaker/visuals/plush/rbm_plush_v9_render.gd")
 const Preparation=preload("res://src/bossmaker/visuals/plush/rbm_plush_v11_data.gd")
@@ -80,24 +81,8 @@ func draw_darkness(ci: CanvasItem,foreground: bool=false) -> void:
 	if foreground:
 		if age>=DARK_FULL and age<LAST_HIT+.24:_draw_bear_rush(ci)
 		return
-	if age<DARK_BEGIN:return
-	if age>=DARK_FULL:
-		ci.draw_rect(Rect2(-32,-32,1344,784),Color(0,0,0,1-smoothstep(RETURN_BEGIN,RETURN_END,age)))
-		return
-	# Filled, pixel-snapped shadow fronts grow out of the actual belly landmark.
-	# No screen fade precedes this expansion and no bright slash/flash is drawn.
-	var k:=smoothstep(DARK_BEGIN,DARK_FULL,age)
-	var radius:=12+pow(k,1.7)*1180
-	var origin:=belly_origin()
-	for layer in range(3):
-		var points: Array=[]
-		var extent:=radius*(1.10-float(layer)*.05)+float(2-layer)*6
-		for i in range(96):
-			var angle:=float(i)*TAU/96
-			var irregular:=1+.045*sin(angle*7+.3)+.025*cos(angle*11-.4)
-			var p:=origin+Vector2(cos(angle),sin(angle))*extent*irregular
-			points.append(p.snapped(Vector2(2,2)))
-		polygon(ci,points,[Color(.045,.027,.065,.28),Color(.012,.006,.022,.66),Color.BLACK][layer])
+	# 腹から闇が広がる間（DARK_BEGIN〜DARK_FULL）は rbm_plush_cotton_fx.gd が描く
+	if age>=DARK_FULL:ci.draw_rect(Rect2(-32,-32,1344,784),Color(0,0,0,1-smoothstep(RETURN_BEGIN,RETURN_END,age)))
 
 func combo_state() -> Dictionary:
 	# Exactly ONE body and its connected arm are returned per rendered frame.

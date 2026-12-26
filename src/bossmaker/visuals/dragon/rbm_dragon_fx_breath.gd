@@ -1,4 +1,5 @@
 extends RBMDragonFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 竜の息吹（2026-11-25 試作 → 2026-11-26 ユーザー承認）。
 ## 覚醒前・全体「翠鱗の息吹」: 体を起こして息を吸う → 口の前に光が集まって玉になる → 玉がぎゅっと縮んで一瞬止まる
 ## → 解放（閃光と衝撃の輪）→ 渦を巻く炎の流れが四人を呑み込む → 流れが口から離れて燃え尽き、煙と火の粉が残る。
@@ -23,8 +24,15 @@ var outer: ColorRect
 var inner: ColorRect
 ## 相手ごとの爆炎（それぞれ自分の時刻で溶けて消える）
 var bursts: Array = []
-var smoke: ColorRect
-const SMOKE := ["#141214", "#1e1a1c", "#2a2426", "#363032", "#433c3e", "#514a4c", "#5e5658", "#6c6466"]
+var light: ColorRect
+var gust: ColorRect
+var gust2: ColorRect
+var finals: Array = []
+var flames: Array = []
+var kit: Dictionary
+var rk: RBMFxSprites
+var pf_far: RBMFxSprites
+var pf_near: RBMFxSprites
 
 func T(k: String) -> float:
 	return float((TF if focused else TN)[k])
@@ -91,14 +99,24 @@ func body_at(t: float) -> Dictionary:
 
 func _build() -> void:
 	var pal := ramp8()
+	light = light_quad(back, 133.0, {"wall": 0.5})
+	if focused:
+		gust2 = wave_quad(back, wave5(), {"seed": 5.2, "gaps": .5})
+		kit = boom_kit("burst_a", fire9(), smoke7(), {"seed": 6.0, "slab": "slab_slam", "rock": RBMFxBook.CASTLESTONE, "dust": false, "halo_col": glow3(), "lit": glow3() * 0.45})
 	b_back = batch(back)
 	# 炎の流れは味方の後ろ（back）。味方は炎の中に見え、手前には燃える炎の舌（b_licks）と爆炎を重ねる
-	outer = breath_strip(back, pal, {"seed": 3.1 if focused else 1.7})
+	outer = breath_strip(back, pal if focused else [pal[2], pal[2], pal[3], pal[3], pal[4], pal[4], pal[5], pal[6]], {"seed": 3.1 if focused else 1.7})
+	pf_far = puff_layer(back, fire9(), smoke7())
 	var hot := [pal[3], pal[4], pal[5], pal[5], pal[6], pal[6], pal[7], pal[7]]
 	inner = breath_strip(back, hot, {"seed": 7.3})
-	smoke = blast_quad(mid, SMOKE, SMOKE, {"amp": 16.0, "k": 0.08, "seed": 4.4, "glow": 0.0, "glow_r": 12.0})
+	pf_near = puff_layer(back, fire9(), smoke7())
 	for i in range(1 if focused else count):
-		bursts.append(blast_quad(mid, pal, pal, {"amp": 18.0, "k": 0.1, "seed": 2.0 + i, "glow": 0.8, "glow_col": RBMHeroFx.v3(col(5)), "glow_r": 26.0}))
+		finals.append(book_quad(back, ("air_a" if focused else ["burst_b", "burst_a", "burst_a", "burst_b"][i % 4]), fire9(), smoke7(), {"seed": 9.0 + i * 2.0, "halo": .7, "halo_col": glow3()}))
+		flames.append(book_quad(back, "flame", fire9(), smoke7(), {"seed": 3.0 + i, "halo": .4, "halo_col": glow3()}))
+	for i in range(3 if focused else count * 2):
+		bursts.append(pop_quad(back, i, fire9(), smoke7(), {"halo": .9, "halo_col": glow3()}))
+	rk = rock_layer(front, RBMFxBook.CASTLESTONE, fire9())
+	gust = wave_quad(front, wave5(), {"seed": 2.6, "gaps": .5})
 	b_licks = batch(mid)
 	b_smoke = batch(mid, false)
 	orb = quad(front, Rect2(0, 0, 96, 96), "orb", {"pal": RBMHeroFx.pal(pal)})
@@ -116,6 +134,9 @@ func _aim() -> Vector2:
 func _step(t: float) -> void:
 	for b in [b_back, b_front, b_dark, b_smoke, b_licks]:
 		(b as RBMHeroFxBatch).reset()
+	rk.reset()
+	pf_far.reset()
+	pf_near.reset()
 	var rel := T("release")
 	var aim := _aim()
 	var dir := (aim - mouth).normalized()
@@ -167,7 +188,7 @@ func _step(t: float) -> void:
 		ball_r = rr * 48.0
 		orb.position = ball - Vector2(48, 48)
 		var churn := sustain * (1.0 - RBMHeroFx.ramp(t, T("cut"), T("gone")))
-		sp(orb, {"radius": rr, "flow": t * (2.0 + 2.5 * squeeze + 2.5 * churn), "seed": 2.0, "spike": 0.3 + 0.5 * squeeze + 0.2 * churn, "glow": 0.7 + 1.6 * squeeze + 0.6 * churn, "glow_col": c5, "fade": 1.0})
+		sp(orb, {"radius": rr, "flow": t * (2.0 + 2.5 * squeeze + 2.5 * churn), "seed": 2.0, "spike": 0.3 + 0.35 * squeeze * (1.0 - sustain), "glow": 0.7 + 1.6 * squeeze + 0.6 * churn, "glow_col": c5, "fade": 1.0})
 		# 玉の縁から前へ溢れ出す炎の舌
 		if churn > 0.0:
 			for k in range(9):
@@ -178,11 +199,21 @@ func _step(t: float) -> void:
 				var l := ball_r * (0.9 + 0.7 * RBMHeroFx.r(k, 64)) * (0.75 + 0.25 * sin(ph))
 				b_front.spike(o, d, l, ball_r * 0.5, Color(col(5), 0.85 * churn), Color(col(4), 0.0))
 				b_front.spike(o, d, l * 0.6, ball_r * 0.28, Color(c6, 0.9 * churn), Color(c6, 0.0))
-		# 縮める輪（外から内へ締まる）
-		for k in range(2):
-			var q := fmod(squeeze * 2.0 + k * 0.5, 1.0)
-			if squeeze > 0.0:
-				circle_line(b_front, ball, lerpf(34.0, 7.0, q), 1.2, Color(c6, (1.0 - q) * 0.9 * squeeze), 26)
+		# 縮める光の弧（外から内へ巻き込みながら締まる。細い真円の線は使わない。解き放ったら消す）
+		if squeeze > 0.0 and t < rel:
+			for k in range(7):
+				var q := fmod(squeeze * 1.9 + k / 7.0, 1.0)
+				var rad_ := lerpf(40.0, 8.0, q * (2.0 - q))
+				var a0 := RBMHeroFx.r(k, 47) * TAU + q * 3.2
+				var span := 0.8 + 0.6 * RBMHeroFx.r(k, 48)
+				var al := sin(q * PI) * 0.95 * squeeze
+				var prev_ := Vector2.ZERO
+				for j in range(10):
+					var u := float(j) / 9.0
+					var p_ := ball + Vector2.from_angle(a0 + span * u) * rad_ * lerpf(1.16, 0.90, u)
+					if j > 0:
+						b_front.line(prev_, p_, 0.5 + 2.4 * sin(u * PI) * (0.5 + 0.5 * q), Color(c6, al * u), Color(c7, al * u))
+					prev_ = p_
 		# 一瞬止まる所: 芯が白く小さく瞬く
 		var hold := RBMHeroFx.env(t, rel - 0.06, rel - 0.04, rel - 0.005, rel)
 		if hold > 0.0:
@@ -190,21 +221,19 @@ func _step(t: float) -> void:
 	# ---- 解放 ----
 	var e := t - rel
 	if e >= 0.0 and e < 0.4:
-		var s := RBMHeroFx.env(e, 0.0, 0.02, 0.05, 0.24)
-		star(b_front, ball, s, 14, 31, 70.0 if not focused else 84.0, 5.5, [c7, c6, c5])
-		var rr := 8.0 + 130.0 * RBMHeroFx.burst(e, 9.0)
-		circle_line(b_front, ball, rr, 3.0 * (1.0 - e / 0.4), Color(c6, 1.0 - e / 0.4), 36, 0.8)
-		circle_line(b_front, ball, rr * 0.62, 2.0 * (1.0 - e / 0.4), Color(c7, (1.0 - e / 0.4) * 0.8), 30, 0.8)
-		refract_wave(ball, e, 0.4, 150.0, 8.0, 0.012)
-		set_post({"flash": 0.32 * (1.0 - RBMHeroFx.ramp(e, 0.0, 0.14)), "flash_col": c6})
+		flecks(b_front, ball, e, 0.4, 30, 31, 420.0, c7, c5, dir.angle(), 2.6, 60.0, 1.4)
+		set_post({"flash": 0.08 * (1.0 - RBMHeroFx.ramp(e, 0.0, 0.14)), "flash_col": c6})
 		if focused:
 			set_post({"chroma": 0.004 * (1.0 - e / 0.4)})
 		view["shake"] = hit_shake(e, 14.0 if focused else 9.0, 90.0, 0.3)
+	show_wave(gust, ball, e, {"reach": 150.0, "speed": 7.0, "life": 0.36, "trail": 34.0, "lead": 2.2, "squash": 0.86})
 	# ---- 流れ ----
 	var head := 0.0
 	if e >= 0.0:
 		var g := RBMHeroFx.ramp(e, 0.0, 0.11 if focused else 0.2)
 		head = 1.03 * (1.0 - pow(1.0 - g, 3.0))
+		if not focused: # 先端は粒の進みと同じ速さ
+			head = 1.04 * (1.0 - pow(1.0 - minf(1.0, e / 0.46), 1.45))
 	var tail := RBMHeroFx.ramp(t, T("cut"), T("gone"))
 	var on := e >= 0.0 and tail < 1.0
 	outer.visible = on
@@ -230,13 +259,18 @@ func _step(t: float) -> void:
 			var cc := c7 if i % 4 == 0 else c6
 			cc.a = 0.9 * alive * (1.0 - u * 0.6)
 			b_front.streak(p - dir * (8.0 + 10.0 * u), p, 1.6, cc, Color(cc, 0.0))
+	if not focused:
+		outer.visible = false
+		_stream(e, start, dir, side, length)
 	if focused and on:
 		_focused_extras(t, e, start, dir, side, length, head, tail)
 	# ---- 当たり ----
 	_impacts(t, dir)
-	_smoke(t, dir)
 	for b in [b_back, b_front, b_dark, b_smoke, b_licks]:
 		(b as RBMHeroFxBatch).commit()
+	rk.commit()
+	pf_far.commit()
+	pf_near.commit()
 	ally_hits(t, hits(), 1.2 if focused else 1.0)
 	var lit := RBMHeroFx.env(t, T("hit") - 0.05, T("hit"), T("cut"), T("gone") + 0.2)
 	ally_light(0.85 * lit, c5, 0.5 * lit)
@@ -259,11 +293,6 @@ func _focused_extras(t: float, e: float, start: Vector2, dir: Vector2, side: Vec
 				cc.a = 0.85 * (1.0 - tail)
 				b_front.line(prev, p, 1.6, cc, cc)
 			prev = p
-	for k in range(5):
-		var u := fmod(e * 1.1 + k * 0.2, 1.0) * head
-		if u < tail:
-			continue
-		circle_line(b_front, start + dir * reach * u, 8.0 + 16.0 * u, 1.4, Color(col(6), (1.0 - u) * 0.8 * (1.0 - tail)), 22, 0.32)
 	for k in range(3):
 		var phase := int(floor(t * 9.0)) * 3 + k
 		var u0 := RBMHeroFx.r(phase, 31) * head * 0.9
@@ -275,107 +304,82 @@ func _focused_extras(t: float, e: float, start: Vector2, dir: Vector2, side: Vec
 		black_bolt(b_front, b_dark, start + dir * reach * u0 + off0, start + dir * reach * minf(u1, head) + off1, phase, 1.2, 0.9 * (1.0 - tail), red, 7, 0.3, false)
 
 
-## 当たり: 当たった瞬間に爆炎（相手ごとに溶けて消える）、燃えている間は手前に炎の舌、覚醒後の光線は爆炎が続く
-func _impacts(t: float, dir: Vector2) -> void:
-	var ends := T("cut")
-	for bi in range(bursts.size()):
-		var q: ColorRect = bursts[bi]
-		var i := bi
-		var tl: Array = ticks(i)
-		var at := float(tl[0])
-		var p := target_chest(i) + Vector2(2, 2)
-		var a := t - at
-		if a < 0.0:
-			q.visible = false
+## 全体の息吹の流れ: 玉からあふれた炎の粒が、広がりながら四人を呑み込み、外側と先から冷えて煙になる。
+## 流れが切れた後に出た粒は無いので、最後は口から離れて流れ去る。
+func _stream(e: float, start: Vector2, dir: Vector2, side: Vector2, length: float) -> void:
+	const LIFE := 0.46
+	const STEP := 0.0056
+	var last_born := T("cut") - T("release")
+	if e < 0.0 or e > last_born + LIFE:
+		return
+	var k1 := int(e / STEP)
+	var k0 := maxi(0, int((e - LIFE) / STEP))
+	for k in range(k0, k1 + 1):
+		var born := k * STEP
+		if born > last_born:
+			break
+		var u := (e - born) / LIFE
+		if u >= 1.0 or u <= 0.0:
 			continue
-		var last := 0
+		var s := 1.04 * (1.0 - pow(1.0 - u, 1.45))
+		var lat := (RBMHeroFx.r(k, 201) - 0.5) * 2.0
+		var near := k % 3 == 0
+		if near:
+			lat *= 0.45
+		var half := lerpf(4.0, 72.0, pow(s, 0.80))
+		var curl := sin(k * 0.9 + e * 5.0) * 5.0 * s
+		var p := start + dir * length * s + side * (lat * half + curl) + Vector2(0, -10.0 * s * s)
+		var size_ := lerpf(26.0, 138.0, pow(s, 0.70)) * (0.72 + 0.5 * RBMHeroFx.r(k, 202))
+		var cool := s * 0.62 + absf(lat) * absf(lat) * 0.42 * minf(1.0, s * 2.4)
+		var idx_u := clampf(0.12 + 0.34 * s + 0.14 * absf(lat) * s + 0.16 * u * u, 0.0, 0.97)
+		if near:
+			book_puff(pf_near, p, size_ * 0.70, idx_u * 0.85, k, 1.42 - 0.85 * cool, 1.0)
+		else:
+			book_puff(pf_far, p, size_, idx_u, k, 1.22 - 0.95 * cool, 1.1)
+
+## 当たり: TICK ごとに相手の所で小さく弾け（熱いまま消えて、味方を隠さない）、最後の一撃で大きく爆ぜて煙になる。
+## 燃えている間は、相手の後ろから炎が立ち上る。
+func _impacts(t: float, dir: Vector2) -> void:
+	var af := t - impact()
+	var lights := []
+	var on := RBMHeroFx.env(t, T("release"), T("release") + 0.1, T("cut"), T("gone"))
+	if on > 0.0:
+		lights.append([mouth.lerp(target_chest(0), 0.45) + Vector2(0, 26), 26.0, 150.0, Color(glow3().x, glow3().y, glow3().z), 0.9 * on])
+	for i in range(1 if focused else count):
+		var tl: Array = ticks(i)
+		var p := target_chest(i) + Vector2(2, 2)
+		var last := -1
 		for k in range(tl.size()):
 			if t >= float(tl[k]):
 				last = k
-		var la := t - float(tl[last])
-		var af := t - impact()
-		if focused:
-			_focused_burst(q, t, a, ends, p, i, dir)
-		else:
-			# 最初に当たった瞬間の爆炎は前回（2026-11-25）のまま。途中の当たりと最後の一撃は閃光にする
-			# （炎の帯の中で爆炎の玉を何度も弾けさせると、冷えて溶ける玉が茶色い岩の塊・破片に見え、味方を隠す。2026-11-26 確認）
-			if a <= 0.55:
-				var data := blobs(p, a, 14, 100 + i * 13, 26.0, 20.0, 15.0, 18.0, 1.1, 0.0, 9.5)
-				show_blast(q, data, a, {"cool": RBMHeroFx.ramp(a, 0.1, 0.45) * 0.2, "erode": RBMHeroFx.ramp(a, 0.1, 0.42), "fade": 1.0 - RBMHeroFx.ramp(a, 0.24, 0.46), "erode_noise": 0.4, "flow": a * 0.3})
-			else:
+		var pool := 3 if focused else 2
+		for s in range(pool):
+			var q: ColorRect = bursts[i * pool + s]
+			var k := last - posmod(last - s, pool)
+			if last < 0 or k < 0:
 				q.visible = false
-			if last > 0 and la < 0.16:
-				_flash(p, la, 0.16, 1.0, 430 + i * 7 + last)
-			if af >= 0.0 and af < 0.32:
-				_flash(p, af, 0.32, 2.2, 470 + i * 7)
-			sparks(b_front, p, a, 0.55, 14, 400 + i, 110.0, col(7), col(5), dir.angle(), 1.4, 160.0, 1.6)
-			if last > 0:
-				sparks(b_front, p, la, 0.4, 8, 440 + i * 5 + last, 110.0, col(7), col(5), dir.angle(), 1.4, 160.0, 1.6)
-		# 燃えている間: 手前に炎の舌（味方が炎の中に見える）
-		var burn := RBMHeroFx.env(t, at, at + 0.06, ends, T("gone") + 0.15)
-		if burn > 0.0:
-			_licks(target_chest(i) + Vector2(0, 18), t, i, burn * (1.3 if focused else 1.0), -dir)
-
-## 覚醒後・単体（集中の息吹）の相手の所の爆炎: 前回（2026-11-25、ユーザー「すごくいい」）の作りそのまま。
-## 光線が当たっている間は 0.28 秒ごとに爆炎が弾け直し（= 何回も当たる時刻 ticks と同じ間隔）、光線が切れた時に大きな爆炎。
-func _focused_burst(q: ColorRect, t: float, a: float, ends: float, p: Vector2, i: int, dir: Vector2) -> void:
-	var la := a
-	var seed_ := 100 + i * 13
-	var big := 1.0
-	if t < ends:
-		la = fmod(a, TICK)
-		seed_ += int(a / TICK) * 7
-		big = 0.8
-	var fa := t - ends
-	if fa >= 0.0:
-		la = fa
-		seed_ = 777
-		big = 1.6
-	if la > 0.55:
-		q.visible = false
-	else:
-		var data := blobs(p, la, 14, seed_, 26.0 * big, 20.0 * big, 15.0 * big, 18.0 * big, 1.1, 0.0, 9.5)
-		show_blast(q, data, la, {"cool": RBMHeroFx.ramp(la, 0.1, 0.45) * 0.2, "erode": RBMHeroFx.ramp(la, 0.1, 0.42), "fade": 1.0 - RBMHeroFx.ramp(la, 0.24, 0.46), "erode_noise": 0.4, "flow": la * 0.3})
-	sparks(b_front, p, a, 0.55, 26, 400 + i, 150.0, col(7), col(5), dir.angle(), 1.4, 160.0, 1.6)
-	if fmod(a, TICK) < 0.1 and t < ends:
-		sparks(b_front, p, fmod(a, TICK), 0.4, 18, 430 + int(a / TICK), 180.0, col(7), col(4), dir.angle(), 1.2, 140.0, 1.6)
-	if a < 0.6:
-		rocks(b_front, target_chest(i) + Vector2(0, 20), a, 0.6, 8, 500, 120.0, 3.0, 4.0)
-
-## 当たりの閃光（白い芯・橙の光・星・輪）。size で大きさ
-func _flash(p: Vector2, ea: float, life: float, size: float, seed_: int) -> void:
-	var kk := 1.0 - ea / life
-	var rr := (7.0 + 14.0 * RBMHeroFx.burst(ea, 12.0)) * size
-	disc(b_front, p, rr, rr * 0.85, Color(col(6), 0.55 * kk), Color(col(5), 0.0), 18)
-	disc(b_front, p, rr * 0.45, rr * 0.4, Color(col(7), 0.85 * kk * kk), Color(col(6), 0.0), 14)
-	star(b_front, p, RBMHeroFx.env(ea, 0.0, 0.02, 0.04, life * 0.8), 8 if size < 1.5 else 10, seed_, 18.0 * size, 2.4 + 0.5 * size, [col(7), col(6), col(5)])
-	if size >= 1.5:
-		circle_line(b_front, p + Vector2(0, 14), 6.0 + 18.0 * size * RBMHeroFx.burst(ea, 9.0), 1.6, Color(col(6), 0.8 * kk), 24, 0.35)
-
-## 炎の舌（下から上へ揺れながら立ち上る、先の細い炎）
-func _licks(base: Vector2, t: float, i: int, power: float, wind: Vector2) -> void:
-	for k in range(7):
-		var ph := t * (4.5 + 2.0 * RBMHeroFx.r(k, 51 + i)) + RBMHeroFx.r(k, 52 + i) * TAU
-		var x := (RBMHeroFx.r(k, 53 + i) - 0.5) * 26.0
-		var o := base + Vector2(x, -2.0 * RBMHeroFx.r(k, 54))
-		var length := (12.0 + 14.0 * RBMHeroFx.r(k, 55 + i)) * (0.7 + 0.3 * sin(ph)) * power
-		var d := (Vector2(0, -1) + wind * 0.55 + Vector2(sin(ph * 1.3) * 0.25, 0)).normalized()
-		b_licks.spike(o, d, length, 6.0 * power, Color(col(4), 0.85 * minf(power, 1.0)), Color(col(5), 0.0))
-		b_licks.spike(o, d, length * 0.6, 3.0 * power, Color(col(6), 0.9 * minf(power, 1.0)), Color(col(6), 0.0))
-	# 熱で浮かぶ火の粉
-	embers(b_licks, Rect2(base + Vector2(-16, -30), Vector2(32, 30)), t, 6, 600 + i * 7, 40.0, col(6), power, 1.2, 6.0)
-
-## 燃え尽きた後の煙（薄く透ける）と、地面から昇る火の粉
-func _smoke(t: float, _dir: Vector2) -> void:
-	var a := t - T("cut")
-	if a < 0.0 or a > 2.0:
-		smoke.visible = false
-		return
-	var data := PackedVector4Array()
-	for i in range(1 if focused else count):
-		var p := target_chest(i) + Vector2(4, -4)
-		data.append_array(blobs(p, a * 0.5, 6, 700 + i * 5, 22.0, 14.0, 12.0, 40.0 + 26.0 * a, 0.1, 0.0, 2.0))
-	show_blast(smoke, data, a, {"flow": a * 0.15, "cool": 0.0, "erode": RBMHeroFx.ramp(a, 0.8, 2.0), "fade": (1.0 - RBMHeroFx.ramp(a, 1.0, 2.0)) * RBMHeroFx.ramp(a, 0.0, 0.3) * 0.55, "erode_noise": 0.6, "tone_cap": 0.6})
-	for i in range(1 if focused else count):
-		var base := Vector2(targets[i]) if i < targets.size() else home
-		embers(b_front, Rect2(base + Vector2(-26, -10), Vector2(52, 10)), t, 10, 800 + i * 9, 70.0, col(6), 1.0 - RBMHeroFx.ramp(a, 0.8, 1.8), 1.5, 8.0)
+				continue
+			var la := t - float(tl[k])
+			var side := Vector2(RBMHeroFx.r(k, 91 + i) - 0.5, RBMHeroFx.r(k, 95 + i) - 0.5) * (12.0 if focused else 9.0)
+			show_pop(q, p + side, (1.02 if focused else 0.62) * (1.12 if k == 0 else 1.0), la, {"life": 0.62 if focused else 0.34, "speed": 1.9, "start": 0.08, "heat": 1.0 - (0.45 if focused else 0.15) * RBMHeroFx.ramp(la, 0.12, 0.45), "light": 0.95, "flip": k % 2 == 1})
+		if last >= 0:
+			var lb := t - float(tl[last])
+			flecks(b_front, p, lb, 0.5, 14 if focused else 8, 400 + i * 9 + last, 260.0, col(7), col(5), dir.angle(), 2.2, 160.0, 1.4)
+			if i < 4:
+				lights.append([Vector2(targets[i]) + Vector2(0, 4), 18.0, 80.0, Color(glow3().x, glow3().y, glow3().z), 0.5 * on + 0.9 * exp(-7.0 * lb)])
+		var burn := RBMHeroFx.env(t, float(tl[0]), float(tl[0]) + 0.12, T("cut"), T("gone") + 0.2)
+		show_flame(flames[i], target_chest(i) + Vector2(2, 14), Vector2(-0.35 * dir.x, 1.0).normalized(), 0.46 if focused else 0.40, t + i * 0.21, {"heat": 1.0, "fade": burn, "light": 0.9})
+		if focused:
+			var g := Vector2(targets[i]) + Vector2(0, 5)
+			show_book(finals[i], p + Vector2(-2, -12), 1.45, af, {"speed": 1.45, "start": 0.09, "kick": 0.13, "heat": 1.0 - 0.55 * RBMHeroFx.ramp(af, 0.14, 0.5), "erode": RBMHeroFx.ramp(af, 0.28, 0.95), "light": 0.95})
+			show_kit(kit, g, 1.75, af, {"life": 1.15, "out": 1.0 - RBMHeroFx.ramp(af, 1.0, 1.4), "dust": 1.35, "speed": 1.2, "heat": 1.0, "cool": 0.7})
+			show_wave(gust2, g, af, {"reach": 400.0, "speed": 4.0, "life": 0.75, "trail": 76.0, "lead": 3.0})
+			debris(rk, null, g, af, 16, 500, {"speed": 190.0, "up": 350.0, "size": 8.0, "life": 1.1, "area": Vector2(28, 9), "hot": 0.3})
+			flecks(b_front, p, af, 0.8, 50, 777, 620.0, col(7), col(4), 0.0, TAU, 170.0, 1.5)
+			if af >= 0.0:
+				lights.append([g, 28.0, 170.0, Color(glow3().x, glow3().y, glow3().z), 1.8 * exp(-3.0 * af)])
+		else:
+			show_book(finals[i], Vector2(targets[i]) + Vector2(0, 5), [1.02, 1.12, 1.06, 1.18][i % 4], af - 0.03 * float(i % 3), {"speed": 1.35, "start": 0.09, "kick": 0.13, "heat": 1.0 - 0.6 * RBMHeroFx.ramp(af, 0.12, 0.5), "erode": RBMHeroFx.ramp(af, 0.42, 1.25), "light": 0.95, "flip": i % 2 == 1})
+			flecks(b_front, p, af, 0.7, 20, 470 + i * 7, 420.0, col(7), col(5), 0.0, TAU, 170.0, 1.4)
+			embers(b_front, Rect2(Vector2(targets[i]) + Vector2(-26, -10), Vector2(52, 10)), t, 10, 800 + i * 9, 70.0, col(6), RBMHeroFx.env(af, 0.0, 0.2, 0.8, 1.6), 1.5, 8.0)
+	show_lights(light, lights, [[Vector2(targets[0]) + Vector2(0, 5), 30.0 + 420.0 * (1.0 - exp(-3.4 * af)), 0.8 * exp(-3.6 * af)]] if af >= 0.0 else [], {"wave_col": glow3()})

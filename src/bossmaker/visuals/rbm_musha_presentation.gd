@@ -98,9 +98,7 @@ func play(stage: Control) -> Tween:
 	_vfx.kind = "single" if action_kind == "single" else ("all" if action_kind == "all" else "support")
 	_vfx.color = _color
 	_vfx.hits = _hit_points
-	_vfx.center = _center
 	_vfx.home = stage._foot("boss")
-	_vfx.screen = Rect2(Vector2.ZERO, stage.size)
 	_vfx.awakened = _awakened
 	add_child(_vfx)
 	# 何回も当たる攻撃（2026-10-23）: 初撃・連撃のたびに小さな数字、最後の大きな斬撃で合計（stage.begin_multi_hit()）
@@ -126,7 +124,7 @@ func play(stage: Control) -> Tween:
 	tween.tween_callback(stage._finish)
 	return tween
 
-## 全体の連撃（rbm_musha_vfx.gd の 2.48 + i * 0.043 秒の28回。i 回目は hits[i % 人数] の相手へ当たる）。
+## 全体の連撃（rbm_musha_fx.gd の 2.48 + i * 0.043 秒の28回。i 回目は hits[i % 人数] の相手へ当たる）。
 const FLURRY_START := 2.48
 const FLURRY_STEP := 0.043
 const FLURRY_COUNT := 28

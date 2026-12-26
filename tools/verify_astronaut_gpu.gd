@@ -93,6 +93,10 @@ func run_case(mode: String, kind: String, awakened: bool) -> void:
 	var impacts: Array = []
 	stage.impact.connect(func(e):impacts.append(e))
 	view._present_batch([entry],before)
+	# 2026-12-26: 絵を読み終えてから演出が始まる（rbm_presentation_warmup.gd の ensure()）ので、始まるまで待つ
+	for i in 900:
+		if is_instance_valid(stage._skill_presentation) or not stage.is_playing(): break
+		await tree.process_frame
 	var driver = stage._skill_presentation
 	if not driver is Driver:
 		fail(mode+"/"+kind+": astronaut presentation was not dispatched")
@@ -139,8 +143,8 @@ func picker_case() -> void:
 		for child in picker.find_children("*","ScrollContainer",true,false): scroll=child
 	if scroll != null and button != null: scroll.ensure_control_visible(button)
 	for i in 5: await tree.process_frame
-	var label := picker.find_child("AppearanceName_appearance_astronaut",true,false) as Label
-	if label==null or label.text!="宇宙飛行士": fail("Picker is missing 宇宙飛行士")
+	# 今の一覧はシール（名前は指を置いた時の説明に出る。2026-12-09 の作り直し）
+	if button==null or button.tooltip_text!="宇宙飛行士": fail("Picker is missing 宇宙飛行士")
 	await capture("appearance_picker_astronaut")
 	picker.queue_free()
 	await tree.process_frame

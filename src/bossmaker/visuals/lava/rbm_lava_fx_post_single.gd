@@ -1,28 +1,32 @@
 extends RBMLavaFxBase
-## 本番（2026-11-16 ユーザー「どちらも実装して大丈夫」）: 試作 prototypes/four_bosses_2026-11-11/scripts/lava/post_single.gd でユーザーが採用した内容をそのまま移した。
-## 噴界炉の巨神・覚醒後単体「熔槌の正拳」（2026-11-14 作り直し。ユーザー案: 手にマグマを集めてパーティー側に殴ったら大爆発が起きる。
-## 前の版は派手さが足りず、マグマの絵が見切れていた）:
-## 構え（足元に溶岩溜まり）→ 拳を振りかぶると、足元の溶岩が3本の流れになって拳へ集まり、拳に大きな溶岩の玉ができる（炉心が唸る）
-## → パーティー側へ殴ると、溶岩の玉が拳から撃ち出されて相手へ飛ぶ（火の尾）→ 着弾で大爆発（最後の一撃: マグマの大爆発・溶岩溜まり・飛沫・岩・溶岩の塊・衝撃波）
-## → 振り抜き → 構えへ。爆発は画面の中に収める（絵の上端が切れないように）。
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）:
+## 噴界炉の巨神・覚醒後単体「熔槌の正拳」。拳を振りかぶると、足元の溶岩が粒になって拳へ吸い上げられ、燃える溶岩の塊になる
+## → パーティー側へ殴ると、塊が炎の尾を引いて撃ち出される → 着弾で床が割れ、溶岩がはじけ、大爆発する → 黒煙が残る → 構えへ。
 
 const T := {"windup": 0.30, "gather_end": 0.95, "punch": 1.00, "boom": 1.22, "follow": 1.36, "back": 2.00, "end": 2.80}
 const HOT := Color("#ffe08a")
 const ORANGE := Color("#f07a20")
 const EMBER := Color("#ff9a24")
-const WHITE := Color("#fff6d8")
-const BALL_R := 20.0
+const BALL_R := 17.0
 
+var light: ColorRect
+var slab: ColorRect
+var pool: RBMFxLiquid
+var liquid: RBMFxLiquid
+var tail_q: ColorRect
+var tail_f: ColorRect
+var boom: ColorRect
+var boom2: ColorRect
+var ring_b: ColorRect
+var ring_f: ColorRect
+var crown_b: ColorRect
+var crown_f: ColorRect
+var pf_back: RBMFxSprites
+var pf_front: RBMFxSprites
+var rk_back: RBMFxSprites
+var rk_front: RBMFxSprites
 var b_back: RBMHeroFxBatch
 var b_add: RBMHeroFxBatch
-var b_front: RBMHeroFxBatch
-var aura_pool: ColorRect
-var pool: ColorRect
-var ball: ColorRect
-var geyser: ColorRect
-var smoke: ColorRect
-var boom: ColorRect
-var rings: Array = []
 var final_share := 0.5
 
 func duration() -> float:
@@ -41,96 +45,125 @@ func move_keys() -> Array:
 	return [[0.0, Vector2.ZERO, "snap"], [T.punch - 0.02, Vector2.ZERO, "snap"], [T.punch + 0.05, Vector2(-12, 0), "out"], [T.back, Vector2(-12, 0), "snap"], [T.back + 0.25, Vector2.ZERO, "out"]]
 
 func _build() -> void:
-	b_back = batch(back, false)
-	aura_pool = magma_quad(back, {"seed": 1.0})
-	pool = magma_quad(back, {"seed": 2.0})
-	smoke = blast_quad(back, SMOKE, SMOKE, {"amp": 22., "k": .07, "seed": 2.5, "glow": 0.0, "glow_r": 20.})
-	boom = blast_quad(back, LAVA, LAVA, {"amp": 34., "k": .06, "seed": 4.6, "glow": .8, "glow_col": Vector3(1., .5, .15), "glow_r": 44.})
-	# 爆炎を描く範囲を縮めない（縮めると上や横が真っ直ぐ切れて見えた）
-	boom.set_meta("blast_reach", Vector3.ZERO)
-	geyser = magma_quad(front, {"seed": 4.0})
-	ball = magma_quad(front, {"seed": 6.0})
-	for i in range(3):
-		rings.append(ring_quad(front, RBMHeroFx.A4_AMBER, {"squash": .4, "breakup": .5, "seed": 3.0 + i * 2.2, "glow": .45, "glow_col": Vector3(1., .5, .15)}))
-	b_front = batch(front, false)
-	b_add = batch(front)
+	light = light_quad(back, 130.0, {"wall": 0.5})
+	slab = slab_quad(back, "slab_slam")
+	b_back = pixel_batch(back, false)
+	pool = RBMFxLiquid.make(back, RBMHeroFx.pal(RBMFxBook.MAGMA), {"shine": 0.5, "glow": 0.9})
+	ring_b = book_quad(back, "dust_back", RBMFxBook.FIRE, RBMFxBook.ASH, {"halo": 0.0, "seed": 3.0})
+	pf_back = puff_layer(back)
+	boom2 = book_quad(back, "air_b", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 9.0, "halo": .5})
+	boom = book_quad(back, "burst_b", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 4.0, "halo": .9})
+	rk_back = rock_layer(back)
+	crown_b = book_quad(back, "splash_b_back", RBMFxBook.MAGMA, RBMFxBook.ASH, {"seed": 1.0, "halo": 0.0, "warp": 0.0, "grain": 0.03})
+	crown_f = book_quad(front, "splash_b_front", RBMFxBook.MAGMA, RBMFxBook.ASH, {"seed": 1.0, "halo": .4, "warp": 0.0, "grain": 0.03})
+	ring_f = book_quad(front, "dust_front", RBMFxBook.FIRE, RBMFxBook.ASH, {"halo": 0.0, "seed": 5.0})
+	tail_q = book_quad(front, "flame", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 7.0, "halo": .8})
+	liquid = RBMFxLiquid.make(front, RBMHeroFx.pal(RBMFxBook.MAGMA), {"glow": 0.9})
+	tail_f = book_quad(front, "flame", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 8.0, "halo": 0.0})
+	pf_front = puff_layer(front)
+	rk_front = rock_layer(front)
+	b_add = pixel_batch(front)
 
 func _step(t: float) -> void:
-	b_back.reset(); b_add.reset(); b_front.reset()
+	for b in [b_back, b_add, pf_back, pf_front, rk_back, rk_front, pool, liquid]:
+		b.reset()
 	var hit := target_chest(3)
 	var ground: Vector2 = targets[3] + Vector2(6, 2)
 	var off: Vector2 = body.get("off", Vector2.ZERO)
 	var a2 := t - T.boom
-	# 足元の溶岩溜まり（覚醒後の巨神は常に灼けた地面に立つ）
-	show_pool(aura_pool, HOME + off + Vector2(4, 4), 48.0, {"squash": 0.3, "crust": 0.45, "heat": 0.85, "flow": t})
-	# 溜め: 足元の溶岩が3本の流れになって拳へ集まり、拳に溶岩の玉ができる
+	var lights := []
+	var waves := []
+	view["dim"] = 0.34 * RBMHeroFx.env(t, T.windup, T.gather_end, T.follow, T.back)
+	view["dim_col"] = Color(0.07, 0.02, 0.0)
 	var ch := RBMHeroFx.ramp(t, T.windup, T.gather_end)
+	# 足元の溶岩溜まり（覚醒後の巨神は常に灼けた地面に立つ）。溜める間は拳へ吸い上げられて縮む
+	var ends := RBMHeroFx.ramp(t, 0.0, 0.2) * (1.0 - RBMHeroFx.ramp(t, T.end - 0.25, T.end))
+	var drain := 1.0 - 0.35 * ch * (1.0 - RBMHeroFx.ramp(t, T.back, T.end))
+	for i in range(44):
+		var ring := sqrt((i + 0.5) / 44.0)
+		var th := i * 2.39996 + t * (0.8 - 0.7 * ring)
+		var d := 52.0 * ring * drain * (1.0 + 0.12 * sin(th * 3.0) + 0.08 * sin(th * 5.0 + 1.0))
+		pool.add(HOME + off + Vector2(4, 4) + Vector2(cos(th) * d * 1.2, sin(th) * d * 0.33), (6.4 + 3.0 * ring) * ends, 0.42 + 0.34 * pow(0.5 + 0.5 * sin(t * 2.2 + i * 2.3), 2.0) + 0.2 * (1.0 - ring), 0.42 + 0.42 * sin(t * 0.9 + i * 1.9), Vector2.ZERO, 0.45)
+	lights.append([HOME + off + Vector2(4, 4), 6.0, 62.0, ORANGE, 0.42 * ends * (0.9 + 0.1 * sin(t * 11.0))])
+	# 溜め: 足元の溶岩が粒になって拳へ吸い上げられ、燃える塊になる
 	var fist := at("top", 2, 26, 22)
-	var flow_fade := 1.0 - RBMHeroFx.ramp(t, T.punch - 0.06, T.punch + 0.04)
-	if t >= T.windup and flow_fade > 0.0:
-		for k in range(3):
-			var root := HOME + off + Vector2(-34 + k * 30, 6)
-			var ctrl := (root + fist) * 0.5 + Vector2(-30 + k * 22, -10)
-			lava_ribbon(b_front, root, ctrl, fist, RBMHeroFx.ramp(t, T.windup + k * 0.06, T.windup + 0.35 + k * 0.06), 5.0 - k * 0.6, t + k, flow_fade)
-		inward(b_add, fist, t, 50, 5, 4.0, 90.0, 1.4, HOT, ch * flow_fade, 2.4)
-		embers(b_add, Rect2(fist.x - 20, fist.y - 16, 40, 32), t, 30, 3, 60.0, ORANGE, ch * flow_fade * 1.4, 2.0, 4.0)
-	view["hero"]["lit"] = 0.3 + 0.4 * ch * flow_fade
+	if t >= T.windup and t < T.punch + 0.02:
+		var step := 0.0085
+		var k1 := int((t - T.windup) / step)
+		for k in range(maxi(0, k1 - 44), k1 + 1):
+			var st: float = T.windup + k * step
+			if st > T.gather_end - 0.05:
+				continue
+			var u := (t - st) / (0.30 + 0.08 * RBMHeroFx.r(k, 11))
+			if u > 1.0:
+				continue
+			var root := HOME + off + Vector2(4.0 + (RBMHeroFx.r(k, 12) - 0.5) * 112.0, 4.0 + (RBMHeroFx.r(k, 13) - 0.5) * 22.0)
+			var side := root.x - (HOME.x + off.x)
+			var ctrl := Vector2(root.x + side * 0.5, lerpf(root.y, fist.y, 0.55))
+			var e := u * u * (1.6 - 0.6 * u)
+			var p := root.lerp(ctrl, e).lerp(ctrl.lerp(fist, e), e)
+			var e2 := minf(1.0, e + 0.05)
+			var q := root.lerp(ctrl, e2).lerp(ctrl.lerp(fist, e2), e2)
+			liquid.add(p, 1.6 + 3.2 * pow(RBMHeroFx.r(k, 14), 1.6), 0.7 + 0.3 * u, 0.0, (q - p).limit_length(6.0))
+		inward(b_add, fist, t, 36, 5, 4.0, 90.0, 1.4, HOT, ch, 1.2)
+	# 溶岩の塊: 拳の上でうねる → 撃ち出されて、炎の尾を引いて飛ぶ
+	var fly := RBMHeroFx.ramp(t, T.punch, T.boom)
+	tail_q.visible = false
+	tail_f.visible = false
+	if ch > 0.0 and t < T.boom:
+		var start := at("front", 3) if t >= T.punch else fist
+		var bp := start.lerp(hit, fly * fly * 0.35 + fly * 0.65)
+		var dirv := (hit - start).normalized() if t >= T.punch else Vector2(0, 1)
+		var br := BALL_R * (1.0 - pow(1.0 - ch, 2.0))
+		var stretch := 1.0 + 0.5 * float(t >= T.punch)
+		for i in range(30):
+			var z := 1.0 - 2.0 * (i + 0.5) / 30.0
+			var rr := sqrt(1.0 - z * z)
+			var th := i * 2.39996 + t * 5.0
+			var o := Vector2(cos(th) * rr, z * 0.9 + 0.2 * sin(th)) * br * 0.72 * (1.0 + 0.14 * sin(t * 9.0 + i))
+			o += dirv * o.dot(dirv) * (stretch - 1.0)
+			liquid.add(bp + o, br * 0.34 * (0.8 + 0.5 * RBMHeroFx.r(i, 21)), 0.84 + 0.16 * sin(t * 6.0 + i * 1.7), 0.25 + 0.4 * sin(t * 2.3 + i * 2.1))
+		if t >= T.punch:
+			show_flame(tail_q, bp + dirv * 6.0, dirv, 1.0, t, {"heat": 1.15, "tail": 1.6, "stretch": Vector2(1.0, 0.85 * RBMHeroFx.ramp(t, T.punch, T.punch + 0.06) + 0.15)})
+		else:
+			show_flame(tail_q, bp + Vector2(0, 4), Vector2(0.12, 1), 0.36 + 0.34 * ch, t, {"stretch": Vector2(1.15, 0.72)})
+			show_flame(tail_f, bp + Vector2(-3, 12), Vector2(-0.1, 1), 0.30 * ch, t, {"phase": 17.0, "stretch": Vector2(1.2, 0.7)})
+		var lp := Vector2(bp.x, lerpf(HOME.y, ground.y, fly))
+		lights.append([lp, maxf(12.0, lp.y - bp.y), 60.0 + 34.0 * ch, EMBER, (0.35 + 0.55 * ch) * (0.92 + 0.08 * sin(t * 33.0))])
+		var pa := t - T.punch
+		if pa >= 0.0:
+			view["shake"] += hit_shake(pa, 8.0, 70.0, 0.25)
+			for k in range(10):
+				var u2 := pa / (0.26 + 0.1 * RBMHeroFx.r(k, 31))
+				book_puff(pf_front, at("front", 3) + Vector2(10.0 + 16.0 * u2 * RBMHeroFx.r(k, 32), (RBMHeroFx.r(k, 33) - 0.5) * 34.0 * (0.4 + u2)), 16.0 + 18.0 * u2, 0.08 + u2, k, 1.0)
+	view["hero"]["lit"] = 0.3 + 0.5 * ch * (1.0 - RBMHeroFx.ramp(t, T.punch, T.punch + 0.1))
 	view["hero"]["lit_col"] = EMBER
 	view["hero"]["lit_side"] = -1.0
-	view["dim"] = 0.3 * RBMHeroFx.env(t, T.windup, T.gather_end, T.follow, T.back)
-	view["dim_col"] = Color(0.07, 0.02, 0.0)
-	# 溶岩の玉: 拳にできる → 殴ると撃ち出されて飛ぶ（火の尾）
-	var fly := RBMHeroFx.ramp(t, T.punch, T.boom)
-	if t < T.boom and ch > 0.0:
-		var start := at("front", 3) if t >= T.punch else fist
-		var bp := start.lerp(hit, fly)
-		var br := BALL_R * (1.0 - pow(1.0 - ch, 2.0)) * (1.0 + 0.06 * sin(t * 12.0))
-		show_lava_ball(ball, bp, br, {"crust": 0.35, "heat": 1.0, "flow": t * 2.0})
-		if t >= T.punch:
-			b_add.streak(bp + (start - hit).normalized() * 120.0 * minf(1.0, fly * 3.0), bp, br * 1.5, Color(ORANGE, 0.0), Color(HOT, 0.7))
-			lava_drops(b_front, bp, fmod(t - T.punch, 0.2), 0.2, 4, 61, 80.0, 2.0, (start - hit).angle(), 0.8, 200.0)
-			embers(b_add, Rect2(bp.x - 10, bp.y - 10, 60, 20), t, 20, 63, 30.0, EMBER, 1.0, 2.0, 4.0)
-		var pa := t - T.punch
-		if pa >= 0.0 and pa < 0.25:
-			disc(b_add, at("front", 3), 10.0 * (1.0 - pa / 0.25), Color(WHITE, 0.7 * (1.0 - pa / 0.25)))
-			view["shake"] += hit_shake(pa, 8.0, 70.0, 0.25)
-	else:
-		ball.visible = false
-	# 着弾で大爆発
+	# 着弾
+	var out := 1.0 - RBMHeroFx.ramp(t, T.end - 0.34, T.end)
+	var glow := exp(-2.6 * maxf(a2, 0.0))
+	show_slab(slab, ground, a2, {"speed": 1.2, "start": 0.03, "flip": true, "fade": out, "heat": 1.0 - 0.7 * RBMHeroFx.ramp(a2, 0.6, 1.4), "lit": Color(1.0, 0.45, 0.14) * (0.95 * glow)})
+	show_book(boom, ground + Vector2(-2, 2), 1.86, a2, {"speed": 1.08, "start": 0.08, "kick": 0.14, "heat": 1.0 - 0.6 * RBMHeroFx.ramp(a2, 0.4, 1.0), "erode": RBMHeroFx.ramp(a2, 0.6, 1.5), "fade": out, "light": 0.88, "under": Vector3(0.6, 0.2, 0.05) * glow})
+	show_book(boom2, hit + Vector2(34, -34), 0.95, a2 - 0.10, {"speed": 1.2, "start": 0.05, "heat": 1.0 - 0.6 * RBMHeroFx.ramp(a2, 0.4, 0.9), "erode": RBMHeroFx.ramp(a2, 0.5, 1.2), "light": 0.85})
+	for q in [ring_b, ring_f]:
+		show_book(q, ground, 1.40, a2, {"speed": 0.9, "start": 0.05, "erode": RBMHeroFx.ramp(a2, 0.30, 1.1), "light": 0.95, "lit": Vector3(1.0, 0.58, 0.20), "lit_k": 0.9 * glow, "under": Vector3(0.6, 0.22, 0.06) * glow})
+	for q in [crown_b, crown_f]:
+		show_book(q, ground + Vector2(0, 3), 1.25, a2, {"speed": 1.1, "start": 0.06, "kick": 0.06, "heat": 1.06 - 0.75 * RBMHeroFx.ramp(a2, 0.45, 0.9), "light": 0.55, "erode": RBMHeroFx.ramp(a2, 0.6, 1.0)})
 	if a2 >= 0.0:
-		show_pool(pool, ground, 86.0 * RBMHeroFx.burst(a2, 7.0), {"squash": 0.32, "crust": RBMHeroFx.ramp(a2, 0.4, 1.4), "heat": 1.0 - 0.4 * RBMHeroFx.ramp(a2, 0.7, 1.4), "flow": t, "fade": 1.0 - RBMHeroFx.ramp(t, T.end - 0.3, T.end)})
-		var gg := RBMHeroFx.ramp(a2, 0.0, 0.08) * (1.0 - RBMHeroFx.ramp(a2, 0.35, 0.7))
-		show_jet(geyser, ground, Vector2(0, -1), 100.0, 24.0, gg, {"flow": t * 1.4, "heat": 1.0})
-		lava_drops(b_front, hit, a2, 1.2, 46, 31, 620.0, 3.6, -PI * 0.5, TAU, 440.0)
-		rocks(b_front, ground, a2, 1.1, 26, 33, 620.0, 7.0, 6.0)
-		sparks(b_add, hit, a2, 0.9, 120, 35, 800.0, HOT, ORANGE, -PI * 0.5, TAU, 300.0, 2.4)
-		disc(b_add, hit, 16.0 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.06)), Color(HOT, 0.7 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.06))))
-		set_post({"flash": 0.16 * (1.0 - RBMHeroFx.ramp(a2, 0.0, 0.12)), "flash_col": Vector3(1.0, 0.7, 0.4)})
-		for k in range(6):
-			var to := ground + Vector2(-110 + k * 44 + RBMHeroFx.r(k, 41) * 20.0, 14 + RBMHeroFx.r(k, 42) * 40.0)
-			var bt := a2 - 0.1 - k * 0.05
-			lava_bomb(b_front, b_add, hit + Vector2(0, -20), to, bt, 0.55, 2.5 + RBMHeroFx.r(k, 43) * 2.0, 70.0)
-			if bt >= 0.55 and bt < 0.95:
-				lava_drops(b_front, to, bt - 0.55, 0.4, 6, 51 + k, 140.0, 1.8, -PI * 0.5, PI * 1.1, 360.0)
-	else:
-		pool.visible = false
-		geyser.visible = false
-	var bf := 1.0 - RBMHeroFx.ramp(a2, 0.5, 0.95)
-	boom.visible = a2 >= 0.0 and bf > 0.0
-	if boom.visible:
-		var bc := hit + Vector2(0, -6)
-		show_blast(boom, blobs(bc, a2, 32, 11, 230.0, 120.0, 64.0, 70.0, .7, 0.0, 7.4), a2, {"flow": a2 * .3, "cool": .05 + RBMHeroFx.ramp(a2, .15, .8) * .3, "erode": RBMHeroFx.ramp(a2, .3, .9), "fade": bf, "erode_noise": .4, "polar": 1.0, "detail": .55, "radial_heat": .5, "heat_center": w(bc), "heat_radius": 260.0 * RBMHeroFx.burst(a2, 7.4), "erode_radial": 160.0, "tone_cap": .95})
-		refract_wave(bc, a2, 0.7, 380.0, 5.0, 0.04)
-	var mf := 1.0 - RBMHeroFx.ramp(a2, 0.9, 1.5)
-	smoke.visible = a2 >= 0.25 and mf > 0.0
-	if smoke.visible:
-		show_blast(smoke, blobs(ground + Vector2(0, -50), a2, 16, 13, 90.0, 40.0, 26.0, 90.0, .2, 0.0, 3.0), a2, {"flow": a2 * .2, "cool": 0.0, "erode": RBMHeroFx.ramp(a2, .5, 1.4), "fade": mf * 0.55, "erode_noise": .6, "tone_cap": .7})
-	for i in range(3):
-		show_ring(rings[i], hit, a2 - i * 0.08, 0.6, 320.0 - i * 70.0, 8.0 - i * 2.0, 5.0, 0.035 * float(i == 0))
+		debris(rk_front, pf_front, ground, a2, 18, 33, {"speed": 205.0, "up": 430.0, "size": 15.0, "life": 1.6, "trail": 0.30, "shadow": b_back, "glow": 0.3})
+		debris(rk_back, pf_back, ground + Vector2(0, -6), a2, 16, 43, {"speed": 230.0, "up": 500.0, "size": 12.0, "life": 1.6, "trail": 0.26, "shadow": b_back, "glow": 0.3})
+		drops(liquid, hit + Vector2(0, 8), a2, 46, 51, {"speed": 540.0, "size": 6.2, "life": 1.15, "spread": PI * 1.2, "area": Vector2(36, 14), "floor": ground.y + 40.0})
+		flecks(b_add, hit, a2 - 0.05, 0.7, 34, 35, 780.0, HOT, ORANGE, -PI * 0.5, TAU, 320.0, 1.2)
+		embers(b_add, Rect2(ground.x - 90, ground.y - 130, 180, 130), t, 50, 61, 50.0, EMBER, RBMHeroFx.env(a2, 0.1, 0.4, 1.0, 1.5), 1.2, 10.0)
+		lights.append([ground, 34.0, 190.0, Color(1.0, 0.56, 0.2), 2.1 * exp(-3.4 * a2) + 0.55 * exp(-1.2 * a2) * out])
+		waves.append([ground, 36.0 + 640.0 * (1.0 - exp(-3.0 * a2)), 1.0 * exp(-3.8 * a2)])
 	view["shake"] += hit_shake(a2, 24.0, 60.0, 0.6)
 	ally_hits(t, [[T.boom, 3]], 1.3)
 	if a2 >= 0.0:
-		view["allies"][3]["lit"] = 0.6 * RBMHeroFx.env(a2, 0.0, 0.03, 0.3, 0.8)
+		view["allies"][3]["lit"] = 0.8 * RBMHeroFx.env(a2, 0.0, 0.03, 0.3, 0.9)
 		view["allies"][3]["lit_col"] = ORANGE
-		ally_light(0.4 * RBMHeroFx.env(a2, 0.0, 0.05, 0.3, 0.8), ORANGE, 0.0)
-	b_back.commit(); b_add.commit(); b_front.commit()
+		ally_light(0.55 * RBMHeroFx.env(a2, 0.0, 0.05, 0.3, 0.9), ORANGE, 0.0)
+		view["hero"]["lit"] = maxf(float(view["hero"]["lit"]), 0.9 * RBMHeroFx.env(a2, 0.0, 0.02, 0.25, 0.9))
+	show_lights(light, lights, waves)
+	for b in [b_back, b_add, pf_back, pf_front, rk_back, rk_front, pool, liquid]:
+		b.commit()

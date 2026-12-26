@@ -1,4 +1,5 @@
 extends "res://src/bossmaker/visuals/rbm_musha_presentation.gd"
+## 2026-12-26 単体・全体の斬撃・墨・土けむりは rbm_musha_fx.gd が描く（動き・時刻・音・当たりは前と同じ）
 ## 朽ちた機械武者の「コマ送り」の演出(承認済み 2026-09-27): 覚醒前の単体「無音の居合」/全体「縦断・千切」/
 ## 自己強化・回復「機構調律」と、覚醒後の自己強化・回復。行動ごとの rbm_musha_single / all / support.gd が継承する。
 ## 元の演出(時刻・技の順番・移動・VFX・筆文字・音・ダメージ通知)はそのまま使い、本体だけを「コマ送り」にする:
@@ -8,6 +9,7 @@ extends "res://src/bossmaker/visuals/rbm_musha_presentation.gd"
 ## 支援の終わりに、足元から風の衝撃波が広がる。覚醒後の支援では、墨の層(rbm_musha_ink_director.gd)へ毎コマ経過を渡す。
 ## 表示専用(戦闘の状態・乱数・行動順には触れない)。
 const Rig = preload("res://src/bossmaker/visuals/rbm_musha_frames.gd")
+const MushaFx = preload("res://src/bossmaker/visuals/rbm_musha_fx.gd")
 const AudioCatalog = preload("res://src/bossmaker/rbm_audio_catalog.gd")
 
 ## 平らな色の輪郭(瞬間移動の残像・出現の閃き)。色と不透明度は描画時の色で渡す。
@@ -50,6 +52,8 @@ var _flashed := {}
 var _home := Vector2.ZERO
 ## 覚醒後の自己強化/回復のときだけ、墨の層(rbm_musha_ink_director.gd)へ毎コマの状態を渡す(ステージから受け取る)。
 var director
+var _fx: RBMHeroFxBase
+var _fx_nodes: Array[Node2D] = []
 
 class RigBody extends Node2D:
 	var owner_p
@@ -111,8 +115,40 @@ func play(stage: Control) -> Tween:
 	fx_add = _fx_layer(2, 3, true)
 	if action_kind in ["buff", "heal"]:
 		_vfx.awakened = true  # 本番の固定位置の赤い単眼の代わりに、コマの眼の位置で再点灯を描く
+	if action_kind in ["single", "all"] and not _hit_points.is_empty():
+		_make_fx()
 	_advance(0.0)
 	return tw
+
+func _make_fx() -> void:
+	for z in [-2, 2]:
+		var n := Node2D.new()
+		n.scale = Vector2(2, 2)
+		n.z_index = z
+		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(n)
+		_fx_nodes.append(n)
+	_fx = MushaFx.new()
+	_fx.set("kind", action_kind)
+	_fx.set("tone", _color)
+	_fx.set("home", _home * 0.5)
+	_fx.set("behind", motion.behind * 0.5)
+	_fx.set("center", _center * 0.5)
+	var pts: Array = []
+	for p in _hit_points:
+		pts.append(p * 0.5)
+	_fx.set("hits", pts)
+	_fx.set("feet", (motion.behind - Motion.BEHIND_OFFSET) * 0.5)
+	var H := _home
+	if action_kind == "single":
+		_fx.set("swipes", [[2.10, 0.20, _pt("p1", "tip") * 0.5, (H + Vector2(-60, -40)) * 0.5, (_pt("p2n1", "mouth") + Vector2(40, 30)) * 0.5, 3.4]])
+	else:
+		_fx.set("swipes", [
+			[1.10, 0.20, (_pt("p0d", "tsuba") + Vector2(-60, 10)) * 0.5, (H + Vector2(-150, -60)) * 0.5, _pt("p3", "tip") * 0.5, 4.0],
+			[1.43, 0.24, _pt("p3c", "tip") * 0.5, (H + Vector2(-210, -120)) * 0.5, _pt("p4i", "tip") * 0.5, 6.0],
+			[4.80, 0.20, _pt("p4", "tip") * 0.5, (H + Vector2(-90, 10)) * 0.5, (_pt("p2n1", "mouth") + Vector2(40, 30)) * 0.5, 3.4]])
+	_fx_nodes[0].add_child(_fx)
+	_fx.setup(_fx_nodes[0], _fx_nodes[1], [])
 
 ## 再生の最初と途中で load() する素材(rbm_presentation_warmup.gd が、ボスが決まった時点で裏で読み込んで持つ)。
 ## 筆文字(支援でも作る)・元の本体の画像(super.play() で読んでから差し替える)・コマ・完成トラック。
@@ -133,6 +169,7 @@ static func warm_paths(asset_id: String, kind: String) -> Array[String]:
 	var tracks: Array = ["musha_buff", "musha_heal"] if kind == "support" else (["musha_single"] if kind == "single" else ["musha_aoe"])
 	for track in tracks:
 		out.append(str(AudioCatalog.FILES[track]))
+	RBMFxBook.add_warm(out, "musha:" + kind)
 	return out
 
 func _fx_layer(layer: int, z: int, additive: bool) -> Node2D:
@@ -165,6 +202,9 @@ func _advance(t: float) -> void:
 		n.queue_redraw()
 	_vfx.position = shake
 	_vfx.advance(t)
+	if _fx != null:
+		_fx.advance(t, "normal", _home * 0.5)
+		for n in _fx_nodes: n.position = shake
 	_update_glyph(tk, t, shake)
 	_layout_party(tk, t, shake)
 	if _awakened and is_instance_valid(director):
@@ -176,6 +216,11 @@ func _advance(t: float) -> void:
 	if t >= impact_time and not _hit:
 		_hit = true
 		_stage._strike()
+
+func _restore_transform() -> void:
+	super._restore_transform()
+	for n in _fx_nodes:
+		if is_instance_valid(n): n.visible = false
 
 func stop() -> void:
 	if _awakened and is_instance_valid(director):
@@ -445,6 +490,12 @@ func _draw_fx(ci: CanvasItem, layer: int) -> void:
 			_fx_add(ci, tk, t, H)
 
 func _fx_back(ci: CanvasItem, tk: String, t: float, H: Vector2) -> void:
+	if _fx != null:
+		if tk == "single": _steam(ci, _joint("shoulder"), t - 2.95, 0.8)
+		else:
+			_steam(ci, _joint("shoulder"), t - 4.35, 1.0)
+			_steam(ci, _joint("knee") + Vector2(10, 0), t - 4.45, 0.8)
+		return
 	match tk:
 		"single":
 			_dust(ci, H, t - 0.40, 0.5)
@@ -478,6 +529,7 @@ func _fx_back(ci: CanvasItem, tk: String, t: float, H: Vector2) -> void:
 			_wind_shock(ci, t - SUP_WIND, false)
 
 func _fx_front(ci: CanvasItem, tk: String, t: float, H: Vector2) -> void:
+	if _fx != null: return
 	match tk:
 		"single":
 			# 消える瞬間: 構えのあった所で空気が弾ける(軌跡は描かない)

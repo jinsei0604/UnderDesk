@@ -1,5 +1,6 @@
 class_name RBMDragonFxBase
 extends RBMHeroFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 竜（翠鱗の竜／覚醒後）の攻撃のエフェクト1種類の土台（2026-11-26 ユーザー承認。表示専用。戦闘の状態・乱数には触れない）。
 ## ヒーローのエフェクトの部品（RBMHeroFxBase の粒・爆炎・輪・帯・後処理）を使い、竜の部品（息吹の帯・段階色）を足す。
 ## 座標はステージの2分の1の論理ドット（ワールド）。竜の絵は host（rbm_dragon_attack_host.gd）が描き、口・目・足元の位置だけを受け取る。
@@ -46,6 +47,29 @@ func col(i: int, a: float = 1.0) -> Color:
 	var c: Color = _cols[clampi(i, 0, 7)]
 	c.a = a
 	return c
+
+## 焼いた爆発の本に渡す9色（属性の段階色から）・煙の7色・衝撃の波の5色（2026-12-26）
+func fire9() -> Array:
+	var r := ramp8()
+	if awakened and attr == "NEUTRAL":
+		return RBMFxBook.CRIMSONFLAME
+	if attr == "NEUTRAL":
+		return RBMFxBook.SILVERFLAME
+	return [r[1], r[2], "#" + Color(str(r[2])).lerp(Color(str(r[3])), 0.55).to_html(false), r[3], r[4], r[5], r[6], r[7], "#ffffff"]
+
+func smoke7() -> Array:
+	return RBMFxBook.BLACKSMOKE if awakened else RBMFxBook.DRAGONSMOKE
+
+func wave5() -> Array:
+	var r := ramp8()
+	if awakened and attr == "NEUTRAL":
+		return ["#3c0a1a", "#8c1626", "#e03c30", "#ffb484", "#fff4e4"]
+	return [r[2], r[3], r[4], r[6], "#ffffff"]
+
+func glow3() -> Vector3:
+	if awakened and attr == "NEUTRAL":
+		return Vector3(1.0, 0.36, 0.26)
+	return RBMHeroFx.v3(col(4).lerp(col(5), 0.4))
 
 ## 技の長さ・命中・相手ごとの当たり（[時刻, 相手の番号]）
 func duration() -> float:

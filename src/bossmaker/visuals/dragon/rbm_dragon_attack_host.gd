@@ -37,11 +37,12 @@ const SHADER_PATHS: Array[String] = [
 	"res://src/bossmaker/visuals/hero_boss/shaders/post.gdshader",
 ]
 
-## 事前読み込み（rbm_presentation_warmup.gd）で読む物: シェーダーと、急降下の咆哮の声
+## 事前読み込み（rbm_presentation_warmup.gd）で読む物: シェーダー・焼いた爆発の本と、急降下の咆哮の声
 static func warm_paths(action: String) -> Array[String]:
 	var out: Array[String] = SHADER_PATHS.duplicate()
 	if action == "dive":
 		out.append(str(AudioCatalog.FILES["dragon_roar"]))
+	RBMFxBook.add_warm(out, "dragon:" + action)
 	return out
 
 static func tempo(action: String) -> Array:

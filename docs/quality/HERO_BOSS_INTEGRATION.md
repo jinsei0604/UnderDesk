@@ -19,6 +19,10 @@
 - 覚醒後の常時オーラ: `rbm_hero_boss_visual.gd`（汎用の立ち絵 `rbm_character_visual.gd` を継承）が `RBMHeroDarkAura` を本体の後ろに付ける。距離は `assets_bossmaker/battle/hero_boss/aura_fields/<コマ名>.res` に事前に焼いた物を読む（戦闘中に計算しない）。
 - 音は専用の1本のトラックを演出の開始で1回鳴らす（`play_sound_phase()` が true を返し、汎用の SE は鳴らさない）。音量 −8dB。音の作り方は `tools/hero_boss/audio/build.mjs`（既存のゲームの効果音の切り出しと合成の層。種つきの乱数で毎回同じ音になり、置いてある5本とバイト単位で一致することを確認済み）。
 
+- **2026-12-26 爆発・煙・割れる床・光を作り直した**（ユーザー「爆発の演出が少し雑になっている」）。技の流れ・時刻・音・当たりは前と同じ。絵は焼いた「本」（COMBAT_PRESENTATION §5.8）。登場・撃破・支援は前のまま。
+
+- **覚醒後の全体（⑤）の跳び方（2026-12-26 ユーザーの指示）**: 地面から踏み切る瞬間に姿が消え、気づくと空中にいて、そこから一気に急降下して斬る。命中の時刻は前と同じ。音 `awakened_all.wav` も合わせて作り直した（`tools/hero_boss/audio/build.mjs`）。
+
 ## 既存のボスと違う所・まだ無い物
 - **支援（回復・強化、2026-11-17 試作、2026-11-19 回復の照射器を外してユーザーが採用）**: `rbm_hero_boss_support.gd`（`kind = "support"`）＋ エフェクト `rbm_hero_fx_support.gd`、時刻 `RBMHeroFxTiming.SUPPORT`（2.5秒、命中 1.25秒）。正式モーションに支援の並びが無いので、立ち姿 → 他の技のコマを1枚（`Motion.SUPPORT_POSE`: 回復＝腕組み blade1、強化＝構え array2、覚醒後の回復＝両腕を広げる release3、覚醒後の強化＝爪を掲げる release4）→ 立ち姿。覚醒前の回復＝光の粒が胸の灯へ集まる（炎も照射器も使わない）、覚醒前の強化＝青い炎のオーラが燃え上がり床を輪が走る、覚醒後の回復＝周りの闇を吸い込む、覚醒後の強化＝黒紅の炎が大きく燃え上がる。覚醒後は常時のオーラを強さ1より下げない。音は `audio/hero_boss/heal.wav`・`buff.wav`・`awakened_heal.wav`・`awakened_buff.wav`。
 - **登場の演出「救難信号」（2026-11-17 試作、2026-11-19 ユーザーの指摘で作り直して採用）**: `encounter/intro/rbm_intro_hero_boss.gd` ＋ エフェクト `rbm_hero_fx_intro.gd`・照射器の光 `rbm_hero_rooftop.gd`（背景の照射器のレンズ `LENS_L (151,26)`・`LENS_R (541,33)` を背景の絵から測った）、時刻 `RBMHeroFxTiming.INTRO`（4.4秒）、音 `audio/hero_boss/intro.wav`。照射器は最初から着地点の床 `SPOT` を照らして動かさない → 画面の上から流れ星が光の中へ落ち、ヒーロー着地（release1）→ 立ち上がり照射器に照らされる → 腕を組む（blade1、バイザーが光る）→ 腕を組んだまま背後で爆発 → 立ち姿・題字。手を突き出すコマ（array_standing_palms）は使わない。背後の爆発は全体技 array と同じ消え方（放射の模様 polar を使うと消え際が尖った欠片になる）。着地点に屈折は使わない（体の近く）。

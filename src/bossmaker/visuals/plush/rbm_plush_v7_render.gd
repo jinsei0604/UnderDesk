@@ -1,4 +1,5 @@
 extends "res://src/bossmaker/visuals/plush/rbm_plush_render.gd"
+## 2026-12-26 攻撃のエフェクトは rbm_plush_cotton_fx.gd が描く（動き・時刻・音・当たりは前と同じ）
 ## Review-only V7: native contour frames, material deformation and physical hands.
 const NewArt=preload("res://src/bossmaker/visuals/plush/rbm_plush_v7_data.gd")
 const NEW_ROOT="res://assets_bossmaker/battle/plush/v7/"
@@ -114,23 +115,7 @@ func _draw() -> void:
 
 func draw_foreground(ci: CanvasItem) -> void:
 	if not is_new:super.draw_foreground(ci);return
-	if kind=="normal_single":
-		var dt:=age-1.2
-		if dt>=0 and dt<.6:
-			stamp(ci,"fluff_scatter",dt,target_foot()+Vector2(0,-43),Color(1,1,1,1-smoothstep(.25,.6,dt)))
-	elif kind=="normal_all":
-		var i:=0
-		for id in HOMES:
-			var dst: Vector2=HOMES[id]+Vector2(0,-40)
-			var start:=1.30+i*.025
-			if age>=start and age<1.65:
-				var k:=clampf((age-start)/(1.65-start),0,1)
-				var p:=boss+Vector2(-5,-85)
-				p=p.lerp(dst,k);p.y-=sin(k*PI)*(35+i*9)
-				stamp(ci,"cotton",fmod(age+i*.2,1.0),p)
-			elif age>=1.65 and age<2.25:stamp(ci,"cotton_burst",age-1.65,dst,Color(1,1,1,1-smoothstep(2.0,2.25,age)))
-			i+=1
-	elif kind=="awakened_single":draw_nightmare_arm(ci)
+	if kind=="awakened_single":draw_nightmare_arm(ci)
 
 func polygon(ci: CanvasItem,points: Array,col: Color) -> void:
 	var p:=PackedVector2Array()
@@ -186,7 +171,6 @@ func draw_nightmare_arm(ci: CanvasItem) -> void:
 	sleeve(ci,origin,elbow,25,opacity);sleeve(ci,elbow,hand+Vector2(0,37),32,opacity)
 	var curl:=smoothstep(1.40,1.55,age)*(1-smoothstep(2.55,2.83,age))
 	stamp(ci,"hand",curl,hand,Color(1,1,1,opacity))
-	if age>=2.2 and age<2.8:stamp(ci,"impact",age-2.2,target_foot(),Color(1,1,1,1-smoothstep(2.55,2.8,age)))
 
 func draw_darkness(ci: CanvasItem,foreground: bool=false) -> void:
 	if kind!="awakened_all" or not is_new:return

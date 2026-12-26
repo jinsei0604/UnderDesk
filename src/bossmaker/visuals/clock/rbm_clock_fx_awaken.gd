@@ -1,4 +1,5 @@
 extends RBMClockFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「これが終わったら実装していいよ」）: 試作 prototypes/four_bosses_2026-11-11/scripts/clock/awaken.gd でユーザーが採用した内容をそのまま移した。
 ## 振り子の給仕長 → 終刻の給仕長「振り子の分岐」（2026-11-16 v3。ユーザー「迫力がない・技の一つ一つに意味があるように」。覚醒は各ボス最大の見せ場）:
 ## 意味: 「一本の時間が二つに分かれ（過去と未来）、ぶつかって“終わりの時刻”になる」。
@@ -40,7 +41,14 @@ var b_front: RBMHeroFxBatch
 var big: ColorRect
 var gears: Array = []
 var bobs: Array = []
+var light: ColorRect
+var kit: Dictionary
 var blast: ColorRect
+var blast_b: ColorRect
+var toll: ColorRect
+var clash: ColorRect
+var rk: RBMFxSprites
+var b_px: RBMHeroFxBatch
 ## 顔の時計に重ねる文字盤（描かれた顔と同じ大きさ・位置。針だけが回る）
 var face_dial: ColorRect
 
@@ -57,6 +65,9 @@ func pose_keys() -> Array:
 	return [[0.0, 1], [T.distress, 2], [T.early, 3], [T.late, 4], [T.done, 5]]
 
 func _build() -> void:
+	light = light_quad(back, 147.0, {"wall": 0.6})
+	toll = wave_quad(back, ["#0e3a4e", "#1f86a4", "#6cd2e2", "#d2fafa", "#ffffff"], {"seed": 3.0, "gaps": .45})
+	kit = boom_kit("burst_b", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 5.0, "slab": "slab_slam", "rock": RBMFxBook.PARQUET, "halo_col": Vector3(0.45, 0.88, 1.0), "lit": Vector3(0.6, 0.95, 1.0), "halo": 1.0})
 	b_back = batch(back, false)
 	big = dial_quad(back, {"seed": 11.0, "thick": 8.0})
 	for g in GEARS:
@@ -69,10 +80,14 @@ func _build() -> void:
 	# 顔に重ねる文字盤（色は立ち絵の顔に合わせる）
 	face_dial = dial_quad(front, {"seed": 17.0, "thick": 0.0, "brass_l": Vector3(.93, .80, .50), "brass": Vector3(.74, .56, .28), "brass_d": Vector3(.40, .27, .12),
 		"face_l": Vector3(.96, .93, .84), "face_d": Vector3(.84, .78, .64), "steel": Vector3(.16, .12, .12)})
-	blast = blast_quad(front, BURST, BURST, {"amp": 30., "k": .05, "seed": 5.2, "glow": .7, "glow_col": Vector3(.5, .9, 1.), "glow_r": 50.})
+	blast_b = book_quad(back, "air_b", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 7.0, "halo": .9, "halo_col": Vector3(0.45, 0.88, 1.0)})
+	clash = book_quad(back, "column", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 3.0, "halo": .9, "halo_col": Vector3(0.45, 0.88, 1.0)})
+	blast = book_quad(front, "air_a", RBMFxBook.TIME, RBMFxBook.TIME_MIST, {"seed": 5.0, "halo": .9, "halo_col": Vector3(0.45, 0.88, 1.0)})
 	b_line = batch(front, false)
 	b_front = batch(front, false)
-	b_add = batch(front)
+	rk = rock_layer(front, RBMFxBook.PARQUET, RBMFxBook.TIME)
+	b_px = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## 振り子の角度（0＝真下）。一本の間は真ん中を split で通るように揺れる。分かれた後は過去が左・未来が右へ大きく開き、converge から真ん中へ戻って done でぶつかる
 func _swing(t: float, branch: int) -> float:
@@ -87,7 +102,8 @@ func _swing(t: float, branch: int) -> float:
 	return lerpf(swing, 0.0, back * back)
 
 func _step(t: float) -> void:
-	b_back.reset(); b_rod_line.reset(); b_rod.reset(); b_add_back.reset(); b_add.reset(); b_line.reset(); b_front.reset()
+	b_back.reset(); b_rod_line.reset(); b_rod.reset(); b_add_back.reset(); b_add.reset(); b_line.reset(); b_front.reset(); b_px.reset(); rk.reset()
+	var lights := []
 	var ab := t - T.done
 	var face := at("mark", 1) if t < T.distress else at("mark", 2 if t < T.early else (3 if t < T.late else 4))
 	var dc := HOME + Vector2(0, -96)
@@ -157,7 +173,7 @@ func _step(t: float) -> void:
 		sparks(b_add, sc, sa, 0.45, 40, 71, 300.0, CYAN, TEAL, PI, PI * 0.8, 60.0, 1.6)
 		sparks(b_add, sc, sa, 0.45, 40, 73, 300.0, Color("#ffd0d4"), CRIMSON, 0.0, PI * 0.8, 60.0, 1.6)
 		view["shake"] += hit_shake(sa, 5.0, 90.0, 0.2)
-		set_post({"flash": 0.12 * (1.0 - RBMHeroFx.ramp(sa, 0.0, 0.12)), "flash_col": Vector3(.9, .95, 1.0)})
+		set_post({"flash": 0.03 * (1.0 - RBMHeroFx.ramp(sa, 0.0, 0.12)), "flash_col": Vector3(.9, .95, 1.0)})
 	# 分かれた後: 残像の過去は後ろへ（青緑）、未来は前へ（深紅）
 	if branch > 0.0 and ab < 0.0:
 		var pose_n := 3 if t < T.late else 4
@@ -182,22 +198,32 @@ func _step(t: float) -> void:
 		view["hero"]["flash_col"] = Color("#e6fcff")
 		view["hero"]["sun_aura"] = 1.0 + 1.6 * (1.0 - RBMHeroFx.ramp(ab, 0.1, 1.2))
 		var hit_p := pv + Vector2(0, PEND_LEN)
-		glass_shards(b_front, dc, ab, 1.5, 60, 41, 700.0, 8.0, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 240.0)
-		glass_shards(b_front, dc, ab, 1.4, 30, 43, 620.0, 6.0, BRASS, BRASS_D, 280.0)
+		glass_shards(b_px, dc, ab, 1.5, 60, 41, 700.0, 8.0, Color(CREAM, 1.0), Color("#9ab8c0", 1.0), 240.0)
+		glass_shards(b_px, dc, ab, 1.4, 30, 43, 620.0, 6.0, BRASS, BRASS_D, 280.0)
 		glass_shards(b_add, hit_p, ab, 1.0, 26, 45, 560.0, 4.5, Color(CYAN, 0.9), Color(TEAL, 0.6), 200.0)
 		glass_shards(b_add, hit_p, ab, 1.0, 26, 47, 560.0, 4.5, Color("#ffb0b8", 0.9), Color(CRIMSON, 0.6), 200.0)
-		sparks(b_add, HOME + Vector2(0, -60), ab, 0.9, 150, 49, 860.0, Color("#e6fcff"), CYAN, 0.0, TAU, 140.0, 2.0)
+		flecks(b_add, HOME + Vector2(0, -60), ab, 0.9, 80, 49, 900.0, Color("#e6fcff"), CYAN, 0.0, TAU, 140.0, 1.4)
 		view["shake"] += hit_shake(ab, 20.0, 65.0, 0.7)
-		set_post({"flash": 0.34 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.18)), "flash_col": Vector3(.85, .98, 1.0), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.3)),
+		set_post({"flash": 0.09 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.18)), "flash_col": Vector3(.85, .98, 1.0), "chroma": 0.005 * (1.0 - RBMHeroFx.ramp(ab, 0.0, 0.3)),
 			"vig": 0.35 * (1.0 - RBMHeroFx.ramp(ab, 0.4, 1.4)), "vig_col": Vector3(.0, .04, .08), "vig_r": .3})
 		ally_light(RBMHeroFx.env(ab, 0.0, 0.05, 0.3, 0.9), CYAN, -1.0)
-	var ba := ab + 0.08
-	var bf := 1.0 - RBMHeroFx.ramp(ab, 0.35, 0.8)
-	blast.visible = ab >= 0.0 and bf > 0.0
-	if blast.visible:
-		var bc := HOME + Vector2(0, -50)
-		show_blast(blast, blobs(bc, ba, 30, 27, 240.0, 150.0, 70.0, 90.0, .5, 0.0, 7.5), ba, {"flow": ba * .25, "cool": .05 + RBMHeroFx.ramp(ba, .2, .9) * .2, "erode": RBMHeroFx.ramp(ba, .25, .8), "fade": bf, "erode_noise": .4,
-			"polar": 0.6, "detail": .5, "radial_heat": .45, "heat_center": w(bc), "heat_radius": 260.0 * RBMHeroFx.burst(ba, 7.5), "erode_radial": 160.0, "tone_cap": .98})
+	# 過去と未来がぶつかった所から、時の光が膨れ上がって本人を包み、引いていく中に覚醒後の姿が立つ
+	var ground := HOME + Vector2(0, 4)
+	var bc := HOME + Vector2(0, -52)
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 0.9, T.end - 0.3)
+	show_book(blast_b, bc + Vector2(0, -24), 1.80, ab, {"speed": 1.35, "start": 0.10, "kick": 0.16, "heat": 1.04 - 0.45 * RBMHeroFx.ramp(ab, 0.3, 0.8), "erode": RBMHeroFx.ramp(ab, 0.24, 0.85), "light": 1.0})
+	show_book(clash, ground, 1.52, ab, {"speed": 1.35, "start": 0.12, "kick": 0.46, "heat": 1.08 - 0.45 * RBMHeroFx.ramp(ab, 0.35, 0.9), "erode": RBMHeroFx.ramp(ab, 0.36, 1.15), "light": 1.0, "stretch": Vector2(1.15, 1.0)})
+	show_kit(kit, ground, 1.92, ab, {"life": 1.25, "out": out2, "dust": 1.5, "light": 1.0, "heat": 0.98, "cool": 0.6})
+	show_book(blast, bc + Vector2(-4, 8), 0.95, ab, {"speed": 1.5, "start": 0.11, "kick": 0.06, "heat": 1.05 - 0.3 * RBMHeroFx.ramp(ab, 0.2, 0.5), "erode": RBMHeroFx.ramp(ab, 0.05, 0.42), "light": 1.0})
+	show_wave(toll, ground, ab, {"reach": 620.0, "speed": 3.4, "life": 0.95, "trail": 110.0, "lead": 3.8})
+	if ab >= 0.0:
+		debris(rk, null, ground, ab, 20, 61, {"speed": 220.0, "up": 420.0, "size": 10.0, "life": 1.3, "area": Vector2(46, 13)})
+		lights.append([ground, 40.0, 240.0, Color(0.5, 0.9, 1.0), 1.8 * exp(-2.8 * ab) + 0.35 * exp(-0.9 * ab) * out2])
+	elif branch > 0.0:
+		for k in range(2):
+			var cc := pv + Vector2(sin(_swing(t, k)), cos(_swing(t, k))) * PEND_LEN
+			lights.append([Vector2(cc.x, HOME.y + 2), 26.0, 60.0, Color(0.45, 0.9, 1.0) if k == 0 else Color(1.0, 0.35, 0.4), 0.8 * branch * p_on])
+	show_lights(light, lights, [[ground, 40.0 + 660.0 * (1.0 - exp(-2.8 * ab)), 1.0 * exp(-3.2 * ab)]] if ab >= 0.0 else [], {"wave_col": Vector3(0.45, 0.85, 1.0)})
 	# 余韻: 青緑の粒がゆっくり昇る
 	embers(b_add, Rect2(HOME.x - 90, HOME.y - 160, 180, 160), t, 30, 51, 40.0, Color(CYAN, 0.8), RBMHeroFx.env(ab, 0.3, 0.8, 1.4, 1.8), 2.0, 8.0)
-	b_back.commit(); b_rod_line.commit(); b_rod.commit(); b_add_back.commit(); b_add.commit(); b_line.commit(); b_front.commit()
+	b_back.commit(); b_rod_line.commit(); b_rod.commit(); b_add_back.commit(); b_add.commit(); b_line.commit(); b_front.commit(); b_px.commit(); rk.commit()

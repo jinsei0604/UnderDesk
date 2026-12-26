@@ -27,7 +27,9 @@ void fragment() {
 	warped.y += sin(d.y*.11) * 5.0 * lens;
 	vec2 source = center + warped*unit + jolt*side;
 	// Nearest pixel grid and a strict boss-side boundary, including camera jolt.
-	source = mix(local, floor(source/unit+.5)*unit, side);
+	// 2026-12-26: ゆがめない時は絵の格子に触らず、そのままずらす（ドットが太ったり細ったりしない）。ゆがめる時は背景と同じ2ドットの格子
+	if (amount <= 0.0 && seam <= 0.0) { source = local + floor(jolt*side + .5); }
+	else { float g2 = unit/1.7575757*2.0; source = mix(local, (floor(source/g2)+.5)*g2, side); }
 	// 画面の外へ出た分は、端の1列を引き伸ばさずに折り返す（2026-12-14。揺れの時に端へ出る筋を防ぐ）
 	source = stage_size - abs(stage_size - abs(source));
 	source = clamp(source, vec2(.5), stage_size-vec2(.5));

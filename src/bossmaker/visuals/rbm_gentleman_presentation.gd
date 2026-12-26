@@ -70,6 +70,7 @@ static func warm_paths(asset_id: String, kind: String) -> Array[String]:
 		out.append(str(Audio.FILES[V2_SOUNDS[key]] if V2_SOUNDS.has(key) else Audio.FILES["gentleman_"+key]))
 		if V2_FX.has(key) or FX_LAYER.has(key):
 			for name in V2_SHADERS:out.append("res://src/bossmaker/visuals/hero_boss/shaders/%s.gdshader"%name)
+		RBMFxBook.add_warm(out,"gentleman:"+str(key))
 	if kind=="awakening":out.append(RBMVisualAssets.frame_path("gentleman_awakened",0))
 	return out
 

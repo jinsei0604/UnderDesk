@@ -1,4 +1,5 @@
 extends RBMHeroFxBase
+## 2026-12-26 爆発を作り直した（動き・時刻・音・当たりは前と同じ）
 ## ② 覚醒前・全体「救難照射」: 体に沿う青い炎でめいっぱい溜め、両手から一本の巨大なビームを撃ち切る。玉や鏡は使わない。
 ## 溜めは三段階（体に炎→大地が応える→両手へ集める）、踏み出す直前に全部を引き込んでから発射する。
 ## ビームと爆光は mid の層（味方より前・ボスより後ろ）へ置いて、撃っている姿が見えるようにしている。
@@ -17,39 +18,48 @@ const ROOT_LEN := .17
 const PALM_POSE := "array_standing_palms"
 
 var b_back: RBMHeroFxBatch
-var b_rays: RBMHeroFxBatch
 var b_mid: RBMHeroFxBatch
 var b_mid_mix: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
 var cracks_charge: ColorRect
-var cracks: ColorRect
 var blast: ColorRect
+var plume: ColorRect
+var light: ColorRect
+var kit: Dictionary
+var gust: ColorRect
+var gust2: ColorRect
+var palm_wave: ColorRect
+var rk: RBMFxSprites
+var rk_front: RBMFxSprites
 var beam_out: RBMHeroFxRibbon
 var beam_main: RBMHeroFxRibbon
 var beam_core: RBMHeroFxRibbon
 var b_under: RBMHeroFxBatch
-var ring_a: ColorRect
-var ring_b: ColorRect
 
 func _build() -> void:
 	cracks_charge = quad(back, RBMHeroFx.WORLD, "cracks", {"size": RBMHeroFx.WORLD.size, "pal": RBMHeroFx.pal(RBMHeroFx.A4_BLUE), "seed": 5.2, "squash": .32, "line_w": .038, "glow_col": Vector3(.3, .65, 1.), "glow": .2})
-	cracks = quad(back, RBMHeroFx.WORLD, "cracks", {"size": RBMHeroFx.WORLD.size, "pal": RBMHeroFx.pal(RBMHeroFx.A4_AMBER), "seed": 2.4, "squash": .34, "line_w": .06, "glow_col": Vector3(1., .5, .15), "glow": .3})
-	b_rays = batch(back)
-	blast = blast_quad(back, RBMHeroFx.FIRE, RBMHeroFx.PLASMA, {"amp": 34., "k": .05, "seed": 4.4, "glow": .55, "glow_col": Vector3(1., .55, .18), "glow_r": 50.})
+	light = light_quad(back, 150.0, {"wall": 0.6})
+	palm_wave = wave_quad(back, ["#0e2a66", "#1c56b8", "#4fb4ff", "#c4f2ff", "#ffffff"], {"seed": 1.6, "gaps": .5})
+	gust = wave_quad(back, ["#6a2008", "#b8480e", "#ff9a30", "#ffe0a0", "#ffffff"], {"seed": 2.7, "gaps": .45})
+	gust2 = wave_quad(back, ["#6a2008", "#b8480e", "#ff9a30", "#ffe0a0", "#ffffff"], {"seed": 5.3, "gaps": .55})
+	kit = boom_kit("burst_b", RBMFxBook.BEAMFIRE, RBMFxBook.BEAMSMOKE, {"seed": 4.0, "dust": false, "slab": "slab_slam", "rock": RBMFxBook.ROOFTOP, "halo_col": Vector3(1.0, 0.58, 0.18), "lit": Vector3(1.0, 0.58, 0.18), "halo": 1.0})
+	plume = book_quad(back, "column_back", RBMFxBook.BEAMFIRE, RBMFxBook.BEAMSMOKE, {"seed": 2.0, "halo": .8, "halo_col": Vector3(1.0, 0.58, 0.18)})
+	blast = book_quad(back, "air_a", RBMFxBook.BEAMFIRE, RBMFxBook.BEAMSMOKE, {"seed": 7.0, "halo": .9, "halo_col": Vector3(1.0, 0.58, 0.18)})
+	rk = rock_layer(back, RBMFxBook.ROOFTOP, RBMFxBook.BEAMFIRE)
 	b_back = batch(back)
 	b_under = batch(mid, false)
 	beam_out = ribbon(mid, RBMHeroFx.R_AMBER, {"root_len": ROOT_LEN, "taper": .34, "skew": .3, "rough": .32, "rough_freq": 20., "streak": .3, "glow": 1.0, "glow_col": Vector3(1., .5, .12), "seed": 1.0})
 	beam_main = ribbon(mid, RBMHeroFx.R_BLUE, {"root_len": ROOT_LEN, "taper": .3, "skew": .3, "rough": .12, "streak": .3, "gain": 1.3, "glow": .8, "glow_col": Vector3(.35, .75, 1.), "seed": 2.0})
 	beam_core = ribbon(mid, ["#9fe6ff", "#c8f4ff", "#e6fbff", "#ffffff", "#ffffff", "#ffffff"], {"root_len": ROOT_LEN, "taper": .3, "skew": .3, "streak": .1, "gain": 2.0, "glow": .5, "glow_col": Vector3(.7, .9, 1.), "seed": 3.0})
-	ring_a = ring_quad(mid, RBMHeroFx.A4_BLUE, {"squash": .34, "breakup": .45, "seed": 1.0, "glow": .4, "glow_col": Vector3(.35, .7, 1.)})
-	ring_b = ring_quad(mid, RBMHeroFx.A4_AMBER, {"squash": .34, "breakup": .45, "seed": 3.7, "glow": .4, "glow_col": Vector3(1., .6, .2)})
 	b_mid = batch(mid)
 	b_mid_mix = batch(mid, false)
+	rk_front = rock_layer(front, RBMFxBook.ROOFTOP, RBMFxBook.BEAMFIRE)
 	b_front = batch(front)
 
 func _step(t: float) -> void:
-	for b: RBMHeroFxBatch in [b_back, b_rays, b_under, b_mid, b_mid_mix, b_front]:
+	for b: RBMHeroFxBatch in [b_back, b_under, b_mid, b_mid_mix, b_front]:
 		b.reset()
+	rk.reset(); rk_front.reset()
 	var F: float = T.fire
 	var E: float = T.final
 	var CT: float = T.cut
@@ -84,15 +94,9 @@ func _step(t: float) -> void:
 
 	# 両手を突き出した瞬間の圧
 	var ps := t - float(T.palms)
-	refract_wave(palm, ps, .6, 300.0, 5.0, .04)
-	show_ring(ring_a, foot, ps, .5, 250.0, 6.0, 5.5)
+	show_wave(palm_wave, foot, ps, {"reach": 260.0, "speed": 5.0, "life": 0.6, "trail": 60.0, "lead": 2.4})
 
-	if a >= 0.0:
-		_final(a)
-	else:
-		blast.visible = false
-		cracks.visible = false
-		ring_b.visible = false
+	_final(a)
 
 	# 味方への命中
 	var events := []
@@ -105,7 +109,7 @@ func _step(t: float) -> void:
 		if not present[j]:
 			continue
 		if s >= 0.0 and s < .3:
-			star(b_mid, dst, RBMHeroFx.burst(s, 34.0) * (1.0 - RBMHeroFx.ramp(s, .08, .26)), 12, 33 + j, 70.0, 12.0, [Color(RBMHeroFx.C_BLUE, .9), RBMHeroFx.C_CYAN, RBMHeroFx.C_WHITE])
+			star(b_mid, dst, RBMHeroFx.burst(s, 34.0) * (1.0 - RBMHeroFx.ramp(s, .08, .26)), 6, 33 + j, 34.0, 7.0, [Color(RBMHeroFx.C_BLUE, .9), RBMHeroFx.C_CYAN, RBMHeroFx.C_WHITE])
 		sparks(b_mid, dst, s, .55, 46, 201 + j * 9, 460.0, RBMHeroFx.C_PALE, RBMHeroFx.C_CYAN, 0.0, TAU, 140.0, 2.0)
 		sparks(b_mid, dst, s, .45, 26, 241 + j * 9, 360.0, RBMHeroFx.C_GOLD, RBMHeroFx.C_ORANGE, 0.0, TAU, 120.0, 1.8)
 	ally_hits(t, events, 1.0)
@@ -123,8 +127,9 @@ func _step(t: float) -> void:
 		view["shake"] = Vector2(sin(t * 29.0), cos(t * 23.0) * .6) * (.35 * s2 + s3)
 	else:
 		view["shake"] = hit_shake(f, 12.0, 72.0, .5) + hit_shake(a, 15.0, 72.0, .85)
-	for b: RBMHeroFxBatch in [b_back, b_rays, b_under, b_mid, b_mid_mix, b_front]:
+	for b: RBMHeroFxBatch in [b_back, b_under, b_mid, b_mid_mix, b_front]:
 		b.commit()
+	rk.commit(); rk_front.commit()
 
 ## 溜め。玉は作らず、光の線・放電・持ち上がる岩・地割れで「集まっている」ことを見せる。
 func _charge(t: float, focus: Vector2, chest: Vector2, s1: float, s2: float, s3: float, pinch: float) -> void:
@@ -184,7 +189,7 @@ func _beam(t: float, f: float, palm: Vector2) -> void:
 	for p in T.pulses:
 		pulse = maxf(pulse, RBMHeroFx.env(t - float(p), 0.0, .03, .06, .2))
 	var climax := RBMHeroFx.env(t, float(T.final) - .06, float(T.final) + .02, CT - .06, CT + .02)
-	var thin := 1.0 - RBMHeroFx.ramp(t, CT - .02, CT + .16)
+	var thin := (1.0 - .72 * RBMHeroFx.ramp(t, float(T.final) + .08, CT)) * (1.0 - RBMHeroFx.ramp(t, CT - .02, CT + .16))
 	var k := (.35 + .65 * grow) * (1.0 + .08 * pulse + .18 * climax) * thin
 	var fd := 1.0 - RBMHeroFx.ramp(t, CT + .04, CT + .2)
 	var on := fd > 0.0
@@ -239,37 +244,25 @@ func _travel_ring(palm: Vector2, d: Vector2, nv: Vector2, age: float) -> void:
 
 ## 最後の爆発: ビームが届いた所で画面全体の爆炎になる。
 func _final(a: float) -> void:
-	# 画面の端まで届く光の筋
-	var ray := RBMHeroFx.env(a, 0.0, .08, .3, .9) * .7
-	if ray > 0.0:
-		for layer in range(2):
-			var col: Color = RBMHeroFx.C_AMBER if layer == 0 else RBMHeroFx.C_PALE
-			for i in range(14 - layer * 6):
-				var th := float(i) / (14.0 - layer * 6.0) * TAU + (RBMHeroFx.r(i, 61 + layer) - .5) * .25
-				var c := col
-				c.a = .3 * ray
-				b_rays.spike(BURST, Vector2.from_angle(th), (520.0 + 340.0 * RBMHeroFx.r(i, 67)) * RBMHeroFx.burst(a, 10.0), 46.0 - layer * 22.0, c, Color(col, 0.0))
-	# 画面全体の爆炎
-	var bf := 1.0 - RBMHeroFx.ramp(a, .55, .95)
-	blast.visible = bf > 0.0
-	if blast.visible:
-		# 中心から外へ噴き出す炎（2026-11-09 採用）
-		var center := BURST + Vector2(46, -30)
-		var data := blobs(center, a, 48, 8, 460.0, 200.0, 104.0, 150.0, .62, 0.0, 6.2)
-		show_blast(blast, data, a, {"flow": a * .22, "cool": RBMHeroFx.ramp(a, .2, 1.1) * .34, "erode": RBMHeroFx.ramp(a, .36, 1.02), "fade": bf, "lump_scale": .62, "tone_cap": .74, "erode_noise": .4,
-			"polar": 1.0, "detail": .6, "amp": 40.0, "radial_heat": .36, "heat_center": w(center), "heat_radius": 430.0 * RBMHeroFx.burst(a, 6.2), "erode_radial": 220.0})
-	# 地割れ
-	var cf := 1.0 - RBMHeroFx.ramp(a, .7, 1.25)
-	cracks.visible = cf > 0.0
-	if cracks.visible:
-		sp(cracks, {"center": w(BURST + Vector2(0, 34)), "reveal": 460.0 * RBMHeroFx.burst(a, 5.0), "fade": cf})
-	show_ring(ring_b, BURST + Vector2(0, 30), a, .6, 560.0, 9.0, 4.8, .02)
-	# 核の棘
-	star(b_mid, CORE, RBMHeroFx.burst(a, 30.0) * (1.0 - RBMHeroFx.ramp(a, .06, .3)), 20, 71, 330.0, 44.0, [Color(RBMHeroFx.C_ORANGE, .9), RBMHeroFx.C_GOLD, RBMHeroFx.C_HOT, RBMHeroFx.C_WHITE])
+	# 照射が届いた所で、橙の爆炎が膨れ上がる。柱が画面の上まで抜け、冷えて煙になる
+	var ground := BURST + Vector2(0, 18)
+	var out2 := 1.0 - RBMHeroFx.ramp(a, 0.95, 1.3)
+	show_book(plume, ground + Vector2(-2, -2), 1.60, a, {"speed": 1.5, "start": 0.10, "kick": 0.44, "heat": 1.0 - 0.6 * RBMHeroFx.ramp(a, 0.3, 0.8), "erode": RBMHeroFx.ramp(a, 0.42, 1.15), "light": 1.0, "stretch": Vector2(1.35, 1.0)})
+	show_book(blast, ground + Vector2(10, -58), 1.85, a, {"speed": 1.35, "start": 0.09, "kick": 0.13, "heat": 1.0 - 0.55 * RBMHeroFx.ramp(a, 0.2, 0.65), "erode": RBMHeroFx.ramp(a, 0.30, 0.95), "light": 0.95})
+	show_kit(kit, ground, 2.65, a, {"life": 1.2, "out": out2, "speed": 1.15, "light": 0.95, "heat": 1.0, "cool": 0.7})
+	show_wave(gust, ground, a, {"reach": 640.0, "speed": 3.6, "life": 0.9, "trail": 110.0, "lead": 3.8})
+	show_wave(gust2, ground, a - 0.10, {"reach": 380.0, "speed": 4.0, "life": 0.7, "trail": 60.0, "lead": 2.4})
+	var beam_on := RBMHeroFx.env(a + float(T.final) - float(T.fire), 0.0, 0.08, float(T.cut) - float(T.fire), float(T.cut) - float(T.fire) + 0.2)
+	var lights := [[BURST + Vector2(60, 26), 30.0, 230.0, Color(0.45, 0.80, 1.0), 1.1 * beam_on]]
+	if a >= 0.0:
+		lights.append([ground, 42.0, 260.0, Color(1.0, 0.62, 0.24), 2.1 * exp(-2.4 * a) + 0.35 * exp(-0.8 * a) * out2])
+	show_lights(light, lights, [[ground, 40.0 + 720.0 * (1.0 - exp(-2.8 * a)), 1.0 * exp(-3.0 * a)]] if a >= 0.0 else [], {"wave_col": Vector3(1.0, 0.58, 0.18)})
+	if a < 0.0:
+		return
+	debris(rk_front, null, ground, a, 18, 61, {"speed": 240.0, "up": 440.0, "size": 10.0, "life": 1.2, "area": Vector2(56, 14), "hot": 0.5})
+	debris(rk, null, ground + Vector2(0, -8), a, 14, 81, {"speed": 260.0, "up": 500.0, "size": 9.0, "life": 1.2, "area": Vector2(56, 14), "hot": 0.5})
 	# 破片・火花
-	sparks(b_mid, CORE, a, 1.2, 130, 81, 1300.0, RBMHeroFx.C_GOLD, RBMHeroFx.C_ORANGE, 0.0, TAU, 240.0, 2.8)
-	sparks(b_mid, CORE, a, 1.0, 90, 87, 1120.0, RBMHeroFx.C_PALE, RBMHeroFx.C_CYAN, 0.0, TAU, 200.0, 2.4)
-	shards(b_mid, BURST, a, 1.1, 12, 91, 700.0, 10.0, RBMHeroFx.C_PALE, RBMHeroFx.C_BLUE, 280.0)
-	rocks(b_mid_mix, BURST + Vector2(0, 26), a, 1.25, 10, 95, 780.0, 9.0)
+	flecks(b_mid, CORE, a, 1.2, 80, 81, 1300.0, RBMHeroFx.C_GOLD, RBMHeroFx.C_ORANGE, 0.0, TAU, 240.0, 1.8)
+	flecks(b_mid, CORE, a, 1.0, 50, 87, 1120.0, RBMHeroFx.C_PALE, RBMHeroFx.C_CYAN, 0.0, TAU, 200.0, 1.6)
 	var s_power := RBMHeroFx.env(a, .6, .9, 1.3, 1.9)
 	embers(b_front, Rect2(-20, 150, 680, 180), a, 150, 99, 240.0, RBMHeroFx.C_AMBER, s_power, 2.4, 20.0)

@@ -1,4 +1,5 @@
 extends RBMFlowerFxBase
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 本番（2026-11-16 ユーザー「どちらも実装して大丈夫」）: 試作 prototypes/four_bosses_2026-11-11/scripts/flower/post_all.gd でユーザーが採用した内容をそのまま移した。
 ## 喪華のカラー女王・覚醒後全体「喪華の勅令」（2026-11-13 質を上げた版。構成は採用済み: 世界が喪色に沈む → 花びらが四人を囲む
 ## → 蔦が立ち上がる → 蕾が膨らむ → 一斉に開花 → 喪色の光の解放）:
@@ -29,10 +30,18 @@ var b_far: RBMHeroFxBatch
 var b_glow: RBMHeroFxBatch
 var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
+var light: ColorRect
+var kit: Dictionary
 var blast: ColorRect
+var plume: ColorRect
+var wave_a: ColorRect
+var wave_b: ColorRect
+var shafts: Array = []
+var pops: Array = []
+var rk: RBMFxSprites
+var rk_back: RBMFxSprites
 var halo: ColorRect
 var flowers: Array = []
-var rings: Array = []
 var final_share := 0.4
 
 func duration() -> float:
@@ -60,17 +69,25 @@ func _center() -> Vector2:
 	return c * 0.25 + Vector2(0, -20)
 
 func _build() -> void:
+	light = light_quad(back, 152.0, {"wall": 0.55})
 	b_back = batch(back, false)
 	halo = bloom_quad(back, MOURN_D, [], {"petals": 12.0, "seed": 9.0, "outline_col": Vector3(.05, .01, .03), "core_a": Vector3(.95, .6, 1.0), "core_b": Vector3(.55, .2, .7), "glow_col": Vector3(.9, .4, .8), "tilt": Vector3(8., 24., 44.)})
-	blast = blast_quad(back, DARKBLOOM, DARKBLOOM, {"amp": 34., "k": .05, "seed": 6.1, "glow": .7, "glow_col": Vector3(.8, .2, .45), "glow_r": 50.})
-	b_far = batch(back, false)
+	wave_a = wave_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#fff0f4"], {"seed": 3.0, "gaps": .45})
+	wave_b = wave_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#fff0f4"], {"seed": 8.0, "gaps": .55})
+	kit = boom_kit("burst_b", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 8.0, "slab": "slab_slam", "rock": RBMFxBook.FLAGSTONE, "halo_col": Vector3(0.95, 0.3, 0.6), "lit": Vector3(1.0, 0.55, 0.75), "halo": 1.0})
+	plume = book_quad(back, "column", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 4.0, "halo": .8, "halo_col": Vector3(0.95, 0.3, 0.6)})
+	blast = book_quad(back, "air_b", RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"seed": 6.0, "halo": .8, "halo_col": Vector3(0.95, 0.3, 0.6)})
+	rk_back = rock_layer(back, RBMFxBook.FLAGSTONE, RBMFxBook.MOURNFIRE)
+	for i in range(4):
+		shafts.append(shaft_quad(back, ["#2e0820", "#6a143e", "#c04474", "#f4a8c0", "#ffe0ea", "#ffffff"], {"seed": 2.0 + i, "glow_col": Vector3(1.0, 0.45, 0.72)}))
+		pops.append(pop_quad(back, i, RBMFxBook.MOURNFIRE, RBMFxBook.MOURN_SMOKE, {"halo_col": Vector3(0.95, 0.3, 0.6)}))
+	b_far = pixel_batch(back, false)
 	b_glow = batch(back)
 	for i in range(4):
 		flowers.append(bloom_quad(front, MOURN_L, [], {"petals": 10.0, "seed": 30.0 + i, "outline_col": Vector3(.05, .01, .03), "core_a": Vector3(.95, .6, 1.0), "core_b": Vector3(.55, .2, .7), "glow_col": Vector3(.9, .4, .8)}))
-	for i in range(3):
-		rings.append(ring_quad(front, ["#5a1a32", "#c06080", "#e8b8c8", "#fff0f4"], {"squash": .34, "breakup": .5, "seed": 1.5 + i * 2.6, "glow": .4, "glow_col": Vector3(.8, .2, .45)}))
-	b_front = batch(front, false)
-	b_add = batch(front)
+	rk = rock_layer(front, RBMFxBook.FLAGSTONE, RBMFxBook.MOURNFIRE)
+	b_front = pixel_batch(front, false)
+	b_add = pixel_batch(front)
 
 ## 閉じた蕾（下が丸く、先がすぼまる。花弁3枚と萼）
 func bud_shape(b: RBMHeroFxBatch, c: Vector2, k: float) -> void:
@@ -90,7 +107,8 @@ func bud_shape(b: RBMHeroFxBatch, c: Vector2, k: float) -> void:
 		petal(b, c + Vector2(0, 2), PI * 0.5 + side * 0.9, 7.0 * s, 4.0 * s, Color("#1c1a14"), Color("#4a4a30"))
 
 func _step(t: float) -> void:
-	b_back.reset(); b_far.reset(); b_glow.reset(); b_add.reset(); b_front.reset()
+	b_back.reset(); b_far.reset(); b_glow.reset(); b_add.reset(); b_front.reset(); rk.reset(); rk_back.reset()
+	var lights := []
 	var center := _center()
 	var ch := RBMHeroFx.ramp(t, T.charge, T.wave)
 	var a := t - T.burst
@@ -136,13 +154,11 @@ func _step(t: float) -> void:
 				bud_shape(b_front, chest + Vector2(0, 4), bud)
 		var st := t - bt
 		if st >= 0.0:
-			sparks(b_add, chest, st, 0.4, 30, 23 + i, 300.0, PALE, BLUSH, 0.0, TAU, 80.0, 1.6)
-			# 咲いた所から喪色の光の柱
-			var pil := RBMHeroFx.env(st, 0.0, 0.06, 0.3, 0.7) * after
-			if pil > 0.0:
-				var top := Vector2(foot.x, foot.y - 190)
-				b_glow.quad(foot + Vector2(-14, 0), top + Vector2(-8, 0), top, foot, Color(VIOLET, 0.0), Color(PINK, 0.0), Color(PALE, 0.32 * pil), Color(VIOLET, 0.4 * pil))
-				b_glow.quad(foot, top, top + Vector2(8, 0), foot + Vector2(14, 0), Color(VIOLET, 0.4 * pil), Color(PALE, 0.32 * pil), Color(PINK, 0.0), Color(VIOLET, 0.0))
+			flecks(b_add, chest, st, 0.4, 30, 23 + i, 300.0, PALE, BLUSH, 0.0, TAU, 80.0, 1.6)
+			show_pop(pops[i], chest + Vector2(0, 2), 0.52, st, {"life": 0.46, "speed": 1.9})
+			lights.append([foot + Vector2(0, 3), 24.0, 62.0, Color(1.0, 0.48, 0.7), 1.3 * exp(-4.0 * st) * after])
+		# 咲いた所から喪色の光の柱（画面の上まで抜ける）
+		show_shaft(shafts[i], foot + Vector2(0, 3), 26.0, t, RBMHeroFx.env(st, 0.0, 0.06, 0.3, 0.7) * after)
 	var evs := []
 	for i in range(4):
 		evs.append([float(T.bloom) + i * 0.06, i])
@@ -150,24 +166,29 @@ func _step(t: float) -> void:
 	# 背の喪華から花びらの波が四人へ押し寄せる
 	petal_sweep(b_front, t - T.wave, 150, 71, HOME.x - 20.0, 60.0, 300.0, 1.0 - RBMHeroFx.ramp(t - T.wave, 0.5, 0.9), [DEEP, PINK, OUTLINE], 760.0, 5.0)
 	# 咲いた花が一斉に弾け、喪色の光が画面全体へ解放される
-	var bf := 1.0 - RBMHeroFx.ramp(a, 0.7, 1.25)
-	blast.visible = a >= 0.0 and bf > 0.0
-	if blast.visible:
-		show_blast(blast, blobs(center, a, 44, 33, 520.0, 260.0, 108.0, 140.0, .55, 0.0, 6.0), a, {"flow": a * .22, "cool": .05 + RBMHeroFx.ramp(a, .25, 1.2) * .22, "erode": RBMHeroFx.ramp(a, .4, 1.2), "fade": bf, "erode_noise": .4,
-			"polar": 1.0, "detail": .55, "amp": 36.0, "radial_heat": .45, "heat_center": w(center), "heat_radius": 460.0 * RBMHeroFx.burst(a, 6.0), "erode_radial": 220.0, "tone_cap": .96})
-		refract_wave(center, a, 0.9, 680.0, 4.6, 0.035)
+	# 四つの花が一度に散り、喪色の光が石畳を吹き飛ばして柱になる
+	var ground := center + Vector2(4, 26)
+	var out2 := 1.0 - RBMHeroFx.ramp(t, T.end - 1.0, T.end - 0.4)
+	show_book(plume, ground + Vector2(0, -2), 1.55, a, {"speed": 1.4, "start": 0.10, "kick": 0.44, "heat": 0.88 - 0.4 * RBMHeroFx.ramp(a, 0.35, 0.95), "erode": RBMHeroFx.ramp(a, 0.38, 1.2), "light": 1.05, "light_add": 0.06, "stretch": Vector2(1.35, 1.0)})
+	show_book(blast, ground + Vector2(6, -60), 1.90, a, {"speed": 1.25, "start": 0.09, "kick": 0.12, "heat": 0.84 - 0.36 * RBMHeroFx.ramp(a, 0.25, 0.75), "erode": RBMHeroFx.ramp(a, 0.28, 1.0), "light": 1.0})
+	show_kit(kit, ground, 2.45, a, {"life": 1.4, "out": out2, "dust": 1.8, "light": 1.0, "heat": 0.86, "cool": 0.5})
+	show_wave(wave_a, ground, a, {"reach": 700.0, "speed": 3.1, "life": 1.05, "trail": 120.0, "lead": 4.0})
+	show_wave(wave_b, ground, a - 0.12, {"reach": 420.0, "speed": 3.6, "life": 0.8, "trail": 70.0, "lead": 2.4})
 	if a >= 0.0:
-		petal_cloud(b_front, center, a, 170, 41, 400.0, 6.5, DEEP, PINK, 1.0, "burst", 0.45, OUTLINE)
+		debris(rk, null, ground, a, 20, 61, {"speed": 230.0, "up": 440.0, "size": 10.0, "life": 1.4, "area": Vector2(54, 15)})
+		debris(rk_back, null, ground + Vector2(0, -8), a, 16, 81, {"speed": 250.0, "up": 500.0, "size": 9.0, "life": 1.4, "area": Vector2(54, 15)})
+		lights = [[ground, 42.0, 260.0, Color(1.0, 0.45, 0.68), 1.7 * exp(-2.4 * a) + 0.35 * exp(-0.8 * a) * out2]]
+	show_lights(light, lights, [[ground, 40.0 + 720.0 * (1.0 - exp(-2.6 * a)), 0.9 * exp(-3.0 * a)]] if a >= 0.0 else [], {"wave_col": Vector3(1.0, 0.4, 0.62)})
+	if a >= 0.0:
+		petal_cloud(b_front, center, a + 0.10 if a > 0.015 else 9.0, 170, 41, 400.0, 6.5, DEEP, PINK, 1.0, "burst", 0.45, OUTLINE)
 		for i in range(4):
 			if present[i]:
 				shards(b_front, target_chest(i), a, 0.8, 14, 51 + i, 260.0, 3.0, VINE_COLS[2], VINE_COLS[0], 260.0)
 		view["shake"] += hit_shake(a, 16.0, 70.0, 0.6)
 		ally_light(RBMHeroFx.env(a, 0.0, 0.05, 0.4, 0.9), BLUSH, 0.0)
-		set_post({"flash": 0.16 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.18)), "flash_col": Vector3(1.0, 0.75, 0.9), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.4))})
+		set_post({"flash": 0.05 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.18)), "flash_col": Vector3(1.0, 0.75, 0.9), "chroma": 0.004 * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.4))})
 		for i in range(4):
 			view["allies"][i]["force"] = maxf(float(view["allies"][i].get("force", 0.0)), RBMHeroFx.env(a, 0.0, 0.05, 0.2, 0.6) * 1.2)
-	for i in range(3):
-		show_ring(rings[i], center, a - i * 0.08, 0.8, 600.0, 9.0 - i * 2.0, 5.0, 0.03)
 	petal_cloud(b_front, Vector2(240, 140), t, 34, 51, 200.0, 4.5, DEEP, PINK, RBMHeroFx.env(a, 0.6, 1.0, T.end - T.burst - 0.5, T.end - T.burst), "fall", 0.45, OUTLINE)
 	set_post({"desat": 0.4 * ch * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.3)), "vig": 0.5 * ch * (1.0 - RBMHeroFx.ramp(a, 0.0, 0.5)) + 0.15, "vig_col": Vector3(.03, .0, .02), "vig_r": .25})
-	b_back.commit(); b_far.commit(); b_glow.commit(); b_add.commit(); b_front.commit()
+	b_back.commit(); b_far.commit(); b_glow.commit(); b_add.commit(); b_front.commit(); rk.commit(); rk_back.commit()

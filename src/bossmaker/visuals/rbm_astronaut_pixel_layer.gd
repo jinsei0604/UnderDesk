@@ -1,15 +1,12 @@
 extends Node2D
 ## Transparent nearest-neighbor raster layer; allocated only for this boss.
 const Vfx = preload("res://src/bossmaker/visuals/rbm_astronaut_vfx.gd")
-const Cosmos = preload("res://src/bossmaker/visuals/rbm_astronaut_cosmos.gdshader")
 var viewport: SubViewport
 var picture: TextureRect
 var effects: Node2D
-var cosmos: ColorRect
 var unit := 116.0/66.0
 
 ## 画面の外側に余分に描く幅（この絵の画素）。揺れで絵をずらしても、端に絵の無い帯が出ない（2026-12-14）。
-## 星雲の模様の格子（2画素）がずれないよう偶数にする。
 var margin := 0
 
 func configure(canvas_size: Vector2, outer := 0) -> void:
@@ -22,15 +19,6 @@ func configure(canvas_size: Vector2, outer := 0) -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	viewport.gui_disable_input = true
 	add_child(viewport)
-	cosmos = ColorRect.new()
-	cosmos.size = Vector2(viewport.size)
-	cosmos.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var nebula := ShaderMaterial.new()
-	nebula.shader = Cosmos
-	nebula.set_shader_parameter("canvas_size",Vector2(viewport.size))
-	cosmos.material = nebula
-	cosmos.visible = false
-	viewport.add_child(cosmos)
 	effects = Vfx.new()
 	effects.canvas_size = Vector2(inner)
 	effects.edge_margin = margin
@@ -48,11 +36,6 @@ func configure(canvas_size: Vector2, outer := 0) -> void:
 func place(shift: Vector2) -> void:
 	picture.position = shift-Vector2(margin,margin)*unit
 
-## 星雲の中心（effects と同じ座標で渡す）。
-func set_cosmos_center(at: Vector2) -> void:
-	cosmos.material.set_shader_parameter("center",at+Vector2(margin,margin))
-
 func advance(t: float) -> void:
-	cosmos.material.set_shader_parameter("age",t)
 	effects.age = t
 	effects.queue_redraw()

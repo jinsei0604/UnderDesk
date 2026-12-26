@@ -79,8 +79,8 @@
       "simulation_unchanged": true,
       "file": "dragon_all.ogv",
       "seconds": 5.467,
-      "bytes": 1929649,
-      "sha256": "6d56dba4c44eb2c4a9534db4f2f9a7e2cd38a39391f51986520cc44cca694577"
+      "bytes": 2175403,
+      "sha256": "5267584ee734c51fbc6bedfb3c472db43818548db6aadddccc0862d366d8c8d9"
     },
     {
       "fps": 30,
@@ -90,8 +90,8 @@
       "simulation_unchanged": true,
       "file": "dragon_awakened_all.ogv",
       "seconds": 8.067,
-      "bytes": 3408460,
-      "sha256": "2e9ff70481915bfb353b53e69eb0481bec2d28056e230f8418494f244e952ced"
+      "bytes": 4142330,
+      "sha256": "f7e66ca196f16038a0008f8a5aa6f7d6918d4c9f71d54580f9f45868e2cdd47b"
     },
     {
       "fps": 30,
@@ -101,8 +101,8 @@
       "simulation_unchanged": true,
       "file": "dragon_awakened_single.ogv",
       "seconds": 5.867,
-      "bytes": 1897214,
-      "sha256": "da23e1f53248e955d4d46e7ea66adbacfb8674ef686e6d8e35c32a3c167a4573"
+      "bytes": 2122394,
+      "sha256": "8451e94831b630cbb52f5d4a8e6e456d97548df6539288ff6478e19db7e7400a"
     },
     {
       "fps": 30,
@@ -112,8 +112,8 @@
       "simulation_unchanged": true,
       "file": "dragon_single.ogv",
       "seconds": 4.933,
-      "bytes": 2225621,
-      "sha256": "4e371d79c471b4f18716dbdd609a4395487a684c7abddf563abd9cf0ef434d32"
+      "bytes": 2504659,
+      "sha256": "7e009bc7f4f8b6a93e7122a08f3c54f61543319e2f014ddaf5e428719c075b72"
     },
     {
       "fps": 30,
@@ -167,8 +167,8 @@
       "simulation_unchanged": true,
       "file": "musha_all.ogv",
       "seconds": 7.667,
-      "bytes": 1900931,
-      "sha256": "2e0cd5797cd4eb9ebe74d67fc43973e0ddd8053c6460beb09dbaaba342a82822"
+      "bytes": 2275487,
+      "sha256": "ce9986e2f702400de4ffe40aded426ac634518b2d36323a42a921867e2059ae4"
     },
     {
       "fps": 30,
@@ -178,8 +178,8 @@
       "simulation_unchanged": true,
       "file": "musha_awakened_all.ogv",
       "seconds": 12,
-      "bytes": 2461926,
-      "sha256": "841787f0f120ac69ec5ae86ca68992d01849079d37cf7ac719ac4e9c1c90e90b"
+      "bytes": 2848491,
+      "sha256": "ce5be8d2d3eafbb4806c8ccd0eab7d90f5d80ca98ce0e47c1334f62883008897"
     },
     {
       "fps": 30,
@@ -189,8 +189,8 @@
       "simulation_unchanged": true,
       "file": "musha_awakened_single.ogv",
       "seconds": 8.333,
-      "bytes": 1860210,
-      "sha256": "53330d5d8f30785136e1edf2fe358ed69d42292245c31b294a7ebcc2075fc9aa"
+      "bytes": 2183877,
+      "sha256": "6c9f78bde53ae26ba53d305e4dad1c47df75fdb354d78e7b643887323b2c41a7"
     },
     {
       "fps": 30,
@@ -200,8 +200,8 @@
       "simulation_unchanged": true,
       "file": "musha_single.ogv",
       "seconds": 5.833,
-      "bytes": 1438753,
-      "sha256": "ef56576951901b1d6c7f0a55d204c7698928c5d341edddbb964ed714342ab952"
+      "bytes": 1551409,
+      "sha256": "70b758cc4fb45b1a1e1489264ff9b204f077d5e0d7aadaf39a2160dd4e96d5a0"
     },
     {
       "fps": 30,
@@ -211,8 +211,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_all.ogv",
       "seconds": 7.533,
-      "bytes": 2025825,
-      "sha256": "5aad42936e69f2ebfbab4e6db800a5ebb888bab2856e65a6ba9681d707a3e7e1"
+      "bytes": 2190302,
+      "sha256": "a39f127ca52100437a3cf92041a84ddd53fe6f96bdcf84471903504bd46736fd"
     },
     {
       "fps": 30,
@@ -222,8 +222,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_awakened_all.ogv",
       "seconds": 8.033,
-      "bytes": 2560851,
-      "sha256": "d723a00db84016795d01f940938a738462ccab73b665d54d34c4d7cf9c46f957"
+      "bytes": 3337140,
+      "sha256": "4cb6e278451c024d0429a2a2de375be66d80c838a06caf488eaad590678dcfee"
     },
     {
       "fps": 30,
@@ -233,8 +233,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_awakened_single.ogv",
       "seconds": 8.033,
-      "bytes": 3343385,
-      "sha256": "1e47c04d335ea56b13399af55b010961562e8f241c7c5ff558d42e01ccc6fe6f"
+      "bytes": 4414789,
+      "sha256": "bfa24ed4e976091e69d83b87254465f03e6a8e67910c43da9664f78725590217"
     },
     {
       "fps": 30,
@@ -244,8 +244,8 @@
       "simulation_unchanged": true,
       "file": "astronaut_single.ogv",
       "seconds": 7.833,
-      "bytes": 1451148,
-      "sha256": "5bb12279fa2f99c6c43b0a45dcfb7d605d103b2a729b091e1a3e50ecdff8d1fb"
+      "bytes": 1560161,
+      "sha256": "891b66db5f014a3467adfc6336e0aa85caba8fe072ae628c83fc83416b552217"
     },
     {
       "fps": 30,
@@ -255,8 +255,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_all.ogv",
       "seconds": 5.033,
-      "bytes": 1021234,
-      "sha256": "e0992f1069f24ec468b08c86b6bcfe3a308716ebafd0057d0b0b8107598b64f1"
+      "bytes": 975510,
+      "sha256": "0f833cffce488ba2b3c7bf65ba330e4c108774dff7ab458ed1d3a41c1437efc7"
     },
     {
       "fps": 30,
@@ -266,8 +266,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_awakened_all.ogv",
       "seconds": 7.533,
-      "bytes": 1744144,
-      "sha256": "91ac365e97021819ff0ce33d40f3d37f07c96ef43264b18e47fba144e00b45d9"
+      "bytes": 1654874,
+      "sha256": "c85f82bcc6f8ec79deb560d077809504209bee48f6beeee885766d21d93829d7"
     },
     {
       "fps": 30,
@@ -277,8 +277,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_awakened_single.ogv",
       "seconds": 6.633,
-      "bytes": 1214588,
-      "sha256": "ce87598da42ae461fc17267d028174ed5af9b146fbfec4f649b64d9b58b38208"
+      "bytes": 1129697,
+      "sha256": "f52b498d0167e1fbce9cb4cadab65f6584bfd897cd91b921a75262f1f119f0f0"
     },
     {
       "fps": 30,
@@ -288,8 +288,8 @@
       "simulation_unchanged": true,
       "file": "gentleman_single.ogv",
       "seconds": 6,
-      "bytes": 993724,
-      "sha256": "f2a94692a18434e95f0139176c7169c4d137638f43adb7067f86430e85e34a63"
+      "bytes": 922783,
+      "sha256": "1a700204cdccc4c794b308a25c7061dad5d739246599156b390aa75b7dc6c4e0"
     },
     {
       "fps": 30,
@@ -299,8 +299,8 @@
       "simulation_unchanged": true,
       "file": "plush_all.ogv",
       "seconds": 4.733,
-      "bytes": 801867,
-      "sha256": "b48aa11231cb2ce1688e16354f755f5d17879db318d7933c2a333020dfb6fef7"
+      "bytes": 990287,
+      "sha256": "a20e81f96a9d3a9d296d3c90ced3c1c5c4971ecbae09cdb5d7efb51591f6ded7"
     },
     {
       "fps": 30,
@@ -310,8 +310,8 @@
       "simulation_unchanged": true,
       "file": "plush_awakened_all.ogv",
       "seconds": 8.033,
-      "bytes": 752083,
-      "sha256": "fe6e91e82d3c37f9ada0c9a7eaab85dd3181df094d2ac5d20ab4c4dd46a6aa69"
+      "bytes": 881798,
+      "sha256": "7995bcbdf8abd333c999a9726e392a3bdc89b56d47515c7e0463f937e6a52836"
     },
     {
       "fps": 30,
@@ -321,8 +321,8 @@
       "simulation_unchanged": true,
       "file": "plush_awakened_single.ogv",
       "seconds": 5.667,
-      "bytes": 1070971,
-      "sha256": "55b65d2e181d25bfbb9a271747be4180471bb8236d4a275e052f54dab732e800"
+      "bytes": 1200792,
+      "sha256": "fb1ff42794e83a52bbbdb1fa423c19b13d9f44a102986e17674908410111d2f2"
     },
     {
       "fps": 30,
@@ -332,8 +332,8 @@
       "simulation_unchanged": true,
       "file": "plush_single.ogv",
       "seconds": 4.167,
-      "bytes": 676887,
-      "sha256": "b6152879ce1e2640316a15d00850541bb0f4a0e2ddedd0641dbfb1aa62692286"
+      "bytes": 736665,
+      "sha256": "3d4e537f5c0934997cfb16829eb8df56352ae59c1767f10d185dc71170c646e9"
     },
     {
       "fps": 30,
@@ -343,8 +343,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_all.ogv",
       "seconds": 7.333,
-      "bytes": 3559997,
-      "sha256": "073ab9486c29b5e6579f6739e3b1898dc8ced52e345538941e758d8f8c5023c2"
+      "bytes": 3320971,
+      "sha256": "d3568d9b7c9dd15db7a5c096f2c1a556327135acc5ac5930f54473b3701f4bbe"
     },
     {
       "fps": 30,
@@ -354,8 +354,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_awakened_all.ogv",
       "seconds": 7.9,
-      "bytes": 3458651,
-      "sha256": "54c31b273d013f68f8383c916643b863b02002268160f1e61fbbcf4c983a6cc5"
+      "bytes": 3395034,
+      "sha256": "fee25ce2786745f702869c18a1c9764b2d0b22dcf6483cd98280ca04d8493d1a"
     },
     {
       "fps": 30,
@@ -365,8 +365,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_awakened_single.ogv",
       "seconds": 5.433,
-      "bytes": 2372728,
-      "sha256": "f234653c12f86d3aebe3cd39dd39c93a24ebb3dbf672f237e87868a2eacb4e29"
+      "bytes": 2219606,
+      "sha256": "919fc665fd7cc961dbe89c53a6f41d6efbd2d3cfbacaa4b6301ca219c8fc3081"
     },
     {
       "fps": 30,
@@ -376,8 +376,8 @@
       "simulation_unchanged": true,
       "file": "hero_boss_single.ogv",
       "seconds": 5.133,
-      "bytes": 1480182,
-      "sha256": "8372d3113f12577304227992052e844c066bd7e22abac0da660716991d2fa6ac"
+      "bytes": 1398337,
+      "sha256": "83e2c2013ea1d8aa9c4736b8461b4b483b34b9a7435a5e723fd7107b072d66e6"
     },
     {
       "fps": 30,
@@ -387,8 +387,8 @@
       "simulation_unchanged": true,
       "file": "lion_all.ogv",
       "seconds": 5.233,
-      "bytes": 2509391,
-      "sha256": "672d688fb719ad4e0c114a4a46b26f81430b986557e5aadda892e25ab7e599b8"
+      "bytes": 2410587,
+      "sha256": "49a699eb6ca2a84ec3b220c68b79592d4d8178eafa1387aefb453c9ebac24edf"
     },
     {
       "fps": 30,
@@ -398,8 +398,8 @@
       "simulation_unchanged": true,
       "file": "lion_awakened_all.ogv",
       "seconds": 7.267,
-      "bytes": 3449000,
-      "sha256": "0d368885d54597ef16d6fb494eb665c9c305d3f6b079c1d1ba717d9954bc6ef0"
+      "bytes": 3182951,
+      "sha256": "704cc3d27cd3b509a11dc214e79696cb3ea3f3310de789f87ec4b1e9c85d0b40"
     },
     {
       "fps": 30,
@@ -409,8 +409,8 @@
       "simulation_unchanged": true,
       "file": "lion_awakened_single.ogv",
       "seconds": 4.067,
-      "bytes": 1563214,
-      "sha256": "6ebd82e9008fcfc64308acfcaffbbb37fa306a7a47eb6abdfd05a40e71bad993"
+      "bytes": 1649490,
+      "sha256": "f6d203fdb91a1e178c5d032644d102e1abc58d5a9271647b6be1ac49601569ed"
     },
     {
       "fps": 30,
@@ -420,8 +420,8 @@
       "simulation_unchanged": true,
       "file": "lion_single.ogv",
       "seconds": 3.367,
-      "bytes": 812781,
-      "sha256": "8eee1b6eb46148ad4af1f9286dafbba4f9d11b0dbf33175861d158972e739063"
+      "bytes": 953629,
+      "sha256": "69260be789a7fe687c52b7dccc975df1d5fe7df07e8143167d9c3432a933a981"
     },
     {
       "fps": 30,
@@ -431,8 +431,8 @@
       "simulation_unchanged": true,
       "file": "flower_all.ogv",
       "seconds": 5.9,
-      "bytes": 1881840,
-      "sha256": "5f795473c6fa112bdff66f631cdd2c3334a54baff0ef6c000e8224ce34bf81ab"
+      "bytes": 1915158,
+      "sha256": "b537c2dc16e480cd3263d24dd44a0ff2f8ee53d3c9f95bd867efff21f3567794"
     },
     {
       "fps": 30,
@@ -442,8 +442,8 @@
       "simulation_unchanged": true,
       "file": "flower_awakened_all.ogv",
       "seconds": 7.167,
-      "bytes": 2929542,
-      "sha256": "a9a02724722ab2878571efb6ecd6860b07732cd091b3af1831d31215fe2aa1b4"
+      "bytes": 2996659,
+      "sha256": "0aaa675b7d0a13b2ce7f8554a99cedc9bb8e8038fb513e17b77ac0d9e0512d58"
     },
     {
       "fps": 30,
@@ -453,8 +453,8 @@
       "simulation_unchanged": true,
       "file": "flower_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 1388038,
-      "sha256": "63a740d03261a1e9200d418bfd590316af6d11de72c5ebc2533fc3d77088bd2c"
+      "bytes": 1462465,
+      "sha256": "3f293aa2a4086563018ce0745f684de04fba46b25d98b8da2159a97f838dacbd"
     },
     {
       "fps": 30,
@@ -464,8 +464,8 @@
       "simulation_unchanged": true,
       "file": "flower_single.ogv",
       "seconds": 3.5,
-      "bytes": 684097,
-      "sha256": "b4d86f0f0ef0bd9d636bf6a445f8bce9e86ba1496f3f0f3d980d04718320e009"
+      "bytes": 706319,
+      "sha256": "e52b0a5c9b16f423e6dc1195fc1311ba0dd910315ac33baf1647b9f84862d6b6"
     },
     {
       "fps": 30,
@@ -475,8 +475,8 @@
       "simulation_unchanged": true,
       "file": "lava_all.ogv",
       "seconds": 6.333,
-      "bytes": 2387558,
-      "sha256": "63a7202008d653ec09bf9e2829a1d74e25734bac591cd90113b0eda49dd5a408"
+      "bytes": 1882418,
+      "sha256": "c006e3ec31eb09b17fa46c799aaecc540469ef6b03e9e5b6e258381fb5bae57e"
     },
     {
       "fps": 30,
@@ -486,8 +486,8 @@
       "simulation_unchanged": true,
       "file": "lava_awakened_all.ogv",
       "seconds": 7.867,
-      "bytes": 3979167,
-      "sha256": "8d26ab921bf7c056672b378d1dbbaa49628837f9e88f3c94ec64432e478aaf7d"
+      "bytes": 3942638,
+      "sha256": "2a5bfe42efdb0fd43c4ddfe171e24093c6290ea1f03f851a1854a0353db62a22"
     },
     {
       "fps": 30,
@@ -497,8 +497,8 @@
       "simulation_unchanged": true,
       "file": "lava_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 2048521,
-      "sha256": "581269bedbd468f8e50bc7c4dc88873a9817eded8a8d74fb813dd983d9f6e239"
+      "bytes": 1895027,
+      "sha256": "d21faf7ed61baa489ced67f9a33e5808e27d091e4d7c7ee50eab53022bae758f"
     },
     {
       "fps": 30,
@@ -508,8 +508,8 @@
       "simulation_unchanged": true,
       "file": "lava_single.ogv",
       "seconds": 4.233,
-      "bytes": 1456673,
-      "sha256": "4877e4b0eb5eebfbcb308d7c89182510574d5d968e96516fd00f62bfd91b80b1"
+      "bytes": 1544840,
+      "sha256": "915d854ef42102900b780ab23f84f8e0bb28549428de495b62686092e22d2977"
     },
     {
       "fps": 30,
@@ -519,8 +519,8 @@
       "simulation_unchanged": true,
       "file": "clock_all.ogv",
       "seconds": 5.5,
-      "bytes": 1621882,
-      "sha256": "22aae3f6caac53f522af4b11f56db662cb249640e84479d69413566717f23e9e"
+      "bytes": 1865862,
+      "sha256": "e5f2d260884945d9e5e7aaa016db120063f856e49fe089d316d00ba12a7e54ac"
     },
     {
       "fps": 30,
@@ -530,8 +530,8 @@
       "simulation_unchanged": true,
       "file": "clock_awakened_all.ogv",
       "seconds": 7.367,
-      "bytes": 1987242,
-      "sha256": "b032003bdd283baa65377039d8813107ef9e91690a3d0fb33a42e9708d093643"
+      "bytes": 2517478,
+      "sha256": "56e1e825653dd80f32966e96e4309870bab13ff206020461d248ebdadb4a7538"
     },
     {
       "fps": 30,
@@ -541,8 +541,8 @@
       "simulation_unchanged": true,
       "file": "clock_awakened_single.ogv",
       "seconds": 4.333,
-      "bytes": 1210943,
-      "sha256": "2cae4ea80375ed085e80212849fce46261140b154deb2b50ada3ac5288c2caa7"
+      "bytes": 1324890,
+      "sha256": "df0ec29a905436a1408df8f89f6e989674e652339789b6c9316ed26b5a833173"
     },
     {
       "fps": 30,
@@ -552,39 +552,211 @@
       "simulation_unchanged": true,
       "file": "clock_single.ogv",
       "seconds": 4.067,
-      "bytes": 782590,
-      "sha256": "0ab3886cbdff7af7fb1f3cdac2db5033594be43813004e674f1eac961a4ab6c3"
+      "bytes": 780802,
+      "sha256": "b08cbec01c7f2c430b8935fd25c8e137c750b9c1925719e5749d7b99b04f1667"
     }
   ],
   "presentation_source_sha256": {
-    "src/bossmaker/visuals/dragon/rbm_dragon_attack_host.gd": "c7e46247809128eb560c41b2b5006aebd3ed3cb71525ef67eacbbe602b576a4c",
-    "src/bossmaker/visuals/dragon/rbm_dragon_awaken_bolts.gd": "c0e57ab37b9df7b759e4afc217c349e8bd0f015c09bc688d0813edf35da34b44",
-    "src/bossmaker/visuals/dragon/rbm_dragon_fx_base.gd": "ea1043f59d2ea08f60462a2219f4849a25313162a73f7dc7274a63dfff84a363",
-    "src/bossmaker/visuals/dragon/rbm_dragon_fx_breath.gd": "de985c9301cbf065f989a82a9b7e4ffc0bc6e063f89c7ce15a4ad9fed4a67367",
-    "src/bossmaker/visuals/dragon/rbm_dragon_fx_dive.gd": "b829131cea00bc5e84528cc17a644380ae8d228f1585f4090d2ddba2b5f08d4d",
-    "src/bossmaker/visuals/dragon/rbm_dragon_fx_meteors.gd": "8fc0576093a63c8625df4dd21ad252a8db69404c9dadb48a66b94230ab6ea9f4",
+    "src/bossmaker/visuals/clock/rbm_clock_all.gd": "8912d4466f64e8d3bf88880ca218cc01e6cbbc51ae42fcc31543dffc9c77c4bb",
+    "src/bossmaker/visuals/clock/rbm_clock_awakening.gd": "fa4485449be35da4692b5d21ccc7acc0b9adc0d48e61dbac126a7495563ae96e",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_awaken.gd": "f84f419d379a3081780423e93a1c704d79ec0a2cc813f40290cd6ef6758f96fe",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_base.gd": "12611fb3c08bc7474a30f832ab06a2f2d1beffdd990ba90d4573b86b416fcb90",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_post_all.gd": "b777715d94ac71dad65a64844f1722c5b91e23b4b3aa0e7b1588a07b4a1db810",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_post_single.gd": "4fb99dc076b35ff12c85ba9b996a3651109fc912095c144f669dbf47124adaa9",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_pre_all.gd": "03258609fa215c2759c00fe15bd20e4eded519599ea8c3a4aa9e637273ca5406",
+    "src/bossmaker/visuals/clock/rbm_clock_fx_pre_single.gd": "1168500310054c639e79ab50817101c236f4abf315ed6bc4a59da8f4a552a345",
+    "src/bossmaker/visuals/clock/rbm_clock_motion.gd": "8259677cb8e4f05ba449892b1dd5d5f60e9ca0319ce76fbb5397febbccaa7db5",
+    "src/bossmaker/visuals/clock/rbm_clock_presentation.gd": "c3410b4b48d6710875a933737540f0acdb8e848619bcfafdb4aaac2df77486cd",
+    "src/bossmaker/visuals/clock/rbm_clock_single.gd": "4354ea4912597a646f114c7aeb00633809fa1faf67d20327917d99ae1890f81a",
+    "src/bossmaker/visuals/clock/rbm_clock_sun_aura.gd": "e1fe5b577aeccd0c03d8819ddcedded091612e1a0332c231b20b1112deec8c1a",
+    "src/bossmaker/visuals/clock/rbm_clock_visual.gd": "4d4e3ea971e3c7b132d90de5a967c55b297f6ea1db435cf375a684aa23bbc838",
+    "src/bossmaker/visuals/clock/shaders/clockface.gdshader": "46ca09f1ad1cc995b6d3d176f243959849a307b17ca2b52372443e00c2508a02",
+    "src/bossmaker/visuals/clock/shaders/gear.gdshader": "199f37f7ca6bf157ca1fe92ec8e533fc533093cb2198b838b320c314953fd3ff",
+    "src/bossmaker/visuals/clock/shaders/sun_aura.gdshader": "68256829c0b9cd75d4425aa28971d9e95327bdcb19c542fd56c130611d65872b",
+    "src/bossmaker/visuals/dragon/rbm_dragon_attack_host.gd": "4cfd7b53b3c866396c033df33947ef878562d7561f01dc6ab4dde33d890c4a03",
+    "src/bossmaker/visuals/dragon/rbm_dragon_awaken_bolts.gd": "feb25c42ff715968734f30f41efae3355317615c0dfe3376a5bb65c93af66baa",
+    "src/bossmaker/visuals/dragon/rbm_dragon_awaken_fx.gd": "5fa777b67594882909461ec1d4cf02937e0d268aa413ae4d9d8c82869d6c5bbd",
+    "src/bossmaker/visuals/dragon/rbm_dragon_fx_base.gd": "428cfcfbe02c5f3350a2270e5b52ae135a3f8413322c6172e0fcaa0714643f54",
+    "src/bossmaker/visuals/dragon/rbm_dragon_fx_breath.gd": "6ae49f3f3a93892be2662a0f8f8e65f29f9ff493f87bd8af9c48a731bb1c785c",
+    "src/bossmaker/visuals/dragon/rbm_dragon_fx_dive.gd": "2a2dbe6997279f26156a6c485a7bf87ea765123b1fc1cc7881d4fe4ff70ccbc2",
+    "src/bossmaker/visuals/dragon/rbm_dragon_fx_meteors.gd": "476a0d8dc5405e79710a297636e94706a1eb061868ef7deff6c79abac9668233",
     "src/bossmaker/visuals/dragon/shaders/dragon_breath.gdshader": "6817c2f11e8015aa94b66fc2386504d1a0f12c3c4ee3a4452bc4ba8eacc7f2d5",
+    "src/bossmaker/visuals/flower/rbm_flower_all.gd": "efa57001ed2d4283a4df963cd1ed4a9b0d2e9b58844a67cd6e5076ea46ebf8f1",
+    "src/bossmaker/visuals/flower/rbm_flower_awakening.gd": "28b0f2f45b0b629e6367ce080fd26b7b4337cb375d6560c0176dc4cd2aad1af6",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_awaken.gd": "364017ea2e07e99ec434749c9128bbcd71d0e4005d7104ed37f5b111bc406671",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_base.gd": "58cb0bca024cfdcc839a5a6b6f09feec0ae692a94e40287f867145f1a029fc72",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_post_all.gd": "5b6084446c3d911c15cc5911176e8fbdcaf129a464289ff4ea0a0b6631e73831",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_post_single.gd": "014bfd7a82751942243004402c66f17425fa83f9bcbacfa292810e06e97abc28",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_pre_all.gd": "aee61bbbe7aa949d022b6ee955006d83d1c0d955e6ebd9bd79665e4b0b4f3299",
+    "src/bossmaker/visuals/flower/rbm_flower_fx_pre_single.gd": "36af279df0598417baeb1648a2731c9598fbb0cfa90f5ef12b2a807d7aa23e77",
+    "src/bossmaker/visuals/flower/rbm_flower_motion.gd": "248b2953daae6a5428d3dbf2cb3f7935dd9cc37d28700cecb34cfeec82540713",
+    "src/bossmaker/visuals/flower/rbm_flower_presentation.gd": "41b9eb496a854e5059cd9bc5f322a98d645150a1308d7cfb6e41802d531caba8",
+    "src/bossmaker/visuals/flower/rbm_flower_single.gd": "6209247826c21f51f081288c2bff76ae3558f0613b4692adb1a23e6caf7a2592",
+    "src/bossmaker/visuals/flower/rbm_flower_sun_aura.gd": "c9a00477a1e8719652811663c02a2ca49e7de360d839599e54250dd60ffa7930",
+    "src/bossmaker/visuals/flower/rbm_flower_visual.gd": "f1a1457ce1b3ca92d495c6b0e0a436ac63dbafd44a462c3e126a5b7a99b325e4",
+    "src/bossmaker/visuals/flower/shaders/bloom.gdshader": "ff59e51b946ff1b48104791c0d0fe9321f0409a79c1597cb5a2ac8ced8bfa640",
+    "src/bossmaker/visuals/flower/shaders/petal_veil.gdshader": "08224552c41105f91194af7b3ced479ee274103268650bc05092bb37392a24b8",
+    "src/bossmaker/visuals/flower/shaders/sun_aura.gdshader": "d89482a69897763a122fe9c2cc170572ac4545cd864c5810d976237a2894efd7",
+    "src/bossmaker/visuals/fxbook/rbm_fx_book.gd": "5ef986f8eb7948d7ec9631297eb14e5a75268fc7f0cc81665c71b5e5c6cb3a9f",
+    "src/bossmaker/visuals/fxbook/rbm_fx_liquid.gd": "5ed8578b62b7260fde845235146aedd62655b9ea11fd745d6c47a646235a593f",
+    "src/bossmaker/visuals/fxbook/rbm_fx_pixel_layer.gd": "a77efe4292f3472eddc45fc572999ad999bdcf148a35d9340aaa2d1e145ab3ab",
+    "src/bossmaker/visuals/fxbook/rbm_fx_sprites.gd": "754d46d54c5ad56ecadfef3fa0d961ec4a494967a4bc91f030281c3044b5a976",
+    "src/bossmaker/visuals/fxbook/shaders/blackhole.gdshader": "365486bf3e31a427b726af0fdd9dbefb7e33387cbca6e3500fb5ea58b3d10b6c",
+    "src/bossmaker/visuals/fxbook/shaders/book.gdshader": "789cbb265fa1cd6bbda568d7552d4b5d2e9f380dad3c7bbd98fc21a07f143fe9",
+    "src/bossmaker/visuals/fxbook/shaders/cosmic_aura.gdshader": "66903f0f89d1f2696574369e87b227b6a912c96e7e6c5da55c8c589fe871cd0f",
+    "src/bossmaker/visuals/fxbook/shaders/cut.gdshader": "599a995e0ee6a79bccb95376e29926451bf0ee72c87103ce8056ad2cc96cbc2f",
+    "src/bossmaker/visuals/fxbook/shaders/darkbloom.gdshader": "2151527df33d80734c32d23ec0405a73e61e2bd6659c030afab87fe9b452913f",
+    "src/bossmaker/visuals/fxbook/shaders/galaxy.gdshader": "c88f5cb0ee1f2af205acc4c4bd6b788c56eaf5c69203678cb06cf80918fa3878",
+    "src/bossmaker/visuals/fxbook/shaders/giant.gdshader": "4dee54c037df2f4ac7fbe11ae108f617e3e2c6aa52248c499ab62d3fdb35deaa",
+    "src/bossmaker/visuals/fxbook/shaders/halo.gdshader": "2bb51b2c961fa69437126cff07537265b3f96c31f17f7d2489e3d7b51ccfc68f",
+    "src/bossmaker/visuals/fxbook/shaders/liquid.gdshader": "fd6571e4e36e1fc6655f713ea985fa6e6378d9a9f0e2ad6bac8d0253833b8753",
+    "src/bossmaker/visuals/fxbook/shaders/liquid_field.gdshader": "260e3c93c9510c2e26176f57e8a97056ed9235cfcea17f7d7c0a0468bb1356c1",
+    "src/bossmaker/visuals/fxbook/shaders/pixel_add.gdshader": "77331c74a3b49225c40a5386d1f01f16bbf3be8bb12769b0a0590f5f065d2674",
+    "src/bossmaker/visuals/fxbook/shaders/puffs.gdshader": "0828ab58a51cd1febaeb403e3d55b995da50187bf1c72e0f42601a755d3268b8",
+    "src/bossmaker/visuals/fxbook/shaders/rift.gdshader": "6b1032af14445b6987aa23d44d5608a2d2d55367b28d62baac3df990663d7318",
+    "src/bossmaker/visuals/fxbook/shaders/rocks.gdshader": "2291e344aa300303c597c2b237a6b198533d48eedf2973ac75fa1be2ffce5451",
+    "src/bossmaker/visuals/fxbook/shaders/shaft.gdshader": "daa1acd16747c6a7336d49278def18b30a072eff25d9acd5bfc8407f61e0cd5b",
+    "src/bossmaker/visuals/fxbook/shaders/sheath.gdshader": "a34168e66719aa4a8c958fe93ba0616ceca815aa6da59bfaf138308759c87888",
+    "src/bossmaker/visuals/fxbook/shaders/slab.gdshader": "414917b110183c1c9d94d2080ab67d9aea2412f89e95ed46973a30d9de25529b",
+    "src/bossmaker/visuals/fxbook/shaders/slash.gdshader": "3da36b1572652dc1e9f252d510e2c6e3d5f665fc4951fca67a72c61702ccee2d",
+    "src/bossmaker/visuals/fxbook/shaders/stage_light.gdshader": "97a3618fe788c6fb2f8efab330ec09f408fb29662a493037484f2bba6fb791bc",
+    "src/bossmaker/visuals/fxbook/shaders/vortex.gdshader": "71729a3d19d3c2ef20471485c7a7cbb8ecb2923ccb9268a9fa259fd6180255f1",
+    "src/bossmaker/visuals/fxbook/shaders/wave.gdshader": "4673d6717cf129e82574063fab99095d2c97a2cb00d125fe3ce67d3770c42dfb",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_all.gd": "2c1d5339b9944c864ae351582b85076aeabfe094df2291f17352c90b8d13479e",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_awaken.gd": "288ff11ea5987b1b76909a6e43638907db0f0a158dfa9312b8dd83dc41225b96",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_awakened_single.gd": "27a79a6d9c77e5267995debfa5466fa2b9d687bf44374ac01dc974d413ce0d47",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_base.gd": "3a4dee3d1f7426fbc0fc0000e244097ec1b2d1a0ec4c4c251b850eb177ab5cb1",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_layer.gd": "070a33107c2a41271ac5618c6eb7c3b90a79688078630cbc6f76a330970ada6a",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_post_all.gd": "161ba1b2f3401caea1a82f4bf133c169c00c44ad3fab85ec24e4712774c7b8c3",
+    "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_single.gd": "7a6c9cd12352813b0f86e2c166a2df9b7a6d164a785196f829914f702c6630f1",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_all.gd": "922986eddeaa5afd3003bfef54fdf3c5828adabd824105450393d10170466728",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_awakening.gd": "c98426bf3a29298124550ece36841ee712a063186158c338d4aa47d4fc6f7669",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_motion.gd": "a196a1a7ec03099cbd773a6621820cf111c8fd5a30a34cdd241328ccf1c23a5c",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_presentation.gd": "917bd4f90f1f3025a26dde59436cf59b326820987a1a37920604e07b0a0a2170",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_single.gd": "afe7696fa74c4f7b79c80630534f2830beb69bad346b85136a1f82842a0df9c4",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_boss_visual.gd": "a441ed389bf88a18d104f9469f753dd4915626cbb10a6375ac29e7b39e5e0c47",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_dark_aura.gd": "e60a8669037819a94b1b9518843d63d0c830e963d4c5fddb9101f9fcd155751c",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx.gd": "63a760ed46ca7570404e3dc2a640bc5bd719f50fd11c2a5b76a757d692b0722a",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_anchors.gd": "146a022e6a58e752b431e6c466f686082a3b9ed0872b63bf8561ba94de3069c6",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_array.gd": "2c8735f33b0f65b1b3d51ed342ae821c675006ef61fdfd56e960079997ef921b",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_base.gd": "72b49ac25c04b01ad6b40239ca7f4293a64f284f813e9bf21c2ec28c4cea34f3",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_batch.gd": "06dd3e320ea151d73dd9c8734a94b6d728bd1f282425c85c6af8b9e97e1e34e8",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_blade.gd": "3243d8ec69379decd06d3300ba765e56f92468cb765a6b8788fdf0c4320168f5",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_breach.gd": "98a1a0a72caffd2933cbcd9fdb5fcb740b73f296771516a7b5c79c0e3c5441ca",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_half_res.gd": "289ab506f46394de2abb0f519a435816af338dd30c4321fd22a8af7ace276a03",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_press.gd": "486a7ee11545fd0468cb5c03eb3797f27767ac6abef7c2e3a90def2b7175119c",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_ribbon.gd": "3abd4808db5640f9fe898a8754effb668e7ac579394629ee4d229ab0c6939203",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_shear.gd": "c1cdd7c4bad43ab6615e421413cc6c88586c1b74e6620467c0e47f7671c8a2e0",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_fx_timing.gd": "63de8fc1dc76eb8f26bcca71f525c79dc1209639f8929d41ad4345554222e0af",
+    "src/bossmaker/visuals/hero_boss/rbm_hero_rooftop.gd": "3ab546d5715c9c1c8e34d25a90906800874ffb88d9132ce9ea1b423f87eef67b",
+    "src/bossmaker/visuals/hero_boss/shaders/actor.gdshader": "116e8a29de9a0e211e6b78fd3f623ebff47918dc920c73c9d67301997678610d",
+    "src/bossmaker/visuals/hero_boss/shaders/aura.gdshader": "79ba80811cd725a07371eb11951aa8d8bb42a686e39c466650d62effae04d5c1",
+    "src/bossmaker/visuals/hero_boss/shaders/blast.gdshader": "45b66f883066b9d5e8c13956f3db05e2bdcf92dccddfaa28e5ecd0694a71a0dd",
+    "src/bossmaker/visuals/hero_boss/shaders/cracks.gdshader": "9068e001fbcbbc2e0b4ba07bc015a6a0a5d9a933596169e61a1fe6c39dce3c09",
+    "src/bossmaker/visuals/hero_boss/shaders/dark_aura.gdshader": "bc05485a7cc74359151c7e41a661d8c604222d8ba7eac3dd745317a750142ba3",
+    "src/bossmaker/visuals/hero_boss/shaders/fissure.gdshader": "931a6a3c4ec9ca7d055704792c6805f434a86529c3d9cd0c111861a048c041d5",
+    "src/bossmaker/visuals/hero_boss/shaders/hfx.gdshaderinc": "d7a5f4df4428a036a97e15bd109928cfc9d83da74773ace4955bb02a28cd3de7",
+    "src/bossmaker/visuals/hero_boss/shaders/orb.gdshader": "138d206bad98e3d42f242488c32c81b02c33d599137d4530d57066de12af4191",
+    "src/bossmaker/visuals/hero_boss/shaders/pillar.gdshader": "f9c1510c8cc43481d03ede95e555807ccf0679376d915b1e910faa10f19467c0",
+    "src/bossmaker/visuals/hero_boss/shaders/pool.gdshader": "4700bffbdd84b526517b22dddcc3ded733ff4499071c6c0511010666bbf26bb5",
+    "src/bossmaker/visuals/hero_boss/shaders/post.gdshader": "81fd8453d96b23789ceb63d47123ff81d4acc67173a509a09c5942a33590beb8",
+    "src/bossmaker/visuals/hero_boss/shaders/ribbon.gdshader": "29f0a972f86de34f6820334dfb831ff73e97379986e2ca8a7370ec5932b05671",
+    "src/bossmaker/visuals/hero_boss/shaders/ring.gdshader": "513fc393956c69b47cb978130d924599bca446a604bb91d52da5a70799e43243",
+    "src/bossmaker/visuals/lava/rbm_lava_all.gd": "fe6e84f03c46d390dfdf0e3a9ed651cd7d8f4ef795976beb6a0c66c51a57f76c",
+    "src/bossmaker/visuals/lava/rbm_lava_awakening.gd": "3842b7de0eba3240053a2da6faed7a6487e50727d9eb3726e49326e04b6e7c19",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_awaken.gd": "d3cf2b3d2800bdcff3e0abf211870f47683a1a54a8f479589b0e82ef7f1cacae",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_base.gd": "39449c262708cad71932116b2eca7f9f4165be6228dfac72068c615fe3a5a760",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_post_all.gd": "9e215cb5140475b1fefc9d401d3dad211942988712f19a38038e809b0d5bffd2",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_post_single.gd": "17b27e6c79351915d6a2fbcea218b788e4d12a22ceb13ef9f58373ee45f6b81b",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_pre_all.gd": "f3a4cd1bb4bdfa196631d227f5e938b1b437560bb03bdffa9e96e9b3a192223b",
+    "src/bossmaker/visuals/lava/rbm_lava_fx_pre_single.gd": "17092f7df34e25d292cb2e9d5bff909729ac1a8bc5e84f75102061d788c21cd0",
+    "src/bossmaker/visuals/lava/rbm_lava_motion.gd": "5f82103fa2db7c79c785adc6b454a4bbdbc4ecb124ffcd9b3f931ed46ce029c5",
+    "src/bossmaker/visuals/lava/rbm_lava_presentation.gd": "e5af6b28f9420611508c5bf435a0b4830192d771a9e2f9d6d9f16ad143bbc1b0",
+    "src/bossmaker/visuals/lava/rbm_lava_single.gd": "3dc3ae9682a5529da158b0bf9311f7f258ab9f5570406669addd632a46dcddda",
+    "src/bossmaker/visuals/lava/rbm_lava_sun_aura.gd": "bf5fe426dcc9daf58a5218705fe5615dd1069f544e0cec831e65ac075ccd3766",
+    "src/bossmaker/visuals/lava/rbm_lava_visual.gd": "70422d98ebda8af21f516108c3187161634011f591d36ed78d181e5a372afa19",
+    "src/bossmaker/visuals/lava/shaders/caldera.gdshader": "c1238dc78a60faf8ad21077a9fe39b9c655fae6738df4899b167522ad0585388",
+    "src/bossmaker/visuals/lava/shaders/eruption.gdshader": "a13fa319058d9676d9425a7ca7d817d27605486aa1199af072fdc3aacd9438e6",
+    "src/bossmaker/visuals/lava/shaders/magma.gdshader": "6bc7ca03f7aea4720389d523a372e87f50f6e1875e57673aecb7b504bdc25d2d",
+    "src/bossmaker/visuals/lava/shaders/molten.gdshader": "47520e9f7168aa62ee11b7ad15158de25ff6f46b05fa7b1929ac850769a1ccab",
+    "src/bossmaker/visuals/lava/shaders/sun_aura.gdshader": "98d5186fe7946a0fc0f048ca814580ca4ffeea9fa20530acd31e12ce9876cae6",
+    "src/bossmaker/visuals/lion/rbm_lion_all.gd": "cefcc733022505d8464c4f0c9e78772323f89be3d0aded37c4324c65f31b2e7a",
+    "src/bossmaker/visuals/lion/rbm_lion_awakening.gd": "7efa0689528c45ccca8ccdc1dd048a00e91d83edc1576c43e903a2a97547a73f",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_awaken.gd": "8d8abf2e4eaf84961b2f47d22af3a3d77f7a0b19dc72366040131eb2f4bf1497",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_base.gd": "c4232b1e7cc81e59cdd90bb7ad72fea3711bfd567858779db5dbf85b2e6b6835",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_post_all.gd": "8051779e1c0c1a753a22c6d61355c8943e610d909f7e7ee292bb509057eebdf3",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_post_single.gd": "705b5526f442a8bc5d4f8f9b28a1e697d040a145e87e37e9ea84d28659df967b",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_pre_all.gd": "5e8843a54147bd651b33b455bb06d42f1d4cf2c2a67be6132c36496d825478af",
+    "src/bossmaker/visuals/lion/rbm_lion_fx_pre_single.gd": "3bb08e51ad70fcd73af3f9393def97173bbeaa0f49b8f36a8da43aacae6ccf40",
+    "src/bossmaker/visuals/lion/rbm_lion_motion.gd": "3fbb637a4f956501cf9b514c3412bc5627a0dc1a4f4bd73be5fa7ea5bbd06f42",
+    "src/bossmaker/visuals/lion/rbm_lion_presentation.gd": "c5da734b731ed0683bbb98d3e55ece9ac5e674160b0bce513904055d41124f71",
+    "src/bossmaker/visuals/lion/rbm_lion_single.gd": "73758e72bebf11b5c3929f8cfe92b652e7c8ccef442de9f6f9f6289ce4e858e9",
+    "src/bossmaker/visuals/lion/rbm_lion_sun_aura.gd": "fca6fd3f606fac859b1e6ec83c59ee912fbcf9f8638b9f93b752fe573ab2eec1",
+    "src/bossmaker/visuals/lion/rbm_lion_visual.gd": "b0a8ee867acd01b88a40527f497fa0de87d37598f439c1b7c82b2b5393678fe2",
+    "src/bossmaker/visuals/lion/shaders/eclipse.gdshader": "8195f81d73e9d5bf5f6822fc9253ba35051761f537d8eb06e6e0edfe64f2afd3",
+    "src/bossmaker/visuals/lion/shaders/sun_aura.gdshader": "f887db0d35c90125a8f318be9d82bb36fb4b85f570b8112bdaeba9f48eada86e",
+    "src/bossmaker/visuals/plush/rbm_plush_all.gd": "b9f87f3d20c4e310177c26ebcff573e5153fb0fc04aa9ff60e5a9eef5251f1b7",
+    "src/bossmaker/visuals/plush/rbm_plush_awakened_hit.gd": "30804b002a04c00411bab62b28e426624d0ea689c44207dd6f41c7eda47894cc",
+    "src/bossmaker/visuals/plush/rbm_plush_awakening.gd": "d4b4695179eab17de6f30a4e710f5e3c21c745a1f2e0e02d2184fa740736f02c",
+    "src/bossmaker/visuals/plush/rbm_plush_claw.gd": "c5e10cdbc7d649382f2d623ca2b96601efbe9509b1a75060c0d1270d94527114",
+    "src/bossmaker/visuals/plush/rbm_plush_cotton_fx.gd": "482cf1d76e3ea43af51383235a887a43c03a82c5b10ee9a3115e6b6cded1cebb",
+    "src/bossmaker/visuals/plush/rbm_plush_data.gd": "1f9bb135956ccfb50f6b475de3bc4f65b11388cb07b87c1f293aea71c7f651df",
+    "src/bossmaker/visuals/plush/rbm_plush_front.gd": "f8b01f72015a2579efa3058d188c9d7b3da59ac0c315fab3f7eeebc29569eaf3",
+    "src/bossmaker/visuals/plush/rbm_plush_fx.gd": "ac92014b1cdb1679eb2bbc6c572af746f2a2b3bd3aea6ca2a2d97596c1227d33",
+    "src/bossmaker/visuals/plush/rbm_plush_lightning.gd": "56c437a20e1723cfa4a28cd4a4a360226285c9c8f53f304c5a437a15e246a623",
+    "src/bossmaker/visuals/plush/rbm_plush_mist.gd": "c14e249bd6e9041e75c7b54c13aaba6a58f92befbbc7fc2686daa4276d249ae7",
+    "src/bossmaker/visuals/plush/rbm_plush_normal_hit.gd": "4e2c90967d0e575b73f109783f750b69c84828b8c73c8b2d5d5ad32f2d861083",
+    "src/bossmaker/visuals/plush/rbm_plush_presentation.gd": "39dbe325bb8f2f6182418ba572f205f4c30bbf63af91e4e1adc642d73aa9166f",
+    "src/bossmaker/visuals/plush/rbm_plush_render.gd": "6c5b0c13f432e775c120948e7e47283c96319e17e4e960b894153f6251861535",
+    "src/bossmaker/visuals/plush/rbm_plush_screen.gd": "87a247450f8ef811f284d0627a18020d8055dadc57e7a8be736846a305beabf6",
+    "src/bossmaker/visuals/plush/rbm_plush_single.gd": "71031836e4246d1f2bfc617a12dd0e37bfb85c9446c11b82c4e98aeccf3d0252",
+    "src/bossmaker/visuals/plush/rbm_plush_space.gdshader": "5449aae5deae67b3e8c5381a4d6889e2341a5bd83f961917f99071e519a1de9e",
+    "src/bossmaker/visuals/plush/rbm_plush_v11_data.gd": "fea8cc240822206eeedb8dec53bacc76af38b27966d50bfe21798aefe4c17160",
+    "src/bossmaker/visuals/plush/rbm_plush_v11_render.gd": "1e275ce2d5d3532bccd88d86d6aa112c5b25529bd88b382b4c31e4317e498c6d",
+    "src/bossmaker/visuals/plush/rbm_plush_v12_render.gd": "7d60bea1524774077a9db754a4de49137e5fdf73f6896245ad65b8a3adac47ee",
+    "src/bossmaker/visuals/plush/rbm_plush_v13_render.gd": "e46d96c20148e20cdc907971d9775a5e4038c95a3adae3504dd82156149eb9e9",
+    "src/bossmaker/visuals/plush/rbm_plush_v7_data.gd": "1b89385fc42a30f9bdc1560c900a66bef4c8196aba8ee341bbd96db54b7fdfe1",
+    "src/bossmaker/visuals/plush/rbm_plush_v7_render.gd": "fef60dc5d1efc9e99d936c942340f36588c0f544279efdf6221708ab8029bdd4",
+    "src/bossmaker/visuals/plush/rbm_plush_v8_data.gd": "e2294ba0b6cea8413827653187a764b8096dbaf45056d47887619e70d1817e18",
+    "src/bossmaker/visuals/plush/rbm_plush_v8_render.gd": "d148e32de513477b1944bb2a7fcf7fabd642768572d5397ee569b71ea5df2cc3",
+    "src/bossmaker/visuals/plush/rbm_plush_v9_render.gd": "303c1a911f7e2960a18f71bf73f508b73d7ffa2d3dbe912b54f2fe3e7991239e",
+    "src/bossmaker/visuals/plush/rbm_plush_visual.gd": "e1fc4593e14f445a535dca6e76762385e51c223276347c3603230c23ca641228",
     "src/bossmaker/visuals/rbm_astronaut_all.gd": "8a5b14720d340e377e5183430661734d1c9d81ddad9ca841235a35f7b0eb1af5",
-    "src/bossmaker/visuals/rbm_astronaut_aura.gd": "e82f99b4012f394c7f1fa326d7ee473ed0193e35d78790bd8035ae5805c5a932",
+    "src/bossmaker/visuals/rbm_astronaut_aura.gd": "b8daaf23fe21faeb3e60bacaece15e89e23050c305ecf11e47344d68b35d0274",
     "src/bossmaker/visuals/rbm_astronaut_awakening.gd": "2003972dc3d95e126ed48b437ae608cf755b1ae150faae253fedcc70c416a773",
+    "src/bossmaker/visuals/rbm_astronaut_cosmos.gd": "fe833f05928132ed9c797d75427e8a3bf4d0f52e51f0c0c4b718aae912eb3811",
+    "src/bossmaker/visuals/rbm_astronaut_cosmos.gdshader": "90092675c51ccf67d868113690a92d6ec470a2a218ffad69eead2e8cce52c6d6",
+    "src/bossmaker/visuals/rbm_astronaut_fx.gd": "f23f4e3642e8ddc8c119ba330046b3c93f873513a9ebd12bf8213ce8e64a0358",
+    "src/bossmaker/visuals/rbm_astronaut_galaxy.gd": "6bc5eeef752e51016165321ec86e0aa6234f9f35afe254deab6ccae38f602821",
+    "src/bossmaker/visuals/rbm_astronaut_gravity.gdshader": "8d3ffc3b5d797b3d87794706a1ce941f6f9e67d269f9a0dbc249457a63e66697",
     "src/bossmaker/visuals/rbm_astronaut_pixel_layer.gd": "af4ee8d615aed54dd2ebf2af8875200630cba82855353e53aa73ec772f12902d",
-    "src/bossmaker/visuals/rbm_astronaut_presentation.gd": "88682de1b8b49a7acae30e798d747fec629815b4f9eb3d9da5eec34fe54bbfd6",
+    "src/bossmaker/visuals/rbm_astronaut_presentation.gd": "25a2a5f3fbfc29b4899bce4e5402fa6f6d0123accdaf9b16ff94e37484c295f1",
     "src/bossmaker/visuals/rbm_astronaut_single.gd": "e20c945e415226f9b5771c4c96f40e8b157522fece87d4d4d3894d77999659c4",
     "src/bossmaker/visuals/rbm_astronaut_support.gd": "81016996cf126ebb95716237e2546d93170b23f745e072f3f1fa827d50c71685",
     "src/bossmaker/visuals/rbm_astronaut_timeline.gd": "c88c646dede71f82a04218f8dccf1133d119e2c25cd0f2d004a6b89634525b96",
-    "src/bossmaker/visuals/rbm_astronaut_vfx.gd": "5ff7ad1d2e67c952d77e7882709720feacb9a9f77ffbde287d3a4a4a68f2f2b3",
+    "src/bossmaker/visuals/rbm_astronaut_vfx.gd": "cdd22fa16951a3f5c389a10f6c1fa9ffe715ee3c13dfb908df96d43d5b3c11b3",
     "src/bossmaker/visuals/rbm_battle_backgrounds.gd": "463fac47a78c9003419fad664a6a4c1210f5f4fe6f43f91629ff19a8ac1416d4",
     "src/bossmaker/visuals/rbm_battle_stage.gd": "9b49ebad5802c57f636378c2e5d11e856eb6011f2bd045cc177460a6272914a3",
     "src/bossmaker/visuals/rbm_dragon_all.gd": "27c5e59021556e2514a0c9560a16273d408d9e141c5218caaacfb39c112c1ca7",
     "src/bossmaker/visuals/rbm_dragon_aura.gd": "0b6a4c1f19e549f7e7b1bb8c3b0f5d40e86c603649ad08326a67ab0b8fcf4879",
     "src/bossmaker/visuals/rbm_dragon_awakened_single.gd": "f0c3450de4694b73d97e2abef208183a031cd37f19baae2ef0e6cbe072041944",
-    "src/bossmaker/visuals/rbm_dragon_awakening.gd": "2a4fba3ab55ecfbbcfb0f617dce8f23831a579fa8da8f8555976e19ade487814",
+    "src/bossmaker/visuals/rbm_dragon_awakening.gd": "14185cf7ae4a12ba70bea2e3a46adfd49b7b4f019e6ddb0df38229be4a786745",
     "src/bossmaker/visuals/rbm_dragon_body.gd": "ddfc36c6580abd788b0c882fea463ddcc4f9418822afcdd1c6b16294b1ba4a05",
     "src/bossmaker/visuals/rbm_dragon_motion.gd": "11d4bfbd10847a551caeb421dfc779f02f15ae5bde4b88b1c9f07920a31459ab",
     "src/bossmaker/visuals/rbm_dragon_presentation.gd": "1f397552a4c75fe57b95716a27ef26ee7c6f4a0a3d8f6ae826b6888634bc6c3f",
     "src/bossmaker/visuals/rbm_dragon_single.gd": "61f0e80a496184000ef4e9ddfe36ececc9e29417b42fd55ab7a7022289ce4976",
     "src/bossmaker/visuals/rbm_dragon_support.gd": "942dd4e37e48397db99aa6cd9576130559561bb216f6e29c8b2273df884a17da",
     "src/bossmaker/visuals/rbm_dragon_vfx.gd": "618b31a4a06d0f6c338bc21fa0c2d7e2df558adee0b81e3eaf690348f30d6108",
+    "src/bossmaker/visuals/rbm_gentleman_all.gd": "5a0adca8be36383d26e2de56976449f27b109bde2c2cf547a2fb079fa8fa46dc",
+    "src/bossmaker/visuals/rbm_gentleman_aura.gd": "ca9179ab4d3fb717f00403e086bc8ed638a4b54f723a518e418d8efacbcac5ec",
+    "src/bossmaker/visuals/rbm_gentleman_awakening.gd": "c3229f2b4b59d1d575ed97c3b29aa6940635e0a778d11a5a576b7710c5014d48",
+    "src/bossmaker/visuals/rbm_gentleman_impact_sheets.gd": "c15f233f969b4e5c422c9e68cef4b2cc54a2276766c18ccaf017d844d4f531b9",
+    "src/bossmaker/visuals/rbm_gentleman_motion.gd": "cf4d1dd4ae8f77fae7db4b76e57cd3a4014a40c0bb60abfbd4e68cc8e6495af9",
+    "src/bossmaker/visuals/rbm_gentleman_presentation.gd": "0122b54fd2fa94f1182aecd5adb0a739c3142749812bcbce73945e69c89b3e77",
+    "src/bossmaker/visuals/rbm_gentleman_single.gd": "548c23690f249d93e79601e40648dbe5c4384df53f6a31f090d946d0f0294e3d",
+    "src/bossmaker/visuals/rbm_gentleman_smoke.gdshader": "b32b10ad095d1fb9a0793492e9ea22526f8a51127769f4088d90b65ef6e4c311",
+    "src/bossmaker/visuals/rbm_gentleman_support.gd": "b7385b58f5ab1ee8fb3cb4f43462e808772a15bf74985dbf0d006a99ced361a5",
+    "src/bossmaker/visuals/rbm_gentleman_vfx.gd": "e3dab23bc46d3ca0577ced736afe342643c91e265ff6fc841c0eb63ae8156884",
     "src/bossmaker/visuals/rbm_ghost_all.gd": "13148499b87e9340a893056d2e40012423374f93fbbfc6385b85a0e041ca279b",
     "src/bossmaker/visuals/rbm_ghost_motion.gd": "83a8fb24ad3958dc96ec371f9596ba14433efbe9d16761eec8a107935b3671b4",
     "src/bossmaker/visuals/rbm_ghost_presentation.gd": "f61b2b61d47f9edd13bb72b679ab9c9a92013676e3afc14f48653249d1c3c485",
@@ -594,39 +766,43 @@
     "src/bossmaker/visuals/rbm_musha_all.gd": "a3c9f16d5a9251bfdfacc0a87c5b024ff428345ee984e0ecb3baa1634a56ccbf",
     "src/bossmaker/visuals/rbm_musha_aura.gd": "edb11885182201560f833a9d859e8c903b2a874302611e808574b44da2bc4443",
     "src/bossmaker/visuals/rbm_musha_aura_ink.gd": "ca5298bebc556fe0e8dc628a558189bcfd748be75c6775cca3b0f7c0d148f445",
-    "src/bossmaker/visuals/rbm_musha_aura_shaders.gd": "4f17a3808f1117f054a69504cb0064b68d8aa813d869530fbc540de038f02f0c",
+    "src/bossmaker/visuals/rbm_musha_aura_shaders.gd": "346c2249384577d4144bab3744b372d18f7b144ecafa31674727ba08d1ebd7ba",
     "src/bossmaker/visuals/rbm_musha_aura_timeline.gd": "d966e9ccdcc2432be36a493a66155e8688596fcb2c18c1f94893fab15918fcaf",
     "src/bossmaker/visuals/rbm_musha_awakened_all.gd": "b3fbdb39e6857578ef430d171abb5dd4cfd9400a81f36b964e6e69354b263b1b",
     "src/bossmaker/visuals/rbm_musha_awakened_body.gd": "2a66813827d1421b7b7e075c82545e14e216a7746392f03c57bfcca29bc39664",
-    "src/bossmaker/visuals/rbm_musha_awakened_frame_presentation.gd": "581be36bf22e80f7599895be12568e5b460ea982cd81bb4e00937074c5ceb4c1",
+    "src/bossmaker/visuals/rbm_musha_awakened_frame_presentation.gd": "5ed7e30be0d5f1529efc1c202d7d5f91cf64f9db606522bda4a789e07cab8df3",
+    "src/bossmaker/visuals/rbm_musha_awakened_fx.gd": "a7957a7b5ee129c8d47647477dc43ada44ed49a506cf935e2850edd937b8d9b2",
     "src/bossmaker/visuals/rbm_musha_awakened_motion.gd": "cff77786578d8d00a6719e3cfc149968413a140a73c6e3cb55b19627c816ac15",
     "src/bossmaker/visuals/rbm_musha_awakened_presentation.gd": "48a617b21a53f3f9cd8e4e80e356063411e27d94f617d7781f577fb63e0878a6",
     "src/bossmaker/visuals/rbm_musha_awakened_single.gd": "260fe9e61ef98377a7ca563d75c74d71a94ba2a2679d99e839f5296600aed8a6",
-    "src/bossmaker/visuals/rbm_musha_awakened_vfx.gd": "ec946dcb7c35889d5961c8b56fdebeeb2c1a1dfd565b38a520cc49d76c1296bc",
-    "src/bossmaker/visuals/rbm_musha_awakening.gd": "eb59d212fc0286a785194248c820775334c137a00ae72be74272309579c4c768",
+    "src/bossmaker/visuals/rbm_musha_awakened_vfx.gd": "88631c32e1fa02430825a98c257156aa98093ad1f24e027de4099bf9a8c97fec",
+    "src/bossmaker/visuals/rbm_musha_awakening.gd": "f312ff8e91def73562276b7a1b60110a08a296ff755d89e3932c1dca50d4d6b5",
+    "src/bossmaker/visuals/rbm_musha_awakening_fx.gd": "887ac80a0c3916028513be39352ea1ee5883f776d2b43c68f20d751af41ec8b2",
     "src/bossmaker/visuals/rbm_musha_body.gd": "1731860ca604d80852aa51b995ba879c2f3c1d8fe2bc9035706b871237aaa7e3",
     "src/bossmaker/visuals/rbm_musha_brush.gd": "8cefa06ae255c449aba31d5cbc16250fc8d48f98f3ad5e8872f24a1ae3710dd5",
-    "src/bossmaker/visuals/rbm_musha_frame_presentation.gd": "5f05d68ae19bb3b32408d5b3ce583c294d114c6a13ad2908a4d28be0646da71a",
+    "src/bossmaker/visuals/rbm_musha_frame_presentation.gd": "8c2b4b8a6db965c59f934fbf8f0458d792706db43af6542b6be778a5cdf016a8",
     "src/bossmaker/visuals/rbm_musha_frames.gd": "8c2eb2be83bac395bcbb31a0f18302b6604df02f067b07d4c2cdc6b17ce7ec7f",
+    "src/bossmaker/visuals/rbm_musha_fx.gd": "1a15ed2a97495ac9f2a39acf22308f2f58e3efa97b288a58dbf085d6310f6c07",
     "src/bossmaker/visuals/rbm_musha_glyph.gd": "b64c243966ce677df92e709b77f85681108bb132c8b6f41456212feaf81447ab",
     "src/bossmaker/visuals/rbm_musha_idle_body.gd": "457f6f31bb24ca1e63eab5cf27fcca3466089350294cd584cd0461ceb252b75f",
-    "src/bossmaker/visuals/rbm_musha_ink_awakening.gd": "25e1e351dd0e4f9a6d254052b91cf016b5ed618deaf0b77be973eef8a8abd877",
-    "src/bossmaker/visuals/rbm_musha_ink_director.gd": "c755ee1816cc8987f7b91d053fc5bd85ce8ed84502334a963dd73d6ceb4717a0",
+    "src/bossmaker/visuals/rbm_musha_ink_awakening.gd": "b09527462f99dfdc854c2d9c21d173d5d61820c5bf9de349f710a8ceedd616bc",
+    "src/bossmaker/visuals/rbm_musha_ink_director.gd": "5bab8443e42685ac96ac5562a0226dc37ae11a6d0ab3f2954bcc1ca512a06ef6",
+    "src/bossmaker/visuals/rbm_musha_ink_dots.gd": "caaad2b3a242334a5e4c09f5225c10b0f0a17c2ab4f524b3944e17657430829a",
     "src/bossmaker/visuals/rbm_musha_motion.gd": "79a80c022bdbb83852675e87492dfbcec5d25796d05f48477fbd0ed3a15b7c64",
-    "src/bossmaker/visuals/rbm_musha_name_plaque_vfx.gd": "c97e698ccd20898785f48c0347e31e2d83f3ff9e96a1ab8ef48e664c24fb3ebf",
+    "src/bossmaker/visuals/rbm_musha_name_plaque_vfx.gd": "a53bdf7d706d5f7e37433ff64b210e857a082c65148c0ba285760c1dc9b9d266",
     "src/bossmaker/visuals/rbm_musha_presentation.gd": "f1c6c55c0f986e66cfd78ca5f5b96d7fbdac5388a20ea0edf5b74084b67e5a29",
     "src/bossmaker/visuals/rbm_musha_single.gd": "01866986aa3a4ea337fe9f70c3645123f0fed54c44779f38654898169c5b7aab",
     "src/bossmaker/visuals/rbm_musha_support.gd": "9aa5f38129a42e1e5e291ffaf048ff0c6cf0118d58f77a05bcab941261f54d8c",
-    "src/bossmaker/visuals/rbm_musha_vfx.gd": "a7034009bf58cdaa133fc74a680030f7bcee9a80eda44d0ceb9e1e9ac50c6557",
+    "src/bossmaker/visuals/rbm_musha_vfx.gd": "92c64dfb986599add6107bd4e60bba9b112f957f8e5e1fa7823b823ab990870a",
     "src/bossmaker/visuals/rbm_slime_motion.gd": "cee524ec3b7bbe7e3b8cbdeafbcb8aa72c917cdafd259f9d0ac74fc1930a6c23",
     "src/bossmaker/visuals/rbm_slime_presentation.gd": "6236e11d222d63fe82126aa8a78d951130d83d14eb61806308595a014a3120a3",
     "src/bossmaker/visuals/rbm_slime_punch_timing.gd": "95d7ddef9f8e3d1902cfb0ece511286f0d4cd8799ea048431b3701447b38433b",
-    "src/bossmaker/visuals/rbm_slime_punch_vfx.gd": "d429ad47e8ea8b76b87eb1e6f68a5ea9f0a5d8ef60d199d7e87c4d4fe6a95a3d",
+    "src/bossmaker/visuals/rbm_slime_punch_vfx.gd": "688270a6e20463da2b0e40e17aee224a9c81d8214ccae3e01b2e9f73ca1dbe0a",
     "src/bossmaker/visuals/rbm_slime_single_punch.gd": "325f146d71ddf6013264586cdc8f2a1168de02fe6dc57547a36e899e1c64f842",
     "src/bossmaker/visuals/rbm_slime_splash.gd": "06c6beefe10b8ae8b9bf629f3e96d2bd9ded2ed539ee03dd882f3b2e9bcc6314",
     "src/bossmaker/visuals/rbm_slime_support.gd": "ee7fc473e17bd2a0a1de19b37c925b7d0abc5058f1b5d5fec952a61b5b5253af",
-    "src/bossmaker/visuals/rbm_slime_vfx.gd": "9d0f85a17b536fb89a697ddcad5652b5a0e2f6a5dd3280acef4eb962cf6bbfe8",
+    "src/bossmaker/visuals/rbm_slime_vfx.gd": "3eb861e4cd090f1a4cec808a04807012f429d618efd8d50197b47688b7311783",
     "src/bossmaker/visuals/rbm_tempo_map.gd": "958b719cb50d2617037f678590ac44a437df99efdec799f5c2c4c3e4065565b6"
   },
-  "updated": "2026-12-16: 50本を全部撮り直し（竜の黒い線・揺れの端の帯の修正の後。狼の全体・紳士の全体・紳士の覚醒後の全体は、作り直した今の技になった）。撮る時も本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小"
+  "updated": "2026-12-26: 覚醒できるボス10体の40本を撮り直し（爆発・煙・しぶきなどのエフェクトの作り直しの後）。残りの10本（スライム・狼・騎士・幽霊・ゴーレム）は 2026-12-16 のまま。撮る時は本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小"
 }

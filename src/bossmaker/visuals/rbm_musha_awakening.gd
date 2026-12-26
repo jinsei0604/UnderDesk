@@ -67,8 +67,10 @@ func play_sound_phase(_phase: String) -> bool:
 ## 再生の最初に load() する素材(rbm_presentation_warmup.gd が、覚醒する前の戦闘の間に裏で読み込んで持つ)。
 ## 覚醒後の本体の画像・外見を切り替えた後の待機の画像・完成トラック。
 static func warm_paths(_asset_id: String, _kind: String) -> Array[String]:
-	return [Body.ROOT + "awakened.png", Body.ROOT + "swing.png", RBMVisualAssets.frame_path("musha_awakened", 0),
+	var out: Array[String] = [Body.ROOT + "awakened.png", Body.ROOT + "swing.png", RBMVisualAssets.frame_path("musha_awakened", 0),
 		str(AudioCatalog.FILES[SOUND_KEY])]
+	RBMFxBook.add_warm(out, "musha:awakening")
+	return out
 
 func _advance(t: float) -> void:
 	if not active or not is_instance_valid(_stage):

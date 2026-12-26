@@ -12,7 +12,6 @@ const GOLDEN := ["#2a1e0c", "#4a3412", "#7a5418", "#b07a20", "#e0a83a", "#ffd27a
 const ECLIPSE := ["#3a0f1a", "#7a1020", "#c0301c", "#f07a20", "#ffd27a", "#fff4d8"]
 ## 日蝕の恐ろしい色（金から移る深紅と黒）
 const DREAD := ["#0a0204", "#2a0608", "#5a0c10", "#a01818", "#e0302a", "#ff8a70"]
-const BLACKGOLD := ["#08060a", "#140c10", "#2a1414", "#4a1c14", "#8a2a14", "#d0601c", "#ffb040", "#fff0c0"]
 
 ## 技の名前（RBMLionMotion.MOVES）
 var seq := ""
@@ -144,24 +143,6 @@ func ring_line(b: RBMHeroFxBatch, c: Vector2, r: float, w: float, col: Color, sq
 		var o1 := c + Vector2(cos(t1) * (r + w * .5), sin(t1) * (r + w * .5) * squash)
 		b.quad(i0, o0, o1, i1, col, co, co, col)
 
-## 三日月形の斬撃（a0〜a1 の弧。両端は細く、真ん中が太い）。
-func crescent(b: RBMHeroFxBatch, c: Vector2, r: float, a0: float, a1: float, w: float, col_in: Color, col_out: Color, squash: float = 1.0) -> void:
-	if w <= 0.1 or (col_in.a <= 0.01 and col_out.a <= 0.01):
-		return
-	var segs := 20
-	for i in range(segs):
-		var u0 := float(i) / segs
-		var u1 := float(i + 1) / segs
-		var t0 := lerpf(a0, a1, u0)
-		var t1 := lerpf(a0, a1, u1)
-		var w0 := sin(u0 * PI) * w
-		var w1 := sin(u1 * PI) * w
-		var p0 := c + Vector2(cos(t0) * r, sin(t0) * r * squash)
-		var p1 := c + Vector2(cos(t1) * r, sin(t1) * r * squash)
-		var q0 := c + Vector2(cos(t0) * (r - w0), sin(t0) * (r - w0) * squash)
-		var q1 := c + Vector2(cos(t1) * (r - w1), sin(t1) * (r - w1) * squash)
-		b.quad(p0, p1, q1, q0, col_out, col_out, col_in, col_in)
-
 # --- 剣（登場の剣の雨・撃破の後に床に残る剣） ---------------------------------
 
 ## 剣の色: 金（登場・覚醒前の撃破）
@@ -221,7 +202,7 @@ func pquad(parent: Node, rect: Rect2, shader_name: String, params: Dictionary = 
 
 ## 日蝕の光輪を center に半径 r で出す（矩形はその周りに作り直す）。
 func show_eclipse(q: ColorRect, center: Vector2, r: float, corona_len: float, params: Dictionary) -> void:
-	var half := r + corona_len * 1.6 + 8.0
+	var half := r + corona_len * 2.4 + 12.0
 	q.visible = true
 	q.position = center - Vector2(half, half)
 	q.size = Vector2(half, half) * 2.0

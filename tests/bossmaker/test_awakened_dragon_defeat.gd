@@ -40,6 +40,9 @@ func test_refresh_cannot_resurrect_the_awakened_aura_during_defeat_or_result(par
 	player._process(0.3)
 	st.set_state(snapshot)
 	assert_false(aura.visible,"result refresh must not resurrect the aura")
+	if boss == "astronaut":
+		for part in [aura._far,aura._near]:
+			assert_eq(part.get_parent(),aura,"the gas and stars around the body belong to the hidden aura, so they stay hidden too")
 	if boss == "musha":
 		st._musha_ink._refresh()
 		for canvas in [st._musha_ink.back,st._musha_ink.mid,st._musha_ink.top]:
@@ -59,7 +62,9 @@ func test_refresh_cannot_resurrect_the_awakened_aura_during_defeat_or_result(par
 	assert_eq(aura.is_processing(),original_process)
 	assert_eq(aura.visible,original_visibility)
 	if boss == "astronaut":
-		assert_true(is_instance_valid(aura._layer),"cancel restores the discarded aura viewport")
+		for part in [aura._far,aura._near]:
+			assert_true(part.is_visible_in_tree(),"cancel brings the gas and stars around the body back")
+			assert_gt(part.get_child_count(),0)
 	aura.refresh()
 	assert_true(aura.visible,"a new battle can show the aura again")
 	if boss == "musha":

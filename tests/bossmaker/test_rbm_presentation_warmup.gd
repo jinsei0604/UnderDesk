@@ -93,15 +93,21 @@ static func _cached() -> Dictionary:
 			out[path] = true
 	return out
 
-## 演出を最後まで進め、その間に新しく読み込まれた素材(キャッシュに無かったもの)を集める。
+## 演出を最後まで進め、その間に演出が自分で読み込んだ素材を集める(一度手放されて読み直した物も)。
+## 事前読み込みが裏で読んでいる物(1つずつ。_loading)は数えない: 覚醒の途中で姿が変わると、次の技の素材を裏で読み始める。
 func _play_and_collect_reads(stage: RBMBattleStage, entry: Dictionary, skill: Dictionary = {}) -> Array:
-	var before := _cached()
+	var warm = stage._presentation_warmup
+	var last := _cached()
+	var background := str(warm._loading)
 	var read := {}
 	stage.play_entry(entry, skill)
 	for step in 400:
-		for path in _cached():
-			if not before.has(path):
+		var now := _cached()
+		for path in now:
+			if not last.has(path) and path != background and path != str(warm._loading):
 				read[path] = true
+		last = now
+		background = str(warm._loading)
 		if not stage.is_playing():
 			break
 		if stage._tween != null and stage._tween.is_valid():
@@ -131,10 +137,18 @@ func _assert_first_play_reads_nothing_new(f: Dictionary, track: String) -> void:
 	assert_false(pair.is_empty(), "a real boss entry")
 	f.stage.set_state(pair[1])
 	var skill: Dictionary = RBMBattleUiKit.find_skill_for_actor("boss", str(pair[0].get("skill_id", "")), f.session.battle)
+	RBMFxBook._shaders.clear()
 	var read := await _play_and_collect_reads(f.stage, pair[0], skill)
 	assert_eq(_unwarmed(read, held), [], "%s: every image and data file the first play reads was read in the background" % track)
+	_assert_new_shaders_were_prepared(held, track)
 	if track != "":
 		assert_has(held, str(Catalog.FILES[track]), "%s: the dedicated track is kept" % track)
+
+## 焼いた爆発の本のシェーダーは、使う時にその場で受け取る（RBMFxBook.shader）。使った物が全部、前もって読まれ、描く準備まで済んでいること（2026-12-26）
+func _assert_new_shaders_were_prepared(held: Array, what: String) -> void:
+	for name_: String in RBMFxBook._shaders:
+		assert_has(held, RBMFxBook.SHADERS + name_ + ".gdshader", "%s: the shader %s was read in the background" % [what, name_])
+		assert_true(Warmup._gpu_ready.has(RBMFxBook._shaders[name_].get_instance_id()), "%s: the shader %s is prepared before the first play" % [what, name_])
 
 # ---------------------------------------------------------------------------
 
@@ -473,8 +487,21 @@ func test_first_plays_read_nothing_that_was_not_read_ahead() -> void:
 	await _assert_first_play_reads_nothing_new(_battle("appearance_clock", [_heal()]), "clock_heal")
 	await _assert_first_play_reads_nothing_new(_battle("appearance_clock", [_heal()], false, true), "clock_awakened_heal")
 
+func test_first_plays_of_the_dragon_the_astronaut_and_the_awakened_gentleman_read_nothing_new() -> void:
+	await _assert_first_play_reads_nothing_new(_battle("appearance_dragon", [_attack("all")]), "dragon_normal_breath")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_dragon", [_attack("single")], false, true), "dragon_awakened_breath")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_dragon", [_attack("all")], false, true), "dragon_awakened_meteors")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_attack("single")]), "astronaut_single")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_attack("all")]), "astronaut_all")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_heal()]), "")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_attack("single")], false, true), "astronaut_planet")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_attack("all")], false, true), "astronaut_blackhole")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_astronaut", [_heal()], false, true), "")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_gentleman", [_attack("single")], false, true), "gentleman_awakened_single")
+	await _assert_first_play_reads_nothing_new(_battle("appearance_gentleman", [_attack("all")], false, true), "gentleman_awakened_all")
+
 func test_first_awakenings_read_nothing_that_was_not_read_ahead() -> void:
-	for appearance in ["appearance_musha", "appearance_gentleman", "appearance_plush", "appearance_hero_boss", "appearance_lion", "appearance_flower", "appearance_lava", "appearance_clock"]:
+	for appearance in ["appearance_musha", "appearance_gentleman", "appearance_plush", "appearance_hero_boss", "appearance_lion", "appearance_flower", "appearance_lava", "appearance_clock", "appearance_dragon", "appearance_astronaut"]:
 		var f := _battle(appearance, [_attack("single")], true)
 		var held := await _settle(f.stage)
 		var entry: Dictionary = {}
@@ -484,7 +511,9 @@ func test_first_awakenings_read_nothing_that_was_not_read_ahead() -> void:
 				entry = e
 		assert_false(entry.is_empty(), "%s: the real awakening entry" % appearance)
 		f.stage.set_state(before)
+		RBMFxBook._shaders.clear()
 		var read := await _play_and_collect_reads(f.stage, entry)
+		_assert_new_shaders_were_prepared(held, "%s awakening" % appearance)
 		assert_eq(_unwarmed(read, held), [], "%s: the awakening reads nothing that was not read ahead" % appearance)
 
 ## シェーダーは読み込んだだけでは中身の準備が最初に使う瞬間まで遅れる（2026-11-10 実測、1本 1.6〜4.4ms）。

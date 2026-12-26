@@ -179,8 +179,8 @@ func test_awakened_all_presentation_and_ink_layer_share_one_timeline() -> void:
 		assert_almost_eq(float(AwakenedFrames.FLURRY_DT[j]), float(Ink.FLASH_CUTS[j][0]), 0.001, "the delayed cut %d keeps the same rhythm" % j)
 	stage.cancel()
 
-## 着弾の瞬間の確認(2026-09-27): 承認時の動画(UIなし)と比べ、本番ではUI欄が墨の爆発を隠し、描画が重くてコマが落ちていた。
-## 描き方をまとめ描きにし(画素は同じ)、着弾の瞬間だけUI欄の上にも墨の層を重ねる。
+## 墨の層と UI 欄(2026-09-27 着弾の瞬間は UI 欄の上にも墨を重ねた → 2026-12-26 エフェクトの作り直しで変更、動画で承認):
+## 着弾の墨は UI 欄の後ろで、HP とコマンドがずっと読める。UI 欄の上に重ねるのは、全体攻撃の白い画面(見えない速さの抜刀)の間だけ。
 
 func _fake_hud(stage: Control) -> Control:
 	var hud := Control.new()
@@ -213,7 +213,15 @@ func _fake_hud(stage: Control) -> Control:
 	autofree(hud)
 	return hud
 
-func test_the_impact_is_shown_over_the_battle_hud_only_at_the_peak() -> void:
+## 演出の時刻 at まで進める(戦闘テンポ 2026-10-16: 全体は鍔鳴りの後の静止を詰めてあるので、実際の経過時間へ変えて進める)。
+func _go(stage: RBMBattleStage, elapsed: Array, at: float) -> void:
+	var d = stage._skill_presentation
+	var real: float = TempoMap.real_time_at(at, d.duration, AwakenedFrames.TEMPO_ALL if str(d.kind) == "all" else [])
+	stage._tween.custom_step(real - float(elapsed[0]))
+	elapsed[0] = real
+	assert_almost_eq(float(d.age), at, 0.02, "the presentation is at %.2f" % at)
+
+func test_the_single_impact_leaves_the_battle_hud_in_front() -> void:
 	var f := _fixture("single", true)
 	var stage: RBMBattleStage = f.stage
 	_fake_hud(stage)
@@ -226,51 +234,46 @@ func test_the_impact_is_shown_over_the_battle_hud_only_at_the_peak() -> void:
 		assert_lt(s.z_index, 60, "under the confirmation dialogs")
 		assert_eq(s.texture, (layers[i].disp as Sprite2D).texture, "shows the ink layer itself (no second drawing), back → mid → top")
 	stage.play_entry(f.entry, f.skill)
-	stage._tween.custom_step(Ink.S_CUT - 0.05)
-	assert_false(ink.hud_over[0].visible, "before the impact the HUD stays in front")
-	stage._tween.custom_step(0.15)
-	assert_true(ink.hud_over[0].visible, "at the impact the ink is shown over the HUD")
-	assert_eq(ink._hud_rects.size(), 2, "the visible panel and button only (not the card inside, the closed dialog or the text)")
-	assert_true(ink._hud_rects.has(Rect2(24, 558, 900, 134)))
-	assert_true(ink._hud_rects.has(Rect2(944, 240, 90, 44)))
-	assert_eq(int(ink.hud_over_mat.get_shader_parameter("count")), 2)
-	assert_almost_eq(float(ink.hud_over_mat.get_shader_parameter("amount")), 1.0, 0.001)
-	stage._tween.custom_step(1.5)
-	assert_false(ink.hud_over[0].visible, "after the ink blast the HUD is in front again")
+	var d = stage._skill_presentation
+	assert_eq(d._fx_nodes.size(), 2, "the ink of the attack: behind the boss and in front")
+	for layer: Node2D in d._fx_nodes:
+		assert_lt(layer.z_index, 20, "both stay behind the battle HUD")
+	for at in [Ink.S_CUT - 0.05, Ink.S_CUT + 0.02, Ink.S_CUT + 0.1, Ink.S_CUT + 0.5, Ink.S_CUT + 1.6]:
+		stage._tween.custom_step(float(at) - float(d.age))
+		assert_eq(ink._hud_peak(), 0.0, "%.2f" % at)
+		for s in ink.hud_over:
+			assert_false((s as Sprite2D).visible, "%.2f: HP and the commands can be read during the whole attack" % at)
 	stage.cancel()
 
-func test_the_all_attack_white_screen_and_blast_are_shown_over_the_hud_only_while_they_last() -> void:
+func test_only_the_white_screen_of_the_all_attack_covers_the_battle_hud() -> void:
 	var f := _fixture("aoe", true)
 	var stage: RBMBattleStage = f.stage
 	_fake_hud(stage)
 	var ink = stage.musha_ink_director()
 	stage.play_entry(f.entry, f.skill)
-	# 戦闘テンポ（2026-10-16）: 確かめる時刻は演出の時刻（Ink.A_*）のまま。全体は鍔鳴りの後の静止を詰めたので（TEMPO_ALL）、
-	# 実際の経過時間へ変えて進める。
-	var d = stage._skill_presentation
+	for layer: Node2D in stage._skill_presentation._fx_nodes:
+		assert_lt(layer.z_index, 20, "the ink of the attack stays behind the battle HUD")
 	var elapsed := [0.0]
-	var go := func(at: float) -> void:
-		var real: float = TempoMap.real_time_at(at, d.duration, AwakenedFrames.TEMPO_ALL)
-		stage._tween.custom_step(real - float(elapsed[0]))
-		elapsed[0] = real
-		assert_almost_eq(float(d.age), at, 0.02, "the presentation is at %.2f" % at)
-	go.call(Ink.A_FLASH - 0.05)
+	_go(stage, elapsed, Ink.A_FLASH - 0.05)
 	assert_false(ink.hud_over[2].visible, "the stance before the draw: the HUD is in front")
-	go.call(Ink.A_FLASH + 0.3)
-	assert_true(ink.hud_over[2].visible, "the white screen covers the HUD as well")
+	_go(stage, elapsed, Ink.A_FLASH + 0.3)
+	for s in ink.hud_over:
+		assert_true((s as Sprite2D).visible, "the white screen covers the HUD as well")
+	assert_eq(ink._hud_rects.size(), 2, "the visible panel and button only (not the card inside, the closed dialog or the text)")
+	assert_true(ink._hud_rects.has(Rect2(24, 558, 900, 134)))
+	assert_true(ink._hud_rects.has(Rect2(944, 240, 90, 44)))
+	assert_eq(int(ink.hud_over_mat.get_shader_parameter("count")), 2)
 	assert_almost_eq(float(ink.hud_over_mat.get_shader_parameter("amount")), 1.0, 0.001, "as white as the rest of the screen")
-	go.call(Ink.A_FLASH_END + 0.05)
-	assert_false(ink.hud_over[2].visible, "right after the white screen the HUD is back in front")
-	go.call(Ink.A_CLICK2 + 0.05)
-	assert_false(ink.hud_over[2].visible, "the quiet pause before the blast: the HUD is in front")
-	go.call(Ink.A_IMPACT + 0.1)
-	assert_true(ink.hud_over[2].visible, "the ink blast is shown over the HUD")
-	go.call(Ink.A_END - 0.2)
+	_go(stage, elapsed, Ink.A_FLASH_END - 0.05)
 	assert_true(ink.hud_over[2].visible)
-	assert_lt(float(ink.hud_over_mat.get_shader_parameter("amount")), 0.9, "fading out near the end of the attack")
-	go.call(Ink.A_END - 0.03)
+	assert_between(float(ink.hud_over_mat.get_shader_parameter("amount")), 0.05, 0.9, "fading together with the white screen")
+	_go(stage, elapsed, Ink.A_FLASH_END + 0.05)
+	assert_false(ink.hud_over[2].visible, "right after the white screen the HUD is back in front")
+	for at in [Ink.A_CLICK2 + 0.05, Ink.A_IMPACT + 0.02, Ink.A_IMPACT + 0.1, Ink.A_IMPACT + 0.6, Ink.A_END - 0.2]:
+		_go(stage, elapsed, float(at))
+		for s in ink.hud_over:
+			assert_false((s as Sprite2D).visible, "%.2f: the pause and the ink blast leave the HUD in front" % at)
 	assert_true(stage.is_playing(), "(still inside the attack)")
-	assert_false(ink.hud_over[2].visible, "faded out before the attack ends")
 	stage.cancel()
 	assert_false(ink.hud_over[2].visible)
 
@@ -279,8 +282,8 @@ func test_without_a_battle_hud_nothing_is_shown_over_it() -> void:
 	var stage: RBMBattleStage = f.stage
 	var ink = stage.musha_ink_director()
 	stage.play_entry(f.entry, f.skill)
-	stage._tween.custom_step(Ink.A_IMPACT + 0.1)
-	assert_gt(ink._hud_peak(), 0.9, "the all-attack blast is at its peak")
+	_go(stage, [0.0], Ink.A_FLASH + 0.3)
+	assert_gt(ink._hud_peak(), 0.9, "the white screen of the all attack is at its peak")
 	for s in ink.hud_over:
 		assert_false((s as Sprite2D).visible, "no HUD (home monitor etc.): nothing extra")
 	stage.cancel()
@@ -334,12 +337,51 @@ func test_the_awakened_ink_is_laid_over_the_screen_only_where_something_is_drawn
 	await get_tree().process_frame
 	assert_true(ink.space_rect.visible)
 	assert_true(ink._bbc.visible, "the cut through space reads the screen")
-	assert_true(ink._on_screen[ink.back.drawer] and ink._on_screen[ink.top.drawer], "the ink of the impact is laid over the screen, behind and in front")
-	(ink.top.disp as Sprite2D).hide()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	assert_false(ink._on_screen[ink.top.drawer], "a layer hidden by the defeat stays hidden")
+	assert_true(ink._on_screen[ink.back.drawer], "the ink pool behind the body")
+	assert_false(ink._on_screen[ink.top.drawer], "the ink of the impact has its own layers (rbm_musha_awakened_fx.gd): nothing here in front")
 	stage.cancel()
+	# 全体攻撃の白い画面は、いちばん手前の層に描く
+	var g := _fixture("aoe", true)
+	var stage_all: RBMBattleStage = g.stage
+	var ink_all = stage_all.musha_ink_director()
+	for i in range(Ink.WARM_FRAMES + 3):
+		await get_tree().process_frame
+	assert_false(ink_all._on_screen[ink_all.top.drawer])
+	stage_all.play_entry(g.entry, g.skill)
+	_go(stage_all, [0.0], Ink.A_FLASH + 0.3)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(ink_all._on_screen[ink_all.top.drawer], "the white screen is laid over the screen")
+	(ink_all.top.disp as Sprite2D).hide()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(ink_all._on_screen[ink_all.top.drawer], "a layer hidden by the defeat stays hidden")
+	stage_all.cancel()
+
+## 覚醒の解放で弾ける墨は、覚醒後の技を使った後の同じステージでも出る(クリアチェックのやり直しなどで、もう一度覚醒する時。
+## 2026-12-26: 技の後に、解放の墨だけ出なくなる不具合があった)。
+func test_the_ink_bursts_at_every_awakening_even_after_an_awakened_attack() -> void:
+	for kind in ["single", "aoe"]:
+		var f := _fixture(kind, true)
+		var stage: RBMBattleStage = f.stage
+		var ink = stage.musha_ink_director()
+		for i in range(Ink.WARM_FRAMES + 3):
+			await get_tree().process_frame
+		stage.play_entry(f.entry, f.skill)
+		stage._tween.custom_step(1.0)
+		stage._tween.custom_step(60.0)
+		assert_false(stage.is_playing(), "the attack is over")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_false(ink._on_screen[ink.top.drawer], "%s: nothing in front while idle" % kind)
+		ink.advance_awakening(Ink.AwMotion.AWAKENING_RELEASE + 0.15, Vector2.ZERO)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_true(ink._on_screen[ink.top.drawer], "%s: the ink bursts out at the reveal" % kind)
+		ink.end_awakening()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_false(ink._on_screen[ink.top.drawer], kind)
 
 func test_batched_shapes_keep_the_engine_shapes_and_the_drawing_order() -> void:
 	var f := _fixture("single", true)

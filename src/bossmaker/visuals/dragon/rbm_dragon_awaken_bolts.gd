@@ -1,4 +1,5 @@
 extends Node2D
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音・当たりは前と同じ）
 ## 竜の覚醒に重ねる「黒い雷」（2026-11-25 試作 → 2026-11-26 ユーザー承認。表示専用。戦闘の状態・乱数には触れない）。
 ## 今の覚醒（rbm_dragon_awakening.gd: 黒い炎の殻 → 咆哮 → 暗転して目だけ → 解放）の流れはそのまま、上に重ねる:
 ## 殻が育つ間、空から黒い稲妻が殻と戦場のあちこちへ落ち始め、だんだん速く・多くなる → 暗転の直前に巨大な黒い雷が殻を貫く
@@ -81,10 +82,9 @@ func advance(age: float, home_stage: Vector2, eye_stage: Vector2) -> void:
 				var off := Vector2((RBMHeroFx.r(k * 5 + j, 8) - 0.5) * 120.0, 0)
 				fx.black_bolt(b_glow, b_core, from + off, to + off * 0.25, k * 31 + j * 7, float(s[2]) * 0.45, power * 0.8, Color("#ed274c"), 10, 0.24, true)
 		# 落ちた所: 紅い火花と光の輪
-		fx.sparks(b_add, to, a, 0.3, 18 + 14 * big, k * 11 + 3, 140.0 + 80.0 * big, Color("#ff9a88"), Color("#ed274c"), -PI * 0.5, PI * 1.6, 200.0, 1.6)
-		fx.circle_line(b_add, to + Vector2(0, 6), 6.0 + (40.0 + 40.0 * big) * RBMHeroFx.burst(a, 8.0), 1.6, Color("#ed274c", 0.8 * (1.0 - a / life)), 24, 0.32)
+		fx.flecks(b_add, to, a, 0.42, 14 + 12 * big, k * 11 + 3, 300.0 + 160.0 * big, Color("#ffc4b0"), Color("#ed274c"), -PI * 0.5, PI * 1.6, 200.0, 1.5)
 		if a < 0.04:
-			post.flash = maxf(float(post.flash), 0.28 + 0.15 * big)
+			post.flash = maxf(float(post.flash), 0.12 + 0.08 * big)
 		if big >= 1 and a < 0.034:
 			post.impact = 0.8
 		post.chroma = maxf(float(post.chroma), 0.003 * power * (1 + big))
@@ -111,7 +111,7 @@ func advance(age: float, home_stage: Vector2, eye_stage: Vector2) -> void:
 		if ra < 0.034:
 			post.impact = 0.8
 		if ra < 0.06:
-			post.flash = maxf(float(post.flash), 0.4)
+			post.flash = maxf(float(post.flash), 0.2)
 	# 覚醒した体に残る放電
 	if age >= REVEAL + 0.34 and age < 4.5:
 		var fade := 1.0 - RBMHeroFx.ramp(age, 4.0, 4.5)

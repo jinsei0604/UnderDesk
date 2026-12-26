@@ -5,7 +5,7 @@ extends "res://src/bossmaker/visuals/encounter/survival/rbm_survival_awakened_ba
 ## → 胸の前の黒い点がふくらみ、降着円盤（斜めの光の輪）と
 ## 吸い込まれる光の筋をまとって、宇宙飛行士の体を覆いつくす（体は横にずれる帯になって引き込まれ、暗くなる）
 ## → 体を飲み込んだブラックホールが閉じて点になり、小さな光と輪を残して消える（技の爆発はしない）→ その場には何も残らない。
-## 見た目は本番の rbm_astronaut_vfx.gd の _blackhole の色と形（低解像度の1px＝ステージの2px）。
+## 色と形は、2026-12-26 より前の覚醒後の全体攻撃のブラックホールと同じ（低解像度の1px＝ステージの2px）。
 ## ポーズ: 0=立つ 3=両手を左右に開く 4=両手を寄せる 5=重力の井戸を支える
 
 const SOUNDS := ["game:astronaut/blackhole", "enc:crt_off", "game:wind_end", "enc:astro_float"]

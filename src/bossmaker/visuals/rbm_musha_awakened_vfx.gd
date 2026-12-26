@@ -201,8 +201,8 @@ func _draw_awakening(t: float) -> void:
 		var a := i * 2.399 + t * .10
 		var radius := 250.0 + fmod(i * 71.0 - t * 100.0 + 1600.0, 640.0)
 		cloud(c + Vector2(cos(a), sin(a) * .65) * radius, 70.0 + i % 5 * 25.0, Color(.13, .16, .18, power * .28))
-	# 画面の縁から収束する大きな圧力の影(密な赤い線ではない)。
-	for i in range(3):
+	# 画面の縁から収束する大きな圧力の影(密な赤い線ではない)。解放の後だけ(溜めの間の空気の流れは rbm_musha_awakening_fx.gd が描く)。
+	for i in range(3 if t >= Motion.AWAKENING_RELEASE else 0):
 		var r := 100.0 + fposmod(1050.0 - t * 240.0 + i * 290.0, 1050.0)
 		wind_arc(c, r, -2.9 + i * .8, 1.45, Color(.52, .60, .63, power * .45), 8.0, .65)
 	if t > 3.3 and t < 4.8:

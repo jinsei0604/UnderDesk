@@ -1,32 +1,40 @@
 extends RBMLavaFxBase
-## 本番（2026-11-16 ユーザー「どちらも実装して大丈夫」）: 試作 prototypes/four_bosses_2026-11-11/scripts/lava/awaken.gd でユーザーが採用した内容をそのまま移した。
-## 熔鉱炉の番人 → 噴界炉の巨神「噴界の覚醒」（2026-11-14 作り直し2。指摘「下から出てくるマグマが集合体すぎて気持ち悪い・ヒーローや聖獣に明らかに劣る」
-## → 網目の模様を使わず、聖獣の覚醒と同じ格の流れに。絵が変わる所は見せない）:
-## 地面が震え、炉が熱を帯びる → 闇が落ち、巨人は影になって炉の口と目だけが光る（機械武者の目と同じ光り方）
-## → 鼓動のたびに足元の地面が下から赤く脈打つ → 地面が割れて火口が開き、中で溶岩が渦を巻いてせり上がる（周りに黒煙・火の粉）
-## → 巨大な噴火の柱が巨人ごと天まで噴き上がる（ここで絵が変わる。白い閃光・衝撃波・溶岩の塊が四方へ）
-## → 柱が崩れ、溶岩の色のオーラをまとった覚醒後の姿が火口の光の中に立つ → 灰と火の粉が降る。
+## 2026-12-26 エフェクトを作り直した（動き・時刻・音は前と同じ）:
+## 熔鉱炉の番人 → 噴界炉の巨神「噴界の覚醒」。地面が震え、炉が熱を帯びる → 闇が落ち、巨人は影になって炉の口の火と目だけが光る
+## → 鼓動のたびに足元の床が1枚ずつ割れて浮き、割れ目の奥から赤い光がもれる → 溶岩がせり上がり、割れ目から噴き出す
+## → 床を吹き飛ばして、巨人ごと天まで噴火する（ここで絵が変わる）→ 火が引くと、割れた床の溶岩の中に覚醒後の姿が立つ → 灰と火の粉が降る。
 
 const T := {"curl": 0.45, "dark": 0.90, "beats": [1.40, 1.90, 2.35, 2.75], "caldera": 2.45, "rise": 3.30, "erupt": 3.95, "reveal": 4.75, "done": 4.85, "end": 7.30}
 const HOT := Color("#ffe08a")
 const ORANGE := Color("#f07a20")
 const EMBER := Color("#ff9a24")
 const WHITE := Color("#fff6d8")
+const ASH_COL := Color(0.62, 0.57, 0.54)
 ## 構え（2枚目）の目（兜の穴）と炉の口（絵の画素）
 const EYES := [Vector2(157, 90), Vector2(164, 90)]
 const MOUTH := Vector2(164, 112)
-const CALDERA_R := 120.0
+## 床が割れていく段（時刻と、割れる床の本の何コマ目か）。鼓動と揺れの山に合わせて、1段ずつ割れる
+const CRACKS := [[1.40, 0], [1.90, 1], [2.35, 2], [2.75, 3], [3.30, 4], [3.52, 5], [3.74, 6]]
 
+var light: ColorRect
+var slab: ColorRect
+var pool: RBMFxLiquid
+var liquid: RBMFxLiquid
+var plume: ColorRect
+var boom_b: ColorRect
+var boom_f: ColorRect
+var col_b: ColorRect
+var col_f: ColorRect
+var ring_b: ColorRect
+var ring_f: ColorRect
+var pf_back: RBMFxSprites
+var pf_front: RBMFxSprites
+var rk_back: RBMFxSprites
+var rk_front: RBMFxSprites
 var b_back: RBMHeroFxBatch
 var b_add: RBMHeroFxBatch
 var b_front: RBMHeroFxBatch
-var caldera: ColorRect
-var column: ColorRect
-var spurts: Array = []
-var smoke_col: ColorRect
-var blast: ColorRect
-var smoke_big: ColorRect
-var rings: Array = []
+var b_eye: RBMHeroFxBatch
 
 func duration() -> float:
 	return T.end
@@ -37,133 +45,162 @@ func impact() -> float:
 func stops() -> Array:
 	return [[T.erupt, 0.12]]
 
-## 絵が変わる（2 → 4 → 5）のは、噴火の柱の中で見えない間だけ
+## 絵が変わる（2 → 4 → 5）のは、噴火の中で見えない間だけ
 func pose_keys() -> Array:
 	return [[0.0, 1], [T.curl, 2], [float(T.erupt) + 0.1, 4], [float(T.reveal) - 0.15, 5]]
 
 func _build() -> void:
-	b_back = batch(back, false)
-	caldera = caldera_quad(back, {"seed": 3.0})
-	smoke_col = blast_quad(back, SMOKE, SMOKE, {"amp": 26., "k": .06, "seed": 4.4, "glow": 0.0, "glow_r": 20.})
-	for i in range(6):
-		spurts.append(eruption_quad(back, {"seed": 10.0 + i, "smoke": 0.4}))
-	blast = blast_quad(back, LAVA, LAVA, {"amp": 42., "k": .045, "seed": 7.2, "glow": .9, "glow_col": Vector3(1., .5, .15), "glow_r": 60.})
-	blast.set_meta("blast_reach", Vector3.ZERO)
-	smoke_big = blast_quad(back, SMOKE, SMOKE, {"amp": 30., "k": .05, "seed": 6.3, "glow": 0.0, "glow_r": 20.})
-	column = eruption_quad(front, {"seed": 2.0, "smoke": 0.55})
-	for i in range(3):
-		rings.append(ring_quad(front, RBMHeroFx.A4_AMBER, {"squash": .34, "breakup": .55, "seed": 1.0 + i * 2.5, "glow": .4, "glow_col": Vector3(1., .5, .15)}))
-	b_front = batch(front, false)
-	b_add = batch(front)
+	light = light_quad(back, 130.0, {"wall": 0.5})
+	slab = slab_quad(back, "slab_up")
+	b_back = pixel_batch(back, false)
+	pool = RBMFxLiquid.make(back, RBMHeroFx.pal(RBMFxBook.MAGMA), {"shine": 0.5, "glow": 1.0})
+	ring_b = book_quad(back, "dust_back", RBMFxBook.FIRE, RBMFxBook.ASH, {"halo": 0.0, "seed": 3.0})
+	pf_back = puff_layer(back)
+	boom_b = book_quad(back, "burst_b", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 4.0, "halo": .9})
+	col_b = book_quad(back, "column_back", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 1.0, "halo": .6})
+	rk_back = rock_layer(back)
+	col_f = book_quad(front, "column_front", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 1.0, "halo": 0.0})
+	boom_f = book_quad(front, "burst_a", RBMFxBook.FIRE, RBMFxBook.ASH, {"seed": 6.0, "halo": .4})
+	ring_f = book_quad(front, "dust_front", RBMFxBook.FIRE, RBMFxBook.ASH, {"halo": 0.0, "seed": 5.0})
+	liquid = RBMFxLiquid.make(front, RBMHeroFx.pal(RBMFxBook.MAGMA))
+	pf_front = puff_layer(front)
+	rk_front = rock_layer(front)
+	b_front = pixel_batch(front, false)
+	b_eye = batch(front)
+	b_add = pixel_batch(front)
 
 func _beat_k(t: float) -> float:
 	var k := 0.0
 	for b in T.beats:
 		if t >= float(b):
-			k = maxf(k, 1.0 - RBMHeroFx.ramp(t - float(b), 0.0, 0.3))
+			k = maxf(k, 1.0 - RBMHeroFx.ramp(t - float(b), 0.0, 0.34))
 	return k
 
 func _step(t: float) -> void:
-	b_back.reset(); b_add.reset(); b_front.reset()
+	for b in [b_back, b_add, b_front, b_eye, pf_back, pf_front, rk_back, rk_front, pool, liquid]:
+		b.reset()
 	var ae := t - T.erupt
 	var ar := t - T.reveal
-	var dark := RBMHeroFx.ramp(t, T.dark, T.dark + 0.5) * (1.0 - RBMHeroFx.ramp(ae, 0.0, 0.1))
+	var dark := RBMHeroFx.ramp(t, T.dark, T.dark + 0.5) * (1.0 - RBMHeroFx.ramp(ae, 0.02, 0.1))
 	var beat := _beat_k(t)
 	var ground := HOME + Vector2(4, 4)
-	# 世界: 震え → 闇 → 噴火で一瞬白く → 覚醒後は暗い赤
-	view["dim"] = RBMHeroFx.key(t, [[0.0, 0.0], [T.dark, 0.2], [float(T.dark) + 0.5, 0.82], [T.erupt, 0.85], [float(T.erupt) + 0.05, 0.2], [T.reveal, 0.45], [T.end, 0.25]])
+	var lights := []
+	var waves := []
+	view["dim"] = RBMHeroFx.key(t, [[0.0, 0.0], [T.dark, 0.2], [float(T.dark) + 0.5, 0.82], [T.erupt, 0.85], [float(T.erupt) + 0.05, 0.30], [T.reveal, 0.45], [T.end, 0.25]])
 	view["dim_col"] = Color(0.05, 0.01, 0.0)
 	view["shake"] += Vector2(sin(t * 33.0), cos(t * 27.0) * 0.6) * (0.6 * RBMHeroFx.ramp(t, 0.1, T.dark) + 1.4 * RBMHeroFx.ramp(t, T.rise, T.erupt)) * (1.0 - RBMHeroFx.ramp(ae, 0.0, 0.05))
-	# 震えと炉の熱（闇の前）
+	# 影になって、炉の口の火と目だけが光る
 	var mouth := px(MOUTH) if t >= T.curl else at("center", 1, -14, 8)
 	var warm := RBMHeroFx.ramp(t, 0.1, T.dark)
-	embers(b_add, Rect2(HOME.x - 70, HOME.y - 90, 140, 90), t, 30, 3, 80.0, EMBER, warm * (1.0 - RBMHeroFx.ramp(ae, 0.0, 0.2)), 2.0, 6.0)
-	# 影になって炉の口と目だけが光る
 	view["hero"]["silhouette"] = dark
 	view["hero"]["sil_col"] = Color(0.05, 0.01, 0.01)
-	view["hero"]["lit"] = 0.5 * beat * dark
+	view["hero"]["lit"] = 0.55 * beat * dark + 0.3 * warm * (1.0 - dark)
 	view["hero"]["lit_col"] = ORANGE
-	if t < T.erupt:
-		var mk := maxf(0.3 * warm, dark) * (0.75 + 0.45 * beat)
-		disc(b_add, mouth, 14.0 * mk, Color(ORANGE, 0.16 * mk))
-		disc(b_add, mouth, 7.0 * mk, Color(EMBER, 0.4 * mk))
-		disc(b_add, mouth, 3.0 * mk, Color(WHITE, 0.9 * mk))
+	if ae < 0.0:
+		var mk := maxf(0.45 * warm, dark) * (0.75 + 0.4 * beat)
+		var k0 := int(t / 0.022)
+		for k in range(maxi(0, k0 - 16), k0 + 1):
+			var u := (t - k * 0.022) / 0.30
+			book_puff(pf_front, mouth + Vector2((RBMHeroFx.r(k, 3) - 0.5) * 13.0, 3.0 + (RBMHeroFx.r(k, 4) - 0.5) * 6.0 - u * u * 13.0), (6.0 + 9.0 * mk) * (0.7 + 0.5 * RBMHeroFx.r(k, 5)), u, k, 0.55 + 0.6 * mk, 0.4)
 		for e in EYES:
-			eye_glow(b_add, px(e), dark * (0.9 + 0.5 * beat), Color(1.0, 0.55, 0.12))
-	# 鼓動: 足元の地面が下から赤く脈打つ → 火口が開き、溶岩が渦を巻いてせり上がる
-	var open := RBMHeroFx.ramp(t, T.caldera, float(T.caldera) + 0.8)
-	var glow_k := RBMHeroFx.ramp(t, T.beats[0] - 0.1, T.beats[0]) * (0.5 + 0.5 * beat)
+			eye_glow(b_eye, px(e), dark * (0.9 + 0.5 * beat), Color(1.0, 0.55, 0.12))
+		lights.append([HOME + Vector2(-8, 6), 40.0, 56.0, EMBER, (0.5 + 0.5 * beat) * mk])
+	embers(b_add, Rect2(HOME.x - 80, HOME.y - 100, 160, 104), t, 40, 3, 80.0, EMBER, warm * (1.0 - RBMHeroFx.ramp(ae, 0.0, 0.2)), 1.2, 8.0)
+	# 鼓動のたびに床が1段ずつ割れ、奥の溶岩が見えていく
+	var frame := -1.0
+	var since := 9.0
+	for c in CRACKS:
+		if t >= float(c[0]):
+			frame = float(c[1])
+			since = t - float(c[0])
+	if ae >= 0.0:
+		frame = minf(6.0 + ae * 30.0, 29.0)
 	var rise := RBMHeroFx.ramp(t, T.rise, T.erupt)
-	var cool := RBMHeroFx.ramp(ar, 0.5, 2.2)
-	if glow_k > 0.0 or open > 0.0:
-		show_caldera(caldera, ground, CALDERA_R * (0.85 + 0.15 * open), {"squash": 0.28, "open": open, "heat": clampf(0.5 + 0.5 * beat + 0.6 * rise - 0.5 * cool, 0.0, 1.2) * maxf(glow_k, open), "flow": t, "fade": 1.0 - RBMHeroFx.ramp(t, T.end - 0.5, T.end)})
-	else:
-		caldera.visible = false
+	var cool := RBMHeroFx.ramp(ar, 0.6, 2.4)
+	var out := 1.0 - RBMHeroFx.ramp(t, T.end - 0.5, T.end)
+	var deep := 0.45 + 0.55 * RBMHeroFx.ramp(t, T.beats[0], T.erupt)
+	if frame >= 0.0:
+		show_slab_frame(slab, ground, frame, {"fade": out, "heat": clampf(0.72 + 0.55 * beat + 0.5 * rise, 0.0, 1.2) if ae < 0.0 else 1.0 - 0.4 * cool, "lit": Color(1.0, 0.45, 0.14) * (0.5 + 1.1 * beat + 0.9 * rise if ae < 0.0 else 0.9 * exp(-1.6 * ae) + 0.25)})
+		if ae < 0.0:
+			lights.append([ground, 9.0, 56.0 + 80.0 * deep, ORANGE, (1.0 + 2.4 * beat) * (0.30 + 0.70 * deep) + 1.6 * rise])
+			# 割れた拍子に跳ねる小石と土ぼこり
+			debris(rk_back if int(frame) % 2 == 0 else rk_front, null, ground, since, 10 + int(frame) * 2, 40 + int(frame) * 7, {"speed": 90.0 + 12.0 * frame, "up": 130.0 + 26.0 * frame, "size": 7.0 + frame, "life": 0.8, "hot": 0.9, "shadow": b_back})
 	for b in T.beats:
 		var bt := t - float(b)
-		refract_wave(ground + Vector2(0, -30), bt, 0.5, 220.0, 5.0, 0.03)
+		waves.append([ground, 20.0 + 300.0 * bt, 0.85 * exp(-6.0 * bt) if bt >= 0.0 else 0.0])
 		view["shake"] += hit_shake(bt, 6.0, 50.0, 0.25)
-	if open > 0.0 and ae < 0.0:
-		lava_drops(b_front, ground + Vector2(-CALDERA_R * 0.8, 0), fmod(t * 0.9, 0.6), 0.6, 4, 21, 120.0, 2.0, -PI * 0.5, 0.8, 300.0)
-		lava_drops(b_front, ground + Vector2(CALDERA_R * 0.8, 0), fmod(t * 0.9 + 0.3, 0.6), 0.6, 4, 23, 120.0, 2.0, -PI * 0.5, 0.8, 300.0)
-	# 縁から短く噴き出す炎（せり上がる間）
-	for i in range(6):
-		var ang := -PI + float(i) / 5.0 * PI
-		var sp_pos := ground + Vector2(cos(ang) * CALDERA_R * 0.82, sin(ang) * CALDERA_R * 0.82 * 0.28 + 2.0)
-		var st := t - (float(T.rise) + i * 0.08)
-		var sg := RBMHeroFx.ramp(st, 0.0, 0.15) * (1.0 - RBMHeroFx.ramp(ae, 0.0, 0.3))
-		show_eruption(spurts[i], sp_pos, 9.0, 46.0 + 14.0 * sin(t * 6.0 + i), sg, {"flow": t + i, "heat": 1.0})
-	# 黒煙が火口から立ちのぼる
-	var sa := t - T.caldera
-	var sf := 1.0 - RBMHeroFx.ramp(ae, 0.2, 0.6)
-	smoke_col.visible = sa >= 0.0 and sf > 0.0
-	if smoke_col.visible:
-		show_blast(smoke_col, blobs(ground + Vector2(10, -110 - sa * 18.0), sa * 0.5, 26, 9, 120.0, 60.0, 36.0, 90.0, .1, 0.0, 2.0), sa, {"flow": sa * .12, "cool": 0.0, "erode": 0.0, "fade": sf * RBMHeroFx.ramp(sa, 0.0, 0.6) * 0.8, "erode_noise": .6, "tone_cap": .55})
+	for c in CRACKS.slice(4):
+		view["shake"] += hit_shake(t - float(c[0]), 7.0, 55.0, 0.2)
+	# せり上がる溶岩（割れ目の奥）
+	var well := RBMHeroFx.ramp(t, T.caldera, T.erupt)
+	if well > 0.0:
+		var hot := 1.0 - 0.45 * cool
+		for i in range(40):
+			var ring := sqrt((i + 0.5) / 40.0)
+			var th := i * 2.39996 + t * (1.5 - ring)
+			var d := 50.0 * ring * (0.55 + 0.45 * well)
+			var q := ground + Vector2(cos(th) * d * 1.25, sin(th) * d * 0.36 + 3.0 - 7.0 * rise * (1.0 - ring) * float(ae < 0.0))
+			pool.add(q, (6.0 + 5.0 * well) * (0.8 + 0.4 * RBMHeroFx.r(i, 7)) * out, clampf(hot * (0.72 + 0.28 * sin(t * 3.0 + i)), 0.0, 1.0), 0.3 + 0.4 * sin(t * 1.6 + i * 1.3) + 0.3 * cool, Vector2.ZERO, 0.45)
+	# 割れ目から噴き出すしずくと煙
+	if t >= T.caldera and ae < 0.0:
+		for i in range(7):
+			var ang := i * 0.897 + 0.4
+			var vent := ground + Vector2(cos(ang) * 78.0, sin(ang) * 25.0)
+			var born: float = T.caldera + 0.10 * i
+			var power := 0.35 + 0.65 * rise
+			for k in range(int(maxf(0.0, t - born) / 0.034) - 16, int(maxf(0.0, t - born) / 0.034) + 1):
+				if k < 0:
+					continue
+				var g := t - born - k * 0.034
+				if g < 0.0 or g > 0.55 or RBMHeroFx.r(k, 11 + i) > 0.35 + 0.65 * power:
+					continue
+				var v := Vector2((RBMHeroFx.r(k, 12 + i) - 0.5) * 70.0, -(110.0 + 150.0 * RBMHeroFx.r(k, 13 + i)) * (0.5 + 0.7 * power))
+				liquid.add(vent + v * g + Vector2(0, 300.0 * g * g), (1.5 + 2.6 * RBMHeroFx.r(k, 14 + i)) * (1.0 - g / 0.6), 1.0 - 0.8 * g, 0.0, (v + Vector2(0, 600.0 * g)) * 0.014)
+			for k in range(10):
+				var u := fmod((t - born) * 0.75 + k * 0.1, 1.0)
+				if t - born > u / 0.75:
+					book_puff(pf_back if i < 4 else pf_front, vent + Vector2((RBMHeroFx.r(k, 21 + i) - 0.5) * 18.0 + 10.0 * u, -u * (62.0 + 30.0 * RBMHeroFx.r(k, 22))), 15.0 + 30.0 * u, 0.30 + 0.68 * u, k + i, 0.6, 0.62)
 	if t >= T.rise and ae < 0.0:
-		inward(b_add, mouth, t, 90, 15, 8.0, 220.0, 2.0, HOT, rise, 2.2)
-	# 噴火の柱: 巨人ごと天まで（中で絵が変わる）→ 崩れる
-	var cg := RBMHeroFx.ramp(ae, 0.0, 0.12)
-	var cdown := RBMHeroFx.ramp(ar, -0.1, 0.35)
-	body["hidden"] = ae >= 0.04 and ar < -0.05
-	if ae >= 0.0 and cdown < 1.0:
-		show_eruption(column, ground + Vector2(0, 2), 74.0 * (1.0 - 0.6 * cdown), 420.0, cg, {"flow": t * 1.2, "heat": 1.0, "smoke": 0.5 + 0.4 * cdown, "fade": 1.0 - cdown})
-	else:
-		column.visible = false
+		inward(b_add, mouth, t, 70, 15, 8.0, 220.0, 2.0, HOT, rise, 1.4)
+	# 噴火: 床を吹き飛ばし、巨人を包んで天まで（中で絵が変わる）→ 火が引く
+	body["hidden"] = ae >= 0.07 and ar < -0.12
+	show_book(boom_b, ground + Vector2(0, 4), 2.05, ae, {"speed": 1.15, "start": 0.13, "kick": 0.10, "heat": 1.0 - 0.6 * RBMHeroFx.ramp(ae, 0.45, 1.1), "erode": RBMHeroFx.ramp(ae, 0.55, 1.5), "light": 0.85, "under": Vector3(0.6, 0.2, 0.05) * exp(-1.5 * maxf(ae, 0.0))})
+	show_book(boom_f, ground + Vector2(-2, 8), 1.86, ae, {"speed": 1.2, "start": 0.0, "kick": 0.30, "heat": 1.04 - 0.5 * RBMHeroFx.ramp(ae, 0.45, 1.0), "erode": RBMHeroFx.ramp(ae, 0.34, 0.95), "light": 0.85, "under": Vector3(0.6, 0.2, 0.05), "flip": true})
+	var csim := {"speed": 1.35, "start": 0.05, "kick": 0.42, "light": 0.9, "under": Vector3(0.6, 0.2, 0.05) * exp(-0.9 * maxf(ae, 0.0)), "stretch": Vector2(1.18, 1.0)}
+	csim["lit"] = Vector3(1.0, 0.58, 0.20)
+	csim["lit_k"] = 0.45 * exp(-1.0 * maxf(ae, 0.0))
+	var cb := csim.duplicate()
+	cb["erode"] = RBMHeroFx.ramp(ae, 1.15, 2.6)
+	cb["heat"] = 1.05 - 0.55 * RBMHeroFx.ramp(ae, 0.8, 1.7)
+	show_book(col_b, ground + Vector2(0, -2), 1.62, ae, cb)
+	var cf := csim.duplicate()
+	cf["erode"] = RBMHeroFx.ramp(ae, 0.55, 1.05)
+	cf["heat"] = 1.08 - 0.6 * RBMHeroFx.ramp(ae, 0.4, 0.95)
+	show_book(col_f, ground + Vector2(0, 4), 1.62, ae, cf)
+	for q in [ring_b, ring_f]:
+		show_book(q, ground, 1.55, ae, {"speed": 0.8, "start": 0.05, "erode": RBMHeroFx.ramp(ae, 0.35, 1.3), "light": 0.95, "lit": Vector3(1.0, 0.58, 0.20), "lit_k": 0.9 * exp(-1.8 * maxf(ae, 0.0)), "under": Vector3(0.6, 0.22, 0.06) * exp(-1.4 * maxf(ae, 0.0))})
 	if ae >= 0.0:
-		if ae < 0.12:
-			set_post({"flash": 0.3 * (1.0 - ae / 0.12), "flash_col": Vector3(1.0, 0.85, 0.6)})
-		lava_drops(b_front, ground + Vector2(0, -80), ae, 1.4, 50, 31, 620.0, 3.6, -PI * 0.5, PI * 1.5, 420.0)
-		rocks(b_front, ground, ae, 1.4, 30, 33, 700.0, 7.0, 16.0)
-		for k in range(12):
-			var to := Vector2(30 + k * 52 + RBMHeroFx.r(k, 61) * 30.0, 170 + RBMHeroFx.r(k, 62) * 110.0)
-			var bt2 := ae - 0.15 - k * 0.07
-			lava_bomb(b_front, b_add, ground + Vector2(0, -220), to, bt2, 0.8, 3.0 + RBMHeroFx.r(k, 63) * 2.5, 50.0)
-			if bt2 >= 0.8 and bt2 < 1.2:
-				lava_drops(b_front, to, bt2 - 0.8, 0.4, 8, 71 + k, 160.0, 2.0, -PI * 0.5, PI * 1.1, 360.0)
-				view["shake"] += hit_shake(bt2 - 0.8, 2.5, 70.0, 0.15)
+		debris(rk_front, pf_front, ground, ae, 20, 33, {"speed": 215.0, "up": 520.0, "size": 17.0, "life": 2.3, "trail": 0.34, "shadow": b_back, "glow": 0.5})
+		debris(rk_back, pf_back, ground + Vector2(0, -8), ae, 20, 53, {"speed": 250.0, "up": 610.0, "size": 14.0, "life": 2.4, "trail": 0.30, "shadow": b_back, "glow": 0.4})
+		drops(liquid, ground + Vector2(0, -8), ae, 64, 61, {"speed": 640.0, "size": 7.0, "life": 1.5, "spread": PI * 0.95, "area": Vector2(56, 16), "floor": ground.y + 60.0})
+		flecks(b_add, ground + Vector2(0, -30), ae - 0.05, 0.9, 40, 71, 820.0, HOT, ORANGE, -PI * 0.5, PI * 1.3, 380.0, 1.2)
+		lights.append([ground, 40.0, 260.0, Color(1.0, 0.56, 0.2), 1.9 * exp(-2.6 * ae) + 0.75 * exp(-0.55 * ae) * out * (0.94 + 0.06 * sin(t * 17.0))])
+		waves.append([ground, 40.0 + 700.0 * (1.0 - exp(-2.6 * ae)), 1.0 * exp(-3.0 * ae)])
+		ally_light(0.6 * RBMHeroFx.env(ae, 0.0, 0.05, 0.6, 1.8), ORANGE, 0.0)
 	view["shake"] += hit_shake(ae, 22.0, 55.0, 0.9)
-	var bf := 1.0 - RBMHeroFx.ramp(ae, 0.4, 0.9)
-	blast.visible = ae >= 0.0 and bf > 0.0
-	if blast.visible:
-		var c := ground + Vector2(0, -40)
-		show_blast(blast, blobs(c, ae, 34, 31, 340.0, 150.0, 86.0, 120.0, .6, 0.0, 6.6), ae, {"flow": ae * .22, "cool": .05 + RBMHeroFx.ramp(ae, .2, 1.0) * .25, "erode": RBMHeroFx.ramp(ae, .3, .9), "fade": bf, "erode_noise": .4,
-			"polar": 1.0, "detail": .6, "amp": 40.0, "radial_heat": .42, "heat_center": w(c), "heat_radius": 380.0 * RBMHeroFx.burst(ae, 6.6), "erode_radial": 200.0, "tone_cap": .95})
-		refract_wave(ground, ae, 0.9, 620.0, 5.0, 0.04)
-	for i in range(3):
-		show_ring(rings[i], ground, ae - i * 0.09, 0.8, 600.0 - i * 120.0, 9.0 - i * 2.0, 5.0, 0.035 * float(i == 0))
 	# 覚醒後の姿: 溶岩の色のオーラ・縁の光・灰と火の粉
-	if ar >= -0.1:
+	if ar >= -0.15:
 		view["hero"]["sun_aura"] = RBMHeroFx.ramp(ar, -0.1, 0.5)
-		view["hero"]["lit"] = 0.6 * (1.0 - RBMHeroFx.ramp(ar, 0.3, 1.4))
+		view["hero"]["lit"] = 0.35 + 0.5 * (1.0 - RBMHeroFx.ramp(ar, 0.3, 1.6))
 		view["hero"]["lit_col"] = EMBER
-		if ar >= 0.0 and ar < 0.12:
-			view["hero"]["flash"] = 0.8 * (1.0 - ar / 0.12)
-			view["hero"]["flash_col"] = WHITE
-	var mf := 1.0 - RBMHeroFx.ramp(ar, 0.8, 2.0)
-	smoke_big.visible = ar >= -0.2 and mf > 0.0
-	if smoke_big.visible:
-		show_blast(smoke_big, blobs(HOME + Vector2(0, -170), maxf(ar + 0.2, 0.0), 24, 37, 300.0, 80.0, 56.0, 120.0, .2, 0.0, 2.4), maxf(ar + 0.2, 0.0), {"flow": t * .15, "cool": 0.0, "erode": RBMHeroFx.ramp(ar, .8, 2.0), "fade": mf * 0.6, "erode_noise": .6, "tone_cap": .6})
-	embers(b_add, Rect2(-20, 40, 680, 300), t, 120, 47, -60.0, Color(0.55, 0.5, 0.48), RBMHeroFx.env(ar, 0.2, 0.8, 2.0, 2.4) * 0.8, 2.0, 18.0)
-	embers(b_add, Rect2(-20, 100, 680, 250), t, 120, 49, 200.0, ORANGE, RBMHeroFx.env(ae, 0.3, 0.6, 2.4, 3.0), 2.2, 16.0)
+	embers(b_front, Rect2(-20, 0, 680, 330), t, 130, 47, -46.0, ASH_COL, RBMHeroFx.env(ar, -0.2, 0.5, 2.0, 2.5), 1.3, 20.0)
+	embers(b_add, Rect2(-20, 90, 680, 260), t, 110, 49, 120.0, ORANGE, RBMHeroFx.env(ae, 0.3, 0.6, 2.4, 3.1), 1.3, 18.0)
 	set_post({"vig": 0.5 * dark + 0.15, "vig_col": Vector3(.06, .01, .0), "vig_r": .26})
-	b_back.commit(); b_add.commit(); b_front.commit()
+	show_lights(light, lights, waves.slice(-3))
+	for b in [b_back, b_add, b_front, b_eye, pf_back, pf_front, rk_back, rk_front, pool, liquid]:
+		b.commit()
+
+func show_slab_frame(q: ColorRect, center: Vector2, frame: float, opt: Dictionary) -> void:
+	show_slab(q, center, 0.0, opt)
+	if q.visible:
+		sp(q, {"frame": floorf(frame)})

@@ -12,6 +12,8 @@ uniform float flash = 0.;
 uniform vec3 flash_col = vec3(1.);
 uniform float silhouette = 0.;
 uniform vec3 sil_col = vec3(.02, .01, .04);
+// 残像の濃さ（本体は 1 のまま）
+uniform float ghost = 1.;
 
 void fragment(){
 	vec4 c = texture(TEXTURE, UV);
@@ -42,5 +44,5 @@ void fragment(){
 	rgb = mix(rgb, sil_col, silhouette);
 	rgb = mix(rgb, flash_col, flash);
 	// COLOR にはすでにテクスチャの色が掛かっているので、掛け直さない（掛けると絵が暗くなる）。
-	COLOR = vec4(rgb, c.a);
+	COLOR = vec4(rgb, c.a * ghost);
 }

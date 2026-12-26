@@ -159,8 +159,8 @@ func picker_case() -> void:
 		for child in picker.find_children("*","ScrollContainer",true,false): scroll=child
 	if scroll != null and button != null: scroll.ensure_control_visible(button)
 	for i in 5: await tree.process_frame
-	var label := picker.find_child("AppearanceName_appearance_gentleman",true,false) as Label
-	if label==null or label.text!="異形紳士": fail("Picker is missing 異形紳士")
+	# 今の一覧はシール（名前は指を置いた時の説明に出る。2026-12-09 の作り直し）
+	if button==null or button.tooltip_text!="異形紳士": fail("Picker is missing 異形紳士")
 	await capture("appearance_picker_gentleman")
 	picker.queue_free()
 	await tree.process_frame

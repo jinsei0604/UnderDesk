@@ -51,7 +51,6 @@ const SLICE_SLIDE := 90.0
 const A_CHIBURI := 1.38
 const A_CLICK := 2.15
 const A_STANCE := 2.30
-const A_DEEP := 3.4
 const A_GATHER_END := 3.95   # 常時の墨のオーラを刀へ吸い込み終わる。ここから抜く瞬間まで約0.8秒、オーラの無いまま構えて溜める
 const A_PULL := 4.81     # 右手が柄を引き、刀身が鯉口から出始める(a1c)
 ## 見えない速さの抜刀: 抜く瞬間に画面全体が真っ白になり、何かが高速で走る → 白が引くと刀はもう鞘へ戻りかけている
@@ -596,19 +595,14 @@ func _refresh() -> void:
 	accent.queue_redraw()
 
 ## UI欄の上にも重ねる濃さ(0〜1)。意図した全画面の演出の間だけ(それ以外は0 = UI欄が前):
-##   単体の着弾: 空間が斬れてから墨の爆発が終わるまで(約1.4秒、終わりは薄れて消える)
 ##   全体の白い画面(見えない速さの抜刀): 白い画面の濃さのまま(白が引くと同時にUI欄が前に戻る)
-##   全体の着弾: 墨の大爆発が終わるまで(約2秒、攻撃が終わる前に薄れて消える)
+## 着弾の墨(rbm_musha_awakened_fx.gd、2026-12-26 の作り直し)は重ねない。UI欄が前のままで、HP がずっと読める(動画で承認)。
 func _hud_peak() -> float:
-	if kind == "single" and at >= S_CUT:
-		return 1.0 - smoothstep(S_CUT + 1.1, S_CUT + 1.4, at)
 	if kind == "all" and at >= A_FLASH and at <= A_FLASH_END:
 		return _flash_white(at - A_FLASH)
-	if kind == "all" and at >= A_IMPACT:
-		return 1.0 - smoothstep(A_IMPACT + 1.7, A_END - 0.05, at)
 	return 0.0
 
-## 着弾の瞬間だけ、UI欄の上にも墨の層の絵を重ねる(UI欄の矩形は着弾ごとに1回だけ読む)。
+## 白い画面の間だけ、UI欄の上にも墨の層の絵を重ねる(UI欄の矩形は1回だけ読む)。
 func _update_hud_over() -> void:
 	var k := _hud_peak()
 	if k <= 0.001:
@@ -1431,7 +1425,9 @@ func _draw_aura(ci: CanvasItem, front: bool) -> void:
 # ---------------------------------------------------------------------------
 # 覚醒後単体「境」: 掲げる → 溜め(足元から墨が昇り、鍔元から切っ先へ刀身をゆっくり包む) → 振り下ろし(墨の軌跡)
 # → 振り切ってから墨の三日月が離れて飛ぶ → 斬線に着弾 → 空間に墨の斬線(張りつめる)
-# → 空間が斬線でずれて割れる(墨の隙間・縁から墨が噴き出す)+ 墨の爆発 → 閉じて墨の傷跡になり、垂れて消える
+# → 空間が斬線でずれて割れる(墨の隙間・縁から墨が噴き出す)+ 墨の爆発 → 閉じて消える
+# 2026-12-26: 昇る墨・飛ぶ三日月・斬線・割れ目の墨・爆発は rbm_musha_awakened_fx.gd が描く。ここには、その位置と形の計算、
+# 刀の墨、振り下ろしの軌跡、背景が斬線でずれる絵(SPACE_SHADER)がある。
 # ---------------------------------------------------------------------------
 ## 斬撃が離れる所(振り切った刀の前)。
 const S_LAUNCH_OFF := Vector2(-112, -104)
@@ -1481,45 +1477,6 @@ func _cut_line() -> Dictionary:
 	var fwd := n if n.dot(d) > 0.0 else -n
 	_cl_cache = {"u": u, "n": n, "c": c, "half": half, "a": c - u * half, "d": d, "l0": L0, "fwd": fwd, "key": attack_start}
 	return _cl_cache
-
-## 溜め(1): 足元の墨溜まりから墨の筋がゆっくり昇り、手元(鍔元)に集まる。周りの雫も刀身へ吸い寄せられる。
-func _draw_rise(ci: CanvasItem, front: bool) -> void:
-	if kind != "single" or at < S_RISE or at > S_FULL + 0.25:
-		return
-	var bl := _blade_now()
-	if bl.is_empty():
-		return
-	var H: Vector2 = bl[0]
-	var P: Vector2 = bl[1]
-	for i in range(7):
-		var st := S_RISE + 0.08 * i
-		var g := pow(smoothstep(st, st + 0.85, at), 1.3)
-		var gt := smoothstep(st + 0.6, st + 1.4, at)
-		if g <= 0.0 or gt >= 1.0 or (i % 3 == 0) != front:
-			continue
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var p0 := home + Vector2(side * (16.0 + 58.0 * _h(float(i), 1.0)), 1.0)
-		var p1 := p0 + Vector2(side * (30.0 + 26.0 * _h(float(i), 2.0)), -70.0 - 50.0 * _h(float(i), 3.0))
-		var pts: Array = []
-		var rs: Array = []
-		for j in range(15):
-			var f := lerpf(gt, g, j / 14.0)
-			pts.append(p0.lerp(p1, f).lerp(p1.lerp(H, f), f))
-			rs.append(lerpf(2.6, 5.6, j / 14.0) * (1.0 + 0.25 * sin(j * 1.7 + aura_t * 9.0)))
-		_chain(ci, pts, rs)
-		if gt < 0.2 and not front:
-			_ellipse(ci, p0, 8.0 * (1.0 - gt * 5.0), 3.0)
-	if front:
-		for m in range(16):
-			var t0 := S_RISE + 0.1 * m
-			var s := smoothstep(t0, t0 + 0.9, at)
-			if s <= 0.0 or s >= 1.0:
-				continue
-			var ang := _h(float(m), 5.0) * TAU
-			var start := home + Vector2(cos(ang) * (80.0 + 80.0 * _h(float(m), 6.0)), -30.0 - 120.0 * _h(float(m), 7.0) + sin(ang) * 20.0)
-			var tgt := H.lerp(P, 0.1 + 0.85 * _h(float(m), 8.0) * _coat_amount())
-			var e := pow(s, 2.0)
-			_drop(ci, start.lerp(tgt, e), (tgt - start) * 2.0 * pow(s, 1.2), 3.4 * (1.0 - 0.5 * e))
 
 func _coat_amount() -> float:
 	return smoothstep(S_COAT, S_FULL, at)
@@ -1673,259 +1630,23 @@ func _flying_shape(s: float, flat: float) -> Dictionary:
 		widths.append(thick * prof * (1.0 + 0.08 * sin(f * 23.0 + 1.7)))
 	return {"center": center, "widths": widths, "d": d, "u": u, "pos": pos, "len": len, "c0": c0, "thick": thick}
 
-## 飛ぶ墨の斬撃(振り切ってから): 太筆で一気に払ったような三日月。先頭(進む側)の縁は締まり、後ろへ筆の掠れ(かすれ)が
-## 尾を引き、墨の飛沫が散る。対象の胴の中心へまっすぐ飛び、着弾で潰れてそのまま斬線になる。
-func _draw_flying(ci: CanvasItem, front: bool) -> void:
-	if kind != "single" or at < S_RELEASE or at > S_ARRIVE + 0.07:
-		return
-	var s := clampf((at - S_RELEASE) / (S_ARRIVE - S_RELEASE), 0.0, 1.0)
-	var flat := smoothstep(S_ARRIVE, S_ARRIVE + 0.06, at)
-	var shp := _flying_shape(s, flat)
-	var center: Array = shp.center
-	var widths: Array = shp.widths
-	var d: Vector2 = shp.d
-	if front:
-		# 一筆の三日月(上の端から下の端へ、終わりが掠れる)
-		_brush(ci, center, widths, 71.0, 1.0, 0.55)
-		# 筆の入り(上の端)の周りに散った墨の点(斬撃と一緒に飛ぶ)
-		var head: Vector2 = center[3]
-		for k in range(10):
-			var ang := _h(float(k), 87.0) * TAU
-			var rr := (10.0 + 24.0 * _h(float(k), 88.0)) * (1.0 - flat)
-			var dr := (1.3 + 2.8 * _h(float(k), 89.0)) * (1.0 - flat)
-			if dr > 0.7:
-				_circle(ci, head + Vector2(cos(ang), sin(ang)) * rr - d * 4.0, dr, INK)
-		# 後ろへ引く筆の掠れ: 太い所ほど長く、途切れ途切れに
-		var N := center.size() - 1
-		for k in range(26):
-			var f := 0.1 + 0.8 * _h(float(k), 81.0)
-			var i := int(f * N)
-			var w: float = widths[i]
-			if w < 2.0:
-				continue
-			var off := (_h(float(k), 82.0) - 0.5) * w * 0.9
-			var base: Vector2 = (center[i] as Vector2) + (shp.u as Vector2) * off - d * w * 0.35
-			var ln := (18.0 + 56.0 * _h(float(k), 83.0)) * (w / maxf(float(shp.thick), 1.0)) * (1.0 - flat)
-			var seg := 0.0
-			var gap := 3.0 + 4.0 * _h(float(k), 84.0)
-			while seg < ln:
-				var a := base - d * seg
-				var b := base - d * minf(seg + 6.0 + 6.0 * _h(float(k), 85.0 + seg), ln)
-				_line(ci, a, b, INK if k % 3 != 0 else INK2, 2.0 if k % 2 == 0 else 1.0)
-				seg += 6.0 + gap + 6.0 * _h(float(k), 86.0 + seg)
-	# 離れた瞬間、振り切った刀の前で墨がはじける
-	_burst(ci, front, shp.c0 as Vector2, at - S_RELEASE, 18, 0.55, home.y + 4.0, 451.0, 0.8, 60.0, 0.6)
-	# 飛びながら後ろへ散る墨の飛沫
-	for j in range(24):
-		var rs := float(j) / 24.0
-		var rt := S_RELEASE + rs * (S_ARRIVE - S_RELEASE)
-		var sh0 := _flying_shape(rs, 0.0)
-		var cc: Array = sh0.center
-		var p0: Vector2 = cc[int((0.15 + 0.7 * _h(float(j), 8.0)) * (cc.size() - 1))]
-		var v := -d * (70.0 + 140.0 * _h(float(j), 9.0)) + (shp.u as Vector2) * (_h(float(j), 12.0) - 0.5) * 120.0 + Vector2(0, -40.0)
-		_splash(ci, front, p0, v, at - rt, 1.8 + 2.6 * _h(float(j), 10.0), hit_at.y + 58.0 + 10.0 * _h(float(j), 11.0), 0.6, 2.8, 700.0)
-
-## 着弾の瞬間: 墨の冠と飛沫。
-func _crown(ci: CanvasItem, front: bool, p: Vector2, a: float, scale_k: float) -> void:
-	if a < 0.0:
-		return
-	if front and a < 0.12:
-		var k := 1.0 - smoothstep(0.0, 0.12, a)
-		for m in range(12):
-			var ang := PI + (float(m) / 11.0 - 0.5) * 3.8 + (_h(float(m), 16.0) - 0.5) * 0.3
-			var d := Vector2(cos(ang), sin(ang))
-			var L := (22.0 + 32.0 * _h(float(m), 17.0)) * (1.0 + a * 5.0) * k * scale_k
-			var w := (5.0 + 5.0 * _h(float(m), 18.0)) * k * scale_k
-			var nrm := Vector2(-d.y, d.x)
-			if L > 1.0:
-				_polygon(ci, PackedVector2Array([p + nrm * w * 0.5, p + d * L, p - nrm * w * 0.5]), INK)
-				_circle(ci, p + d * L, w * 0.45, INK)
-		_circle(ci, p, 11.0 * k * scale_k, INK)
-	for m in range(14):
-		var ang := PI + (_h(float(m), 19.0) - 0.5) * 2.6
-		var v := Vector2(cos(ang), sin(ang)) * (130.0 + 200.0 * _h(float(m), 20.0)) * scale_k + Vector2(0, -70)
-		_ballistic(ci, front, p, v, 650.0, a, (1.6 + 1.8 * _h(float(m), 21.0)) * scale_k, hit_at.y + 58.0 + 12.0 * _h(float(m), 22.0), 0.6)
-
-## 斬撃が胴の中心に当たった瞬間: 中心で大きく、線に沿った上下で小さく墨が弾ける。
-func _draw_arrival(ci: CanvasItem, front: bool) -> void:
-	if kind != "single" or at > S_CUT:
-		return
-	var cl := _cut_line()
-	_crown(ci, front, cl.c, at - S_ARRIVE, 1.8)
-	for j in range(4):
-		var off: float = [-0.3, 0.3, -0.65, 0.65][j]
-		_crown(ci, front, (cl.c as Vector2) + (cl.u as Vector2) * float(cl.half) * off, at - S_ARRIVE - 0.02 - 0.02 * float(j / 2), 1.0 if j < 2 else 0.7)
-
-func _cut_center(i: int, N: int, tremble: float) -> Vector2:
-	var cl := _cut_line()
-	var f := float(i) / N
-	return (cl.a as Vector2) + (cl.u as Vector2) * 2.0 * float(cl.half) * f + (cl.n as Vector2) * ((_h(float(i), 13.0) - 0.5) * 3.0 + tremble)
-
 func _cut_write() -> float:
 	return smoothstep(S_ARRIVE, S_ARRIVE + 0.04, at)
 
 func _cut_tense() -> float:
 	return smoothstep(S_ARRIVE + 0.3, S_CUT, at)
 
-## 斬線(着弾〜空間が斬れるまで): 空間に残った一本の墨の線。張りつめて細かく震え、縁から墨が滲んで垂れ、周りの墨の粒が吸い込まれる。
-func _draw_cutline(ci: CanvasItem) -> void:
-	if kind != "single" or at < S_ARRIVE or at >= S_CUT + 0.03:
-		return
-	var cl := _cut_line()
-	var u: Vector2 = cl.u
-	var n: Vector2 = cl.n
-	var write := _cut_write()
-	var tense := _cut_tense()
-	var tremble := sin(at * 70.0) * 0.9 * tense
-	var N := 44
-	var left: Array = []
-	var right: Array = []
-	for i in range(N + 1):
-		var f := float(i) / N
-		if f > write:
-			break
-		var c := _cut_center(i, N, tremble)
-		var w := maxf(2.0, (4.0 + 9.0 * sin(PI * f)) * (0.8 + 0.4 * _h(float(i), 35.0)) * (1.0 + 0.6 * tense))
-		left.append(c - n * w * 0.5)
-		right.append(c + n * w * 0.5)
-	for i in range(left.size() - 1):
-		_polygon(ci, PackedVector2Array([left[i], left[i + 1], right[i + 1], right[i]]), INK)
-	for m in range(12):
-		var f := 0.08 + 0.075 * m
-		if f > write:
-			continue
-		var base := _cut_center(int(f * N), N, tremble) + Vector2(0, 3)
-		var dl := (5.0 + 10.0 * _h(float(m), 14.0)) * smoothstep(S_ARRIVE + 0.1, S_ARRIVE + 0.6, at)
-		var det := S_ARRIVE + 0.55 + 0.06 * m
-		if at < det:
-			if dl > 0.8:
-				_line(ci, base, base + Vector2(0, dl), INK, 3.0)
-				_circle(ci, base + Vector2(0, dl + 2.0), 2.6, INK)
-		else:
-			_ballistic(ci, true, base + Vector2(0, dl), Vector2(0, 10), 620.0, at - det, 2.4, hit_at.y + 58.0 + 8.0 * _h(float(m), 15.0), 0.5)
-	for m in range(18):
-		var t0 := S_ARRIVE + 0.25 + 0.03 * m
-		var s := smoothstep(t0, t0 + 0.45, at)
-		if s <= 0.0 or s >= 1.0:
-			continue
-		var ang := _h(float(m), 44.0) * TAU
-		var tgt := (cl.a as Vector2) + u * 2.0 * float(cl.half) * (0.1 + 0.8 * _h(float(m), 47.0))
-		var src := tgt + Vector2(cos(ang) * (90.0 + 90.0 * _h(float(m), 45.0)), sin(ang) * (60.0 + 60.0 * _h(float(m), 46.0)))
-		var e := pow(s, 2.4)
-		_drop(ci, src.lerp(tgt, e), (tgt - src) * 2.4 * pow(s, 1.4), 2.8 * (1.0 - 0.55 * e))
-
 ## 空間の割れの開き(0→1→0): 一瞬で割れ、しばらく開き、閉じる。
 func _slice_env(u2: float) -> float:
 	return smoothstep(0.0, 0.07, u2) * (1.0 - smoothstep(0.55, 0.95, u2))
-
-## 空間が斬線でずれて割れる(S_CUT〜): 片側ずつ線に沿って逆へずれ、線から押し広げられて細い墨の隙間が開く(シェーダ)。
-## ここでは隙間の縁の墨(細く鋭い縁)と、斬線に沿って両端へ飛ぶ墨の飛沫、閉じた後の墨の傷跡を描く。
-## 隙間の中の赤熱した継ぎ目(属性の色)は加算の層(_draw_accent)で描く。横へ噴き出す墨の舌は描かない。
-func _draw_slice(ci: CanvasItem, front: bool) -> void:
-	if kind != "single":
-		return
-	var u2 := at - S_CUT
-	if u2 < 0.0 or u2 > 2.3:
-		return
-	var cl := _cut_line()
-	var u: Vector2 = cl.u
-	var n: Vector2 = cl.n
-	var a: Vector2 = cl.a
-	var half: float = cl.half
-	var env := _slice_env(u2)
-	var N := 56
-	if front and env > 0.01:
-		for sv in [-1.0, 1.0]:
-			var side: float = sv
-			var pts: Array = []
-			var rs: Array = []
-			for i in range(N + 1):
-				var f := float(i) / N
-				var along := 1.0 - smoothstep(0.8, 1.12, absf(f * 2.0 - 1.0))
-				var gap := SLICE_GAP * env * along
-				var r := (1.3 + 1.4 * _h(float(i), 71.0 + side)) * env * along
-				pts.append(a + u * 2.0 * half * f + n * side * (gap + r * 0.2))
-				rs.append(r)
-			_chain(ci, pts, rs)
-	# 割れた瞬間、斬線に沿って両端へ飛ぶ墨の飛沫(線の向きに鋭く。横へは広げない)
-	for m in range(26):
-		var f := 0.12 + 0.76 * _h(float(m), 74.0)
-		var o := a + u * 2.0 * half * f
-		var dir := u * (1.0 if f > 0.5 else -1.0)
-		var d := (dir + n * (_h(float(m), 75.0) - 0.5) * 0.25).normalized()
-		var sp := 240.0 + 420.0 * _h(float(m), 76.0)
-		_splash(ci, front, o, d * sp, u2 - 0.02 * _h(float(m), 77.0), 1.3 + 2.2 * _h(float(m), 78.0), hit_at.y + 50.0 + 20.0 * _h(float(m), 79.0), 0.6, 3.2, 500.0)
-	# 閉じた跡: 斬線の形の墨の傷跡(書かれ、垂れて、掠れて消える)
-	if front and u2 >= 0.78:
-		var pts2: Array = []
-		var ws2: Array = []
-		for i in range(33):
-			var f := float(i) / 32.0
-			pts2.append(a + u * 2.0 * half * f + n * (_h(float(i), 81.0) - 0.5) * 3.0)
-			ws2.append(maxf(3.0, 16.0 * sin(PI * f) + 3.0) * (1.0 + 0.12 * sin(f * 31.0)))
-		_brush(ci, pts2, ws2, 93.0, smoothstep(0.78, 0.9, u2), 0.62, 0.0, smoothstep(1.35, 2.1, u2))
-		for m in range(6):
-			var f := 0.15 + 0.13 * m
-			var base := a + u * 2.0 * half * f + Vector2(0, 8.0 * sin(PI * f))
-			var dl := (8.0 + 12.0 * _h(float(m), 94.0)) * smoothstep(0.9, 1.3, u2)
-			var det := 1.3 + 0.07 * m
-			if u2 < det:
-				if dl > 1.0:
-					_line(ci, base, base + Vector2(0, dl), INK, 3.0)
-					_circle(ci, base + Vector2(0, dl + 2.0), 2.8, INK)
-			else:
-				_ballistic(ci, true, base + Vector2(0, dl), Vector2(0, 10), 650.0, u2 - det, 2.4, hit_at.y + 58.0, 0.5)
-
-# ---------------------------------------------------------------------------
-# 墨の爆発(単体の空間切り): 紙の閃光 → 円相の衝撃波(2重) → 爆心の墨の塊 → 大・中・小の墨の飛沫が四方へはじける。すべて墨。
-# ---------------------------------------------------------------------------
-func _paper_flash(ci: CanvasItem, u: float) -> void:
-	if u < 0.0 or u >= 0.12:
-		return
-	_rect(ci, Rect2(-80, -80, VIEW.x + 160, VIEW.y + 160), Color(0.97, 0.95, 0.90, 0.9 * (1.0 - u / 0.12)))
-
-## 円相(筆で一息に描いた輪): 太く入り、細く抜け、終わりは掠れる。x_max より右は細って消える(武者の体に掛けない)。
-func _enso(ci: CanvasItem, p: Vector2, R: float, w: float, seed: float, dissolve: float, flat: float, x_max: float = INF) -> void:
-	var pts: Array = []
-	var ws: Array = []
-	var a0 := seed * 2.3
-	var N := 64
-	for i in range(N + 1):
-		var f := float(i) / N
-		var a := a0 + f * TAU * 0.9
-		var rr := R * (1.0 + 0.035 * sin(f * 9.0 + seed * 3.0))
-		var pt := p + Vector2(cos(a), sin(a) * flat) * rr
-		pts.append(pt)
-		var clip := 1.0 if x_max == INF else 1.0 - smoothstep(x_max - 60.0, x_max, pt.x)
-		ws.append(w * (0.45 + 0.55 * smoothstep(0.0, 0.12, f)) * (1.0 - 0.6 * smoothstep(0.55, 1.0, f)) * clip)
-	_brush(ci, pts, ws, 400.0 + seed, 1.0, 0.72, 0.0, dissolve)
-
-func _enso_R(u: float, k: float) -> float:
-	return 30.0 + 1050.0 * k * pow(clampf(u / 0.8, 0.0, 1.0), 0.55)
-
-func _enso_w(q: float, k: float) -> float:
-	return 34.0 * k * (1.0 - q) + 5.0
-
-func _ink_blast(ci: CanvasItem, front: bool, p: Vector2, u: float, k: float, gy: float) -> void:
-	if u < 0.0 or u > 1.4:
-		return
-	if front:
-		for j in range(2):
-			var uj := u - 0.08 * j
-			if uj < 0.0 or uj > 0.8:
-				continue
-			var q := uj / 0.8
-			_enso(ci, p, _enso_R(uj, k), _enso_w(q, k), 1.3 + j * 2.9, smoothstep(0.3, 0.95, q), 0.78)
-		if u < 0.22:
-			var g := u / 0.22
-			_blob(ci, p, (46.0 + 110.0 * g) * k * (1.0 - g), (40.0 + 90.0 * g) * k * (1.0 - g), 7.7, u * 10.0)
-	_burst(ci, front, p, u, 80, k, gy, 203.0)
 
 # ---------------------------------------------------------------------------
 # 覚醒後全体「界」: 血振りで刀身の墨を振り飛ばす → 納刀(鍔鳴り) → 居合の構え・溜め(墨が鞘へ渦を巻いて吸い込まれ、
 # 画面の縁から墨が滲む) → 抜き打ちの横薙ぎ(墨の巨大な横一文字が画面を走る・各人の胴に横の斬線) → 一瞬止まる
 # → 墨の大爆発(紙の閃光・横一文字が上下に割れて墨が噴き出す・各人から墨がはじける・画面を横切る墨の斬撃が次々に走る・
 # 床を走る墨の円相・墨の雨) → 掠れて消える。空間は切らない。すべて墨。
+# 2026-12-26: 血振りの墨・吸い込まれる墨・遅れて入る斬撃・大爆発は rbm_musha_awakened_fx.gd が描く。ここには、鍔鳴りの飛沫、
+# 鯉口と鞘の墨、画面の縁の墨、白い画面(見えない速さの抜刀)がある。
 # ---------------------------------------------------------------------------
 func _feet_mean() -> Vector2:
 	if feet.is_empty():
@@ -1945,25 +1666,6 @@ func _koiguchi() -> Vector2:
 		return Rig.point(body, "tsuba") + Vector2(4, 4)
 	return Rig.point(Rig.state("a0", home), "tsuba") + Vector2(4, 4)
 
-## 納刀へ(本番の風切り音): 下げていた刀を鯉口へ振り上げる勢いで、刀身の墨が前へ振り飛ばされる(床に落ちてすぐ乾く)。
-## 前へ振り下ろす動きはしない(刀は下から鯉口へ運ぶだけ)。
-func _draw_chiburi(ci: CanvasItem, front: bool) -> void:
-	var a := at - A_CHIBURI
-	if kind != "all" or a < -0.06 or a > 1.2:
-		return
-	var bl := Rig.blade(Rig.state("a3", home))
-	var H: Vector2 = bl[0]
-	var P: Vector2 = bl[1]
-	for m in range(44):
-		var f := 0.25 + 0.85 * _h(float(m), 401.0)
-		var o := H.lerp(P, f)
-		# 刀は下(左下)から上へ回るので、墨は刀身から左・左上へ接線方向に飛ぶ
-		var ang := PI * 1.12 + (_h(float(m), 403.0) - 0.5) * 0.8
-		var sp := (240.0 + 520.0 * _h(float(m), 404.0)) * (0.5 + 0.7 * f)
-		var tier := m % 6
-		var r := (6.5 + 5.0 * _h(float(m), 405.0)) if tier == 0 else ((3.4 + 2.6 * _h(float(m), 405.0)) if tier < 3 else (1.6 + 1.8 * _h(float(m), 405.0)))
-		_splash(ci, front, o, Vector2(cos(ang), sin(ang)) * sp + Vector2(0, -40.0), a + 0.04 - 0.03 * (1.0 - f), r, home.y + 4.0 + 16.0 * _h(float(m), 406.0), 0.85, 2.4, 760.0)
-
 ## 鍔鳴り(本番の小さな音): 鯉口から小さな墨の飛沫。納刀の時(A_CLICK)と、見えない速さで斬った後の納め直しの時(A_CLICK2、大きめ)。
 func _draw_click(ci: CanvasItem, front: bool) -> void:
 	if kind != "all":
@@ -1978,62 +1680,18 @@ func _draw_click(ci: CanvasItem, front: bool) -> void:
 			var ang := -PI * 0.5 + (-1.3 + 2.6 * _h(float(m), 411.0))
 			var sp := (120.0 + 200.0 * _h(float(m), 412.0)) * k
 			_splash(ci, front, K, Vector2(cos(ang), sin(ang)) * sp, a - 0.02 * _h(float(m), 413.0), (1.6 + 2.0 * _h(float(m), 414.0)) * k, home.y + 4.0, 0.5, 3.0, 700.0)
+
 ## 溜め(居合の構え〜抜く瞬間): 常時の墨のオーラ(足元の墨溜まり・立ち昇る墨の筋・漂う墨の粒)を、すべて腰の刀(鯉口)へ吸い込む。
 ## A_STANCE〜A_GATHER_END で墨溜まりは縮んで消え(_pool_rx)、立ち昇る筋も消え(_supp)、その墨が渦を巻きながら鯉口へ流れ込む。
 ## 吸い込み終わるとオーラは無くなり、鯉口に集まった墨だけが脈打ち、鞘に沿って墨が這う(抜く瞬間まで)。
-func _draw_charge(ci: CanvasItem, front: bool) -> void:
+## 流れ込む墨は rbm_musha_awakened_fx.gd が描き、ここでは鯉口に集まった墨と鞘の墨だけを描く。
+func _draw_charge(ci: CanvasItem) -> void:
 	if kind != "all" or at < A_STANCE or at >= A_FLASH:
 		return
 	var K := _koiguchi()
 	var g := smoothstep(A_STANCE, A_GATHER_END, at)
-	var deep := smoothstep(A_DEEP - 0.1, A_DEEP + 0.2, at)
-	var flow := 1.0 - smoothstep(A_GATHER_END - 0.25, A_GATHER_END, at)
 	var rel := 1.0 - smoothstep(A_FLASH - 0.06, A_FLASH, at)
-	# 1) 墨溜まりの縁から床を這い、渦を巻いて鯉口へ昇る太い筋(墨溜まりが縮むのと一緒に)
-	for i in range(14):
-		if (i % 2 == 0) != front:
-			continue
-		var period := lerpf(0.85, 0.42, deep)
-		var ph := fposmod((at - A_STANCE) / period + i * 0.071, 1.0)
-		var ang0 := i * TAU / 14.0 + 0.4 * _h(float(i), 421.0)
-		var r0 := 104.0 * (1.0 - 0.75 * g) * (0.8 + 0.3 * _h(float(i), 422.0))
-		var p0 := home + Vector2(cos(ang0) * r0, 1.0 + sin(ang0) * r0 * 0.2)
-		var p1 := p0.lerp(K, 0.5) + Vector2(cos(ang0 + 1.2) * 60.0, -44.0)
-		var head := ph
-		var tail := maxf(0.0, ph - 0.45)
-		var pts: Array = []
-		var rs: Array = []
-		for j in range(13):
-			var f := lerpf(tail, head, j / 12.0)
-			pts.append(p0.lerp(p1, f).lerp(p1.lerp(K, f), f))
-			rs.append(lerpf(2.5, 6.0, j / 12.0) * (0.7 + 0.6 * g) * flow)
-		_chain(ci, pts, rs)
-	# 2) 立ち昇っていた墨の筋が、空中から渦を巻いて鯉口へ引き寄せられる
-	for i in range(12):
-		if (i % 2 == 1) != front:
-			continue
-		var period := lerpf(0.9, 0.5, deep)
-		var ph := fposmod((at - A_STANCE) / period + i * 0.083, 1.0)
-		var ang := _h(float(i), 426.0) * TAU
-		var start := home + Vector2(cos(ang) * (50.0 + 70.0 * _h(float(i), 427.0)), -40.0 - 130.0 * _h(float(i), 428.0))
-		var spin := (1.6 + 1.2 * _h(float(i), 429.0)) * (1.0 if i % 4 < 2 else -1.0)
-		var pts: Array = []
-		var rs: Array = []
-		for j in range(15):
-			var f := clampf(ph - 0.4 + 0.4 * j / 14.0, 0.0, 1.0)
-			pts.append(K + (start - K).rotated(spin * f) * (1.0 - f))
-			rs.append(lerpf(1.2, 4.6, j / 14.0) * flow * (0.6 + 0.4 * (1.0 - g)))
-		_chain(ci, pts, rs)
-	if not front:
-		return
-	# 3) 漂う墨の粒も集まる
-	for m in range(44):
-		var ph := fposmod((at - A_STANCE) / 0.9 + _h(float(m), 423.0), 1.0)
-		var ang := _h(float(m), 424.0) * TAU
-		var start := K + Vector2(cos(ang) * (150.0 + 150.0 * _h(float(m), 425.0)), sin(ang) * (100.0 + 90.0 * _h(float(m), 426.0)))
-		var e := pow(ph, 2.2)
-		_drop(ci, start.lerp(K, e), (K - start) * 2.2 * pow(ph, 1.2), 3.6 * (1.0 - 0.6 * e) * flow)
-	# 4) 鯉口に集まった墨: 吸い込むほど大きく濃く脈打つ。吸い込み終わると鞘に沿って墨が這い、揺らめきが立つ
+	# 鯉口に集まった墨: 吸い込むほど大きく濃く脈打つ。吸い込み終わると鞘に沿って墨が這い、揺らめきが立つ
 	var pulse := 0.5 + 0.5 * sin((at - A_STANCE) * lerpf(9.0, 24.0, g))
 	_blob(ci, K, (4.0 + 8.0 * g + 2.5 * pulse) * rel, (3.5 + 6.0 * g + 2.0 * pulse) * rel, 5.1, aura_t)
 	var hold := smoothstep(A_GATHER_END - 0.3, A_GATHER_END, at) * rel
@@ -2052,6 +1710,7 @@ func _draw_charge(ci: CanvasItem, front: bool) -> void:
 			var phk := fposmod(aura_t * 1.6 + _h(float(k), 431.0), 1.0)
 			var tip := root + Vector2(3.0 * sin(aura_t * 3.0 + k), -(10.0 + 14.0 * _h(float(k), 432.0)) * sin(PI * phk))
 			_ribbon(ci, [root, root.lerp(tip, 0.5), tip], [3.4 * hold, 2.2 * hold, 0.6], INK)
+
 ## 画面の縁から墨が滲む(溜めの間に強まり、抜き打ちで一段暗く、爆発の後に引く)。重ね塗りでも半透明に収める。
 func _vignette(ci: CanvasItem) -> void:
 	if kind != "all" or at < A_STANCE:
@@ -2135,14 +1794,6 @@ func _through(c: Vector2, ang: float, off: float, bow: float, back: float, fwd: 
 		pts.append(A.lerp(B, f) + n * bow * sin(PI * f))
 	return pts
 
-## 各対象の斬線の傾きのばらつき(度)
-const SLASH_JIT := [0.0, 13.0, -10.0, 7.0, -5.0, 10.0]
-
-## 対象の胴を斬る斬線(長さは対象の体より少し長いだけ。隣の味方には掛けない)。
-func _slash_of(tg: Dictionary, off: float = 0.0) -> Array:
-	var ang: float = CUT_DEG + float(SLASH_JIT[int(tg.i) % SLASH_JIT.size()])
-	return _through(tg.c, ang, off, 8.0, 105.0, 110.0)
-
 ## 対象の斬線が書き始められる時刻(武者に近い対象から順に)。
 func _slash_t(tg: Dictionary) -> float:
 	return A_SWEEP + T_STAGGER * float(tg.rank)
@@ -2211,182 +1862,13 @@ func _draw_flash(ci: CanvasItem) -> void:
 		if th > 0.4 and tail > head:
 			_line(ci, Vector2(head, y), Vector2(tail, y), INK, th)
 			_line(ci, Vector2(head, y), Vector2(head + 12.0, y), INK, th + 1.5)
+
 ## 遅れて入る見えない斬撃(A_SWEEP〜着弾): 白い画面の中で斬った8回の斬撃(FLASH_CUTS)が、同じ速さ・同じ向きで味方の体に現れる。
 ## 覚醒前の全体攻撃「千切」のように、鋭く細い墨の斬線が一人ひとりの体を斬り抜けて一瞬で走り、すぐ消える。
 ## 一回ごとに全員へ(武者に近い人から FLURRY_STAGGER 秒ずつずらして)入り、斬れた所で墨がはじける。最後の一回の後に墨の大爆発(着弾)。
+## 絵は rbm_musha_awakened_fx.gd が描く。
 const FLURRY_STAGGER := 0.015
 
-func _draw_sweep(ci: CanvasItem, front: bool) -> void:
-	if kind != "all" or at < A_SWEEP or at >= A_IMPACT + 0.3:
-		return
-	var tgs := _targets()
-	for j in range(FLASH_CUTS.size()):
-		var cdef: Array = FLASH_CUTS[j]
-		for tg in tgs:
-			var ti: int = tg.i
-			var t0 := A_SWEEP + float(cdef[0]) + FLURRY_STAGGER * float(tg.rank)
-			var u := at - t0
-			if u < 0.0 or u > 0.6:
-				continue
-			var ang := float(cdef[1]) + (_h(float(j * 7 + ti), 740.0) - 0.5) * 26.0
-			var c: Vector2 = (tg.c as Vector2) + Vector2((_h(float(j * 3 + ti), 741.0) - 0.5) * 10.0, (_h(float(j + ti * 5), 742.0) - 0.5) * 34.0)
-			var path := _through(c, ang, 0.0, 3.0, 125.0, 135.0)
-			if front and u < 0.15:
-				# 鋭く細い墨の斬線(両端が尖る)と、並んで走る細い一筋
-				_hbrush(ci, path, 12.0, smoothstep(0.0, 0.03, u), smoothstep(0.05, 0.15, u), 750.0 + j * 4.0 + ti)
-				_hbrush(ci, _through(c, ang, 7.0, 3.0, 95.0, 105.0), 3.5, smoothstep(0.0, 0.035, u), smoothstep(0.04, 0.12, u), 760.0 + j * 4.0 + ti)
-			# 斬れた所で墨がはじける(線の両側へ)
-			var dv := Vector2.from_angle(PI + deg_to_rad(ang))
-			var nv := Vector2(dv.y, -dv.x)
-			for m in range(7):
-				var side := 1.0 if m % 2 == 0 else -1.0
-				var v := nv * side * (120.0 + 220.0 * _h(float(m + j * 7 + ti * 3), 743.0)) + dv * (140.0 * (_h(float(m), 744.0) - 0.3))
-				_splash(ci, front, _path_at(path, 0.4 + 0.2 * _h(float(m + j), 745.0)), v, u - 0.01, 1.6 + 2.4 * _h(float(m + ti), 746.0), (tg.foot as Vector2).y + 8.0, 0.6, 3.0, 700.0)
-## 着弾の斬撃の嵐: 各対象の胴の中心を、いろいろな傾きの斬撃が次々に斬り抜ける(どの線も対象の上を通る)。
-## [対象(武者に近い順の番号), 傾き(度、左上がりが正), 開始(着弾から), 太さ]
-const BARRAGE := [
-	[0, -28.0, 0.00, 44.0], [1, 34.0, 0.02, 40.0], [2, -24.0, 0.04, 42.0], [3, 30.0, 0.06, 38.0],
-	[0, 12.0, 0.09, 34.0], [1, -36.0, 0.11, 34.0], [2, 40.0, 0.13, 32.0], [3, -18.0, 0.15, 34.0],
-	[0, 46.0, 0.18, 30.0], [2, -8.0, 0.20, 30.0], [1, 20.0, 0.22, 30.0], [3, -44.0, 0.24, 28.0],
-	[0, -60.0, 0.27, 28.0], [2, 62.0, 0.29, 26.0], [1, -4.0, 0.31, 26.0], [3, 52.0, 0.33, 24.0],
-]
-
-func _barrage_path(b: Array, tgs: Array) -> Array:
-	var r := int(b[0]) % tgs.size()
-	var tg: Dictionary = tgs[r]
-	return _through(tg.c, float(b[1]), 0.0, 10.0, 200.0, 250.0)
-
-## 画面を横に貫く墨の一文字(着弾の瞬間): 味方の胴の高さを、武者の手前から画面の左の外まで、巨大な墨の一筆が一瞬で走り、
-## 上下に割れて(二筋に分かれて)離れながら掠れて消える。
-## x0 → x1 の範囲だけ描く(front: 武者より左は前面、武者の前後から右は背面の層に描いて武者の後ろを通す)。
-func _draw_world_cut(ci: CanvasItem, u: float, x0: float = INF, x1: float = -100.0) -> void:
-	if u < 0.0 or u > 0.7:
-		return
-	var y := _feet_mean().y + TORSO.y
-	if x0 == INF:
-		x0 = home.x - 120.0
-	var split := 26.0 * smoothstep(0.08, 0.45, u)
-	for side in [-1.0, 1.0]:
-		var sd: float = side
-		var pts: Array = []
-		for i in range(41):
-			var f := float(i) / 40.0
-			pts.append(Vector2(lerpf(x0, x1, f), y + sd * split + 6.0 * sin(f * 5.0 + sd)))
-		var w := (60.0 if u < 0.08 else 34.0) * (1.0 - smoothstep(0.3, 0.7, u))
-		_hbrush(ci, pts, w, smoothstep(0.0, 0.04, u), smoothstep(0.25, 0.7, u), 660.0 + sd)
-
-## 墨の花(着弾): 各対象の胴で墨の塊が一気にふくらんで花びらのように裂け、しぼみながら消える。
-func _ink_bloom(ci: CanvasItem, c: Vector2, u: float, seed: float) -> void:
-	if u < 0.0 or u > 0.45:
-		return
-	var g := smoothstep(0.0, 0.1, u)
-	var shrink := 1.0 - smoothstep(0.12, 0.45, u)
-	var R := (12.0 + 26.0 * g) * shrink
-	if R < 1.5:
-		return
-	_blob(ci, c, R, R * 0.8, seed, u * 12.0)
-	# 花びら(外へ伸びる墨の舌)
-	for k in range(9):
-		var ang := TAU * float(k) / 9.0 + _h(float(k), seed) * 0.5
-		var L := R * (1.3 + 0.8 * _h(float(k), seed + 1.0))
-		var dv := Vector2(cos(ang), sin(ang) * 0.8)
-		var nv := Vector2(-dv.y, dv.x)
-		var wv := R * 0.28
-		_polygon(ci, PackedVector2Array([c + nv * wv, c + dv * L, c - nv * wv]), INK)
-		_circle(ci, c + dv * L, wv * 0.45, INK)
-
-## 画面全体の集中線(漫画の効果線): 画面の四方の端から爆心へ向かって、細く鋭い墨の線が一瞬で走り、端の方へ引いて消える。
-## 墨の量は少ないまま、画面全体(右側・武者の後ろも)に衝撃の勢いを出す。背面の層に描く(人物の後ろ)。
-func _draw_speed_burst(ci: CanvasItem, u: float, c: Vector2) -> void:
-	if u < 0.0 or u > 0.42:
-		return
-	var grow := smoothstep(0.0, 0.05, u)
-	var retract := smoothstep(0.12, 0.42, u)
-	var N := 56
-	for i in range(N):
-		var ang := TAU * (float(i) + 0.5 * _h(float(i), 800.0)) / N
-		var dv := Vector2(cos(ang), sin(ang))
-		# 画面の外枠との交点(線の外側の端)
-		var tx := INF
-		var ty := INF
-		if absf(dv.x) > 0.001:
-			tx = ((VIEW.x + 40.0 if dv.x > 0.0 else -40.0) - c.x) / dv.x
-		if absf(dv.y) > 0.001:
-			ty = ((VIEW.y + 40.0 if dv.y > 0.0 else -40.0) - c.y) / dv.y
-		var r_out := minf(tx, ty)
-		var r_in0 := (150.0 + 90.0 * _h(float(i), 801.0))
-		var r_in := lerpf(r_out, r_in0, grow)
-		r_in = lerpf(r_in, r_out, retract)
-		if r_out - r_in < 4.0:
-			continue
-		var w := (2.0 + 4.5 * _h(float(i), 802.0)) * (1.0 - 0.5 * retract)
-		var nv := Vector2(-dv.y, dv.x)
-		var a := c + dv * r_in
-		var b := c + dv * r_out
-		_polygon(ci, PackedVector2Array([a, b + nv * w, b - nv * w]), INK)
-
-## 墨の大爆発(着弾): 量より形で見せる。
-##   紙の白い閃光 → 画面を右端から左端まで貫く墨の一文字(二筋に割れて離れる) + 画面全体の集中線
-##   → 各対象の斬線が一瞬ふくらんで砕け、胴で墨の花が咲き、足元から墨の冠が立つ(飛沫は少なめ・大きめ)
-##   → 斬撃の嵐(8本) → 床を走る二重の円相(画面の端まで) → わずかな墨の雨。どれも2秒ほどで消える。
-func _draw_all_blast(ci: CanvasItem, front: bool) -> void:
-	if kind != "all":
-		return
-	var u := at - A_IMPACT
-	if u < 0.0 or u > 2.4:
-		return
-	var fm := _feet_mean()
-	var tgs := _targets()
-	if tgs.is_empty():
-		return
-	var d := _cut_dir()
-	var nrm := Vector2(d.y, -d.x)
-	var mid := Vector2(lerpf(fm.x, home.x, 0.5), fm.y)
-	if front:
-		_draw_world_cut(ci, u)
-		var swell := 1.0 + 0.8 * (1.0 - smoothstep(0.0, 0.1, u))
-		for tg in tgs:
-			var ti: int = tg.i
-			_hbrush(ci, _slash_of(tg), 24.0 * swell, 1.0, smoothstep(0.04, 0.3, u), 601.0 + ti)
-			_hbrush(ci, _slash_of(tg, -16.0), 9.0, 1.0, smoothstep(0.03, 0.22, u), 611.0 + ti)
-			_ink_bloom(ci, tg.c, u - 0.02 * float(tg.rank), 670.0 + ti * 5.0)
-			_crown(ci, true, (tg.foot as Vector2) + Vector2(0, -6), u - 0.03 * float(tg.rank), 1.3)
-		for j in range(0, BARRAGE.size(), 2):
-			var b: Array = BARRAGE[j]
-			var t0: float = b[2]
-			var head := smoothstep(t0, t0 + 0.08, u)
-			var tail := smoothstep(t0 + 0.06, t0 + 0.24, u)
-			_streak(ci, _barrage_path(b, tgs), float(b[3]) * 0.8, head, tail, 630.0 + j)
-	else:
-		# 背面の層(人物の後ろ): 一文字の右側(武者の後ろを通る)、画面全体の集中線、床を走る円相
-		_draw_world_cut(ci, u, VIEW.x + 100.0, home.x - 120.0)
-		_draw_speed_burst(ci, u - 0.01, fm + TORSO + Vector2(60, 0))
-		for j in range(2):
-			var uj := u - 0.08 * j
-			if uj >= 0.0 and uj < 1.0:
-				var qj := uj / 1.0
-				_enso(ci, mid + Vector2(0, 8), 40.0 + 1400.0 * pow(qj, 0.55), 22.0 * (1.0 - qj) + 3.0, 2.1 + j * 3.3, smoothstep(0.3, 0.95, qj), 0.28)
-	# 斬線が砕けた墨の塊(少なく大きく)と、各人の胴からはじける墨
-	for tg in tgs:
-		var ti: int = tg.i
-		var path := _slash_of(tg)
-		var gy: float = (tg.foot as Vector2).y
-		for m in range(12):
-			var f := 0.1 + 0.8 * _h(float(m) + ti * 31.0, 640.0)
-			var side := 1.0 if m % 2 == 0 else -1.0
-			var dir := (nrm * side + d * (_h(float(m), 641.0) - 0.5) * 1.0).normalized()
-			var spd := 360.0 + 620.0 * _h(float(m) + ti, 642.0)
-			var r := (7.0 + 6.0 * _h(float(m), 644.0)) if m % 3 == 0 else (3.2 + 2.6 * _h(float(m), 644.0))
-			_splash(ci, front, _path_at(path, f), dir * spd + Vector2(0, -90.0), u - (0.03 + 0.15 * f), r, gy + 16.0 + 20.0 * _h(float(m), 645.0), 0.8, 2.6, 760.0)
-		_burst(ci, front, tg.c, u - 0.03 * float(tg.rank), 16, 1.1, gy + 4.0, 700.0 + ti * 13.0, 0.6, 100.0, 0.85)
-	# わずかな墨の雨
-	for m in range(26):
-		var t0 := 0.3 + 0.9 * _h(float(m), 650.0)
-		var a := u - t0
-		if a < 0.0:
-			continue
-		var x := -20.0 + (VIEW.x + 40.0) * _h(float(m), 651.0)
-		_splash(ci, front, Vector2(x, -20.0), Vector2(-30.0, 280.0), a, 2.0 + 2.4 * _h(float(m), 652.0), fm.y + 30.0 * (_h(float(m), 653.0) - 0.5), 0.9, 0.6, 900.0)
 # ---------------------------------------------------------------------------
 # 自己強化 / 回復
 # ---------------------------------------------------------------------------
@@ -2555,21 +2037,6 @@ func _draw_awakening_burst(ci: CanvasItem, front: bool) -> void:
 # ---------------------------------------------------------------------------
 func _draw_accent() -> void:
 	var ci := accent
-	if kind == "single" and at >= S_CUT - 0.01:
-		# 空間の割れ: 割れた瞬間に白い閃光の線が走る(属性の色は使わない。属性で変わるのは技名の文字だけ)
-		var u2 := at - S_CUT
-		var flash := 1.0 - smoothstep(0.0, 0.1, u2)
-		if flash > 0.02:
-			var cl := _cut_line()
-			var u: Vector2 = cl.u
-			var a: Vector2 = cl.a
-			var half: float = cl.half
-			var N := 64
-			for i in range(N):
-				var f0 := float(i) / N
-				var f1 := float(i + 1) / N
-				var along := 1.0 - smoothstep(0.8, 1.12, absf(f0 + f1 - 1.0))
-				_line(ci, a + u * 2.0 * half * f0, a + u * 2.0 * half * f1, Color(1.0, 0.97, 0.9) * (flash * along), 3.0)
 	if kind == "buff" and at >= 0.0:
 		# 再点灯から: 刀身に乗った墨の縁が赤く灯り、立ち昇る墨の根元に赤い火の粉が混じる
 		var bl := _blade_now()
@@ -2671,18 +2138,8 @@ func _draw_back(ci: Node2D) -> void:
 	if at < 0.0:
 		return
 	match kind:
-		"single":
-			_draw_rise(ci, false)
-			_draw_flying(ci, false)
-			_draw_arrival(ci, false)
-			_draw_slice(ci, false)
-			_ink_blast(ci, false, hit_at, at - S_CUT, 1.05, hit_at.y + 50.0)
 		"all":
-			_draw_chiburi(ci, false)
 			_draw_click(ci, false)
-			_draw_charge(ci, false)
-			_draw_sweep(ci, false)
-			_draw_all_blast(ci, false)
 		"buff":
 			_draw_buff(ci, false)
 			_draw_support_wind(ci, false)
@@ -2701,14 +2158,10 @@ func _draw_mid(ci: Node2D) -> void:
 		return
 	match kind:
 		"single":
-			_draw_rise(ci, true)
 			_draw_smear(ci)
-			_draw_cutline(ci)
 		"all":
-			_draw_chiburi(ci, true)
 			_draw_click(ci, true)
-			_draw_charge(ci, true)
-			_draw_sweep(ci, true)
+			_draw_charge(ci)
 		"buff":
 			_draw_buff(ci, true)
 			_draw_support_wind(ci, true)
@@ -2716,19 +2169,8 @@ func _draw_mid(ci: Node2D) -> void:
 			_draw_heal(ci, true)
 			_draw_support_wind(ci, true)
 
-## 最前面(技名より下): 覚醒の解放の墨 / 紙の閃光 → 飛ぶ斬撃・着弾・空間の割れの墨・墨の爆発
+## 最前面(技名より下): 覚醒の解放の墨 / 全体の白い画面
 func _draw_top(ci: Node2D) -> void:
 	_draw_awakening_burst(ci, true)
-	if at < 0.0:
-		return
-	match kind:
-		"single":
-			_paper_flash(ci, at - S_CUT)
-			_draw_flying(ci, true)
-			_draw_arrival(ci, true)
-			_draw_slice(ci, true)
-			_ink_blast(ci, true, hit_at, at - S_CUT, 1.05, hit_at.y + 50.0)
-		"all":
-			_paper_flash(ci, (at - A_IMPACT) * 0.6)
-			_draw_all_blast(ci, true)
-			_draw_flash(ci)
+	if at >= 0.0 and kind == "all":
+		_draw_flash(ci)

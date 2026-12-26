@@ -12,6 +12,8 @@
 
 検証：`test_plush_presentations.gd`、`test_rbm_presentation_warmup.gd`、選択・保存・覚醒関連および全GUT。実GPUは正式の `tools/gpu_runner.tscn` から `tools/verify_plush_release_gpu.gd` を実行。`--selection-only --english` は英語の選択画面、`--perf --1080` は1920×1080の実時間確認。確認動画の録画速度を性能値として使用しない。
 
+- **2026-12-26 爆発・煙・割れる床・光を作り直した**（ユーザー「爆発の演出が少し雑になっている」）。技の流れ・時刻・音・当たりは前と同じ（覚醒は前のまま）。絵は焼いた「本」（COMBAT_PRESENTATION §5.8）。登場・撃破・支援は前のまま。
+
 ## 覚醒の驚かす場面 v13（2026-12-07 採用）
 - 経緯: 2026-12-06 ユーザー「他の人に見せたら全然怖くないと言われた」→ 試作 案A〜I（写しと `prototypes/plush_scare_2026-12-06/`、Git には入れない）→ 案I（案Bが土台・案Cの驚かし方・案Dの不気味さを「止まってから」入れる）を採用。
 - `src/bossmaker/visuals/plush/rbm_plush_v13_render.gd`（v12 を継ぎ、覚醒だけを変える）。presentation の `Render` がこれを使う。時刻は同じファイルの `SCARE_*`（覚醒の演出の中の秒）。

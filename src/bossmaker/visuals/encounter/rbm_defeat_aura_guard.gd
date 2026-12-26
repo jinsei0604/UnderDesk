@@ -19,9 +19,7 @@ func attach(stage: Control, asset: String, owner: Node) -> void:
 	owner.tree_exiting.connect(release,CONNECT_ONE_SHOT)
 	_suspend(aura)
 	_hold(aura)
-	if base == "astronaut" and is_instance_valid(aura._layer):
-		_stop_viewport(aura._layer.viewport)
-	elif base == "musha":
+	if base == "musha":
 		_musha_aura = aura
 		_musha_allies = aura._allies_on
 		aura._apply_allies(false)

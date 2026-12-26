@@ -65,6 +65,8 @@ var _post: ColorRect
 var _body: Sprite2D
 var _body_mat: ShaderMaterial
 var _shadow: Polygon2D
+## 残像（本体の影絵）。⑤の消える瞬間と急降下で使う
+var _ghosts: Array[Sprite2D] = []
 var _aura: RBMHeroDarkAura
 var _audio: AudioStreamPlayer
 var _camera: RefCounted
@@ -103,6 +105,7 @@ static func warm_paths(asset_id: String, action_kind: String) -> Array[String]:
 	for name in SHADERS:
 		out.append("res://src/bossmaker/visuals/hero_boss/shaders/%s.gdshader" % name)
 	for one in scenes:
+		RBMFxBook.add_warm(out, "hero_boss:" + one)
 		for cel in Motion.cels_of(one):
 			if not out.has(RBMHeroDarkAura.field_path(cel)):
 				out.append(RBMHeroDarkAura.field_path(cel))
@@ -268,6 +271,20 @@ func _build() -> void:
 	_body_mat = ShaderMaterial.new()
 	_body_mat.shader = RBMHeroFx.shader("actor")
 	_body.material = _body_mat
+	if scene == "press":
+		for i in range(4):
+			var g := Sprite2D.new()
+			g.texture = _sheet
+			g.region_enabled = true
+			g.centered = false
+			g.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			var gm := ShaderMaterial.new()
+			gm.shader = RBMHeroFx.shader("actor")
+			gm.set_shader_parameter("silhouette", 1.0)
+			g.material = gm
+			g.visible = false
+			_actor.add_child(g)
+			_ghosts.append(g)
 	_actor.add_child(_body)
 	_fx = (SCENE_SCRIPTS[scene] as GDScript).new()
 	if kind == "support":
@@ -309,6 +326,8 @@ func _advance(t: float) -> void:
 	var cel := str(row[0])
 	var r := Motion.rect(cel)
 	var raw_foot := Motion.foot_of(cel, row[1])
+	if scene == "press":
+		raw_foot = PressFx.dive_foot(t, raw_foot)
 	var reach := 0.0
 	if REACH_X.has(scene):
 		reach = clampf((HOME_FOOT.x - raw_foot.x) / (HOME_FOOT.x - float(REACH_X[scene])), 0.0, 1.0)
@@ -337,9 +356,13 @@ func _advance(t: float) -> void:
 	var u := 0.0 if g[0] == g[2] else clampf((float(g[0]) - raw_foot.x) / (float(g[0]) - float(g[2])), 0.0, 1.0)
 	var ground_y := lerpf(float(g[1]), float(g[3]), u) + _focus_delta.y * reach
 	var lift := maxf(0.0, ground_y - foot.y)
+	var gone := bool(hero_info.get("gone", false))
+	_body.visible = not gone
+	_shadow.visible = not gone
+	_show_ghosts(view.get("ghosts", []))
 	_shadow.position = Vector2(foot.x, ground_y - 0.5)
 	_shadow.scale = Vector2.ONE * (18.0 - minf(11.0, lift * 0.12)) / 18.0
-	_aura.show_on(cel, _body.position, Vector2(foot.x, ground_y), lift, float(hero_info.get("dark_aura", 0.0)), t, float(hero_info.get("dark_rise", 1.0)))
+	_aura.show_on(cel, _body.position, Vector2(foot.x, ground_y), lift, 0.0 if gone else float(hero_info.get("dark_aura", 0.0)), t, float(hero_info.get("dark_rise", 1.0)))
 	_allies(view, dim, hero_info)
 	# 揺れ（戦場のカメラ。強さの設定 presentation_shake_strength を掛ける）
 	var shake: Vector2 = view.get("shake", Vector2.ZERO)
@@ -350,6 +373,22 @@ func _advance(t: float) -> void:
 	if t >= impact_time and not _hit and kind != "awakening":
 		_hit = true
 		_stage._strike()
+
+## 残像: [コマ名, 足元, 伸び(x, y), 色] を影絵で置く。
+func _show_ghosts(list: Array) -> void:
+	for i in range(_ghosts.size()):
+		var g := _ghosts[i]
+		g.visible = i < list.size()
+		if not g.visible:
+			continue
+		var r := Motion.rect(str(list[i][0]))
+		var k: Vector2 = list[i][2]
+		var c: Color = list[i][3]
+		g.region_rect = r
+		g.scale = k
+		g.position = (Vector2(list[i][1]) - Vector2(round(r.size.x * 0.5), r.size.y) * k).round()
+		(g.material as ShaderMaterial).set_shader_parameter("sil_col", Vector3(c.r, c.g, c.b))
+		(g.material as ShaderMaterial).set_shader_parameter("ghost", c.a)
 
 ## 味方の反応（のけぞり・光・暗さ）。表示だけ（self_modulate と位置・姿勢）。終わりに元へ戻す。
 func _allies(view: Dictionary, dim: float, hero_info: Dictionary) -> void:

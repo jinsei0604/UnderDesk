@@ -126,6 +126,7 @@ static func warm_paths(asset_id: String, action_kind: String) -> Array[String]:
 	if m == "awaken":
 		out.append(RBMVisualAssets.frame_path("flower_awakened", 0))
 	out.append_array(SHADER_PATHS)
+	RBMFxBook.add_warm(out, "flower:" + m)
 	return out
 
 func play(stage: Control) -> Tween:
