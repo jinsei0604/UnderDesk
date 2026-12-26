@@ -917,11 +917,11 @@ func _resolve_ally_skill(unit: RBMUnit, skill_id: String, target_id: int) -> Dic
 			result["target"] = "boss"
 			result["amount"] = _compute_and_apply_damage(unit, boss, atk_mult, attribute, true, skill_id)
 		"heal":
-			_resolve_heal_skill(unit, skill, target_id, result)
+			_resolve_heal_skill(unit, unit.skill_as_used(skill), target_id, result)
 		"sp_recover_single_no_self":
-			_resolve_sp_recover_single(unit, skill, target_id, result)
+			_resolve_sp_recover_single(unit, unit.skill_as_used(skill), target_id, result)
 		"sp_recover_all_no_self":
-			_resolve_sp_recover_all(unit, skill, result)
+			_resolve_sp_recover_all(unit, unit.skill_as_used(skill), result)
 		"buff_atk_self":
 			var mult := float(skill.get("buff_multiplier", 1.0))
 			var duration := int(skill.get("duration_turns", 1))

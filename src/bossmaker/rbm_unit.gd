@@ -109,6 +109,17 @@ func awaken(multiplier: float, turns: int) -> void:
 	awakening_fresh = true
 	_apply_awakening_stats(multiplier)
 
+## この人が今使う時の技（2026-12-26 ユーザーの指定）: 覚醒している間は、HP・SP の回復量にも覚醒の倍率を掛ける（四捨五入は ATK などと同じ）。
+## 戦闘の計算と戦闘画面の技の説明が、どちらもここを通る（書いてある量と実際の量が同じになる）。元の技の値は書き換えない。
+func skill_as_used(skill: Dictionary) -> Dictionary:
+	if not awakened or not (skill.has("heal_amount") or skill.has("sp_amount")):
+		return skill
+	var used := skill.duplicate()
+	for field in ["heal_amount", "sp_amount"]:
+		if used.has(field):
+			used[field] = scaled_stat(int(used[field]), awakening_multiplier)
+	return used
+
 ## 覚醒を解く。HP・SP は今の割合のまま覚醒していない時の最大値へ戻す。覚醒以外の強化・弱体（atk_buff 等）には触れない。
 func end_awakening() -> void:
 	if not awakened:

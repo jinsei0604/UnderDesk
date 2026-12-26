@@ -290,6 +290,43 @@ func test_heal_reaching_full_hp_while_awakened_and_large_values_at_ten_times() -
 	tank.hp = 1
 	assert_eq(tank.heal(99999), 9499, "回復は覚醒中の最大HPで止まる")
 
+## 2026-12-26 ユーザーの指定: 覚醒している間は、HP・SP の回復量も設定した倍率で増える。技の説明の数字も同じ量になる。
+func test_awakened_healing_and_sp_recovery_use_the_multiplier() -> void:
+	for multiplier: float in [1.5, 2.3, 10.0]:
+		var set_up := {"awakening_multiplier": multiplier, "awakening_sp_percent": 0}
+		var battle := _battle(["tank", "butler", "healer"], {"butler": set_up, "healer": set_up})
+		var tank := _unit(battle, "tank")
+		var use := func(unit: RBMUnit, skill_id: String, target_id: int) -> Dictionary:
+			_until_turn_of(battle, unit)
+			unit.sp = unit.max_sp
+			tank.max_hp = 90000
+			tank.hp = 1
+			tank.max_sp = 9000
+			tank.sp = 0
+			return battle.resolve_pending_ally_action({"type": "skill", "skill_id": skill_id, "target_id": target_id})[0]
+		var healer := _unit(battle, "healer")
+		var butler := _unit(battle, "butler")
+		assert_eq(int(use.call(healer, "healer_heal_single", tank.id)["amount"]), 400, "覚醒していない時はそのまま")
+		assert_eq(int(use.call(butler, "butler_sp_gift", tank.id)["amount"]), 40)
+		var cases := [[healer, "healer_heal_single", 400, "heal_amount"], [healer, "healer_heal_all", 200, "heal_amount"],
+			[healer, "healer_sp_all", 40, "sp_amount"], [butler, "butler_sp_gift", 40, "sp_amount"]]
+		for c in cases:
+			var unit: RBMUnit = c[0]
+			if not unit.awakened:
+				_awaken(battle, unit)
+			var expected := int(round(float(c[2]) * multiplier))
+			var own: Dictionary = unit.skills.filter(func(k): return str(k.id) == c[1])[0]
+			var shown := unit.skill_as_used(own)
+			assert_true(RBMBattleUiKit.skill_detail_lines(shown, true).any(func(l): return l.ends_with("：%d" % expected)), "技の説明も %d" % expected)
+			assert_eq(int(own[c[3]]), int(c[2]), "元の技の値は書き換えない")
+			var entry: Dictionary = use.call(unit, c[1], tank.id)
+			var by_ally: Variant = entry.get("healed", entry.get("recovered", null))
+			var amount := int(by_ally[tank.id]) if by_ally is Dictionary else int(entry.get("amount", -1))
+			assert_eq(amount, expected, "%s ×%s" % [c[1], multiplier])
+			assert_eq(tank.hp if c[3] == "heal_amount" else tank.sp, expected + (1 if c[3] == "heal_amount" else 0), "本当に増えた量")
+		var sword := {"id": "x", "effect": "damage", "atk_multiplier": 2.0}
+		assert_eq(healer.skill_as_used(sword), sword, "攻撃の技は ATK で増えるので、そのまま")
+
 func test_downed_ends_awakening_and_reverts_stats() -> void:
 	var battle := _battle(["hero", "tank"])
 	var hero := _unit(battle, "hero")

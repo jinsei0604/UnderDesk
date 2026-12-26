@@ -745,8 +745,8 @@ func _build_skill_list(unit: RBMUnit) -> void:
 		skill_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		skill_button.disabled = RBMBattleUiKit.skill_is_disabled(skill, unit)
 		skill_button.pressed.connect(act_skill.bind(unit.id, skill_id))
-		skill_button.mouse_entered.connect(_show_skill_detail.bind(skill))
-		skill_button.focus_entered.connect(_show_skill_detail.bind(skill))
+		skill_button.mouse_entered.connect(_show_skill_detail.bind(unit.skill_as_used(skill)))
+		skill_button.focus_entered.connect(_show_skill_detail.bind(unit.skill_as_used(skill)))
 		_skill_list_panel.add_child(skill_button)
 
 	_skill_detail_label = Label.new()
@@ -754,7 +754,7 @@ func _build_skill_list(unit: RBMUnit) -> void:
 	_skill_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_skill_list_panel.add_child(_skill_detail_label)
 	if not unit.skills.is_empty():
-		_show_skill_detail(unit.skills[0])
+		_show_skill_detail(unit.skill_as_used(unit.skills[0]))
 
 func _show_skill_detail(skill: Dictionary) -> void:
 	# 枠に収まらない時は短い項目を2つずつ1行に（RBMBattleUiKit.show_skill_detail、2026-10-18）
