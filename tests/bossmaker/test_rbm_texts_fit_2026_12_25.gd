@@ -132,3 +132,67 @@ func test_the_role_of_the_chosen_ally_is_never_cut() -> void:
 			_assert_fits(role, locale + " " + id)
 			assert_lte(who.position.x + _text_width(who) + 24.0, role.position.x, "名前と役割の間に属性の印が入る")
 			assert_lte(role.position.x + _text_width(role), sheet.size.x - 6.0, "紙の右端に付かない")
+
+## 控えが1人の時の大きな札（2026-12-26）。「魔法攻撃役」が「魔法攻…」と切れていた。
+func test_the_name_and_role_of_the_last_ally_on_the_bench_are_never_cut() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	const ALL := ["hero", "butler", "healer", "samurai", "tank"]
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		var root := RBMGameRoot.new()
+		add_child_autoqfree(root)
+		await get_tree().process_frame
+		root._show_only(root.creator_entry)
+		root.creator_entry.enter_create()
+		root.creator_entry._on_new_pressed()
+		root.creator_entry._on_choose_simple_mode_pressed()
+		var main: RBMCreatorMain = root.creator_entry.main
+		main.go_to_step(main.party_step())
+		for left_out in ALL:
+			for id in ALL:
+				main.draft.remove_party_character(id)
+			for id in ALL:
+				if id != left_out:
+					main.draft.add_party_character(id)
+			main._step_views[3].refresh()
+			for i in 3: await get_tree().process_frame
+			var put := main.find_children("BenchPutButton_%s" % left_out, "Button", true, false).back() as Button
+			assert_not_null(put, "sanity: 控えは1人")
+			var tile := put.get_parent().find_children("Role", "Label", true, false).back().get_parent() as Control
+			for label_name in ["Name", "Role"]:
+				var label := tile.find_child(label_name, true, false) as Label
+				_assert_fits(label, "%s %s %s" % [locale, left_out, label_name])
+				assert_lte(label.position.x + _text_width(label), tile.size.x - 4.0, "%s %s: 札の右端に付かない" % [locale, label.text])
+
+## 仕上げのページの「作った内容」（2026-12-26）。英語では「名前（外見）」がほとんど入らず「Nameless (Po…」と切れていた。
+func test_the_review_shows_the_whole_boss_name() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	for locale in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		for mode in ["simple", "advanced"]:
+			var root := RBMGameRoot.new()
+			add_child_autoqfree(root)
+			await get_tree().process_frame
+			root._show_only(root.creator_entry)
+			root.creator_entry.enter_create()
+			root.creator_entry._on_new_pressed()
+			if mode == "simple":
+				root.creator_entry._on_choose_simple_mode_pressed()
+			else:
+				root.creator_entry._on_choose_advanced_mode_pressed()
+			var main: RBMCreatorMain = root.creator_entry.main
+			var both := 0
+			for look in ["appearance_slime", "appearance_flower", "appearance_musha"]:
+				for boss_name in ["", "Fit", "灰の王", "Ember King of Ash XIV".left(RBMCreatorDraft.MAX_BOSS_NAME_LENGTH)]:
+					main.draft.appearance_id = look
+					main.draft.boss_name = boss_name
+					main.go_to_step(main.summary_step())
+					for i in 3: await get_tree().process_frame
+					var value := main.find_children("CreationStepValueLabel_1", "Label", true, false).back() as Label
+					var note := "%s %s %s" % [locale, mode, look]
+					_assert_fits(value, note)
+					assert_true(value.text.begins_with(boss_name if boss_name != "" else RBMCreatorDraft.default_name()), note + ": 名前は必ず全部見える")
+					if value.text.contains(RBMCreatorAppearanceCatalog.display_name(look)):
+						both += 1
+					main.go_to_step(1)
+			assert_gt(both, 0, "%s %s: 入る時は外見も出す" % [locale, mode])

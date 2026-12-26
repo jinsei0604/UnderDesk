@@ -565,6 +565,8 @@ func _build_creation_content_section() -> void:
 		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		RBMDesktop.style_label(value, RBMDesktop.GRAY, false, true)
 		value.set_meta("desktop_styles", true)
+		if i == 0:
+			value.resized.connect(_fit_name_and_look.bind(value))
 		line.add_child(value)
 		var edit_button := Button.new()
 		edit_button.name = "EditStepButton_%d" % (i + 1)
@@ -579,18 +581,28 @@ func _build_creation_content_section() -> void:
 func _made_row_title(step_name: String) -> String:
 	match step_name:
 		"外見と基本情報":
-			return tr("外見")
+			return tr("外見", "box_back")  # 英語は短い方（Boss）。20文字の名前まで横に入るように
 		"攻略パーティ":
 			return tr("仲間")
 		"勝利条件":
 			return tr("勝利条件", "box_back")  # 英語は短い方（Win Rule）。「Survive 99 turns」が横に入るように
 	return tr(step_name)
 
+## 「名前（外見）」が入らない時は、名前だけにする（2026-12-26。英語でほとんどのボスが「Nameless (Po…」のように切れていた）。
+## 外見は左のカセットの絵でわかる。
+func _fit_name_and_look(value: Label) -> void:
+	var full := _made_row_value("外見と基本情報")
+	var width := value.get_theme_font("font").get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, value.get_theme_font_size("font_size")).x
+	value.text = full if width <= value.size.x else _boss_name_text()
+
+func _boss_name_text() -> String:
+	return draft.boss_name if not draft.boss_name.is_empty() else RBMCreatorDraft.default_name()
+
 ## 「作った内容」の行の中身（名前と外見・HP と ATK・行動の数・勝利条件・仲間の人数）。
 func _made_row_value(step_name: String) -> String:
 	match step_name:
 		"外見と基本情報":
-			var boss_name := draft.boss_name if not draft.boss_name.is_empty() else tr("無名")
+			var boss_name := _boss_name_text()
 			var look := RBMCreatorAppearanceCatalog.display_name(draft.appearance_id)
 			return tr("%s（%s）") % [boss_name, look] if look != "" else boss_name
 		"能力":

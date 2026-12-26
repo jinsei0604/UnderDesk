@@ -226,6 +226,36 @@ func test_the_log_window_lays_out_every_row_and_starts_at_the_newest() -> void:
 	var bar := holder.get_v_scroll_bar()
 	assert_almost_eq(bar.value, bar.max_value - bar.page, 1.0, "opened at the newest row")
 
+## 2026-12-26: 名前の列が決まった幅（170）で、ドット絵の窓では「無属性・ハンマー使い」「Neutral Hammer Titan」が「…」で切れていた。
+func test_the_log_window_shows_every_ally_name_in_full() -> void:
+	var names := []
+	for locale: String in ["ja", "en"]:
+		TranslationServer.set_locale(locale)
+		for id in ["hero", "butler", "healer", "tank", "samurai"]:
+			names.append(TranslationServer.translate(str(RBMDataLoader.load_dict("res://data_bossmaker/allies/%s.json" % id)["display_name"])))
+	TranslationServer.set_locale("ja")
+	for pixel: bool in [true, false]:
+		var log_view := LogView.new()
+		log_view.size = Vector2(900, 400)
+		add_child_autofree(log_view)
+		log_view.pixel = pixel
+		await get_tree().process_frame
+		var rows: Array[Dictionary] = [{"type": "turn", "turn": 1}, {"type": "action", "actor": "竜", "is_boss": true, "text": "通常攻撃"}]
+		log_view.set_rows(rows, "", true)
+		await get_tree().process_frame
+		assert_eq(log_view._actor_width, LogView.ACTOR_WIDTH, "短い名前だけの時は前と同じ幅")
+		for actor: String in names:
+			rows.append({"type": "action", "actor": actor, "is_boss": false, "text": "通常攻撃"})
+		log_view.set_rows(rows, "", true)
+		await get_tree().process_frame
+		for actor: String in names:
+			assert_eq(log_view._short(log_view._font(), actor), actor, "切れずに出る")
+			assert_lte(log_view._font().get_string_size(actor, HORIZONTAL_ALIGNMENT_LEFT, -1, log_view._fs()).x + 6.0, log_view._actor_width, "%s: 隣の列とくっつかない" % actor)
+		rows.append({"type": "action", "actor": "とても長い名前".repeat(6), "is_boss": true, "text": "通常攻撃"})
+		log_view.set_rows(rows, "", true)
+		await get_tree().process_frame
+		assert_lte(log_view._actor_width, LogView.ACTOR_WIDTH_MAX, "とても長い名前で本文の場所がなくならない")
+
 # -----------------------------------------------------------------------------
 # 05B 行動順の顔の並び
 

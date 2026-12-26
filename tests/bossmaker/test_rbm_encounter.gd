@@ -148,6 +148,38 @@ func test_battles_started_without_a_request_behave_as_before() -> void:
 	assert_true(view._outcome_area.visible, "the result shows at once as before")
 	assert_eq(wins[0], 1)
 
+## 決着の攻撃の間に開いたログ・メニューは、勝利演出やテレビの終わりの上に残り、その間は「×」も押せなかった（2026-12-26）。
+func test_the_log_and_the_menu_close_when_the_battle_is_decided() -> void:
+	var challenge := RBMChallengeBattleView.new()
+	add_child_autofree(challenge)
+	challenge.presentation_enabled = false
+	challenge.start_battle(_definition("appearance_golem", 9999), RBMBattleUiKit.ALL_VISIBLE, "appearance_golem")
+	var main := RBMCreatorMain.new()
+	add_child_autofree(main)
+	await get_tree().process_frame
+	main._clear_check_view.open(main.draft)
+	main._clear_check_view.presentation_enabled = false
+	main._clear_check_view.start_battle(_definition("appearance_golem", 9999), 1)
+	await get_tree().process_frame
+	for view in [challenge, main._clear_check_view]:
+		var tag := str((view.get_script() as Script).get_global_name())
+		var log_window := view._log_window_overlay["overlay"] as Control
+		(view.find_child("LogButton", true, false) as Button).pressed.emit()
+		assert_true(log_window.visible, tag + ": sanity")
+		assert_false(view.session.battle.battle_over, tag + ": sanity")
+		view._on_presentation_finished()
+		assert_true(log_window.visible, tag + ": 戦いの途中では、読んでいるログを閉じない")
+		view._world_battle.toggle_menu()
+		view.session.battle.boss.hp = 1
+		for i in 20:
+			if view.session.battle.battle_over:
+				break
+			view.session.resolve_ally_action({"type": "attack"})
+		assert_true(view.session.battle.battle_over, tag + ": sanity")
+		view._on_presentation_finished()
+		assert_false(log_window.visible, tag + ": 決着でログが閉じる")
+		assert_false(view._world_battle.close_menu(), tag + ": 決着でメニューも閉じる")
+
 func test_a_victory_holds_only_the_result_and_cancel_restores_everything() -> void:
 	var view := RBMChallengeBattleView.new()
 	add_child_autofree(view)

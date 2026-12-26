@@ -748,12 +748,13 @@ func _build_bench(rect: Rect2, ids: Array[String]) -> void:
 		var id := ids[0]
 		var tile := _bench_button(bench, id, Rect2(16, 50, rect.size.x - 32, rect.size.y - 62))
 		_portrait(tile, id, Rect2(0, 0, 96, tile.size.y), "Sprite")
-		var nx := 106.0
+		var nx := 102.0
 		var name_w := tile.size.x - nx - 4.0
 		var name_px := RBMDesktop.SIZE if RBMDesktop.font_bold().get_string_size(K.name_of(id), HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE).x <= name_w else RBMDesktop.SIZE_SMALL
 		_t(tile, K.name_of(id), Rect2(nx, 6, name_w, 30), name_px, RBMDesktop.INK, true, "Name")
 		_element_mark(tile, id, Vector2(nx, 40))
-		_t(tile, K.role_text(id), Rect2(nx + 28, 38, tile.size.x - nx - 32, 26), RBMDesktop.SIZE_SMALL, ROLE_INK, false, "Role")
+		# 「魔法攻撃役」（100px）が「魔法攻…」と切れないだけの幅を取る（2026-12-26）
+		_t(tile, K.role_text(id), Rect2(nx + 24, 38, tile.size.x - nx - 26, 26), RBMDesktop.SIZE_SMALL, ROLE_INK, false, "Role")
 		for c in tile.find_children("*", "Control", true, false):
 			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var put := Button.new()

@@ -117,6 +117,68 @@ func test_a_skill_without_enough_sp_keeps_the_note_and_dims_the_sp() -> void:
 	assert_eq(RBMBattleUiKit.skill_attribute_mark("FIRE"), button.icon, "同じ色の印は使い回す")
 	assert_ne(RBMBattleUiKit.skill_attribute_mark("ICE"), button.icon, "属性ごとに色が違う")
 
+## 挑戦の戦闘画面（ドット絵の窓）を開き、who の番で SP を0にして技の一覧を開く。
+func _short_of_sp_list(who: String) -> RBMChallengeBattleView:
+	var draft := RBMCreatorDraft.new()
+	draft.boss_name = "UIの確認"
+	draft.hp = 99999
+	draft.atk = 1
+	draft.spd = 1
+	draft.add_party_character(who)
+	var view := RBMChallengeBattleView.new()
+	add_child_autofree(view)
+	view.size = Vector2(1280, 720)
+	await get_tree().process_frame
+	view.start_battle(draft.to_definition())
+	view.session.battle.party[0].sp = 0
+	view.refresh()
+	await get_tree().process_frame
+	_btn(view, "OpenSkillListButton").pressed.emit()
+	for i in 4:
+		await get_tree().process_frame
+	return view
+
+## 2026-12-26: ドット絵の字は幅が広く、「（SP不足）」まで名前の後ろに書くと2〜3行に折れて、説明と「戻る」が窓の外へ出ていた。
+func test_the_skill_list_stays_inside_the_window_while_sp_is_short() -> void:
+	for locale: String in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		for who: String in ["hero", "butler", "healer", "tank", "samurai"]:
+			var view := await _short_of_sp_list(who)
+			assert_true(view._world_battle.pixel, "sanity: 挑戦はドット絵の窓")
+			var panel: Control = view._skill_list_panel
+			var scroll: ScrollContainer = view._world_battle.command_scroll
+			var back := panel.find_child("SkillListBackButton", true, false) as Control
+			var rows := panel.get_children().filter(func(c): return c is Button and str(c.name).begins_with("SkillButton_"))
+			assert_gt(rows.size(), 3, "sanity")
+			var short_rows := 0
+			for row: Button in rows:
+				var tag := "%s %s %s" % [locale, who, row.text]
+				row.mouse_entered.emit()
+				for i in 2:
+					await get_tree().process_frame
+				assert_lte(panel.get_combined_minimum_size().y, scroll.size.y, "%s: 一覧と説明と「戻る」が窓に収まる" % tag)
+				assert_true(scroll.get_global_rect().grow(0.5).encloses(back.get_global_rect()), "%s: 「戻る」が見える" % tag)
+				assert_eq(row.size.y, (rows[0] as Control).size.y, "%s: どの行も1行の高さ" % tag)
+				if not row.disabled:
+					assert_null(row.get_node_or_null("SkillNoteLabel"), "%s: SP が足りる技には出さない" % tag)
+					continue
+				short_rows += 1
+				var font := row.get_theme_font("font")
+				var style := row.get_theme_stylebox("normal")
+				var name_end := style.content_margin_left + row.icon.get_width() + row.get_theme_constant("h_separation") + font.get_string_size(str(row.get_meta("px_show")), HORIZONTAL_ALIGNMENT_LEFT, -1, row.get_theme_font_size("font_size")).x
+				var note := row.get_node("SkillNoteLabel") as Label
+				var sp := row.get_node(RBMBattleUiKit.SKILL_SP_LABEL) as Label
+				var note_end := row.size.x + note.offset_right
+				var note_start := note_end - note.get_theme_font("font").get_string_size(note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note.get_theme_font_size("font_size")).x
+				var sp_start := row.size.x + sp.offset_right - sp.get_theme_font("font").get_string_size(sp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sp.get_theme_font_size("font_size")).x
+				assert_eq(note.text, "不足" if locale == "ja" else "Low", tag)
+				assert_gte(note_start, name_end + 6.0, "%s: 名前と注意書きが離れている" % tag)
+				assert_gte(sp_start, note_end + 6.0, "%s: 注意書きと SP の数が離れている" % tag)
+				for skill in view.session.battle.party[0].skills:
+					if str(row.name) == "SkillButton_%s" % skill["id"]:
+						assert_eq(sp.text.trim_prefix("SP "), str(int(skill["sp_cost"])), "%s: 必要な SP の数は残す" % tag)
+			assert_gt(short_rows, 0, "sanity")
+
 ## 戦闘画面の右下と同じ形（スクロールの中に技のボタン・説明・戻る）。説明の枠は案Cの見た目（inner、14px）。
 func _skill_list(width: float, height: float) -> Dictionary:
 	var scroll := ScrollContainer.new()

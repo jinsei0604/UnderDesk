@@ -407,8 +407,9 @@ to craft a detailed boss battle."
 防御軽減率,Guard Reduction Rate
 非公開,Hidden
 高難度,High Difficulty
-（SP不足）,(Not Enough SP)
-（覚醒中）,(Awakened)
+（SP不足）, (Low SP)
+不足,Low
+（覚醒中）, (Active)
 覚醒 残り%d,Awakened %d left
 覚醒 ×%s　残り%dターン,Awakened ×%s  %d turns left
 覚醒！ 能力 ×%s　%dターン,Awakened! All stats ×%s for %d turns
@@ -430,7 +431,7 @@ SP消費率(%),SP Cost Rate (%)
 全能力×%s（%dターン）,All stats ×%s (%d turns)
 効果時間：%dターン（次の自分の行動から）,Duration: %d Turns (from your next action)
 （なし）,(None)
-（戦闘不能）,(Down)
+（戦闘不能）, (Down)
 （未設定）,(Not Set)
 （未選択）,(Not Selected)
 ＋ キャラクターを追加,+ Add Character
@@ -1342,6 +1343,7 @@ Makers & Challengers を終了しますか？,Quit Makers & Challengers?
 弱点,Weak to,box_back
 耐性,Resists,box_back
 勝利条件,Win Rule,box_back
+外見,Boss,box_back
 ボスの技,Boss Moves
 くわしく見る,More Info
 もとにもどす,Less Info,

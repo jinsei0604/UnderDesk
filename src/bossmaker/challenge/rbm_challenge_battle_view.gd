@@ -842,6 +842,10 @@ func _on_presentation_impact(entry: Dictionary) -> void:
 		_encounter.on_impact(entry)
 
 func _on_presentation_finished() -> void:
+	# 決着の攻撃の間に開いたログやメニューは、勝利演出・テレビの終わりの上に残り、その間は「×」も押せない。決着で閉じる（2026-12-26）
+	if session != null and session.battle != null and session.battle.battle_over:
+		_close_all_overlays()
+		_world_battle.close_menu()
 	# 勝利演出を始めた時は、入力を止めたまま（勝利演出が結果パネルを出す時に戻す）
 	var victory := is_instance_valid(_encounter) and _encounter.on_presentation_finished()
 	if not victory:

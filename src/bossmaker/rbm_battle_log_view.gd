@@ -13,8 +13,13 @@ const ROW := 24.0
 const TURN_ROW := 26.0
 const TURN_GAP := 8.0
 const ACTOR_WIDTH := 170.0
+## 名前の列は、出てくる名前に合わせてここまで広がる（2026-12-26: 「無属性・ハンマー使い」や「Neutral Hammer Titan」が「…」で切れていた）
+const ACTOR_WIDTH_MAX := 300.0
+## 一番長い名前の後ろに足す余白
+const ACTOR_ROOM := 10.0
 const COLUMN_GAP := 10.0
-const RESULT_INDENT := 156.0
+## 結果の行の印は、名前の列の右端よりこれだけ左から
+const RESULT_BACK := 14.0
 const RESULT_MARK := 24.0
 const TAG_COLORS := {"weak": Color("ffd27a"), "resist": Color("b9c6da")}
 
@@ -27,12 +32,16 @@ var _laid_width := -1.0
 ## 一番新しい行を見せ続けるか（窓を開いた時に入り、上へスクロールすると切れる）
 var _follow_end := false
 var _short_names: Dictionary = {}
+var _name_widths: Dictionary = {}
+## 名前の列の幅（_fit_actor_column() が決める）
+var _actor_width := ACTOR_WIDTH
 ## ドット絵の窓の戦闘画面（挑戦・クリアチェック。rbm_battle_hud_pixel.gd）の字と色にする。
 var pixel := false:
 	set(value):
 		if pixel != value:
 			pixel = value
 			_short_names.clear()
+			_name_widths.clear()
 			_laid_width = -1.0
 			_layout()
 
@@ -88,6 +97,7 @@ func _layout() -> void:
 		return
 	_laid_width = size.x
 	var font := _font()
+	_fit_actor_column(font)
 	_tops.resize(_rows.size())
 	_heights.resize(_rows.size())
 	var y := 0.0
@@ -110,8 +120,27 @@ func _layout() -> void:
 	custom_minimum_size.y = maxf(y + 4.0, _row())
 	queue_redraw()
 
+## 名前の列を、出てくる名前の中で一番長い物に合わせて広げる（同じ名前は1回だけ測る）。長すぎる名前は ACTOR_WIDTH_MAX で止めて「…」で切る。
+func _fit_actor_column(font: Font) -> void:
+	var widest := 0.0
+	for row in _rows:
+		if row["type"] != "action":
+			continue
+		var actor := str(row["actor"])
+		if not _name_widths.has(actor):
+			_name_widths[actor] = font.get_string_size(actor, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x
+		widest = maxf(widest, _name_widths[actor])
+	var limit := maxf(ACTOR_WIDTH, minf(ACTOR_WIDTH_MAX, size.x * 0.4))
+	var width := clampf(ceilf((widest + ACTOR_ROOM) * 0.5) * 2.0, ACTOR_WIDTH, limit)
+	if not is_equal_approx(width, _actor_width):
+		_actor_width = width
+		_short_names.clear()
+
+func _result_indent() -> float:
+	return _actor_width - RESULT_BACK
+
 func _text_width(row: Dictionary) -> float:
-	var left := ACTOR_WIDTH + COLUMN_GAP if row["type"] == "action" else RESULT_INDENT + RESULT_MARK
+	var left := _actor_width + COLUMN_GAP if row["type"] == "action" else _result_indent() + RESULT_MARK
 	return maxf(80.0, size.x - left - 8.0)
 
 func _go_to_end() -> void:
@@ -164,13 +193,14 @@ func _draw() -> void:
 					who = RBMBattleHudPixel.BOSS_TEXT if bool(row["is_boss"]) else RBMBattleHudPixel.SP_CAPTION
 				var actor := str(row["actor"])
 				# 話し手の無い文（「まだ〇〇は倒れない…！！」など）は、左の端から
-				var x := 0.0 if actor.is_empty() else ACTOR_WIDTH + COLUMN_GAP
+				var x := 0.0 if actor.is_empty() else _actor_width + COLUMN_GAP
 				if not actor.is_empty():
 					_line(font, Vector2(0, y + baseline), _short(font, actor), who)
 				_draw_text(font, Vector2(x, y + baseline), str(row["text"]), _text_width(row), _heights[i])
 			"result":
-				var at := Vector2(RESULT_INDENT, y + baseline)
-				var c := Vector2(RESULT_INDENT + 6.0, y + _row() * 0.5)
+				var indent := _result_indent()
+				var at := Vector2(indent, y + baseline)
+				var c := Vector2(indent + 6.0, y + _row() * 0.5)
 				if pixel:
 					RBMBattleHudPixel.draw_cursor(self, (c + Vector2(-2, 0)).snapped(Vector2(2, 2)), RBMBattleHudPixel.LIGHT)
 				else:
@@ -183,14 +213,14 @@ func _draw() -> void:
 					var word := str(row["text"]).trim_suffix("！").trim_suffix("!")
 					if pixel:
 						var pw := ceilf(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x)
-						var pill := Rect2(RESULT_INDENT + RESULT_MARK, y + 2, pw + 16, _row() - 4)
+						var pill := Rect2(indent + RESULT_MARK, y + 2, pw + 16, _row() - 4)
 						draw_rect(pill, Color(color, 0.16))
 						draw_rect(pill, color, false, 2.0)
 						_line(font, Vector2(pill.position.x + 8, y + baseline), word, color)
 					else:
 						var w := ceilf(font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-						draw_style_box(HudStyle.pill(Color(color, 0.12), Color(color, 0.6)), Rect2(RESULT_INDENT + RESULT_MARK, y + 2, w + 18, _row() - 5))
-						draw_string(font, Vector2(RESULT_INDENT + RESULT_MARK + 9, y + 1 + roundf((_row() - 5 - font.get_height(12)) * 0.5 + font.get_ascent(12))), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+						draw_style_box(HudStyle.pill(Color(color, 0.12), Color(color, 0.6)), Rect2(indent + RESULT_MARK, y + 2, w + 18, _row() - 5))
+						draw_string(font, Vector2(indent + RESULT_MARK + 9, y + 1 + roundf((_row() - 5 - font.get_height(12)) * 0.5 + font.get_ascent(12))), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
 
 func _draw_text(font: Font, at: Vector2, text: String, width: float, height: float) -> void:
 	var color := RBMBattleHudPixel.WHITE if pixel else HudStyle.TEXT
@@ -209,11 +239,11 @@ func _line(font: Font, at: Vector2, text: String, color: Color) -> void:
 
 ## 名前の列に入りきらない長い名前は「…」で切る（1つの名前につき1回だけ測る）。
 func _short(font: Font, actor: String) -> String:
-	if actor.length() * _fs() <= ACTOR_WIDTH:
+	if actor.length() * _fs() <= _actor_width:
 		return actor
 	if not _short_names.has(actor):
 		var text := actor
-		while text.length() > 1 and font.get_string_size(text + ("…" if text != actor else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x > ACTOR_WIDTH:
+		while text.length() > 1 and font.get_string_size(text + ("…" if text != actor else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, _fs()).x > _actor_width:
 			text = text.substr(0, text.length() - 1)
 		_short_names[actor] = text if text == actor else text + "…"
 	return _short_names[actor]

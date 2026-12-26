@@ -882,6 +882,9 @@ static func skill_row_text(skill: Dictionary, unit: RBMUnit) -> String:
 ## SP は右に揃えた別の文字（SkillSpLabel）、左に属性の色の小さな印（パーティ編成の属性の色と同じ。属性の無い技は灰色）。
 ## 属性は下の説明の表にも文字で出る（色だけに頼らない）。右の余白は rbm_fullscreen_battle_ui.gd が SP の幅だけ空ける。
 const SKILL_SP_LABEL := "SkillSpLabel"
+## SP が足りない技のボタンに付ける、注意書き「（SP不足）」を除いた名前（meta）。ドット絵の窓は、注意書きを右の SP の前に出す
+## （rbm_fullscreen_battle_ui.gd の _sp_note）。
+const SKILL_PLAIN_NAME := "skill_plain_name"
 const _SKILL_MARK_SIZE := 10
 static var _skill_marks: Dictionary = {}
 
@@ -895,6 +898,8 @@ static func skill_row_name_text(skill: Dictionary, unit: RBMUnit) -> String:
 
 static func decorate_skill_button(button: Button, skill: Dictionary, unit: RBMUnit) -> void:
 	button.text = skill_row_name_text(skill, unit)
+	if skill_is_disabled(skill, unit) and not _awakening_blocked(skill, unit):
+		button.set_meta(SKILL_PLAIN_NAME, TranslationServer.translate(str(skill.get("display_name", skill.get("id", "")))))
 	var sp := button.get_node_or_null(SKILL_SP_LABEL) as Label
 	if sp == null:
 		sp = Label.new()
@@ -1476,6 +1481,8 @@ static func build_detail_overlay(parent: Control, window_name: String) -> Dictio
 
 	var header := HBoxContainer.new()
 	header.name = "%sHeader" % window_name
+	# 長い名前が「×」のボタンの枠にくっつかないように（2026-12-26）
+	header.add_theme_constant_override("separation", 14)
 	body.add_child(header)
 	var title_label := Label.new()
 	title_label.name = "%sTitleLabel" % window_name
@@ -1509,8 +1516,8 @@ static func refresh_ally_detail_content(content: Control, unit: RBMUnit, battle:
 		_add_detail_line(content, TranslationServer.translate("SP　%d / %d") % [unit.sp, unit.max_sp])
 	_add_detail_line(content, TranslationServer.translate("ATK　%d") % unit.atk)
 	_add_detail_line(content, TranslationServer.translate("SPD　%d") % unit.spd)
-	_add_state_section_header(content)
 	var states := unit_state_lines(unit, battle)
+	_add_state_section_header(content, not states.is_empty())
 	if states.is_empty():
 		_add_detail_line(content, TranslationServer.translate("現在の状態：なし"))
 	else:
@@ -1537,8 +1544,8 @@ static func refresh_boss_detail_content(content: Control, battle: RBMBattle, vis
 	_add_detail_line(content, TranslationServer.translate("SPD　%s") % (str(boss.spd) if bool(visibility.get("spd", true)) else TranslationServer.translate("？？？")))
 	_add_detail_line(content, TranslationServer.translate("弱点　%s") % (_attribute_list_text(boss.weak_attributes) if bool(visibility.get("weak_attributes", true)) else TranslationServer.translate("？？？")))
 	_add_detail_line(content, TranslationServer.translate("耐性　%s") % (_attribute_list_text(boss.resist_attributes) if bool(visibility.get("resist_attributes", true)) else TranslationServer.translate("？？？")))
-	_add_state_section_header(content)
 	var states := boss_state_lines(battle)
+	_add_state_section_header(content, not states.is_empty())
 	if states.is_empty():
 		_add_detail_line(content, TranslationServer.translate("現在の状態：なし"))
 	else:
@@ -1548,9 +1555,12 @@ static func refresh_boss_detail_content(content: Control, battle: RBMBattle, vis
 ## Phase 3.5 UI統一§26: ASCII罫線「──」による自作の区切りではなく、実際の
 ## HSeparator Node（RBMUiThemeで統一済みの細い枠線色）＋見出しLabelで区切る
 ## ——「装飾過多は禁止」を踏まえ、罫線1本＋文字のみに留める。
-static func _add_state_section_header(content: Control) -> void:
+## 状態が無い時は、下の行「現在の状態：なし」と同じ言葉が2つ並ぶので、罫線だけにする（2026-12-26）。
+static func _add_state_section_header(content: Control, with_title: bool) -> void:
 	var separator := HSeparator.new()
 	content.add_child(separator)
+	if not with_title:
+		return
 	var state_title := Label.new()
 	state_title.text = TranslationServer.translate("現在の状態")
 	state_title.theme_type_variation = RBMUiTheme.VARIATION_SMALL_LABEL

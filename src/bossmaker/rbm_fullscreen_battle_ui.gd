@@ -228,7 +228,7 @@ func build() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.z_index = Z_HUD
-	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の着弾の墨を、着弾の瞬間だけUI欄の上にも重ねる)
+	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の全体攻撃の白い画面を、その間だけUI欄の上にも重ねる)
 	stage.set_meta("battle_hud", hud)
 	# 左上: ボス（「BOSS」・覚醒の札・名前・HP の数値とバー）
 	_panel(hud,BOSS_PANEL,"BossPanel")
@@ -836,6 +836,7 @@ func _apply_pixel_style() -> void:
 				if not c.has_meta("px_mark"):
 					c.set_meta("px_mark",true)
 					c.icon = Pixel.attribute_mark(_skill_attribute(skill_id))
+				_sp_note(c,sp)
 			if str(c.name) == "SkillListBackButton": _back_button_pixel(c)
 		elif c is Label and not c.has_meta("hud_c"):
 			c.set_meta("hud_c",true)
@@ -869,6 +870,34 @@ func _apply_pixel_style() -> void:
 	for card in view._party_rows.get_children():
 		if card is PanelContainer and not card.has_meta("hud_c"): _build_card_pixel(card)
 	_apply_pixel_active()
+
+## SP が足りない技の行（ドット絵の窓）: 名前の後ろに「（SP不足）」まで書くと、幅の広いドットの字では2〜3行に折れて、下の説明と
+## 「戻る」が窓の外へ出ていた（2026-12-26）。名前は1行のまま、注意書きは右の SP の前に「不足 SP 15」と出す。それでも入らない
+## 長い名前（英語の Blazing Burst Slash）の行だけ、数字の前の「SP」の字を省く。
+func _sp_note(row: Button, sp: Label) -> void:
+	if not row.has_meta(RBMBattleUiKit.SKILL_PLAIN_NAME) or row.has_node("SkillNoteLabel"): return
+	var shown := str(row.get_meta(RBMBattleUiKit.SKILL_PLAIN_NAME))
+	row.set_meta("px_show",shown)
+	row.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.clip_text = true
+	var note := Label.new()
+	note.name = "SkillNoteLabel"
+	note.text = tr("不足")
+	note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.set_anchors_preset(Control.PRESET_FULL_RECT)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(note)
+	Pixel.label(note,Pixel.small(),Pixel.SMALL_SIZE,Pixel.DIM)
+	var name_end := PX_ROW_INSET+8.0+(row.icon.get_width()+8.0 if row.icon != null else 0.0)+_px_width(Pixel.small(),shown,Pixel.SMALL_SIZE)
+	var note_width := _px_width(Pixel.small(),note.text,Pixel.SMALL_SIZE)
+	if name_end+8.0+note_width+8.0+_px_width(Pixel.digits(),sp.text,Pixel.DIGIT_SIZE)-sp.offset_right > command_scroll.size.x:
+		sp.text = sp.text.trim_prefix("SP ")
+	note.offset_right = sp.offset_right-_px_width(Pixel.digits(),sp.text,Pixel.DIGIT_SIZE)-8.0
+
+func _px_width(font: Font, text: String, font_size: int) -> float:
+	return ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
 
 ## 技の属性（印の色）。技の行の名前（SkillButton_<id>）から、行動を選んでいる味方の技を探す。
 func _skill_attribute(skill_id: String) -> String:

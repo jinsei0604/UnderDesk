@@ -197,7 +197,7 @@ static func refresh_title(main: RBMCreatorMain) -> void:
 	var hard := main.draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED
 	var boss_name := str(main.draft.boss_name).strip_edges()
 	if boss_name == "":
-		boss_name = TranslationServer.translate("無名")
+		boss_name = RBMCreatorDraft.default_name()
 	bar.title = TranslationServer.translate("ボス作成")
 	bar.file_text = "%s%s" % [boss_name, TranslationServer.translate("（HARDCORE）") if hard else TranslationServer.translate("（SIMPLE）")]
 

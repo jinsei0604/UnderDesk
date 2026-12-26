@@ -424,8 +424,10 @@ static func button(b: Button, kind: String, font: Font, font_size: int, margin: 
 
 ## ボタンの字（1ドットの影つき）。位置は Button の決まり（左の余白・アイコン・間・揃え・上下の中央）に合わせる。
 ## 字の色: 押せない時は薄く。meta "px_text_color" があればその色（戦闘の速さの 2x など）。
+## meta "px_show" があれば、text の代わりにその字を描く（残りの字は行の中の別の場所に出す時。SP が足りない技の行）。
 static func _draw_button_text(b: Button) -> void:
-	if b.text.is_empty():
+	var text := str(b.get_meta("px_show", b.text))
+	if text.is_empty():
 		return
 	var font := b.get_theme_font("font")
 	var font_size := b.get_theme_font_size("font_size")
@@ -435,21 +437,21 @@ static func _draw_button_text(b: Button) -> void:
 		icon_w = b.icon.get_width() + b.get_theme_constant("h_separation")
 	var inner := Rect2(Vector2(style.content_margin_left, style.content_margin_top), b.size - Vector2(style.content_margin_left + style.content_margin_right, style.content_margin_top + style.content_margin_bottom))
 	var width := maxf(1.0, inner.size.x - icon_w)
-	var key := str([b.text, font, font_size, width, b.autowrap_mode, b.text_overrun_behavior])
+	var key := str([text, font, font_size, width, b.autowrap_mode, b.text_overrun_behavior])
 	var cached: Array = b.get_meta("px_text_cache", [])
 	var shaped: RefCounted
 	if cached.size() == 2 and cached[0] == key:
 		shaped = cached[1]
 	elif b.autowrap_mode != TextServer.AUTOWRAP_OFF:
 		var para := TextParagraph.new()
-		para.add_string(b.text, font, font_size)
+		para.add_string(text, font, font_size)
 		para.width = width
 		para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 		shaped = para
 		b.set_meta("px_text_cache", [key, para])
 	else:
 		var line := TextLine.new()
-		line.add_string(b.text, font, font_size)
+		line.add_string(text, font, font_size)
 		if b.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
 			line.width = width
 			line.text_overrun_behavior = b.text_overrun_behavior
