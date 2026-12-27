@@ -424,7 +424,8 @@ func _lift_sheet(on: bool) -> void:
 	_dim.visible = on
 	for node in [_sheet, _scroll_container]:
 		var c := node as Control
-		var base := [0.0, 0.0, -6.0, -8.0] if c == _sheet else [0.0, 0.0, 0.0, 0.0]
+		# 中身も板の下の端で切る（板より 8 長く、次の見出しの字の上の端だけが板の下の影に出て見えていた。2026-12-27）
+		var base := [0.0, 0.0, -6.0, -8.0] if c == _sheet else [0.0, 0.0, 0.0, -8.0]
 		c.offset_left = base[0] + (SHEET_GROW[0] if on else 0.0)
 		c.offset_top = base[1] + (SHEET_GROW[1] if on else 0.0)
 		c.offset_right = base[2] + (SHEET_GROW[2] if on else 0.0)
@@ -833,7 +834,7 @@ func _rebuild_scripted_list() -> void:
 		tag.set_meta("desktop_styles", true)
 		line.add_child(tag)
 		var tag_column := VBoxContainer.new()
-		tag_column.add_theme_constant_override("separation", -4)
+		tag_column.add_theme_constant_override("separation", 1)  # これより詰めると、日本語で「3ターン目」と下の行が重なる
 		tag_column.alignment = BoxContainer.ALIGNMENT_CENTER
 		tag.add_child(tag_column)
 		var turn_label := Label.new()

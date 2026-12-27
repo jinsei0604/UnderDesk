@@ -90,8 +90,8 @@
       "simulation_unchanged": true,
       "file": "dragon_awakened_all.ogv",
       "seconds": 8.067,
-      "bytes": 4142330,
-      "sha256": "f7e66ca196f16038a0008f8a5aa6f7d6918d4c9f71d54580f9f45868e2cdd47b"
+      "bytes": 4015987,
+      "sha256": "57d2a084e7c7964f9bd6c4a95d87662a58a4eb50bb3700707a2bb3e3bda2162e"
     },
     {
       "fps": 30,
@@ -620,7 +620,7 @@
     "src/bossmaker/visuals/fxbook/shaders/slab.gdshader": "414917b110183c1c9d94d2080ab67d9aea2412f89e95ed46973a30d9de25529b",
     "src/bossmaker/visuals/fxbook/shaders/slash.gdshader": "3da36b1572652dc1e9f252d510e2c6e3d5f665fc4951fca67a72c61702ccee2d",
     "src/bossmaker/visuals/fxbook/shaders/stage_light.gdshader": "97a3618fe788c6fb2f8efab330ec09f408fb29662a493037484f2bba6fb791bc",
-    "src/bossmaker/visuals/fxbook/shaders/vortex.gdshader": "71729a3d19d3c2ef20471485c7a7cbb8ecb2923ccb9268a9fa259fd6180255f1",
+    "src/bossmaker/visuals/fxbook/shaders/vortex.gdshader": "566d9c247b4712fd4fb2448be995164c04460f00b172d442136199815efd5afe",
     "src/bossmaker/visuals/fxbook/shaders/wave.gdshader": "4673d6717cf129e82574063fab99095d2c97a2cb00d125fe3ce67d3770c42dfb",
     "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_all.gd": "2c1d5339b9944c864ae351582b85076aeabfe094df2291f17352c90b8d13479e",
     "src/bossmaker/visuals/gentleman/rbm_gentleman_fx_awaken.gd": "288ff11ea5987b1b76909a6e43638907db0f0a158dfa9312b8dd83dc41225b96",
@@ -804,5 +804,5 @@
     "src/bossmaker/visuals/rbm_slime_vfx.gd": "3eb861e4cd090f1a4cec808a04807012f429d618efd8d50197b47688b7311783",
     "src/bossmaker/visuals/rbm_tempo_map.gd": "958b719cb50d2617037f678590ac44a437df99efdec799f5c2c4c3e4065565b6"
   },
-  "updated": "2026-12-26: 覚醒できるボス10体の40本を撮り直し（爆発・煙・しぶきなどのエフェクトの作り直しの後）。残りの10本（スライム・狼・騎士・幽霊・ゴーレム）は 2026-12-16 のまま。撮る時は本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小"
+  "updated": "2026-12-26: 覚醒できるボス10体の40本を撮り直し（爆発・煙・しぶきなどのエフェクトの作り直しの後）。残りの10本（スライム・狼・騎士・幽霊・ゴーレム）は 2026-12-16 のまま。撮る時は本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小。2026-12-27: dragon_awakened_all だけ撮り直し（黒い雲の右端のまっすぐな切れ目を直した後）"
 }

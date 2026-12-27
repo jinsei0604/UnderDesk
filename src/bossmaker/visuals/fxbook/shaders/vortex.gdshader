@@ -24,6 +24,9 @@ float cloud(vec2 p, float h){
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, grid_px);
 	float bay = hfx_bayer(FRAGCOORD.xy, grid_px);
+	// 四角の端で雲がまっすぐ切れて見えないように、端へ近づくほど雲をちぎって消す
+	vec2 near_edge = smoothstep(vec2(0.), vec2(.17, .12), min(uv, 1. - uv));
+	float rim = near_edge.x * near_edge.y;
 	vec2 p = (uv - .5) * vec2(2.3, 2.9) / mix(.42, 1., open);
 	vec4 col = vec4(0.);
 	bool hit = false;
@@ -34,7 +37,7 @@ void fragment(){
 		if (r > 1.25) { continue; }
 		float n = cloud(q, h);
 		float hole = mix(.44, .13, h);
-		float d = (n - .42) * mix(1.7, 3.6, smoothstep(.55, 1.05, r)) + .40 * smoothstep(1.12, .55, r) - .62 * smoothstep(.60, 1.20, r) - 1.3 * smoothstep(hole + .10, hole - .06, r) - (1. - open) * .55;
+		float d = (n - .42) * mix(1.7, 3.6, smoothstep(.55, 1.05, r)) + .40 * smoothstep(1.12, .55, r) - .62 * smoothstep(.60, 1.20, r) - 1.3 * smoothstep(hole + .10, hole - .06, r) - (1. - open) * .55 - (1. - rim) * 1.3;
 		if (d > .12) {
 			vec2 in_ = -q / max(r, .05);
 			float ni = cloud(q + in_ * .085, h);
@@ -59,7 +62,7 @@ void fragment(){
 	}
 	if (col.a < .5) {
 		float r = length(p * vec2(.95, 1.2));
-		float g = floor(clamp(exp(-r * 2.6) * heat * .9 * fade, 0., 1.) * 8. + bay) / 8.;
+		float g = floor(clamp(exp(-r * 2.6) * heat * .9 * fade * rim, 0., 1.) * 8. + bay) / 8.;
 		col = vec4(fire[4] * g * .42, 0.);
 	}
 	COLOR = col;

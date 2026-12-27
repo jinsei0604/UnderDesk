@@ -676,3 +676,109 @@ func test_hardcore_board_chips_have_no_pins() -> void:
 	assert_gt(chips.size(), 1)
 	for chip in chips:
 		assert_true(chip.plain, "HARDCORE の表の行動は、足の無い札（試作のとおり）")
+
+# ---------------------------------------------------------------------------
+# STEP3 の基板（2026-12-27）
+# ---------------------------------------------------------------------------
+
+## 板の中身は、板の下の端で切れる（板の下の影の上に、次の見出しの字の上の端が出て見えていた）。設定の紙を開いて閉じた後も同じ。
+func test_the_action_board_cuts_its_list_at_its_own_bottom_edge() -> void:
+	for mode in ["simple", "advanced"]:
+		var main := await _open_creator(mode)
+		_fill(main.draft, LONG_JA)
+		main.on_skills_changed()
+		main.go_to_step(3)
+		await _frames(3)
+		var step := main._step_views[2] as RBMCreatorStep4
+		var view: Control = step._simple_view if mode == "simple" else step._advanced_view
+		var board := view.get("_board") as Control
+		var list := view.get("_scroll_container") as Control
+		assert_true(board.is_visible_in_tree(), mode)
+		assert_lte(list.get_global_rect().end.y, board.get_global_rect().end.y, mode + ": 開いた時")
+		view.call("_show_only", view.get("_editor_view") if mode == "simple" else view.get("_turn_view"))
+		await _frames(2)
+		assert_false(board.is_visible_in_tree(), mode)
+		view.call("_show_only", view.get("_list_view"))
+		await _frames(2)
+		assert_lte(list.get_global_rect().end.y, board.get_global_rect().end.y, mode + ": 設定の紙を閉じた後")
+		_view.queue_free()
+		await _frames(2)
+
+## HARDCORE の一覧の条件の札は、選べる条件の全部・仲間の全員・2つ以上の条件が、「…」にならずに全部読める。
+## 札の幅は一覧の中で同じ（▶ がそろう）で、右の行動が板の外へはみ出さない。
+func test_every_condition_on_the_hardcore_board_is_shown_in_full() -> void:
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var main := await _open_creator("advanced")
+		_fill(main.draft, LONG_JA)
+		var skill := str(main.draft.skills[0]["skill_id"])
+		var advanced := (main._step_views[2] as RBMCreatorStep4)._advanced_view
+		var singles: Array = []
+		for type in RBMActionPatternRules.NORMAL_ACTION_UI_CONDITION_TYPES:
+			if type.begins_with("character_"):
+				for id in RBMDefinitionLoader.KNOWN_ALLY_PATHS:
+					singles.append({"type": type, "character_id": id})
+			else:
+				singles.append({"type": type, "percent": 100.0, "turn": 99, "n": 99, "count": 4})
+		var sets: Array = singles.map(func(c: Dictionary) -> Array: return [c])
+		sets.append([singles[0], singles[2]])
+		sets.append(singles.slice(-3))
+		main.go_to_step(3)
+		for i in range(0, sets.size(), 4):  # 1つのボスに入れられるターンの数に分ける
+			while not main.draft.turn_actions.is_empty():
+				main.draft.remove_turn_action(0)
+			var part := sets.slice(i, i + 4)
+			for conditions in part:
+				main.draft.add_turn_action({"mode": "conditional", "entries": [{"skill_id": skill, "conditions": conditions, "condition_logic": "OR"}], "else_skill_id": skill})
+			advanced.refresh()
+			await _frames(4)
+			var labels: Array = advanced._turn_list.find_children("*When", "Label", true, false)
+			assert_eq(labels.size(), part.size() * 2, locale)
+			var widths := {}
+			for label: Label in labels:
+				widths[(label.get_parent() as Control).size.x] = true
+				_check_shown_in_full(label, locale)
+				assert_eq(label.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING, "「…」にしない")
+				var body := label.get_parent().get_parent().get_parent() as Control
+				assert_lte((label.get_parent().get_parent() as Control).get_global_rect().end.x, body.get_global_rect().end.x + 0.5, "%s: 「%s」の行が右へはみ出さない" % [locale, label.text])
+			assert_eq(widths.size(), 1, "%s: 札の幅がそろう %s" % [locale, widths.keys()])
+			for j in part.size():
+				var shown := (advanced._turn_list.find_child("TurnCard_%dEntry_0When" % j, true, false) as Label).text
+				var whole := RBMActionPatternSummary.conditions_text(part[j], "OR", main.draft)
+				assert_eq(shown.replace("\n", "").replace(" ", ""), whole.replace(" ", ""), "%s: 折り返しても文は同じ" % locale)
+				var chip := advanced._turn_list.find_child("TurnCard_%dEntry_0Chip" % j, true, false) as Control
+				assert_gte(chip.size.x, 200.0, "%s: 「%s」の右の行動の名前が読める幅" % [locale, whole])
+		_view.queue_free()
+		await _frames(2)
+
+## 折り返す所は、言葉の切れ目。1つの言葉だけで入らない時（長い行動名）だけ、字の間で折り返す。
+func test_long_conditions_break_between_words() -> void:
+	var room := RBMCreatorStep4ActionPatterns.CONDITION_TAG_ROOM
+	assert_eq(RBMCreatorStep4ActionPatterns.condition_lines("ボスHPが50%以下", room), "ボスHPが50%以下", "入る条件はそのまま")
+	assert_eq(RBMCreatorStep4ActionPatterns.condition_lines("攻略側の生存人数が4人以下", room), "攻略側の生存人数が\n4人以下")
+	assert_eq(RBMCreatorStep4ActionPatterns.condition_lines("ボスHPが50%以下 かつ 3ターン目以降", room), "ボスHPが50%以下 かつ\n3ターン目以降")
+	assert_eq(RBMCreatorStep4ActionPatterns.condition_lines("At most 2 party members alive", room), "At most 2 party\nmembers alive")
+	for line in RBMCreatorStep4ActionPatterns.condition_lines("前回使った行動が「" + LONG_JA + "」", room).split("\n"):
+		assert_lte(RBMDesktop.font_small().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x, room, line)
+
+## SIMPLE の指定行動の白い札の2行（何ターン目・いつ使うか）が重ならない。3つの使い方とも、下の行が切れない。
+func test_the_two_lines_of_the_scripted_tag_do_not_overlap() -> void:
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var main := await _open_creator("simple")
+		_fill(main.draft, LONG_JA)
+		var skill := str(main.draft.skills[0]["skill_id"])
+		for i in RBMCreatorStep4Actions.TIMING_ORDER.size():
+			main.draft.add_scripted_action(97 + i, skill, RBMCreatorStep4Actions.TIMING_ORDER[i])
+		main.on_skills_changed()
+		main.go_to_step(3)
+		await _frames(3)
+		for i in 3:
+			var turn := main.find_child("ScriptedActionTurn_%d" % i, true, false) as Label
+			var timing := main.find_child("ScriptedActionTiming_%d" % i, true, false) as Label
+			var card := main.find_child("ScriptedActionCard_%d" % i, true, false) as Control
+			assert_lte(turn.get_global_rect().end.y, timing.get_global_rect().position.y, "%s: 「%s」と「%s」" % [locale, turn.text, timing.text])
+			_check_shown_in_full(timing, locale)
+			assert_lte((turn.get_parent().get_parent() as Control).size.y, card.size.y + 0.5, "%s: 札で行が高くならない" % locale)
+		_view.queue_free()
+		await _frames(2)

@@ -519,7 +519,8 @@ func _lift_sheet(on: bool) -> void:
 	_dim.visible = on
 	for node in [_sheet, _scroll_container]:
 		var c := node as Control
-		var base := [0.0, 0.0, -6.0, -8.0] if c == _sheet else [0.0, 0.0, 0.0, 0.0]
+		# 中身も板の下の端で切る（板より 8 長く、次の見出しの字の上の端だけが板の下の影に出て見えていた。2026-12-27）
+		var base := [0.0, 0.0, -6.0, -8.0] if c == _sheet else [0.0, 0.0, 0.0, -8.0]
 		c.offset_left = base[0] + (SHEET_GROW[0] if on else 0.0)
 		c.offset_top = base[1] + (SHEET_GROW[1] if on else 0.0)
 		c.offset_right = base[2] + (SHEET_GROW[2] if on else 0.0)
@@ -879,6 +880,9 @@ func _build_list_view() -> VBoxContainer:
 const LOOP_COLOR := Color("f0c23c")
 const USAGE_TAG := Color("1e5a36")
 const CONDITION_TAG := Color("f0c23c")
+## 条件の札の幅の下限と、札の中の1行の幅の上限（これより長い条件は折り返す。右の行動の名前が読める幅を残す）。
+const CONDITION_TAG_MIN := 184.0
+const CONDITION_TAG_ROOM := 228.0
 const AWAKENING_CHIP := Color("43246a")
 const TURN_TAG := Color("f4ecd8")
 var _awakening_edit_button: Button
@@ -995,6 +999,7 @@ func _rebuild_turn_list() -> void:
 		handle.drag_started.connect(_on_turn_drag_started.bind(card))
 		handle.drag_moved.connect(_on_turn_drag_moved.bind(card))
 		handle.drag_ended.connect(_on_turn_drag_ended.bind(card))
+	_fit_condition_tags()
 	var count := draft.turn_actions.size()
 	_turn_loop_note.text = tr("%dターン目の次は1ターン目に戻ります") % count
 	## 行動が0件でも完成できる（2026-10-29）。何も無い時だけ、ボスが行動しないことを知らせる（SIMPLE と同じ）。
@@ -1132,6 +1137,41 @@ func _board_tag(parent: Control, text: String, node_name: String, fill: Color, i
 	tag.add_child(label)
 	return label
 
+## 条件の札は、条件が「…」で切れないように中の文に合わせて広げる。一覧の中は全部同じ幅にして ▶ の位置をそろえ、
+## それでも長い条件（「攻略側の生存人数が4人以下」や2つ以上の条件）は札の中で折り返して全部見せる（2026-12-27）。
+func _fit_condition_tags() -> void:
+	var width := CONDITION_TAG_MIN
+	var labels := _turn_list.find_children("*When", "Label", true, false)
+	for label: Label in labels:
+		label.text = condition_lines(label.text, CONDITION_TAG_ROOM)
+		label.clip_text = false
+		label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		for line in label.text.split("\n"):
+			width = maxf(width, _small_width(line) + 24.0)
+	for label: Label in labels:
+		(label.get_parent() as Control).custom_minimum_size.x = width
+
+static func _small_width(text: String) -> float:
+	return ceilf(RBMDesktop.font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x)
+
+## room に入らない条件を、言葉の切れ目（空白の後・「…が」の後）で折り返す。入る条件はそのまま。
+static func condition_lines(text: String, room: float) -> String:
+	if _small_width(text) <= room:
+		return text
+	var lines := PackedStringArray()
+	var line := ""
+	for word in text.replace(" ", " \n").replace("が", "が\n").split("\n", false):
+		# 1つの言葉だけで入らない時（長い行動名）は、字の間でも折り返す
+		var pieces: Array = [word] if _small_width(word.strip_edges()) <= room else Array(word.split(""))
+		for piece: String in pieces:
+			if line != "" and _small_width((line + piece).strip_edges()) > room:
+				lines.append(line.strip_edges())
+				line = ""
+			line += piece
+	if line.strip_edges() != "":
+		lines.append(line.strip_edges())
+	return "\n".join(lines)
+
 func _arrow_mark(parent: Control) -> void:
 	var arrow := TextureRect.new()
 	arrow.texture = RBMDesktop.icon_texture("R", LOOP_COLOR)
@@ -1213,13 +1253,13 @@ func _fill_turn_summary(body: Control, turn: Dictionary, prefix: String) -> void
 				var line := HBoxContainer.new()
 				line.add_theme_constant_override("separation", 8)
 				body.add_child(line)
-				_board_tag(line, when if not when.is_empty() else tr("（条件なし）"), "%sEntry_%dWhen" % [prefix, j], CONDITION_TAG, RBMDesktop.INK, 184.0)
+				_board_tag(line, when if not when.is_empty() else tr("（条件なし）"), "%sEntry_%dWhen" % [prefix, j], CONDITION_TAG, RBMDesktop.INK, CONDITION_TAG_MIN)
 				_arrow_mark(line)
 				_board_chip(line, str(entry.get("skill_id", "")), "%sEntry_%d" % [prefix, j], Color("6b2019"), "star")
 			var else_line := HBoxContainer.new()
 			else_line.add_theme_constant_override("separation", 8)
 			body.add_child(else_line)
-			_board_tag(else_line, tr("それ以外"), "%sElseWhen" % prefix, CONDITION_TAG, RBMDesktop.INK, 184.0)
+			_board_tag(else_line, tr("それ以外"), "%sElseWhen" % prefix, CONDITION_TAG, RBMDesktop.INK, CONDITION_TAG_MIN)
 			_arrow_mark(else_line)
 			_board_chip(else_line, str(turn.get("else_skill_id", "")), "%sElse" % prefix)
 		_:
