@@ -8,10 +8,10 @@ const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd"
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const Intro = preload("res://src/bossmaker/visuals/encounter/intro/rbm_intro_lion.gd")
-const Defeat = preload("res://src/bossmaker/visuals/lion/rbm_lion_defeat.gd")
+const Defeat = preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lion.gd")
 const Support = preload("res://src/bossmaker/visuals/lion/rbm_lion_support.gd")
 const IntroFx = preload("res://src/bossmaker/visuals/lion/rbm_lion_fx_intro.gd")
-const FallFx = preload("res://src/bossmaker/visuals/lion/rbm_lion_fx_fall.gd")
+const Runner = preload("res://tests/bossmaker/encounter_scene_runner.gd")
 var _ready_assets: Array = []
 
 func before_all() -> void:
@@ -215,35 +215,36 @@ func test_intro_order_and_body_reveal() -> void:
 	for call in ["camera.cut(", "\tcut(", "\tpan("]:
 		assert_false(src.contains(call), "no zoom (shake only): " + call)
 
-## 撃破（2026-11-13）: 金環日食が上から両側へ欠けていき、最後は消える。体も輪に合わせて光の粒になってほどける。
+## 撃破（2026-11-13。2026-12-27 エフェクトを作り直し）: 金環日食が上から両側へ欠けていき、最後は消える。体も光になってほどける。
 func test_defeat_eclipse_wanes_away() -> void:
-	var t_map: Dictionary = (FallFx as Script).get_script_constant_map()["T"]
-	var fx: RBMLionFxBase = FallFx.new()
-	var back := Node2D.new()
-	var front := Node2D.new()
-	add_child_autofree(back)
-	add_child_autofree(front)
-	add_child_autofree(fx)
-	fx.setup(back, front, [])
-	var last := -1.0
-	for t in [0.0, float(t_map.wane), (float(t_map.wane) + float(t_map.last)) * 0.5, float(t_map.last)]:
-		var w: float = fx.wane_at(t)
-		assert_true(w >= last, "the ring only wanes")
-		last = w
-	assert_eq(fx.wane_at(float(t_map.wane)), 0.0)
-	assert_almost_eq(fx.wane_at(float(t_map.last)), 1.0, 0.001)
-	fx.advance_pose(float(t_map.full))
-	assert_true(fx.eclipse.visible, "the annular eclipse is up")
-	fx.advance_pose(float(t_map.end))
-	assert_false(fx.eclipse.visible, "and gone at the end")
-	assert_lt(float(t_map.melt), float(t_map.gone))
-	assert_lt(float(t_map.gone), float(t_map.end))
+	for aw in [false, true]:
+		var t_map: Dictionary = Defeat.TA if aw else Defeat.T
+		var r = Runner.defeat(self, "lion", aw)
+		r.begin()
+		var d = r.player.defeat
+		var last := -1.0
+		for t in [0.0, float(t_map.wane), (float(t_map.wane) + float(t_map.last)) * 0.5, float(t_map.last)]:
+			var w: float = d.wane_at(t)
+			assert_true(w >= last, "the ring only wanes")
+			last = w
+		assert_eq(d.wane_at(float(t_map.wane)), 0.0)
+		assert_almost_eq(d.wane_at(float(t_map.last)), 1.0, 0.001)
+		var eclipse: ColorRect = d.fx.parts["eclipse"]
+		r.to(float(t_map.full))
+		assert_true(eclipse.visible, "the annular eclipse is up")
+		assert_false(d.gone, "the beast still stands under it")
+		r.to(float(t_map.end))
+		assert_false(eclipse.visible, "and gone at the end")
+		assert_true(d.gone)
+		assert_lt(float(t_map.melt), float(t_map.gone))
+		assert_lt(float(t_map.gone), float(t_map.end))
+		r.player.cancel()
 
-## 撃破の後に剣が床に刺さって残る（2026-11-13 ユーザー指定）。覚醒後は別の時刻で、長く・爆発つき（「もっと派手に」）。
+## 撃破の後に剣が床に刺さって残る（2026-11-13 ユーザー指定。2026-12-27 剣だけは前の絵のまま）。
+## 覚醒後は別の時刻で、長く・爆発つき（「もっと派手に」）。
 func test_defeat_leaves_a_sword_and_the_awakened_one_is_bigger() -> void:
-	var consts: Dictionary = (FallFx as Script).get_script_constant_map()
-	var t_map: Dictionary = consts["T"]
-	var ta_map: Dictionary = consts["TA"]
+	var t_map: Dictionary = Defeat.T
+	var ta_map: Dictionary = Defeat.TA
 	for tm in [t_map, ta_map]:
 		assert_lt(float(tm.last), float(tm.stab), "the sword comes after the last fragment")
 		assert_lt(float(tm.stab), float(tm.end))
@@ -251,21 +252,21 @@ func test_defeat_leaves_a_sword_and_the_awakened_one_is_bigger() -> void:
 	assert_true(ta_map.has("burst") and ta_map.has("flare"), "the awakened defeat flares and explodes")
 	assert_lt(float(ta_map.last), float(ta_map.burst))
 	for aw in [false, true]:
-		var fx: RBMLionFxBase = FallFx.new()
-		fx.awakened = aw
-		var back := Node2D.new()
-		var front := Node2D.new()
-		add_child_autofree(back)
-		add_child_autofree(front)
-		add_child_autofree(fx)
-		fx.setup(back, front, [])
-		assert_eq(fx.tm(), ta_map if aw else t_map)
-		assert_eq(fx.duration(), float((ta_map if aw else t_map).end))
-		assert_eq(fx.blast != null, aw, "only the awakened defeat has the big explosion")
-	# 撃破のスクリプトは剣の層を最後まで消さない（結果の画面まで残る）
-	var src := FileAccess.get_file_as_string((Defeat as Script).resource_path)
-	assert_false(src.contains("_world.visible = false"), "the sword stays until the victory layer is cleared")
-	assert_eq(Array((Defeat as Script).get_script_constant_map()["SOUNDS"]).size(), 2, "the awakened defeat has its own sound")
+		var r = Runner.defeat(self, "lion", aw)
+		r.begin()
+		var d = r.player.defeat
+		assert_eq(d.duration(), float((ta_map if aw else t_map).end))
+		assert_true(r.played("game:lion/defeat_awakened" if aw else "game:lion/defeat"), "each form has its own sound")
+		assert_false(r.played("game:lion/defeat" if aw else "game:lion/defeat_awakened"))
+		assert_eq(d.fx.parts.has("plume"), aw, "only the awakened defeat has the big explosion")
+		if aw:
+			r.to(float(ta_map.burst) + 0.25)
+			assert_true(d.fx.parts["plume"].visible)
+		# 剣は結果の画面まで残る
+		r.to(d.duration() + 1.5)
+		assert_has(r.showing(), "sword", "the sword stays until the victory layer is cleared")
+		r.player.cancel()
+	assert_true((Defeat as GDScript).source_code.contains("lx.draw_sword("), "the sword is the approved one")
 
 func test_actions_show_partial_and_total_numbers_once_without_battle_mutation() -> void:
 	for aw in [false, true]:

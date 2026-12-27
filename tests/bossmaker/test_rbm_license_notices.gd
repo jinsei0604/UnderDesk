@@ -17,6 +17,7 @@ const KNOWN_RECORDS := {
 	"res://ally_awakening/audio/PROVENANCE.md": "味方の覚醒の音（ゲームの効果音から作った。外部の素材なし）",
 	"res://ally_awakening/README.md": "味方の覚醒の説明",
 	"res://assets_bossmaker/audio/bgm/README.md": "BGM の置き方の説明",
+	"res://assets_bossmaker/audio/encounter/PROVENANCE.json": "狼の遠吠え（米国国立公園局の録音、パブリックドメイン。ASSETS に載せる）",
 	"res://assets_bossmaker/battle/backgrounds/README.md": "戦闘背景の置き方の説明",
 	"res://assets_bossmaker/video/boss_previews/README.md": "プレビュー動画（ゲームの画面を録画した物）",
 	"res://assets_bossmaker/battle/plush/v8/audio/PROVENANCE.json": "合成した音（外部の素材なし）",

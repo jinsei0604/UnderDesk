@@ -83,6 +83,47 @@ const USES := {
 	"plush:awakened_single": ["burst_b puff rocks slab_slam", "book puffs rocks slab slash stage_light"],
 	"plush:awakened_all": ["air_a air_b burst_b puff", "book darkbloom puffs stage_light"],
 }
+## 登場・HP での撃破（2026-12-27 作り直し）が使う [本, シェーダー]。名前は "intro:<ボス>"・"defeat:<ボス>"（覚醒後の撃破は "defeat:<ボス>_awakened"）。
+## 幽霊（登場・撃破）と白磁のカラー（登場）は本を使わない
+const SCENES := {
+	"intro:slime": ["splash_b_back splash_b_front", "book liquid liquid_field stage_light"],
+	"defeat:slime": ["puff splash_a_back splash_a_front", "book liquid liquid_field pixel_add puffs stage_light"],
+	"intro:wolf": ["puff rocks", "pixel_add puffs rocks stage_light"],
+	"defeat:wolf": ["blaze_back puff", "book pixel_add puffs stage_light"],
+	"intro:knight": ["puff rocks slab_slam surge", "book pixel_add puffs rocks slab slash stage_light"],
+	"defeat:knight": ["puff rocks slab_slam", "pixel_add puffs rocks slab stage_light"],
+	"intro:golem": ["slab_slam", "slab stage_light"],
+	"defeat:golem": ["slab_slam", "slab stage_light"],
+	"intro:dragon": ["air_b burst_a flame puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light"],
+	"defeat:dragon": ["blaze_back blaze_front burst_a puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light"],
+	"defeat:dragon_awakened": ["air_a air_b blaze_back burst_a burst_b column puff rocks slab_up", "book pixel_add puffs rocks slab stage_light wave"],
+	"intro:astronaut": ["flame puff rocks", "book pixel_add puffs rocks stage_light"],
+	"defeat:astronaut": ["air_a air_b burst_b puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light wave"],
+	"defeat:astronaut_awakened": ["air_a air_b puff rocks", "book galaxy halo pixel_add puffs rocks shaft stage_light wave"],
+	"intro:musha": ["puff", "liquid liquid_field pixel_add puffs stage_light"],
+	"defeat:musha": ["air_b flame puff", "book cut liquid liquid_field pixel_add puffs stage_light"],
+	"defeat:musha_awakened": ["air_a column_back flame puff rocks splash_b_back splash_b_front", "book liquid liquid_field pixel_add puffs rocks stage_light"],
+	"intro:gentleman": ["", "pixel_add stage_light"],
+	"defeat:gentleman": ["puff", "pixel_add puffs stage_light"],
+	"defeat:gentleman_awakened": ["air_a air_b burst_b puff rocks slab_slam surge", "book pixel_add puffs rocks slab stage_light wave"],
+	"intro:plush": ["puff", "pixel_add puffs stage_light"],
+	"defeat:plush": ["puff", "pixel_add puffs stage_light"],
+	"defeat:plush_awakened": ["air_a air_b burst_b column_back puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light wave"],
+	"intro:hero_boss": ["burst_a burst_b column_back flame puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light"],
+	"defeat:hero_boss": ["puff rocks", "pixel_add puffs rocks stage_light wave"],
+	"defeat:hero_boss_awakened": ["air_a air_b burst_a column puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light wave"],
+	"intro:lion": ["air_a air_b burst_b column_back puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light"],
+	"defeat:lion": ["air_a burst_b flame puff rocks slab_up", "book pixel_add puffs rocks slab stage_light wave"],
+	"defeat:lion_awakened": ["air_a air_b burst_a column_back flame puff rocks slab_slam slab_up splash_b", "book pixel_add puffs rocks slab stage_light wave"],
+	"defeat:flower": ["puff", "pixel_add puffs stage_light"],
+	"defeat:flower_awakened": ["air_b blaze_back burst_b puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light wave"],
+	"intro:lava": ["burst_a flame puff rocks slab_slam slab_up splash_b_back splash_b_front", "book liquid liquid_field pixel_add puffs rocks slab stage_light"],
+	"defeat:lava": ["puff rocks", "liquid liquid_field pixel_add puffs rocks stage_light"],
+	"defeat:lava_awakened": ["burst_a column_back column_front puff rocks slab_up splash_a_back splash_a_front splash_b_back splash_b_front", "book liquid liquid_field pixel_add puffs rocks slab stage_light wave"],
+	"intro:clock": ["", "pixel_add stage_light"],
+	"defeat:clock": ["puff rocks", "pixel_add puffs rocks stage_light wave"],
+	"defeat:clock_awakened": ["air_a burst_a column_back puff rocks slab_slam", "book pixel_add puffs rocks slab stage_light wave"],
+}
 
 const FIRE := ["#3b1c18", "#6e2817", "#b2400f", "#e0601a", "#f88a28", "#ffb23e", "#ffd66a", "#fff0b0", "#fffdf0"]
 ## 溶岩（冷えると黒い岩になる）
@@ -151,6 +192,8 @@ const ATTICDUST := ["#24161f", "#38242c", "#50363a", "#6b4c48", "#87655a", "#a58
 const PLANK := ["#1b0d12", "#2e171a", "#472522", "#66382b", "#884f36", "#a96d47", "#cb945f"]
 const ROTCOTTON := ["#120b19", "#1e1428", "#2e2039", "#43314e", "#5e4969", "#7f6a88", "#a696ab"]
 const DOLLFIRE := ["#0c0613", "#190b24", "#2d1540", "#48265f", "#684183", "#8c67a6", "#b496c8", "#dccae6", "#fbf6ff"]
+## 呪いの炎（忘れ去られたぬいぐるみの、覚醒後の撃破の爆発）
+const CURSEFIRE := ["#10041c", "#280a40", "#4c1474", "#7c24b4", "#b242e8", "#dc80ff", "#f4c0ff", "#fdeaff", "#ffffff"]
 const DIMCOTTON := ["#040206", "#08050c", "#0f0a15", "#191122", "#251a31", "#352743", "#483859"]
 const DOLLDIM := ["#040206", "#09050e", "#110a18", "#1c1228", "#2b1d3c", "#3e2c54", "#54406c", "#6d5887", "#8a76a2"]
 const ASH := ["#120e12", "#1d1719", "#2b2325", "#3b3132", "#4d4241", "#625451", "#796862"]
@@ -165,7 +208,7 @@ static func tex(book: String) -> Texture2D:
 
 ## 技 key（"lava:pre_single" など。USES）が使う絵とシェーダーの場所を、事前読み込みの一覧へ足す
 static func add_warm(out: Array[String], key: String) -> void:
-	var uses: Array = USES.get(key, ["", ""])
+	var uses: Array = USES.get(key, SCENES.get(key, ["", ""]))
 	for book in str(uses[0]).split(" ", false):
 		_add(out, path(book))
 		if book.begins_with("slab_"):

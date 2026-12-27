@@ -51,14 +51,14 @@ func test_refresh_cannot_resurrect_the_awakened_aura_during_defeat_or_result(par
 		assert_false(st._musha_idle.visible)
 		assert_false(aura._allies_on)
 	assert_false(st._visuals.boss.visible)
-	var volume_ref: WeakRef
-	if boss != "dragon":
-		assert_eq(player.defeat.field.viewport.render_target_update_mode,SubViewport.UPDATE_DISABLED,"finished volume stops rendering")
-		volume_ref = weakref(player.defeat.field.viewport)
+	var host_ref: WeakRef = weakref(player.defeat.host)
+	var drawing := 0
+	for viewport: SubViewport in player.defeat.host.find_children("*","SubViewport",true,false):
+		drawing += int(viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS)
+	assert_eq(drawing,0,"nothing is left rendering behind the result")
 	player.cancel()
 	await get_tree().process_frame
-	if volume_ref != null:
-		assert_null(volume_ref.get_ref(),"cancellation releases the defeat viewport")
+	assert_null(host_ref.get_ref(),"cancellation releases the defeat layers and their viewports")
 	assert_eq(aura.is_processing(),original_process)
 	assert_eq(aura.visible,original_visibility)
 	if boss == "astronaut":

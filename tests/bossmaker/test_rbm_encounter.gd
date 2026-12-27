@@ -73,31 +73,35 @@ func test_every_boss_has_an_intro_and_a_victory_and_awakened_forms_get_the_right
 	assert_null(VictoryPlayer.defeat_script(""))
 	assert_false(IntroPlayer.has_intro(""))
 
-func test_awakened_dragon_detonation_is_declared_only_for_its_victory() -> void:
-	var path := "res://assets_bossmaker/audio/encounter/dragon_detonation.wav"
-	assert_true(VictoryPlayer.warm_paths("dragon_awakened", ALLIES).has(path))
-	assert_true(VictoryPlayer.victory_keys("dragon_awakened").has("enc:dragon_detonation"))
-	for normal in BOSSES:
-		assert_false(VictoryPlayer.warm_paths(normal, ALLIES).has(path), normal + " keeps its existing assets")
-	assert_false(VictoryPlayer.final_blow_paths("dragon_awakened").has(path), "detonation is not played by the final-hit cue")
+## 大きな音（爆発など）は、鳴らす撃破だけが宣言する（2026-12-27 の作り直しで、覚醒前の竜・ぬいぐるみの覚醒後も爆発して消える）
+func test_the_big_sounds_are_declared_only_where_they_are_played() -> void:
+	var users := {
+		"enc:dragon_detonation": ["dragon", "dragon_awakened", "plush_awakened"],
+		"enc:musha_break": ["musha_awakened"],
+		"enc:astro_collapse": ["astronaut_awakened"],
+		"enc:gentleman_burst": ["gentleman_awakened", "plush_awakened"],
+	}
+	for sound: String in users:
+		var path: String = IntroPlayer.Audio.path_of(sound)
+		assert_true(ResourceLoader.exists(path), path)
+		for asset: String in VictoryPlayer.DEFEAT:
+			var plays: bool = users[sound].has(asset)
+			assert_eq(VictoryPlayer.victory_keys(asset).has(sound), plays, "%s %s" % [asset, sound])
+			assert_eq(VictoryPlayer.warm_paths(asset, ALLIES).has(path), plays, "%s reads %s" % [asset, sound])
+			assert_false(VictoryPlayer.final_blow_paths(asset).has(path), "%s: %s is not played by the final-hit cue" % [asset, sound])
 
-func test_approved_awakened_defeats_declare_materials_and_exclusive_sounds() -> void:
-	var sounds := {"musha":"musha_break","astronaut":"astro_collapse","gentleman":"gentleman_burst"}
-	for boss in sounds:
-		var awakened: String = boss+"_awakened"
-		var script: Script = VictoryPlayer.defeat_script(awakened)
-		var paths: Array = script.get_script_constant_map().get("VFX_PATHS", [])
-		assert_eq(paths.size(),2)
+## 倒れる演出の部品はとどめの命中の瞬間に作るので、絵・シェーダーは「勝利」だけでなく「とどめ」の前にも読み終えておく
+func test_every_defeat_reads_its_materials_before_the_final_blow() -> void:
+	for asset: String in VictoryPlayer.DEFEAT:
+		var scene: Array[String] = []
+		RBMFxBook.add_warm(scene, "defeat:" + asset)
+		var paths: Array = VictoryPlayer.defeat_script(asset).get_script_constant_map().get("VFX_PATHS", []) + scene
+		if asset != "ghost":
+			assert_gt(paths.size(), 0, asset)
 		for path in paths:
-			assert_true(ResourceLoader.exists(path))
-			assert_true(VictoryPlayer.warm_paths(awakened,ALLIES).has(path))
-			assert_true(VictoryPlayer.final_blow_paths(awakened).has(path))
-		var sound: String = "enc:"+sounds[boss]
-		assert_true(VictoryPlayer.victory_keys(awakened).has(sound))
-		assert_true(VictoryPlayer.warm_paths(awakened,ALLIES).has(IntroPlayer.Audio.path_of(sound)))
-		for normal in BOSSES:
-			assert_false(VictoryPlayer.victory_keys(normal).has(sound))
-			assert_false(VictoryPlayer.warm_paths(normal,ALLIES).has(IntroPlayer.Audio.path_of(sound)))
+			assert_true(ResourceLoader.exists(path), "%s: %s" % [asset, path])
+			assert_true(VictoryPlayer.warm_paths(asset, ALLIES).has(path), "%s: %s" % [asset, path])
+			assert_true(VictoryPlayer.final_blow_paths(asset).has(path), "%s: %s" % [asset, path])
 
 func test_every_sound_a_script_plays_is_declared_for_the_warmup() -> void:
 	var dirs := ["res://src/bossmaker/visuals/encounter/intro/", "res://src/bossmaker/visuals/encounter/defeat/"]

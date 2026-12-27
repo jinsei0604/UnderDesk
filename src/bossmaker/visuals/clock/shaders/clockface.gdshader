@@ -9,6 +9,8 @@ render_mode blend_premul_alpha;
 // crack_at の一点から外へ広がる。かけらが抜ける時もそのひびの線で分かれる（ひびと砕け方がそろう）。
 // 座標は論理ドット（2px 格子）。center・r・squash（傾き: 1＝正面）・rot（盤の回転）。
 uniform vec2 size = vec2(200., 200.);
+// 1 = 光のにじみを網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 uniform vec2 center = vec2(100., 100.);
 uniform float r = 60.;
 uniform float squash = 1.;
@@ -229,7 +231,8 @@ void fragment(){
 		float g = (1. - (d - 1.) / .35);
 		g *= g * glow * (1. - shatter);
 		float bay = hfx_bayer(FRAGCOORD.xy, 2.);
-		if (g > bay * .9) { col = vec4(glow_col, .55 * g + .2); }
+		if (smooth_a > .5) { col = vec4(glow_col, .72 * g); }
+		else if (g > bay * .9) { col = vec4(glow_col, .55 * g + .2); }
 	}
 	col.a *= fade;
 	col.rgb *= col.a;

@@ -11,7 +11,7 @@ const BattleUi := preload("res://src/bossmaker/rbm_fullscreen_battle_ui.gd")
 const InkDirector := preload("res://src/bossmaker/visuals/rbm_musha_ink_director.gd")
 const InkDots := preload("res://src/bossmaker/visuals/rbm_musha_ink_dots.gd")
 const DragonAwakenFx := preload("res://src/bossmaker/visuals/dragon/rbm_dragon_awaken_fx.gd")
-const DragonDefeat := preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_dragon_awakened.gd")
+const Runner := preload("res://tests/bossmaker/encounter_scene_runner.gd")
 const GentlemanExit := preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_gentleman.gd")
 const PlushExit := preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_plush_awakened.gd")
 const AstronautExit := preload("res://src/bossmaker/visuals/encounter/survival/rbm_survival_astronaut_awakened.gd")
@@ -377,26 +377,21 @@ class DefeatPlayer:
 	func boss_foot() -> Vector2:
 		return Vector2(960, 520)
 
-## 黒竜の撃破（覚醒後）: 光の筋・輪・火の粉（200個ほど）を数回の描画にまとめ、描き残しが無い
-func test_the_dragon_explosion_draws_its_sparks_with_a_few_calls() -> void:
+## 撃破（全25）: 爆発の火の粉・岩・煙・体の欠片は数百個あっても、層ごとに1回の描画にまとまる
+func test_every_defeat_draws_its_pieces_with_a_few_calls() -> void:
 	var most := 0
-	for at: float in [0.3, 0.55, 0.62, 0.8, 1.1, 1.6, 2.4]:
-		var defeat = DragonDefeat.new()
-		var count := Counting.new()
-		defeat._batch = count
-		defeat.p = DefeatPlayer.new()
-		defeat.active = true
-		defeat.core = Vector2(970, 430)
-		defeat._make_cloud_shapes()
-		defeat.age = at
-		var paper: Node2D = add_child_autoqfree(Node2D.new())
-		paper.draw.connect(func() -> void: defeat.draw_top(paper))
-		for i in 3:
-			await get_tree().process_frame
-		assert_between(count.flushes, 1, 4, "%.2f 秒: 形 %d 個を %d 回で描く" % [at, count.shapes, count.flushes])
-		assert_true(count.is_empty(), "描き残しが無い")
-		most = maxi(most, count.shapes)
-	assert_gt(most, 100)
+	for asset: String in Runner.VictoryPlayer.DEFEAT:
+		var r = Runner.defeat(self, asset.trim_suffix("_awakened"), asset.ends_with("_awakened"))
+		r.begin()
+		var t := 0.1
+		while t < r.player.defeat.duration():
+			r.to(t)
+			var drawn := _drawn(r.added)
+			assert_lt(drawn.calls, 27, "%s %.1f 秒: 形 %d 個を %d 回で描く" % [asset, t, drawn.shapes, drawn.calls])
+			most = maxi(most, drawn.shapes)
+			t += 0.2
+		r.player.cancel()
+	assert_gt(most, 400)
 
 ## 溜めた形は、位置と色を変えて何度も描ける形（ArrayMesh）にして取っておける
 func test_a_bundle_can_be_kept_as_a_shape_to_draw_again() -> void:

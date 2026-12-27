@@ -12,6 +12,8 @@ uniform float base = 0.; // 足元の丸み（床に立つ円柱の下の端＝�
 uniform vec3 pal[6];
 uniform float glow = .7;
 uniform vec3 glow_col = vec3(1., .5, .2);
+// 1 = 光のにじみを網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
 	vec2 p = uv * size;
@@ -33,6 +35,7 @@ void fragment(){
 		float g = exp(-max(abs(x) - w * .8, 0.) / (width * .9 + 5.)) * glow * power;
 		g *= 1. - smoothstep(.45, .98, side); // 横の端を見せない
 		g *= smoothstep(-base, 34., up); // 足元は床の光にゆずる
-		COLOR = vec4(glow_col * floor(clamp(g, 0., 1.) * 7. + bay) / 7. * .5, 0.);
+		g = clamp(g, 0., 1.);
+		COLOR = vec4(glow_col * (smooth_a > .5 ? g : floor(g * 7. + bay) / 7.) * .5, 0.);
 	}
 }

@@ -5,6 +5,8 @@ render_mode blend_premul_alpha;
 // 台形の歯（尖らせない）・外の輪・抜き穴と腕（スポーク）・軸。光の向きで縁の明暗（浮き彫り）、濃い輪郭、2px 格子。
 // 座標は論理ドット。center・r（歯先の半径）・teeth・rot・spokes・squash（傾き）。dark で暗く（影の中の歯車）。
 uniform vec2 size = vec2(100., 100.);
+// 1 = 光のにじみを網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 uniform vec2 center = vec2(50., 50.);
 uniform float r = 40.;
 uniform float teeth = 12.;
@@ -60,7 +62,8 @@ void fragment(){
 	if (glow > 0. && col.a < .5 && d > R && d < r + 8.) {
 		float g = 1. - (d - R) / (r + 8. - R);
 		g = g * g * glow;
-		if (g > hfx_bayer(FRAGCOORD.xy, 2.) * .9) { col = vec4(glow_col, .45 * g + .15); }
+		if (smooth_a > .5) { col = vec4(glow_col, .58 * g); }
+		else if (g > hfx_bayer(FRAGCOORD.xy, 2.) * .9) { col = vec4(glow_col, .45 * g + .15); }
 	}
 	col.a *= fade;
 	col.rgb *= col.a;

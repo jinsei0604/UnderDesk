@@ -8,6 +8,10 @@ uniform vec3 glow_col = vec3(1., .45, .12);
 uniform float glow = .6;
 uniform float fade = 1.;
 uniform float shine = 1.;
+// 全体を薄くする（1 = そのまま）。fade は粒で欠けるので、静かに消す時はこちら
+uniform float soft = 1.;
+// 1 = 光のにじみを網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 float bayer4(vec2 p){
 	ivec2 q = ivec2(mod(p, 4.));
 	int v = q.x ^ q.y;
@@ -38,8 +42,8 @@ void fragment(){
 		col = vec4(c, 1.);
 	} else if (glow > 0.) {
 		float k = f / thresh * (v.r / max(f, .001));
-		col = vec4(glow_col * floor(k * 5. + bay) / 5. * glow * .4, 0.);
+		col = vec4(glow_col * (smooth_a > .5 ? k * k : floor(k * 5. + bay) / 5.) * glow * .4, 0.);
 	}
 	if (bay >= fade) { col = vec4(0.); }
-	COLOR = col;
+	COLOR = col * soft;
 }

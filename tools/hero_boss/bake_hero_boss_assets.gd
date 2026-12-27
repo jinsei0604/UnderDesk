@@ -15,7 +15,7 @@ const CANVAS := Vector2i(96, 104)
 const FOOT := Vector2i(48, 102)
 const BODY_HEIGHT := 90
 const FORMS := {"hero_boss": "normal", "hero_boss_awakened": "omega"}
-## 覚醒後の撃破のコマ（rbm_hero_boss_defeat_awakened.gd の DEFEAT_CANVAS・DEFEAT_FOOT と同じ値）
+## 覚醒後の撃破のコマ（encounter/defeat/rbm_defeat_hero_boss.gd の CANVAS・CEL_TOP_LEFT と同じ絵）
 const DEFEAT_CELS := ["omega", "release2", "release3", "release1"]
 const DEFEAT_CANVAS := Vector2i(112, 100)
 const DEFEAT_FOOT := Vector2i(56, 98)

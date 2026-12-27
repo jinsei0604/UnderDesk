@@ -4,7 +4,7 @@ extends Node2D
 ## 覚醒＝振り子の分岐（awaken: 振り子が過去と未来に分かれ、12時でぶつかる）。覚醒後: 単体＝狂針の宣告（post_single: 宣告 → 止まった時の中の連撃 → 振り子の執行）、
 ## 全体＝終刻の制止（post_all: 四人それぞれの時計を止めて砕く）。2026-11-16 にユーザーが確認動画（clock_v3 と直し）で採用した内容。
 ## 支援（2026-11-17）: 回復＝自分の時間を巻き戻す（全体の2枚目）、強化＝自分の時間を早送りする（全体の3枚目）。rbm_clock_fx_support.gd。
-## 登場は encounter/intro/rbm_intro_clock.gd、撃破は rbm_clock_defeat.gd。
+## 登場は encounter/intro/rbm_intro_clock.gd、撃破は encounter/defeat/rbm_defeat_clock.gd。
 ## 他の技のキーポーズを借りる技は、エフェクトの extra_poses() に書く（支援は回復＝全体の2枚目、強化＝全体の3枚目。SUPPORT_POSES）。
 ## 作りは金環の聖獣（rbm_lion_presentation.gd）と同じ。2026-11-16 ユーザー「どちらも実装して大丈夫」で本番へ。
 ## 本体は Codex のキーポーズ（RBMClockMotion）をそのまま切り替えるだけ。エフェクトは rbm_clock_fx_*.gd が 640×360 の論理ドットで描き、

@@ -38,6 +38,18 @@ const ASSETS := [
 		"url": "https://opengameart.org/content/female-scream-1",
 		"license": "CC0 1.0 Universal",
 	},
+	{
+		"title": "Wolf howl (sound)",
+		"lines": [
+			"Recorded in Yellowstone National Park. Credit: National Park Service",
+			"https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm",
+			"License: public domain (a work of the United States government)",
+			"Edited for Makers & Challengers. Credit is not required; it is given with thanks.",
+			"The National Park Service does not endorse this game.",
+		],
+		"url": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm",
+		"license": "Public domain",
+	},
 ]
 
 ## OFL 以外の文字（ライセンスを手で確かめた物）。ファミリー名（name 表の 16 か 1）→ OTHER_FONT_NOTICES の鍵。

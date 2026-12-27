@@ -17,6 +17,7 @@ const Sprites = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_spr
 const SPRITE_SHADER = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_sprite.gdshader")
 const Choreo = preload("res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd")
 const Audio = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audio.gd")
+const StageFx = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_stage_fx.gd")
 const Assets = preload("res://src/bossmaker/visuals/rbm_visual_assets.gd")
 const MushaFrames = preload("res://src/bossmaker/visuals/rbm_musha_frames.gd")
 const GentlemanMotion = preload("res://src/bossmaker/visuals/rbm_gentleman_motion.gd")
@@ -88,6 +89,7 @@ static func warm_paths(boss_id: String, party: Array) -> Array[String]:
 	# 振付ごとのそのほかの素材（武者の墨のシェーダーなど。振付の const EXTRA_PATHS）
 	for extra in consts.get("EXTRA_PATHS", []):
 		out.append(str(extra))
+	StageFx.add_warm(out, "intro:" + boss_id)
 	for a in party:
 		if Choreo.READY_POSE.has(str(a)):
 			out.append(Assets.frame_path(str(a), int(Choreo.READY_POSE[str(a)])))

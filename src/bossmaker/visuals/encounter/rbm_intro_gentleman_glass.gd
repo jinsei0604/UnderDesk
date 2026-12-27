@@ -38,6 +38,13 @@ var flashes: Array = []   # {p, d, t0, k}
 var tracers: Array = []   # {a, b, t0}
 var sparks: Array = []    # {p, t0, life, s}
 var glitter: Array = []   # {p, v, life, age, r}
+var chips: Array = []     # 弾痕から弾け飛ぶ小さな欠片 {p, v, r, rot, w, phi, wp, life, age}
+var gleams: Array = []    # 弾が当たった所のガラスの照り {p, t0, k}
+## 破片に映る夜の街（戦闘の背景の絵）
+var scene: Texture2D
+var _final_c := Vector2.ZERO
+var _final_ends: Array = []   # 最後の一発のひび: 放射のひびごとの点の列（輪の半径ごと）
+var _final_mid: Array = []
 var white := 0.0          # 画面全体の白い閃き（加算）
 var shattered := false
 ## ガラスの上に描く、照らされた紳士（振付が描く）。
@@ -80,11 +87,11 @@ func advance(dt: float) -> void:
 		s.age += dt
 		if s.age < s.delay:
 			continue
-		var k := dt
-		s.v += Vector2(0, 1500.0) * k
-		s.c += Vector2(s.v) * k
-		s.rot += float(s.w) * k
-		s.s += float(s.grow) * k
+		s.v += Vector2(0, 1500.0) * dt
+		s.c += Vector2(s.v) * dt
+		s.rot += float(s.w) * dt
+		s.phi += float(s.wp) * dt
+		s.s += float(s.grow) * dt
 	shards = shards.filter(func(s): return s.age < s.delay + s.life)
 	for g in glitter:
 		g.age += dt
@@ -92,6 +99,14 @@ func advance(dt: float) -> void:
 		g.v *= 0.985
 		g.p += Vector2(g.v) * dt
 	glitter = glitter.filter(func(g): return g.age < g.life)
+	for g in chips:
+		g.age += dt
+		g.v += Vector2(0, 1500.0) * dt
+		g.p += Vector2(g.v) * dt
+		g.rot += float(g.w) * dt
+		g.phi += float(g.wp) * dt
+	chips = chips.filter(func(g): return g.age < g.life)
+	gleams = gleams.filter(func(g): return clock < float(g.t0) + 0.45)
 	flashes = flashes.filter(func(f): return clock < float(f.t0) + 0.16)
 	tracers = tracers.filter(func(t): return clock < float(t.t0) + 0.12)
 	sparks = sparks.filter(func(s): return clock < float(s.t0) + float(s.life))
@@ -179,51 +194,118 @@ static func _point_at(pts: Array, c: Vector2, r: float) -> Variant:
 			return q
 	return null
 
-## ガラスが砕ける（c から外へ、wave 秒かけて割れが広がる）。ひびの点と画面の縁で三角形に割り、破片を飛ばす。
+const RINGS := [0.0, 22.0, 52.0, 96.0, 156.0, 236.0, 336.0, 460.0, 620.0, 830.0, 1120.0]
+const RAYS := 22
+
+## 最後の一発のひび: 真ん中から放射のひびが曲がりながら走り、輪のひびが途切れ途切れにつなぐ。砕ける時はこの線のとおりに割れる。
+func crack_final(c: Vector2, grow: float) -> void:
+	_final_c = c
+	_final_ends = []
+	_final_mid = []
+	var a0 := rng.randf() * TAU
+	for i in range(RAYS):
+		var a := a0 + TAU * (i + rng.randf_range(-0.30, 0.30)) / RAYS
+		var pts := PackedVector2Array()
+		var bend := 0.0
+		for k in range(RINGS.size()):
+			bend += rng.randf_range(-0.045, 0.045) if k > 1 else 0.0
+			pts.append((c + Vector2.from_angle(a + bend) * float(RINGS[k]) * (rng.randf_range(0.90, 1.12) if k > 0 else 0.0)).round())
+		_final_ends.append(pts)
+	# 輪のひびの途中の点（少し外へふくらむ）
+	for i in range(RAYS):
+		var mids := PackedVector2Array()
+		for k in range(RINGS.size()):
+			var m: Vector2 = (_final_ends[i][k] + _final_ends[(i + 1) % RAYS][k]) * 0.5
+			mids.append((m + (m - c) * rng.randf_range(-0.03, 0.09)).round())
+		_final_mid.append(mids)
+	var segs := PackedVector2Array()
+	var delay := PackedFloat32Array()
+	var hi := PackedByteArray()
+	var last := float(RINGS[RINGS.size() - 1])
+	for i in range(RAYS):
+		var stop := RINGS.size() - 1 if i % 2 == 0 else rng.randi_range(5, 8)
+		var pts: PackedVector2Array = _final_ends[i]
+		for k in range(1 if rng.randf() < 0.7 else 0, stop):
+			# 1つの区間を2つに折って、まっすぐすぎない線にする
+			var mid := (pts[k] + pts[k + 1]) * 0.5 + (pts[k + 1] - pts[k]).orthogonal() * rng.randf_range(-0.05, 0.05)
+			_seg(segs, delay, hi, pts[k], mid, float(RINGS[k]) / last * grow, k <= 4)
+			_seg(segs, delay, hi, mid, pts[k + 1], float(RINGS[k]) / last * grow, k <= 4)
+			if k >= 3 and rng.randf() < 0.45:
+				_branch(segs, delay, hi, mid, (pts[k + 1] - pts[k]).angle() + rng.randf_range(0.35, 0.8) * (1.0 if rng.randf() < 0.5 else -1.0), rng.randf_range(40.0, 130.0), float(RINGS[k]) / last * grow, last, grow)
+		for k in range(1, RINGS.size() - 1):
+			if rng.randf() < [0.0, 0.92, 0.85, 0.75, 0.62, 0.48, 0.36, 0.26, 0.18, 0.12][k]:
+				_seg(segs, delay, hi, pts[k], _final_mid[i][k], float(RINGS[k]) / last * grow + 0.015, k <= 3)
+				_seg(segs, delay, hi, _final_mid[i][k], _final_ends[(i + 1) % RAYS][k], float(RINGS[k]) / last * grow + 0.015, k <= 3)
+	var dust := PackedVector2Array()
+	for i in range(70):
+		dust.append(c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(5.0, 34.0))
+	cracks.append({"c": c, "segs": segs, "delay": delay, "hi": hi, "t0": clock, "r": 600.0, "dust": dust})
+	for i in range(18):
+		var j := rng.randi_range(0, delay.size() - 1)
+		sparks.append({"p": segs[j * 2], "t0": clock + delay[j], "life": rng.randf_range(0.18, 0.4), "s": rng.randf_range(0.7, 1.4)})
+
+## 弾痕から、砕けた欠片が手前へ弾け飛んで落ちる。ガラスの面にも一瞬だけ照りが走る。
+func chip_burst(c: Vector2, n: int, speed: float) -> void:
+	gleams.append({"p": c, "t0": clock, "k": minf(1.0, speed / 420.0)})
+	for i in range(n):
+		var v := Vector2.from_angle(rng.randf() * TAU) * speed * rng.randf_range(0.25, 1.0) + Vector2(0, -speed * 0.45)
+		chips.append({"p": c + v * 0.012, "v": v, "r": rng.randf_range(2.5, 8.0), "rot": rng.randf() * TAU, "w": rng.randf_range(-9.0, 9.0),
+			"phi": rng.randf() * TAU, "wp": rng.randf_range(8.0, 22.0), "life": rng.randf_range(0.45, 0.95), "age": 0.0})
+
+## ガラスが砕ける（ひびの線のとおりに割れ、c から外へ wave 秒かけて崩れていく）。破片は回りながら手前へ飛び、夜の街を映す。
 func shatter(c: Vector2, wave: float) -> void:
 	shattered = true
-	# 割れ目の点: 中心のまわりの輪（外ほど大きな破片）と画面の縁。細い三角にならないよう、輪ごとに角度を散らす
-	var pts := PackedVector2Array([c])
-	var radii := [24.0, 58.0, 105.0, 170.0, 250.0, 345.0, 455.0, 585.0, 735.0, 905.0]
-	var box := Rect2(-MARGIN, -MARGIN, SCREEN.x + MARGIN * 2.0, SCREEN.y + MARGIN * 2.0)
-	for k in range(radii.size()):
-		var n := 6 + k * 3
-		var off := rng.randf() * TAU
-		for j in range(n):
-			var ang := off + TAU * (j + rng.randf_range(-0.3, 0.3)) / n
-			var q := c + Vector2.from_angle(ang) * float(radii[k]) * rng.randf_range(0.88, 1.12)
-			if box.grow(-6.0).has_point(q):
-				pts.append(q)
-	for i in range(9):
-		var x := box.position.x + box.size.x * i / 8.0
-		pts.append(Vector2(x, box.position.y))
-		pts.append(Vector2(x, box.end.y))
-	for i in range(1, 6):
-		var y := box.position.y + box.size.y * i / 6.0
-		pts.append(Vector2(box.position.x, y))
-		pts.append(Vector2(box.end.x, y))
-	var tri := Geometry2D.triangulate_delaunay(pts)
-	var reach := c.distance_to(Vector2.ZERO) + 200.0
-	for i in range(0, tri.size(), 3):
-		var a := pts[tri[i]]
-		var b := pts[tri[i + 1]]
-		var d := pts[tri[i + 2]]
-		var cen := (a + b + d) / 3.0
-		var away := cen - c
-		var dist := away.length()
-		away = away / dist if dist > 1.0 else Vector2.UP
-		var speed := rng.randf_range(300.0, 620.0) * (0.6 + 300.0 / (dist + 140.0))
-		shards.append({"pts": PackedVector2Array([a - cen, b - cen, d - cen]), "c": cen,
-			"v": away * speed + Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-320.0, -80.0)),
-			"rot": 0.0, "w": rng.randf_range(-6.0, 6.0), "s": 1.0, "grow": rng.randf_range(0.9, 2.4),
-			"life": rng.randf_range(0.42, 0.8), "age": 0.0, "delay": wave * dist / reach, "shade": rng.randf()})
+	if _final_ends.is_empty():
+		crack_final(c, 0.0)
+	c = _final_c
+	var last := float(RINGS[RINGS.size() - 1])
+	for i in range(RAYS):
+		var a: PackedVector2Array = _final_ends[i]
+		var b: PackedVector2Array = _final_ends[(i + 1) % RAYS]
+		var m: PackedVector2Array = _final_mid[i]
+		for k in range(RINGS.size() - 1):
+			var pieces: Array = []
+			if k == 0:
+				pieces = [[a[0], a[1], m[1], b[1]]]
+			elif k <= 2:
+				pieces = [[a[k], a[k + 1], m[k + 1], b[k + 1], b[k], m[k]]]
+			elif k <= 5:
+				# 斜めに2つへ
+				pieces = [[a[k], a[k + 1], m[k + 1], m[k]], [m[k], m[k + 1], b[k + 1], b[k]]] if (i + k) % 2 == 0 else [[a[k], a[k + 1], m[k + 1], b[k]], [a[k], b[k], m[k]], [m[k + 1], b[k + 1], b[k]]]
+			else:
+				var u: Vector2 = a[k].lerp(a[k + 1], 0.45)
+				var w: Vector2 = b[k].lerp(b[k + 1], 0.55)
+				pieces = [[a[k], u, m[k]], [u, a[k + 1], m[k + 1]], [u, m[k + 1], w, m[k]], [m[k], w, b[k]], [w, m[k + 1], b[k + 1]]]
+			for q in pieces:
+				_add_shard(PackedVector2Array(q), c, wave, last)
 	cracks.clear()
+	gleams.clear()
 	cover = 0.0
 	# 画面の前を舞うガラスの粉
-	for i in range(150):
+	for i in range(170):
 		var at := c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 520.0)
-		var v := (at - c).normalized() * rng.randf_range(80.0, 520.0) + Vector2(0, rng.randf_range(-260.0, 0.0))
-		glitter.append({"p": at, "v": v, "life": rng.randf_range(0.6, 1.6), "age": 0.0, "r": 1.0 if rng.randf() < 0.75 else 2.0})
+		var v := (at - c).normalized() * rng.randf_range(80.0, 620.0) + Vector2(0, rng.randf_range(-300.0, 0.0))
+		glitter.append({"p": at, "v": v, "life": rng.randf_range(0.6, 1.7), "age": 0.0, "r": 1.0 if rng.randf() < 0.75 else 2.0})
+
+func _add_shard(pts: PackedVector2Array, c: Vector2, wave: float, last: float) -> void:
+	var cen := Vector2.ZERO
+	for v in pts:
+		cen += v
+	cen /= pts.size()
+	if not Rect2(-MARGIN, -MARGIN, SCREEN.x + MARGIN * 2.0, SCREEN.y + MARGIN * 2.0).grow(160.0).has_point(cen):
+		return
+	var rel := PackedVector2Array()
+	for v in pts:
+		rel.append(v - cen)
+	var away := cen - c
+	var dist := away.length()
+	away = away / dist if dist > 1.0 else Vector2.UP
+	var speed := rng.randf_range(340.0, 700.0) * (0.6 + 300.0 / (dist + 140.0))
+	shards.append({"pts": rel, "c": cen, "c0": cen,
+		"v": away * speed + Vector2(rng.randf_range(-40.0, 40.0), rng.randf_range(-330.0, -90.0)),
+		"rot": 0.0, "w": rng.randf_range(-2.6, 2.6), "ax": rng.randf() * PI, "phi": 0.0, "wp": rng.randf_range(4.0, 11.0) * (1.0 if rng.randf() < 0.5 else -1.0),
+		"gl": rng.randf_range(0.4, 2.6), "s": 1.0, "grow": rng.randf_range(0.7, 2.2),
+		"life": rng.randf_range(0.55, 0.95), "age": 0.0, "delay": wave * dist / last * 1.5 + rng.randf_range(0.0, 0.03), "shade": rng.randf()})
 
 # --- 描画 -------------------------------------------------------------------
 
@@ -315,56 +397,100 @@ func _ngon(at: Vector2, r: float, c: Color) -> void:
 	for i in range(n):
 		_idx.append_array([base, base + 1 + i, base + 1 + (i + 1) % n])
 
-## 破片: 黒いガラスの面（一つの角だけ照り返しで明るい）。まだ落ちていない破片の縁は、画面じゅうに走ったひびとして描く。
-## 落ち始めた破片は、上を向いた縁だけが光る。
+## 破片: 黒いガラスの面に夜の街が映る。回って光の向きに合った瞬間だけ白く光る。縁には厚みの明るい線。
+## まだ落ちていない破片は、画面じゅうに走ったひびとして描く。
 func _draw_shards(ci: CanvasItem) -> void:
 	if shards.is_empty():
 		return
-	_batch_begin()
 	var resting := PackedVector2Array()
 	var dim := PackedVector2Array()
 	var lit_edges := PackedVector2Array()
+	var tp := PackedVector2Array()
+	var tc := PackedColorArray()
+	var tu := PackedVector2Array()
+	var ti := PackedInt32Array()
+	_batch_begin()
 	for s in shards:
-		var moving := float(s.age) >= float(s.delay)
-		var u := clampf((float(s.age) - float(s.delay)) / float(s.life), 0.0, 1.0)
-		var a := 1.0 - smoothstep(0.6, 1.0, u)
+		var p: PackedVector2Array = s.pts
+		var n := p.size()
+		var run := float(s.age) - float(s.delay)
+		var c: Vector2 = s.c
+		if run < 0.0:
+			var base := _pts.size()
+			for v in p:
+				_pts.append(c + v)
+				_cols.append(Color(GLASS, 1.0))
+			for i in range(1, n - 1):
+				_idx.append_array([base, base + i, base + i + 1])
+			for i in range(n):
+				resting.append_array([c + p[i], c + p[(i + 1) % n]])
+			continue
+		var u := clampf(run / float(s.life), 0.0, 1.0)
+		var a := 1.0 - smoothstep(0.72, 1.0, u)
 		if a <= 0.0:
 			continue
-		var x := Transform2D(float(s.rot), Vector2(float(s.s), float(s.s)), 0.0, Vector2(s.c))
-		var p: PackedVector2Array = s.pts
-		var q := [x * p[0], x * p[1], x * p[2]]
-		var sh: float = float(s.shade)
-		if not moving:
-			_tri(q[0], q[1], q[2], Color(GLASS, 1.0), Color(GLASS, 1.0), Color(GLASS, 1.0))
-			resting.append_array([q[0], q[1], q[1], q[2], q[2], q[0]])
-			continue
-		var gl := Color(0.06 + 0.2 * sh, 0.07 + 0.21 * sh, 0.1 + 0.25 * sh, a)
-		_tri(q[0], q[1], q[2], gl, Color(0.03, 0.035, 0.05, a), Color(0.045, 0.05, 0.07, a))
-		if u < 0.4:
-			dim.append_array([q[0], q[1], q[1], q[2], q[2], q[0]])
-		# 上を向いた縁（外向きの法線が上・左上）だけ光る
-		var cen: Vector2 = (q[0] + q[1] + q[2]) / 3.0
-		for e in range(3 if u < 0.55 else 0):
+		var ax := Vector2.from_angle(float(s.ax))
+		var nr := Vector2(-ax.y, ax.x)
+		var fc := cos(float(s.phi))
+		var q := PackedVector2Array()
+		var rot := Transform2D(float(s.rot), Vector2(float(s.s), float(s.s)), 0.0, c)
+		for v in p:
+			q.append(rot * (v - nr * v.dot(nr) * (1.0 - fc)))
+		# 光の向きに合った瞬間の照り返し
+		var spec := pow(maxf(0.0, cos(float(s.phi) - float(s.gl))), 14.0) * smoothstep(0.0, 0.06, run)
+		var show := smoothstep(0.0, 0.10, run)
+		var face := 0.45 + 0.55 * absf(fc)
+		var tint := Color(0.75, 0.88, 1.25) * (0.35 + 0.75 * float(s.shade)) * face * show
+		tint.a = a
+		var base2 := tp.size()
+		var slide := Vector2(0.16 * sin(float(s.phi)), 0.22 * sin(float(s.phi) * 0.7 + float(s.shade) * 3.0))
+		for i in range(n):
+			tp.append(q[i])
+			var k := 0.55 + 0.75 * float(i) / float(n)
+			tc.append(Color(tint.r * k, tint.g * k, tint.b * k, a))
+			var o: Vector2 = (Vector2(s.c0) + p[i]) / SCREEN
+			tu.append(Vector2(1.0 - o.x, clampf(o.y * 0.55, 0.0, 0.5)) + slide)
+		for i in range(1, n - 1):
+			ti.append_array([base2, base2 + i, base2 + i + 1])
+		if spec > 0.03:
+			var base3 := _pts.size()
+			for i in range(n):
+				_pts.append(q[i])
+				_cols.append(Color(0.80, 0.90, 1.0, a * spec * (0.80 if i < n / 2 else 0.30)))
+			for i in range(1, n - 1):
+				_idx.append_array([base3, base3 + i, base3 + i + 1])
+		var cen: Vector2 = c
+		for e in range(n):
 			var e0: Vector2 = q[e]
-			var e1: Vector2 = q[(e + 1) % 3]
-			var mid := (e0 + e1) * 0.5
-			var nrm := (mid - cen).normalized()
-			if nrm.dot(Vector2(-0.45, -0.89)) > 0.55:
+			var e1: Vector2 = q[(e + 1) % n]
+			var nrm := ((e0 + e1) * 0.5 - cen).normalized()
+			if u < 0.8 and nrm.dot(Vector2(-0.45, -0.89)) > 0.35:
 				lit_edges.append_array([e0, e1])
+			elif u < 0.55:
+				dim.append_array([e0, e1])
+	if not ti.is_empty() and scene != null:
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), ti, tp, tc, tu, PackedInt32Array(), PackedFloat32Array(), scene.get_rid())
+	elif not ti.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), ti, tp, tc)
 	_batch_end(ci)
 	if not resting.is_empty():
-		ci.draw_multiline(resting, Color(CRACK, 0.7), 1.0)
+		ci.draw_multiline(resting, Color(CRACK, 0.48), 1.0)
 	if not dim.is_empty():
-		ci.draw_multiline(dim, Color(CRACK, 0.22), 1.0)
+		ci.draw_multiline(dim, Color(CRACK, 0.26), 1.0)
 	if not lit_edges.is_empty():
-		ci.draw_multiline(lit_edges, Color(CRACK_HI, 0.8), 1.0)
+		ci.draw_multiline(lit_edges, Color(0.62, 0.74, 0.95, 0.55), 2.0)
+		ci.draw_multiline(lit_edges, Color(CRACK_HI, 0.85), 1.0)
 
 func _draw_glow(ci: CanvasItem) -> void:
 	if white > 0.0:
 		ci.draw_rect(Rect2(-MARGIN, -MARGIN, SCREEN.x + MARGIN * 2.0, SCREEN.y + MARGIN * 2.0), Color(1, 1, 1, white))
 	_batch_begin()
+	for g in gleams:
+		_gleam(g)
 	for f in flashes:
 		_flash(f)
+	for g in chips:
+		_chip(g)
 	for s in sparks:
 		var u := (clock - float(s.t0)) / float(s.life)
 		if u < 0.0:
@@ -380,6 +506,35 @@ func _draw_glow(ci: CanvasItem) -> void:
 		_draw_tracer(ci, t)
 	if extra_glow_fn.is_valid():
 		extra_glow_fn.call(ci)
+
+## 弾が当たった所のまわりのガラスの照り（斜めの帯。ガラスの面があることが分かる）。
+func _gleam(g: Dictionary) -> void:
+	var u := (clock - float(g.t0)) / 0.45
+	var k := float(g.k) * pow(1.0 - clampf(u, 0.0, 1.0), 1.8)
+	if k <= 0.01:
+		return
+	var d := Vector2(0.52, -0.854)
+	var side := Vector2(-d.y, d.x)
+	for band in [[-86.0, 260.0, 34.0, 0.16], [-22.0, 340.0, 14.0, 0.25], [58.0, 290.0, 60.0, 0.12], [150.0, 200.0, 18.0, 0.14]]:
+		var o: Vector2 = Vector2(g.p) + side * (float(band[0]) + 40.0 * u) 
+		var len_ := float(band[1])
+		var w := float(band[2])
+		var col := Color(0.55, 0.68, 0.95, float(band[3]) * k)
+		var none := Color(col, 0.0)
+		for sg in [-1.0, 1.0]:
+			_tri(o, o + d * len_ * float(sg), o + side * w, col, none, none)
+			_tri(o, o + d * len_ * float(sg), o - side * w, col, none, none)
+
+## 弾け飛ぶ小さな欠片（回って、光の向きに合った時だけ強く光る）
+func _chip(g: Dictionary) -> void:
+	var u := float(g.age) / float(g.life)
+	var spec := pow(absf(cos(float(g.phi))), 6.0)
+	var a := (1.0 - smoothstep(0.6, 1.0, u)) * (0.22 + 0.78 * spec)
+	var r := float(g.r)
+	var at: Vector2 = g.p
+	var e := Vector2.from_angle(float(g.rot))
+	var n := Vector2(-e.y, e.x) * (0.25 + 0.75 * absf(cos(float(g.phi) * 0.5)))
+	_tri(at + e * r, at - e * r * 0.6 + n * r * 0.7, at - e * r * 0.5 - n * r * 0.8, Color(CRACK_HI, a), Color(0.62, 0.74, 0.95, a * 0.6), Color(0.62, 0.74, 0.95, a * 0.35))
 
 ## 銃口の閃光: 前へ長く、斜めに短い炎の筋と、明るい芯・広い光。
 func _flash(f: Dictionary) -> void:

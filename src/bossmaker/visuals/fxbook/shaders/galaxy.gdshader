@@ -16,6 +16,8 @@ uniform float reach = 9.;
 uniform float core = 1.;
 uniform float seed = 0.;
 uniform float grid_px = 2.;
+// 1 = 縁を網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, grid_px);
@@ -40,12 +42,20 @@ void fragment(){
 		float d = fall * (.16 + 1.75 * arm) * (.18 + 1.65 * n) * (1. - .75 * lane * (.4 + n2));
 		d += exp(-r * r * 30.) * core;
 		d *= power * smoothstep(reach, reach * .72, r);
-		float e = d + (bay - .5) * .11;
+		float e = d + (smooth_a > .5 ? 0. : (bay - .5) * .11);
 		vec3 c = pal[int(clamp(e * 8.8, 0., 8.))];
+		if (smooth_a > .5) {
+			float x = clamp(d * 8.8, 0., 7.999);
+			c = mix(pal[int(x)], pal[int(x) + 1], smoothstep(.5, 1., fract(x)));
+		}
 		if (n2 > .58 && arm > .35 && r > .16 && e > .13 && e < .85) {
 			c = gas[clamp(int((n2 - .58) * 15.), 0, 2)];
 		}
-		if (bay < smoothstep(.055, .20, d)) { col = vec4(c, 1.); }
+		if (smooth_a > .5) {
+			float k = smoothstep(.055, .20, d);
+			col = vec4(c, 1.) * k + vec4(pal[2] * clamp(d * 1.6, 0., .5), 0.) * (1. - k);
+		}
+		else if (bay < smoothstep(.055, .20, d)) { col = vec4(c, 1.); }
 		else { col = vec4(pal[2] * clamp(d * 1.6, 0., .5), 0.); }
 	}
 	COLOR = col;

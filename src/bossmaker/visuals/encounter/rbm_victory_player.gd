@@ -19,12 +19,13 @@ const Allies = preload("res://src/bossmaker/visuals/encounter/rbm_victory_allies
 const Banner = preload("res://src/bossmaker/visuals/encounter/rbm_victory_banner.gd")
 const AllyFrames = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_ally_frames.gd")
 const Audio = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audio.gd")
+const StageFx = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_stage_fx.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const TvEnding = preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gd")
 const AuraGuard = preload("res://src/bossmaker/visuals/encounter/rbm_defeat_aura_guard.gd")
 const DEFEAT := {
-	"plush": preload("res://src/bossmaker/visuals/plush/rbm_plush_defeat.gd"),
-	"plush_awakened": preload("res://src/bossmaker/visuals/plush/rbm_plush_defeat.gd"),
+	"plush": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_plush.gd"),
+	"plush_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_plush_awakened.gd"),
 	"musha_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_musha_awakened.gd"),
 	"astronaut_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_astronaut_awakened.gd"),
 	"gentleman_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_gentleman_awakened.gd"),
@@ -39,20 +40,20 @@ const DEFEAT := {
 	"astronaut": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_astronaut.gd"),
 	"gentleman": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_gentleman.gd"),
 	# ヒーロー: 覚醒前は専用の「力尽きる」（2026-11-19）、覚醒後は専用（2026-11-11）。
-	"hero_boss": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_defeat.gd"),
-	"hero_boss_awakened": preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_defeat_awakened.gd"),
+	"hero_boss": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_hero_boss.gd"),
+	"hero_boss_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_hero_boss.gd"),
 	# 金環の聖獣（2026-11-13）: 覚醒前・覚醒後とも専用（金環日食が欠けて消えていく。覚醒後は深紅の輪）。
-	"lion": preload("res://src/bossmaker/visuals/lion/rbm_lion_defeat.gd"),
-	"lion_awakened": preload("res://src/bossmaker/visuals/lion/rbm_lion_defeat.gd"),
+	"lion": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lion.gd"),
+	"lion_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lion.gd"),
 	# 白磁のカラー（2026-11-16）: 覚醒前は花びらになって吹かれカラーが一輪残る、覚醒後は背の大輪が枯れて弾ける。残った花は照らされたまま。
-	"flower": preload("res://src/bossmaker/visuals/flower/rbm_flower_defeat.gd"),
-	"flower_awakened": preload("res://src/bossmaker/visuals/flower/rbm_flower_defeat.gd"),
+	"flower": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_flower.gd"),
+	"flower_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_flower.gd"),
 	# 熔鉱炉の番人（2026-11-16）: 覚醒前は冷えて崩れ岩の山が残る、覚醒後は最後の大噴火の後に岩の山が残る。
-	"lava": preload("res://src/bossmaker/visuals/lava/rbm_lava_defeat.gd"),
-	"lava_awakened": preload("res://src/bossmaker/visuals/lava/rbm_lava_defeat.gd"),
+	"lava": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lava.gd"),
+	"lava_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lava.gd"),
 	# 振り子の給仕長（2026-11-17）: 覚醒前は針が12時で止まり寝かせた懐中時計が残る、覚醒後は大時計の針が逆回転して12時で砕け、立てた懐中時計が残る。
-	"clock": preload("res://src/bossmaker/visuals/clock/rbm_clock_defeat.gd"),
-	"clock_awakened": preload("res://src/bossmaker/visuals/clock/rbm_clock_defeat.gd"),
+	"clock": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_clock.gd"),
+	"clock_awakened": preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_clock.gd"),
 }
 ## 共通の倒れ方（専用の倒れ方が覚醒前のコマ絵に依存するボスを、覚醒した後に倒した時。専用の倒れ方が無いボス＝ヒーローの覚醒前にも使う）。
 const GENERIC := preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_generic.gd")
@@ -169,7 +170,9 @@ static func has_victory(asset_id: String) -> bool:
 
 ## 勝利演出で読む素材（事前読み込みの warm_paths() 用）: ボスの12ポーズ・ボス専用のコマ絵・味方の中割りのコマ・音。
 static func warm_paths(boss_id: String, party: Array) -> Array[String]:
-	return _script_warm_paths(defeat_script(boss_id), boss_id, party)
+	var out := _script_warm_paths(defeat_script(boss_id), boss_id, party)
+	StageFx.add_warm(out, "defeat:" + boss_id)
+	return out
 
 ## 耐久勝利の演出で読む素材（事前読み込みの "survival" 用）: 退場のスクリプトが宣言した絵・コマ・音と、ボスの12ポーズ・共通の音。
 static func survival_warm_paths(boss_id: String, party: Array) -> Array[String]:
@@ -216,6 +219,8 @@ static func final_blow_paths(boss_id: String) -> Array[String]:
 	var poses := Sprites.pose_paths(boss_id)
 	if poses.size() > 11:
 		out.append(poses[11])
+	# 崩れる体・割れる床・煙は、とどめの命中の瞬間に全部作る（出すのはその後）
+	StageFx.add_warm(out, "defeat:" + boss_id)
 	return out
 
 func setup(st: Control, battle_view: Control, battle_hud: Control, audio: Node) -> void:
@@ -326,6 +331,7 @@ func _process(delta: float) -> void:
 			defeat.final_advance(_final_age, delta)
 		"playing":
 			age += delta
+			_fade_numbers()
 			defeat.advance(age, delta)
 			if age >= allies.t0:
 				at(allies.t0, "fanfare", func():
@@ -362,6 +368,12 @@ func _process(delta: float) -> void:
 			l.queue_redraw()
 	if is_instance_valid(overlay):
 		overlay.refresh()
+
+## 倒れ方が始まったら、とどめのダメージの数字をすぐに消す（崩れる体・爆発の上に数字が残らないように）
+func _fade_numbers() -> void:
+	var numbers: Variant = stage.get("_damage_numbers") if is_instance_valid(stage) else null
+	if numbers is Node2D and is_instance_valid(numbers) and not survival:
+		(numbers as Node2D).modulate.a = 1.0 - smoothstep(0.04, 0.26, age)
 
 func at(t: float, key: String, fn: Callable) -> void:
 	if age >= t and not _fired.has(key):
@@ -440,6 +452,10 @@ func cancel() -> void:
 	if allies != null:
 		allies.restore()
 	if is_instance_valid(stage):
+		var numbers: Variant = stage.get("_damage_numbers")
+		if numbers is Node2D and is_instance_valid(numbers):
+			(numbers as Node2D).clear()
+			(numbers as Node2D).modulate.a = 1.0
 		var visuals: Dictionary = stage.get("_visuals")
 		if visuals.has("boss") and is_instance_valid(visuals["boss"]):
 			(visuals["boss"] as Control).visible = true

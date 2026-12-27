@@ -8,11 +8,10 @@ const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd"
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const Intro = preload("res://src/bossmaker/visuals/encounter/intro/rbm_intro_flower.gd")
-const Defeat = preload("res://src/bossmaker/visuals/flower/rbm_flower_defeat.gd")
+const Defeat = preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_flower.gd")
 const Support = preload("res://src/bossmaker/visuals/flower/rbm_flower_support.gd")
 const IntroFx = preload("res://src/bossmaker/visuals/flower/rbm_flower_fx_intro.gd")
-const FallFx = preload("res://src/bossmaker/visuals/flower/rbm_flower_fx_fall.gd")
-const FallAwakenedFx = preload("res://src/bossmaker/visuals/flower/rbm_flower_fx_fall_awakened.gd")
+const Runner = preload("res://tests/bossmaker/encounter_scene_runner.gd")
 var _ready_assets: Array = []
 
 func before_all() -> void:
@@ -222,35 +221,45 @@ func test_intro_petals_cover_then_clear_to_a_bow() -> void:
 	assert_eq(int(fx.view.body.pose), 0, "then rises into the stance")
 	_assert_no_zoom()
 
-## 撃破（2026-11-14〜16）: 花びらになってほどけ、床にカラーが一輪だけ残る。残った花は光を消さずに照らし続ける（2026-11-16 ユーザー指定）。
+## 撃破（2026-11-14〜16。2026-12-27 エフェクトを作り直し）: 花びらになってほどけ、床にカラーが一輪だけ残る。残った花は光を消さずに照らし続ける（2026-11-16 ユーザー指定）。
 ## 覚醒後は覚醒前より長く派手（背の大輪が枯れて弾ける）。
 func test_defeat_leaves_a_lit_calla_and_the_awakened_one_is_bigger() -> void:
-	var t_map: Dictionary = (FallFx as Script).get_script_constant_map()["T"]
-	var ta_map: Dictionary = (FallAwakenedFx as Script).get_script_constant_map()["T"]
-	for pair in [[t_map, ["wither", "melt", "gone", "remain", "end"]], [ta_map, ["storm", "bloom", "wither", "burst", "gone", "remain", "end"]]]:
+	for pair in [[Defeat.T, ["wither", "melt", "gone", "remain", "end"]], [Defeat.TA, ["storm", "bloom", "wither", "burst", "gone", "remain", "end"]]]:
 		var tm: Dictionary = pair[0]
 		var order: Array = pair[1]
 		for i in range(1, order.size()):
 			assert_lt(float(tm[order[i - 1]]), float(tm[order[i]]), str(order[i]))
-	assert_gt(float(ta_map.end), float(t_map.end), "the awakened defeat lasts longer")
-	for script in [FallFx, FallAwakenedFx]:
-		var tm: Dictionary = (script as Script).get_script_constant_map()["T"]
-		var fx: RBMFlowerFxBase = _fx_in_tree(script)
-		fx.advance_pose(float(tm.gone))
-		assert_almost_eq(float(fx.body.dissolve), 1.0, 0.001, "gone by then")
-		# 残った花の光（光の筋 b_shaft）は最後まで消えない。結果の画面で止まった後も照らしている
-		fx.advance_pose(float(tm.remain) + 0.6)
-		var lit_mid: int = fx.b_shaft._c.size()
-		fx.advance_pose(float(tm.end))
-		assert_gt(fx.b_shaft._c.size(), 0, "the light still shines on the calla at the end")
-		assert_eq(fx.b_shaft._c.size(), lit_mid)
+	assert_gt(float(Defeat.TA.end), float(Defeat.T.end), "the awakened defeat lasts longer")
+	for aw in [false, true]:
+		var tm: Dictionary = Defeat.TA if aw else Defeat.T
+		var r = Runner.defeat(self, "flower", aw)
+		r.begin()
+		var d = r.player.defeat
+		assert_eq(d.duration(), float(tm.end))
+		assert_eq(d.fx.parts.has("big"), aw, "only the awakened defeat has the great bloom behind her")
+		if aw:
+			r.to(float(tm.bloom) + 0.3)
+			assert_true(d.fx.parts["big"].visible)
+			r.to(float(tm.burst) + 0.2)
+			assert_has(r.showing(), "kit", "and it bursts")
+		r.to(float(tm.gone))
+		assert_true(d.gone, "gone by then")
+		# 残った花の光（光の筋）は最後まで消えない。結果の画面で止まった後も照らしている
+		var shaft: RBMHeroFxBatch = d.fx.parts["shaft"]
+		r.to(float(tm.remain) + 0.6)
+		var lit_mid: int = shaft._c.size()
+		assert_has(r.showing(), "flower", "one calla is left")
+		r.to(float(tm.end) + 1.0)
+		assert_gt(shaft._c.size(), 0, "the light still shines on the calla at the end")
+		assert_eq(shaft._c.size(), lit_mid)
 		var alpha_end := 0.0
-		for c in fx.b_shaft._c:
+		for c in shaft._c:
 			alpha_end = maxf(alpha_end, c.a)
 		assert_gt(alpha_end, 0.05)
-	var src := FileAccess.get_file_as_string((Defeat as Script).resource_path)
-	assert_false(src.contains("_world.visible = false"), "the calla stays until the victory layer is cleared")
-	assert_eq(Array((Defeat as Script).get_script_constant_map()["SOUNDS"]).size(), 2, "the awakened defeat has its own sound")
+		assert_has(r.showing(), "flower", "the calla stays until the victory layer is cleared")
+		assert_true(r.played("game:flower/defeat_awakened" if aw else "game:flower/defeat"), "each form has its own sound")
+		assert_false(r.played("game:flower/defeat" if aw else "game:flower/defeat_awakened"))
+		r.player.cancel()
 
 func test_actions_show_partial_and_total_numbers_once_without_battle_mutation() -> void:
 	for aw in [false, true]:

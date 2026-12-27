@@ -10,7 +10,7 @@ const SOUNDS := ["enc:ghost_whisper", "enc:ghost_eyes", "enc:ghost_flicker", "en
 const SPIRIT := Color(1.0, 0.72, 0.38, 0.55)
 const FOG := Color(0.65, 0.68, 0.8, 0.35)
 ## 目の位置（ポーズ画像 512×512 の上の画素）
-const EYES := {0: [Vector2(199, 124), Vector2(229, 124)], 5: [Vector2(239, 154), Vector2(269, 154)], 11: [Vector2(229, 186), Vector2(259, 186)], 9: [Vector2(236, 150), Vector2(262, 150)]}
+const EYES := {0: [Vector2(199, 122), Vector2(227, 122)], 5: [Vector2(223, 151), Vector2(243, 151)], 11: [Vector2(284, 195), Vector2(307, 195)], 9: [Vector2(236, 150), Vector2(262, 150)]}
 
 var fog := 1.0
 

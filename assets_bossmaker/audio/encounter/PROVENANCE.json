@@ -1,0 +1,20 @@
+{
+  "files": [
+    "wolf_howl.wav",
+    "wolf_howl_short.wav"
+  ],
+  "source_title": "Yellowstone Sound Library: Wolves (yell-YELLWolves20160111T20ms2)",
+  "source_artist": "National Park Service, Yellowstone National Park",
+  "source_page": "https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm",
+  "source_license": "Public domain (work of the United States government)",
+  "source_permission": "The Yellowstone sound library states that its files are in the public domain and may be used without limitation, and asks to credit the National Park Service where appropriate.",
+  "processing": "One wolf taken from 41.86-44.42 s of the recording: only its pitch and two overtones were kept, the level was evened out, a short middle part was cut out, and echoes and a forest reverberation were added. wolf_howl_short is the same voice with more of the middle cut out.",
+  "credit_required": false,
+  "suggested_credit": "Recorded in Yellowstone National Park. Credit: National Park Service",
+  "sha256": {
+    "wolf_howl.wav": "410d80f1f1b593185e956de7c8c4ba01901e764f36813b9e0cee5ea352b9a1fe",
+    "wolf_howl_short.wav": "cfc222d26b32356a4ad9a505a5c34abc3c4772e9cddeca544c7ad1c7002fc965"
+  },
+  "chosen": "2026-12-27: the user compared five voices and chose this one (\"C\").",
+  "other_sounds_in_this_folder": "Made for this game; no outside material."
+}

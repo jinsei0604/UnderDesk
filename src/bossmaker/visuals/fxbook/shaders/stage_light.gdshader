@@ -17,6 +17,8 @@ uniform vec2 size = vec2(640., 360.);
 uniform float steps = 9.;
 // 壁（遠景）に届く割合
 uniform float wall = 1.;
+// 1 = 明るさの段を網点にせず、なめらかにする（登場・撃破）
+uniform float smooth_a = 0.;
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
 	vec2 p = floor(origin + uv * size) + .5;
@@ -38,7 +40,7 @@ void fragment(){
 		float w2 = dot(dw, dw) + back * back;
 		float on_wall = r2 / (w2 + r2 * .35) * (back / sqrt(w2)) * 1.1 * wall;
 		float k = mix(on_wall, on_floor, floor_k);
-		k = floor(k * steps + bay * .9) / steps;
+		k = smooth_a > .5 ? max(k - .015, 0.) : floor(k * steps + bay * .9) / steps;
 		sum += cols[i].rgb * k;
 	}
 	for (int i = 0; i < wave_count; i++) {
@@ -46,7 +48,7 @@ void fragment(){
 		vec2 df = vec2(p.x - a.x, (p.y - a.y) / .32);
 		float e = (length(df) - a.z) / wave_w;
 		float k = exp(-e * e) * a.w * floor_k;
-		sum += wave_col * floor(k * steps + bay * .9) / steps;
+		sum += wave_col * (smooth_a > .5 ? k : floor(k * steps + bay * .9) / steps);
 	}
 	COLOR = vec4(base * sum + sum * sum * .012, 1.);
 }

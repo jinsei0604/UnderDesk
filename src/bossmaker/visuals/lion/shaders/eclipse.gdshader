@@ -27,6 +27,8 @@ uniform float moon_k = 1.;
 uniform float wane = 0.;
 // 月の円盤の濃さ（輪が欠けて消える時に、黒い円盤だけが残らないように一緒に薄くする）
 uniform float disc_fade = 1.;
+// 欠け口を、ひびのように少しぎざぎざにする（0=今までどおり）
+uniform float cut_rag = 0.;
 
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
@@ -36,12 +38,20 @@ void fragment(){
 	// 光冠: 角度ごとに長さが揺らぐ炎の帯（尖った線にしない。丸い塊が流れる）
 	float n1 = hfx_fbm(vec2(ang * 3.2 + seed, r * .045 - flow * 1.4), 3);
 	float n2 = hfx_n(vec2(ang * 7. - flow * .6 + seed * 2., r * .08 - flow * 2.));
+	// 左端（角度の継ぎ目）で模様が段にならないように、両側の模様を混ぜる（撃破だけ。技の日食は承認された絵のまま）
+	float w = cut_rag > 0. ? smoothstep(2.5, 3.14159, abs(ang)) * .5 : 0.;
+	if (w > 0.) {
+		float a2 = ang - sign(ang) * 6.28318;
+		n1 = mix(n1, hfx_fbm(vec2(a2 * 3.2 + seed, r * .045 - flow * 1.4), 3), w);
+		n2 = mix(n2, hfx_n(vec2(a2 * 7. - flow * .6 + seed * 2., r * .08 - flow * 2.)), w);
+	}
 	float len = corona * (.55 + .75 * n1 + .25 * n2) * power;
 	float d = r - radius;
 	vec4 col = vec4(0.);
 	// 欠けた所（角度で上から両側へ。0=上、1=下まで全部）
 	float side_a = abs(atan(p.x, -p.y)) / 3.14159;
 	float gone = step(side_a + (hfx_n(vec2(ang * 9. + seed, floor(flow * 6.))) - .5) * .08, wane * 1.08);
+	if (cut_rag > 0.) { gone = step(side_a + (hfx_n(vec2(r * .16 + seed * 3., sign(p.x) * 5.)) - .5) * .075, wane * 1.08); }
 	bool cut = wane > 0. && gone > .5 && r > radius * moon_k - 1.;
 	if (d > 0. && d < len) {
 		float u = d / max(len, .001);

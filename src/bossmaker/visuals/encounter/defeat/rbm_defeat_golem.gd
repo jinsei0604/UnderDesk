@@ -1,17 +1,64 @@
 extends "res://src/bossmaker/visuals/encounter/rbm_defeat_base.gd"
 ## ゴーレムが倒れる: よろめく → 体に光るひびが走る → 崩れて地面に沈み、破片と土煙だけが残る。
+## 2026-12-27 ユーザーの選択: 崩れ落ちた所の地面が割れてめくれ上がる（_build_floor / _step_floor）。ほかは前のまま。
 
+const StageFx = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_stage_fx.gd")
+const StageHost = preload("res://src/bossmaker/visuals/encounter/rbm_encounter_stage_host.gd")
+const CRUMBLE := 0.55
 ## この演出で鳴らす音（事前読み込みの宣言）。
 const SOUNDS := ["enc:golem_crack", "enc:golem_crumble"]
 const ROCK := Color(0.40, 0.34, 0.50)
 const DUST := Color(0.50, 0.47, 0.55, 0.9)
 var cracks := 0.0
+var host: RBMFxHost
+
+func setup() -> void:
+	super.setup()
+	var fx := StageFx.new()
+	fx.boss = p.boss
+	fx.build_fn = _build_floor
+	fx.step_fn = _step_floor
+	var feet: Array = []
+	for key in p.stage.get("_party_keys"):
+		feet.append(p.stage.call("_foot", str(key)))
+	host = StageHost.make(p.stage, p.boss_body, fx, feet)
+	p.top.tree_exiting.connect(_on_top_exiting, CONNECT_ONE_SHOT)
+
+## 崩れ落ちた重みで、足元の床が割れてめくれ上がる（VICTORY の間に元の床へ戻る）
+func _build_floor(f: RBMHeroFxBase) -> void:
+	f.parts["slab"] = f.slab_quad(f.back, "slab_slam", RBMFxBook.FIRE, RBMFxBook.ROCK)
+
+func _step_floor(f: RBMHeroFxBase, t: float) -> void:
+	var a := t - CRUMBLE
+	f.show_slab(f.parts["slab"], home() * 0.5 + Vector2(5, 2), a, {"speed": 1.15, "start": 0.03, "unit": 0.72, "heat": 0.0, "lit": Color(0.5, 0.34, 0.14) * exp(-4.0 * maxf(a, 0.0)), "fade": 1.0 - smoothstep(1.9, 2.7, a)})
+
+## 演出の層が消える時に、床の部品も片付ける（親を移し替えただけの時は残す）
+func _on_top_exiting() -> void:
+	if _only_moved(p.top):
+		var top_ref: WeakRef = weakref(p.top)
+		(func():
+			var top: Node = top_ref.get_ref() as Node
+			if is_instance_valid(top) and not top.tree_exiting.is_connected(_on_top_exiting):
+				top.tree_exiting.connect(_on_top_exiting, CONNECT_ONE_SHOT)).call_deferred()
+		return
+	if is_instance_valid(host):
+		host.queue_free()
+
+static func _only_moved(n: Node) -> bool:
+	if not is_instance_valid(n):
+		return false
+	while n != null:
+		if n.is_queued_for_deletion():
+			return false
+		n = n.get_parent()
+	return true
 
 func duration() -> float:
 	return 1.55
 
 func advance(t: float, _dt: float) -> void:
 	age = t
+	host.advance(t, home())
 	var h := home()
 	if gone:
 		return

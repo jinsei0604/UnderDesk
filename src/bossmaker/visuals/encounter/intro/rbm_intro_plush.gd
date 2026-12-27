@@ -1,4 +1,4 @@
-extends "res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd"
+extends "res://src/bossmaker/visuals/encounter/rbm_intro_stage_base.gd"
 ## つぎはぎのぬいぐるみ（plush）の登場「縫い直し」（2026-11-17 初版、2026-11-19 ユーザーの指摘で部位ごとの糸に作り直し、
 ## 同日「糸を縫い付ける演出（初版の針）もいれて」で針が縫い目を縫って回る形を足した。表示専用。戦闘の状態・乱数・保存データには触れない）。
 ## 意味: 裁縫部屋の床に、頭・胴・両腕・両足がバラバラに散らばっている → 胴の縫い目から部位ごとに赤い糸が飛び、それぞれの部位を刺す
@@ -9,6 +9,7 @@ extends "res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd"
 ## tools/plush/bake_intro_parts.gd が作る。6つを重ねるとコマ 0 と画素が一致する）。部位は動かすだけで、伸縮・回転しない。
 ## 全部そろった所で立ち姿のコマ 0 に替える（同じ絵なので見た目は変わらない）。手を振るのは全体攻撃のコマ（57/53）。
 ## 最後の立ち姿は戦闘中の立ち姿と同じ絵・同じ足元。カメラは寄らない（揺れだけ）。
+## 2026-12-27 エフェクトを作り直し: 窓の月明かり・よれた糸・針の光・引きずるほこり・縫い目からこぼれる綿・ランプの暖かい光。流れと時刻は今までと同じ。
 ## 音は1本（assets_bossmaker/audio/plush/intro.wav、tools/plush/audio/build.mjs。演出の0秒＝音の0秒）。
 
 const Data = preload("res://src/bossmaker/visuals/plush/rbm_plush_data.gd")
@@ -55,6 +56,11 @@ const THREAD := Color("#b8323f")
 const NEEDLE := Color("#d8dde6")
 const NEEDLE_DARK := Color("#7d8796")
 const FLUFF := Color("#eee0bb")
+const CORD_D := Color("#4e0f1a")
+const CORD_L := Color("#f07a80")
+const MOON := Color(0.66, 0.78, 1.0)
+const LAMP := Color(1.0, 0.80, 0.52)
+const WHITE := Color("#f6f8ff")
 
 var _atlas: Texture2D
 var _parts := {}
@@ -194,7 +200,7 @@ func _needle(te: float) -> Array:
 		return []
 	return [last.lerp(Vector2(last.x + 20.0, -40.0), u3 * u3), Vector2(0.1, -1.0).normalized()]
 
-func advance(t: float, _dt: float) -> void:
+func act(t: float, _dt: float) -> void:
 	fade_in(t, LEAD, 0.25)
 	bars(t, 0.30)
 	p.se(LEAD, "game:plush/intro", 1.0)
@@ -254,99 +260,262 @@ func draw_body(ci: CanvasItem) -> void:
 func draw_flat(_ci: CanvasItem) -> void:
 	pass
 
-func extra_top(ci: CanvasItem) -> void:
+# --- エフェクト（論理ドット＝ステージの半分）-------------------------------------
+
+func build(f: RBMHeroFxBase) -> void:
+	f.parts["patch"] = f.live(f.pixel_batch(f.back, false))
+	f.parts["beam"] = f.live(f.pixel_batch(f.back))
+	f.parts["dust_b"] = f.book_quad(f.back, "dust_back", RBMFxBook.COTTONLIT, RBMFxBook.ATTICDUST, {"seed": 2.0, "halo": 0.0})
+	f.parts["drag"] = f.live(f.puff_layer(f.back, RBMFxBook.COTTONLIT, RBMFxBook.ATTICDUST))
+	f.parts["cotton_b"] = f.live(f.puff_layer(f.back, RBMFxBook.COTTONLIT, RBMFxBook.COTTON))
+	f.parts["cotton"] = f.live(f.puff_layer(f.front, RBMFxBook.COTTONLIT, RBMFxBook.COTTON))
+	f.parts["cord"] = f.live(f.pixel_batch(f.front, false))
+	f.parts["dust_f"] = f.book_quad(f.front, "dust_front", RBMFxBook.COTTONLIT, RBMFxBook.ATTICDUST, {"seed": 2.0, "halo": 0.0})
+	f.parts["add"] = f.live(f.pixel_batch(f.front))
+
+func step(f: RBMHeroFxBase, t: float) -> void:
 	var te := _te
-	var whole := te >= float(T.whole)
-	# 糸: 胴の縫い目から部位ごとに飛ぶ（先に小さな針）→ たるんだ糸が張る → 引き寄せる間は縮む → 付いたら縫い跡になる
-	for i in range(ORDER.size()):
-		var part: String = ORDER[i]
-		var s := float(T.shoot[i])
-		if te < s or whole:
-			continue
-		var arrive := float(T.pull[i]) + float(T.travel[i])
-		if te >= arrive:
-			continue
-		var from := _seam_on(part, "torso", te)
-		var to := _seam_on(part, part, te)
-		var grow := RBMHeroFx.ramp(te, s, s + float(T.shot))
-		var tip := from.lerp(to, grow)
-		# たるみ（張る前は下へ垂れる）
-		var slack := 1.0 - RBMHeroFx.ramp(te, float(T.tighten) + 0.03 * i, float(T.pull[i]))
-		var sag := 10.0 * slack * grow
-		var pts := PackedVector2Array()
-		for k in range(9):
-			var u := float(k) / 8.0
-			var q := from.lerp(tip, u) + Vector2(0, sin(u * PI) * sag)
-			pts.append(q.round())
-		ci.draw_polyline(pts, THREAD, 2.0)
-		# 飛んでいる間は先に小さな針
-		if grow < 1.0:
-			var dir := (to - from).normalized()
-			ci.draw_line(tip - dir * 12.0, tip, NEEDLE_DARK, 2.0)
-			ci.draw_line(tip - dir * 12.0, tip - dir * 2.0, NEEDLE, 1.0)
-		# 刺した瞬間の小さな光
-		var pa := te - (s + float(T.shot))
-		if pa >= 0.0 and pa < 0.12:
-			glow(ci, to, 1.0 - pa / 0.12, Color(1, 0.95, 0.9))
-	# 縫い跡（赤い糸の短い縫い目。針が刺すたびに1つずつ増え、色が戻った後に消える）
-	var mark_fade := 1.0 - RBMHeroFx.ramp(te, float(T.alive) + 0.2, float(T.alive) + 0.8)
-	if mark_fade > 0.0:
-		for i in range(ORDER.size()):
-			for k in range(STITCHES):
-				var at := float(T.sew[i]) + float(T.stitch) * k
-				if te < at:
-					continue
-				var m := _stitch_point(i, k).round()
-				ci.draw_line(m + Vector2(-3, -2), m + Vector2(3, 2), Color(THREAD, mark_fade), 2.0)
-				ci.draw_line(m + Vector2(-3, 2), m + Vector2(3, -2), Color(THREAD, mark_fade), 2.0)
-				var ga := te - at
-				if ga < 0.1:
-					glow(ci, m, 1.0 - ga / 0.1, Color(1, 0.95, 0.9))
-	# 縫う糸: 針の糸穴から、最後に刺した点まで（飛んでくる間は後ろにたなびく）。針が上へ抜けると張って、切れて縮む
-	var needle := _needle(te)
-	var last_stitch := Vector2.INF
-	for at_i in range(ORDER.size()):
-		for k in range(STITCHES):
-			if te >= float(T.sew[at_i]) + float(T.stitch) * k:
-				last_stitch = _stitch_point(at_i, k)
-	if not needle.is_empty():
-		var npos: Vector2 = needle[0]
-		var ndir: Vector2 = needle[1]
-		var eye_pt := npos - ndir * 24.0
-		if last_stitch == Vector2.INF:
-			ci.draw_line(eye_pt - ndir * 34.0 + Vector2(0, 8), eye_pt, THREAD, 2.0)
-		elif te < float(T.snap):
-			ci.draw_line(last_stitch, eye_pt, THREAD, 2.0)
-		# 針（細い銀の線と、糸を通す小さな輪）
-		ci.draw_line(npos - ndir * 26.0, npos, NEEDLE_DARK, 3.0)
-		ci.draw_line(npos - ndir * 26.0, npos - ndir * 2.0, NEEDLE, 1.0)
-		ci.draw_arc(npos - ndir * 28.0, 2.5, 0.0, TAU, 10, NEEDLE_DARK, 1.0)
-	# 糸が切れる所の小さな光と、上へ縮む切れ端
-	var sa := te - float(T.snap)
-	if sa >= 0.0 and sa < 0.25 and last_stitch != Vector2.INF:
-		var end := last_stitch.lerp(last_stitch + Vector2(4, -30), RBMHeroFx.ramp(sa, 0.0, 0.2))
-		ci.draw_line(last_stitch, end, Color(THREAD, 1.0 - sa / 0.25), 2.0)
-		if sa < 0.12:
-			glow(ci, end, 1.0 - sa / 0.12, Color(1, 0.9, 0.85))
-	# 部位が付くたびに舞う綿のくず（ゆっくり落ちる）
-	for i in range(ORDER.size()):
-		var part: String = ORDER[i]
-		var aa := te - (float(T.pull[i]) + float(T.travel[i]))
-		if aa < 0.0 or aa > 1.0:
-			continue
-		var c := _foot + FRAME_OFFSET + Vector2(SEAM[part])
-		for j in range(6):
-			var r1 := RBMHeroFx.r(j + i * 7, 301)
-			var r2 := RBMHeroFx.r(j + i * 7, 302)
-			var vel := Vector2((r1 - 0.5) * 80.0, -40.0 - 40.0 * r2)
-			var pos := c + vel * minf(aa, 0.3) + Vector2(sin(aa * 4.0 + j) * 5.0, maxf(0.0, aa - 0.3) * 20.0)
-			var fa := 1.0 - RBMHeroFx.ramp(aa, 0.5 + 0.4 * r2, 1.0)
-			ci.draw_rect(Rect2(pos.round(), Vector2(2, 2) * (1.0 + float(j % 2))), Color(FLUFF, 0.9 * fa))
-	# ボタンの目が一瞬だけ赤く光る（覚醒後の予告。小さな光で、画面の20%よりずっと小さい）
+	var g := dot(_foot)
+	var out := tail(t)
+	var warm := RBMHeroFx.ramp(te, float(T.alive), float(T.alive) + 0.45)
+	_moonbeam(f, te, g, smoothstep(0.0, 0.35, te) * (0.95 - 0.65 * warm) * out)
+	f.lamp(g + Vector2(26, 0), 56.0, 150.0, LAMP, 0.30 * warm * out)
+	_threads(f, te)
+	_stitches(f, te)
+	_joins(f, te, g)
+	# 全部そろって命が宿る: 床に暖かい光がひろがり、綿くずがふわりと浮く
+	var a := te - float(T.alive)
+	if a >= 0.0:
+		f.ripple(g, 12.0 + 170.0 * (1.0 - exp(-3.2 * a)), 0.20 * exp(-3.8 * a), Color(0.70, 0.82, 1.0))
+		f.lamp(g, 30.0, 120.0, LAMP, 0.42 * exp(-3.2 * a))
+		for i in range(22):
+			var u := (a - 0.16 * n1(i, 331)) / (0.8 + 0.5 * n1(i, 332))
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var q := g + Vector2((n1(i, 333) - 0.5) * 92.0 + 4.0 * sin(u * 7.0 + i), -4.0 - (18.0 + 62.0 * n1(i, 334)) * (1.0 - pow(1.0 - u, 1.8)))
+			(f.parts["add"] as RBMHeroFxBatch).dot_px(q, 1.0 if i % 3 != 0 else 1.6, Color(1.0, 0.92, 0.76, 0.95 * sin(PI * u)))
+	# ボタンの目が一瞬だけ赤く光る（覚醒後の予告。小さな光）
 	var ea := te - float(T.eye)
 	if ea >= 0.0 and ea < 0.4:
 		var k := RBMHeroFx.env(ea, 0.0, 0.04, 0.16, 0.4)
-		glow(ci, _foot + EYE_RIGHT, k, Color(1.0, 0.18, 0.2))
+		var at := dot(_foot + EYE_RIGHT)
+		RBMHeroRooftop.glow(f.parts["add"], at, 6.5, Color(1.0, 0.08, 0.12, 0.75 * k))
+		f.twinkle(f.parts["add"], at, 6.0 * k, Color(1.0, 0.40, 0.40, k))
+		f.lamp(g, 30.0, 70.0, Color(1.0, 0.16, 0.18), 0.16 * k)
+
+## 窓から部位の散らばる床へ射す月明かり（桟の影が2本）と、床に落ちた窓の形、漂うほこり
+func _moonbeam(f: RBMHeroFxBase, t: float, g: Vector2, power: float) -> void:
+	if power <= 0.01:
+		return
+	var b: RBMHeroFxBatch = f.parts["beam"]
+	var src := Vector2(424, -6)
+	for i in range(28):
+		var u0 := float(i) / 28.0
+		var u1 := float(i + 1) / 28.0
+		var k0 := power * _bars_k(u0, t)
+		var k1 := power * _bars_k(u1, t)
+		var a0 := src + Vector2(lerpf(-34, 34, u0), 0)
+		var a1 := src + Vector2(lerpf(-34, 34, u1), 0)
+		var c0 := g + Vector2(lerpf(-62, 52, u0), 5.0 - 9.0 * absf(u0 - 0.5))
+		var c1 := g + Vector2(lerpf(-62, 52, u1), 5.0 - 9.0 * absf(u1 - 0.5))
+		b.quad(a0, a1, c1, c0, Color(MOON, 0.08 * k0), Color(MOON, 0.08 * k1), Color(MOON, 0.24 * k1), Color(MOON, 0.24 * k0))
+	var pb: RBMHeroFxBatch = f.parts["patch"]
+	var c := g + Vector2(-6, 3)
+	for r in range(2):
+		for i in range(4):
+			var x0 := -44.0 + 23.0 * i
+			var y0 := -11.0 + 13.0 * r
+			var col := Color(0.66, 0.72, 0.98, (0.42 if i == 1 or i == 2 else 0.28) * minf(power, 1.0))
+			var a := c + Vector2(x0 - y0 * 0.9, y0)
+			var d := c + Vector2(x0 - (y0 + 11.0) * 0.9, y0 + 11.0)
+			pb.quad(a, a + Vector2(20, 0), d + Vector2(20, 0), d, col, col, col, col)
+	f.lamp(g, 30.0, 100.0, MOON, 0.15 * power)
+	for i in range(34):
+		var s := fmod(t * (0.05 + 0.05 * n1(i, 601)) + n1(i, 602), 1.0)
+		var u := n1(i, 603)
+		var q := src.lerp(g, s) + Vector2(lerpf(-34, 34, u) + (u - 0.5) * 46.0 * s + 5.0 * sin(t * 0.8 + i), 0)
+		(f.parts["add"] as RBMHeroFxBatch).dot_px(q, 1.0 if i % 3 != 0 else 1.6, Color(WHITE, power * 0.75 * sin(PI * s) * (0.6 + 0.4 * sin(t * 2.2 + i * 2.0))))
+
+static func _bars_k(u: float, t: float) -> float:
+	var soft := smoothstep(0.0, 0.26, u) * smoothstep(1.0, 0.74, u)
+	var bars_ := 1.0 - 0.45 * exp(-pow((u - 0.36) / 0.045, 2.0)) - 0.45 * exp(-pow((u - 0.64) / 0.045, 2.0))
+	return soft * bars_ * (0.88 + 0.12 * sin(t * 1.3 + u * 9.0))
+
+## よれた赤い糸（影・糸・撚り目の照り）
+func _cord(f: RBMHeroFxBase, pts: PackedVector2Array, fade: float = 1.0) -> void:
+	var b: RBMHeroFxBatch = f.parts["cord"]
+	for i in range(pts.size() - 1):
+		b.line(pts[i] + Vector2(0, 0.8), pts[i + 1] + Vector2(0, 0.8), 0.9, Color(CORD_D, fade), Color(CORD_D, fade))
+	for i in range(pts.size() - 1):
+		b.line(pts[i], pts[i + 1], 0.9, Color(THREAD, fade), Color(THREAD, fade))
+	var run := 0.0
+	for i in range(pts.size() - 1):
+		var d := pts[i].distance_to(pts[i + 1])
+		if d <= 0.01:
+			continue
+		var s := fposmod(6.0 - run, 6.0)
+		while s < d:
+			b.dot_px(pts[i].lerp(pts[i + 1], s / d), 0.5, Color(CORD_L, fade * 0.8))
+			s += 6.0
+		run += d
+
+## 針（軸の陰影・照り・糸穴）。was: 少し前の位置（速く動く間は光の尾を引く）
+func _draw_needle(f: RBMHeroFxBase, tip: Vector2, dir: Vector2, was: Vector2, length: float = 15.0) -> void:
+	var b: RBMHeroFxBatch = f.parts["cord"]
+	var add: RBMHeroFxBatch = f.parts["add"]
+	var tail_ := tip - dir * length
+	var side := dir.orthogonal()
+	if tip.distance_to(was) > 5.0:
+		add.streak(was - dir * length, tail_, 1.6, Color(0.80, 0.88, 1.0, 0.0), Color(0.86, 0.92, 1.0, 0.75))
+	b.line(tail_, tip, 2.6, Color("#2c3240"), Color("#2c3240"))
+	b.line(tail_, tip - dir * 1.0, 1.4, NEEDLE_DARK, NEEDLE)
+	b.line(tail_ + side * -0.5, tip - dir * 3.0 + side * -0.5, 0.7, NEEDLE, Color.WHITE)
+	b.line(tail_ - dir * 3.4 - side * 1.3, tail_ - side * 1.3, 1.0, NEEDLE_DARK, NEEDLE)
+	b.line(tail_ - dir * 3.4 + side * 1.3, tail_ + side * 1.3, 1.0, NEEDLE_DARK, NEEDLE)
+	b.line(tail_ - dir * 3.4 - side * 1.3, tail_ - dir * 3.4 + side * 1.3, 1.0, NEEDLE, NEEDLE)
+
+## 胴の縫い目から部位ごとに飛ぶ糸: 針が先を行く → たるんだ糸が張って震える → 引き寄せる間は縮む
+func _threads(f: RBMHeroFxBase, te: float) -> void:
+	if te >= float(T.whole):
+		return
+	var add: RBMHeroFxBatch = f.parts["add"]
+	for i in range(ORDER.size()):
+		var part: String = ORDER[i]
+		var s := float(T.shoot[i])
+		if te < s or te >= float(T.pull[i]) + float(T.travel[i]):
+			continue
+		var from := dot(_seam_on(part, "torso", te))
+		var to := dot(_seam_on(part, part, te))
+		var grow := RBMHeroFx.ramp(te, s, s + float(T.shot))
+		var tip := from.lerp(to, grow)
+		var tight := float(T.tighten) + 0.03 * i
+		var slack := 1.0 - RBMHeroFx.ramp(te, tight, tight + 0.09)
+		var sag := 6.0 * slack * grow
+		var ring_ := 2.4 * exp(-9.0 * maxf(te - tight - 0.09, 0.0)) * sin(te * 92.0) * float(te >= tight + 0.09)
+		var n := (to - from).normalized().orthogonal()
+		var pts := PackedVector2Array()
+		for k in range(13):
+			var u := float(k) / 12.0
+			pts.append(from.lerp(tip, u) + Vector2(0, sin(u * PI) * sag) + n * sin(u * PI) * ring_)
+		_cord(f, pts)
+		if grow < 1.0:
+			var dir := (to - from).normalized()
+			_draw_needle(f, tip, dir, from.lerp(to, maxf(0.0, grow - 0.16)), 8.0)
+		# 刺さった瞬間: 光と、綿がひとつこぼれる
+		var pa := te - (s + float(T.shot))
+		if pa >= 0.0 and pa < 0.16:
+			f.twinkle(add, to, 9.0 * (1.0 - pa / 0.16), Color(1.0, 0.96, 0.90, 1.0))
+		_fluff(f, to, pa, 3, 401 + i * 11, 0.5, true)
+		# 糸が張り切った瞬間の小さな光
+		var ta := te - tight - 0.09
+		if ta >= 0.0 and ta < 0.12:
+			f.twinkle(add, from.lerp(to, 0.5), 7.0 * (1.0 - ta / 0.12), Color(1.0, 0.80, 0.80, 0.9))
+
+## 縫い付ける針と縫い跡
+func _stitches(f: RBMHeroFxBase, te: float) -> void:
+	var b: RBMHeroFxBatch = f.parts["cord"]
+	var add: RBMHeroFxBatch = f.parts["add"]
+	var mark := 1.0 - RBMHeroFx.ramp(te, float(T.alive) + 0.2, float(T.alive) + 0.8)
+	var last := Vector2.INF
+	for i in range(ORDER.size()):
+		for k in range(STITCHES):
+			var at := float(T.sew[i]) + float(T.stitch) * k
+			if te < at:
+				continue
+			var m := dot(_stitch_point(i, k))
+			last = m
+			if mark > 0.0:
+				for d in [Vector2(1.5, 1.0), Vector2(1.5, -1.0)]:
+					var v: Vector2 = d
+					b.line(m - v, m + v, 0.9, Color(CORD_D, mark), Color(THREAD, mark))
+			var ga := te - at
+			if ga < 0.12:
+				f.twinkle(add, m, 8.0 * (1.0 - ga / 0.12), Color(1.0, 0.95, 0.88, 1.0))
+			_fluff(f, m, ga, 2, 501 + i * 17 + k * 5, 0.45, true)
+	var needle := _needle(te)
+	if not needle.is_empty():
+		var npos := dot(Vector2(needle[0]))
+		var ndir: Vector2 = needle[1]
+		var before := _needle(te - 0.035)
+		var was := dot(Vector2(before[0])) if not before.is_empty() else npos
+		var eye_pt := npos - ndir * 17.0
+		var pts := PackedVector2Array()
+		if last == Vector2.INF:
+			# 飛んでくる間は、糸が後ろにたなびく
+			for k in range(9):
+				var u := float(k) / 8.0
+				pts.append(eye_pt - ndir * 40.0 * u + ndir.orthogonal() * sin(u * 7.0 - te * 26.0) * 5.0 * u + Vector2(0, 6.0 * u * u))
+			_cord(f, pts)
+		elif te < float(T.snap):
+			var slack := 5.0 * (1.0 - RBMHeroFx.ramp(te, float(T.needle_out), float(T.needle_out) + 0.08))
+			for k in range(9):
+				var u := float(k) / 8.0
+				pts.append(last.lerp(eye_pt, u) + Vector2(0, sin(u * PI) * slack))
+			_cord(f, pts)
+		_draw_needle(f, npos, ndir, was)
+	# 糸がぷつっと切れて、切れ端が丸まりながら縮む
+	var sa := te - float(T.snap)
+	if sa >= 0.0 and sa < 0.45 and last != Vector2.INF:
+		var pts := PackedVector2Array()
+		var len_ := 17.0 * (1.0 - RBMHeroFx.ramp(sa, 0.0, 0.45))
+		for k in range(8):
+			var u := float(k) / 7.0
+			pts.append(last + Vector2(2.0 * u + 4.0 * sin(u * 5.0 + sa * 22.0) * u, -len_ * u))
+		_cord(f, pts, 1.0 - RBMHeroFx.ramp(sa, 0.25, 0.45))
+		if sa < 0.16:
+			f.twinkle(add, last + Vector2(3, -18), 11.0 * (1.0 - sa / 0.16), Color(1.0, 0.92, 0.88, 1.0))
+
+## 部位を引きずる床のほこり・付いた所からこぼれる綿。頭は大きく
+func _joins(f: RBMHeroFxBase, te: float, g: Vector2) -> void:
+	for i in range(ORDER.size()):
+		var part: String = ORDER[i]
+		var a := te - float(T.pull[i])
+		var tex: Texture2D = _parts.get(part)
+		if a > 0.0 and a < 0.9 and tex != null:
+			var lay := Vector2(dot(_part_center(part)).x, g.y + 3.0)
+			for j in range(4 if part == "head" else 3):
+				var u := (a - 0.022 * j) / (0.40 + 0.20 * n1(j, 341 + i))
+				if u <= 0.0 or u >= 1.0:
+					continue
+				var way := signf(g.x - lay.x)
+				f.book_puff(f.parts["drag"], lay + Vector2(way * (3.0 + 7.0 * j) + (n1(j, 342 + i) - 0.5) * 9.0 - way * 8.0 * u, -2.0 - 8.0 * u), (17.0 + 9.0 * n1(j, 343 + i)) * (0.55 + 0.65 * sqrt(u)), 0.16 + 0.70 * u, i * 5 + j, 0.0, 0.82)
+		var aa := te - (float(T.pull[i]) + float(T.travel[i]))
+		if aa < 0.0:
+			continue
+		var head := part == "head"
+		var c := dot(_foot + FRAME_OFFSET + Vector2(SEAM[part]))
+		_fluff(f, c, aa, 16 if head else 8, 601 + i * 19, 1.3 if head else 1.0)
+		if aa < 0.3:
+			f.lamp(g, 30.0, 90.0, Color(1.0, 0.92, 0.80), (0.42 if head else 0.20) * exp(-9.0 * aa))
+		if head:
+			var o := {"fade": 0.48, "speed": 1.45, "start": 0.05, "kick": 0.10, "light": 0.92, "erode": RBMHeroFx.ramp(aa, 0.16, 0.62)}
+			f.show_book(f.parts["dust_b"], g + Vector2(0, 3), 0.44, aa, o)
+			f.show_book(f.parts["dust_f"], g + Vector2(0, 5), 0.44, aa, o)
+
+func _part_center(part: String) -> Vector2:
+	return _foot + FRAME_OFFSET + Vector2(SCATTER[part]) + Vector2(SEAM[part])
+
+## こぼれる綿: ぽんと出て空気で止まり、左右に揺れながらゆっくり落ちて、小さくなって消える
+func _fluff(f: RBMHeroFxBase, o: Vector2, a: float, n: int, seed_: int, power: float, dots: bool = false) -> void:
+	if a <= 0.0 or a > 1.7:
+		return
+	var add: RBMHeroFxBatch = f.parts["add"]
+	for i in range(n):
+		var b := a - 0.05 * n1(i, seed_)
+		var life := 0.75 + 0.75 * n1(i, seed_ + 1)
+		if b <= 0.0 or b >= life:
+			continue
+		var u := b / life
+		# 体の中心から外へ向けて飛ぶ（体の前に溜まらない）
+		var away := signf(o.x - dot(_foot).x) if absf(o.x - dot(_foot).x) > 4.0 else (1.0 if i % 2 == 0 else -1.0)
+		var ang := -PI * 0.5 + away * PI * (0.10 + 0.52 * n1(i, seed_ + 2))
+		var v := (110.0 + 190.0 * n1(i, seed_ + 3)) * power
+		var q := o + Vector2(cos(ang), sin(ang)) * v * (1.0 - exp(-6.0 * b)) / 6.0 + Vector2(4.0 * sin(b * 4.0 + i) * minf(b * 2.0, 1.0), 15.0 * b * b)
+		var size_ := (9.0 + 9.0 * n1(i, seed_ + 4)) * sqrt(power) * (0.5 + 0.5 * minf(b / 0.12, 1.0)) * (1.0 - smoothstep(0.70, 1.0, u))
+		if not dots and i % 2 == 0 and size_ > 4.0:
+			f.book_puff(f.parts["cotton"] if i % 6 == 0 else f.parts["cotton_b"], q, size_ * 1.25, 0.14 + 0.12 * n1(i, seed_ + 5), i + seed_, 0.0, 1.0)
+		else:
+			add.dot_px(q, 1.4, Color(1.0, 0.95, 0.82, 0.85 * (1.0 - smoothstep(0.6, 1.0, u))))
 
 ## 目の位置（共通の目の光で使う。ここでは使わない）
 func eye_points() -> Array:

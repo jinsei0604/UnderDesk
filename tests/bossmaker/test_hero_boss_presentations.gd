@@ -217,29 +217,37 @@ func test_selection_save_and_reload() -> void:
 	RBMLocalStageRepository.set_stages_dir_for_testing("")
 
 # ---------------------------------------------------------------------------
-# 覚醒後の撃破（2026-11-11）: 専用の撃破、素材の宣言、中断で元に戻る、倒れ切る（覚醒前の撃破は 2026-11-17 から専用。下の方で確かめる）
+# 撃破（覚醒後 2026-11-11・覚醒前 2026-11-17。2026-12-27 エフェクトを作り直して1つのスクリプトに）:
+# 覚醒前と覚醒後で時刻・コマ・音が違う、素材の宣言、中断で元に戻る、倒れ切る
 
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
-const Defeat = preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_defeat_awakened.gd")
+const Defeat = preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_hero_boss.gd")
+const Runner = preload("res://tests/bossmaker/encounter_scene_runner.gd")
 
-func test_awakened_defeat_is_dedicated_and_declares_its_materials() -> void:
-	assert_eq(VictoryPlayer.defeat_script("hero_boss_awakened"), Defeat)
-	assert_ne(VictoryPlayer.defeat_script("hero_boss"), Defeat, "the normal form has its own defeat (2026-11-17)")
-	var warm := VictoryPlayer.warm_paths("hero_boss_awakened", ["hero", "butler", "healer", "samurai"])
-	var before_hit := VictoryPlayer.final_blow_paths("hero_boss_awakened")
-	for path in Defeat.VFX_PATHS:
-		assert_true(ResourceLoader.exists(path), path)
-		assert_true(warm.has(path), "read before the victory: " + path)
-		assert_true(before_hit.has(path), "read before the final blow: " + path)
-	var sound_path := "res://assets_bossmaker/audio/hero_boss/awakened_defeat.wav"
-	assert_true(ResourceLoader.exists(sound_path))
-	assert_true(VictoryPlayer.victory_keys("hero_boss_awakened").has(Defeat.SOUND))
-	assert_true(warm.has(sound_path))
-	assert_false(VictoryPlayer.victory_keys("hero_boss").has(Defeat.SOUND), "only the awakened defeat plays it")
+func test_both_defeats_declare_their_materials_and_play_their_own_sound() -> void:
+	for aw in [false, true]:
+		var asset := "hero_boss_awakened" if aw else "hero_boss"
+		assert_eq(VictoryPlayer.defeat_script(asset), Defeat)
+		var warm := VictoryPlayer.warm_paths(asset, ["hero", "butler", "healer", "samurai"])
+		var before_hit := VictoryPlayer.final_blow_paths(asset)
+		for path in Defeat.VFX_PATHS:
+			assert_true(ResourceLoader.exists(path), path)
+			assert_true(warm.has(path), "read before the victory: " + path)
+			assert_true(before_hit.has(path), "read before the final blow: " + path)
+		for key: String in Defeat.SOUNDS:
+			var sound_path := "res://assets_bossmaker/audio/%s.wav" % key.trim_prefix("game:")
+			assert_true(ResourceLoader.exists(sound_path))
+			assert_true(VictoryPlayer.victory_keys(asset).has(key))
+			assert_true(warm.has(sound_path))
+		var r = Runner.defeat(self, "hero_boss", aw)
+		r.begin()
+		assert_almost_eq(r.player.defeat.duration(), float((RBMHeroFxTiming.FALL if aw else RBMHeroFxTiming.DOWN).end), 0.001)
+		assert_true(r.played("game:hero_boss/awakened_defeat" if aw else "game:hero_boss/defeat"), "each form has its own sound")
+		assert_false(r.played("game:hero_boss/defeat" if aw else "game:hero_boss/awakened_defeat"))
+		r.player.cancel()
 	for cel in Defeat.CEL_TOP_LEFT:
 		var tex := load(Defeat.ROOT + cel + ".png") as Texture2D
-		assert_eq(tex.get_size(), Defeat.DEFEAT_CANVAS, cel)
-	assert_almost_eq(Defeat.new().duration(), float(RBMHeroFxTiming.FALL.end), 0.001)
+		assert_eq(tex.get_size(), Defeat.CANVAS, cel)
 
 func _awakened_victory() -> Dictionary:
 	var draft := RBMCreatorDraft.new()
@@ -272,7 +280,7 @@ func _awakened_victory() -> Dictionary:
 func _defeat_nodes(stage: Control) -> Array:
 	var out: Array = []
 	for n in stage.get_children():
-		if str(n.name).begins_with("HeroDefeat") or str(n.name).begins_with("Victory"):
+		if str(n.name).begins_with("EncounterStageFx") or str(n.name).begins_with("Victory"):
 			out.append(str(n.name))
 	return out
 
@@ -285,8 +293,7 @@ func test_awakened_defeat_cancel_restores_the_stage() -> void:
 	assert_eq(str(stage._asset_ids.boss), "hero_boss_awakened")
 	var state_before := JSON.stringify(view.session.battle.presentation_state())
 	assert_true(director.on_presentation_finished())
-	assert_true(_defeat_nodes(stage).has("HeroDefeatWorld"), "the defeat builds its own layers")
-	assert_true(_defeat_nodes(stage).has("HeroDefeatPost"))
+	assert_true(_defeat_nodes(stage).has("EncounterStageFx"), "the defeat builds its own layers")
 	for i in 20:
 		await get_tree().process_frame
 	director.cancel()
@@ -320,10 +327,10 @@ func test_awakened_defeat_runs_through_and_the_body_is_gone() -> void:
 		player._process(1.0 / 30.0)
 		t += 1.0 / 30.0
 		if player.state == "playing" and not player.defeat.gone:
-			cels[str(player.defeat.bs.get("cel", ""))] = true
+			cels[str(player.defeat.cel)] = true
 	assert_eq(cels.keys(), ["omega", "release2", "release3", "release1"], "kneel → burst → restored → light")
 	assert_true(player.defeat.gone, "the body is gone at the end")
-	assert_true(player.defeat.dissolve >= 0.99)
+	assert_gte(float(player.defeat.body["burn"]), 0.99, "it has melted into light completely")
 
 # ---------------------------------------------------------------------------
 # 登場「救難信号」・支援・覚醒前の撃破「力尽きる」（2026-11-17）
@@ -332,8 +339,6 @@ const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_pla
 const Intro = preload("res://src/bossmaker/visuals/encounter/intro/rbm_intro_hero_boss.gd")
 const IntroFx = preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_fx_intro.gd")
 const Support = preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_support.gd")
-const NormalDefeat = preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_boss_defeat.gd")
-const DownFx = preload("res://src/bossmaker/visuals/hero_boss/rbm_hero_fx_down.gd")
 
 ## エフェクトだけを木に入れて動かす（つなぎなし）
 func _hero_fx_in_tree(script: GDScript) -> Node:
@@ -458,35 +463,26 @@ func test_support_changes_pose_once_and_shows_one_number() -> void:
 ## 覚醒前の撃破: 胸の灯の点滅がだんだん速くなる → 片膝 → 光の粒になって消える。照射器では照らさない（2026-11-19 ユーザーの指摘）。
 ## とどめで胸の小さな光の円・火花（共通の入りの印）を出さない。
 func test_normal_defeat_runs_down_and_fades_away() -> void:
-	assert_eq(VictoryPlayer.defeat_script("hero_boss"), NormalDefeat)
 	var T: Dictionary = RBMHeroFxTiming.DOWN
 	var order := ["stand", "kneel", "out", "melt", "gone", "end"]
 	for i in range(1, order.size()):
 		assert_lt(float(T[order[i - 1]]), float(T[order[i]]), order[i])
 	var b := float(T.blink)
 	var o := float(T.out)
-	assert_lt(DownFx.blink_phase(b + 0.4) - DownFx.blink_phase(b), DownFx.blink_phase(o) - DownFx.blink_phase(o - 0.4), "the warning light blinks faster and faster")
-	var fx = _hero_fx_in_tree(DownFx)
-	assert_false("b_beam" in fx, "no searchlight beams")
-	fx.advance(float(T.end), "release1", Vector2(396, 238), Vector2(396, 238))
-	var left := 0.0
-	for c in fx.b_add._c:
-		left = maxf(left, c.a)
-	assert_lt(left, 0.01, "the light particles are gone at the end")
-	var warm := VictoryPlayer.warm_paths("hero_boss", ["hero", "butler", "healer", "samurai"])
-	var before_hit := VictoryPlayer.final_blow_paths("hero_boss")
-	for path in NormalDefeat.VFX_PATHS:
-		assert_true(ResourceLoader.exists(path), path)
-		assert_true(warm.has(path), "read before the victory: " + path)
-		assert_true(before_hit.has(path), "read before the final blow: " + path)
-	assert_true(ResourceLoader.exists("res://assets_bossmaker/audio/hero_boss/defeat.wav"))
-	assert_true(VictoryPlayer.victory_keys("hero_boss").has(NormalDefeat.SOUND))
-	assert_false(VictoryPlayer.victory_keys("hero_boss_awakened").has(NormalDefeat.SOUND), "only the normal defeat plays it")
-	assert_eq((load(NormalDefeat.KNEEL_PATH) as Texture2D).get_size(), NormalDefeat.KNEEL_CANVAS)
-	assert_almost_eq(NormalDefeat.new().duration(), float(T.end), 0.001)
-	var src := FileAccess.get_file_as_string((NormalDefeat as Script).resource_path)
-	assert_false(src.contains("p.fx.flash("), "no chest mark on the final blow")
-	assert_false(src.contains("p.fx.sparks("))
+	assert_lt(Defeat._phase(b + 0.4) - Defeat._phase(b), Defeat._phase(o) - Defeat._phase(o - 0.4), "the warning light blinks faster and faster")
+	var r = Runner.defeat(self, "hero_boss", false)
+	r.begin()
+	var d = r.player.defeat
+	assert_false(d.fx.parts.has("beam") or d.fx.parts.has("shaft"), "no searchlight beams")
+	r.to(float(T.melt) + 0.4)
+	assert_has(r.showing(), "add", "light rises from the body")
+	r.to(float(T.end) + 1.5)
+	assert_eq(r.showing(), [], "the light particles are gone at the end")
+	r.player.cancel()
+	for path in ["res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_hero_boss.gd", "res://src/bossmaker/visuals/encounter/rbm_defeat_stage_base.gd"]:
+		var src := FileAccess.get_file_as_string(path)
+		assert_false(src.contains("p.fx.flash("), "no chest mark on the final blow")
+		assert_false(src.contains("p.fx.sparks("))
 
 func _normal_victory() -> Dictionary:
 	var draft := RBMCreatorDraft.new()
@@ -527,7 +523,7 @@ func test_normal_defeat_runs_through_and_cancel_restores_the_stage() -> void:
 		if n.get_script() == VictoryPlayer:
 			player = n
 	assert_not_null(player)
-	assert_true(stage.find_child("HeroDownWorld", false, false) != null, "the defeat builds its own layer")
+	assert_true(stage.find_child("EncounterStageFx", false, false) != null, "the defeat builds its own layer")
 	for i in 600:
 		if player.state == "playing":
 			break
@@ -539,13 +535,13 @@ func test_normal_defeat_runs_through_and_cancel_restores_the_stage() -> void:
 		player._process(1.0 / 30.0)
 		t += 1.0 / 30.0
 		if player.state == "playing" and not player.defeat.gone:
-			cels[str(player.defeat.bs.get("cel", ""))] = true
+			cels[str(player.defeat.cel)] = true
 	assert_eq(cels.keys(), ["bridge0", "release0", "release1"], "staggers, holds the head, then kneels")
 	assert_true(player.defeat.gone, "the body is gone at the end")
 	director.cancel()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_null(stage.find_child("HeroDownWorld", false, false), "no defeat layer remains")
+	assert_null(stage.find_child("EncounterStageFx", false, false), "no defeat layer remains")
 	assert_true(stage._visuals["boss"].visible)
 	assert_eq(stage.scale, Vector2.ONE)
 

@@ -208,6 +208,12 @@ VFXの目的（`[R1]` Riot の VFX Style Guide の4つの目的を、このゲ�
 - 煙・小石・液体は、三角形の束でまとめて描く（`RBMFxSprites`）。四角形以外の形で描くシェーダーを足したら、最初の起動の準備の表 `RBMShaderPrep.SHAPED` にも足す。
 - 体に付いて行く層（オーラ・刃の線）は、トゥイーンの後の `RenderingServer.frame_pre_draw` で位置をそろえる（先にそろえると、揺れの時に1コマ遅れて見える）。味方・ボスの足元（`stage._foot()`）には画面の揺れが入っている。揺らす層の中で使う時は、揺れを引いてから使う（引かないと二重に揺れて激しくちらつく）。
 
+### 5.9 登場とHPでの撃破（2026-12-27、全15ボスのエフェクトを作り直して採用）
+- 土台: 撃破は `encounter/rbm_defeat_stage_base.gd`（技のキーポーズを使うボスは `rbm_defeat_key_base.gd`）、登場は `rbm_intro_stage_base.gd`・`rbm_intro_key_base.gd`。中身はボスごとの専用スクリプト（`encounter/defeat/`・`encounter/intro/`・`<ボス>/rbm_<ボス>_fx_intro.gd`）。エフェクトの部品は §5.8 と同じ「本」で、床と壁を光が照らす（`rbm_encounter_stage_fx.gd` の `show_lights`）。体を割って崩す時は `rbm_sprite_shards.gd`。
+- 使う絵とシェーダーは `rbm_fx_book.gd` の `SCENES`（名前は `intro:<ボス>`・`defeat:<見た目のID>`）に書く。登場は戦闘を開いてすぐ始まり、準備が `INTRO_WAIT_LIMIT` に間に合わないと飛ばされるので、書き忘れも余計な書き足しもしない（`tests/bossmaker/test_rbm_encounter_scenes.gd` が40場面全部を本当に動かして照らし合わせる）。
+- ユーザーの好み（2026-12-27）: 体は力強く消えて終わりでよい。宝石・鱗・角・赤い目のような印を最後に残さない。空へ昇っていく魂のような物は「ださい」。残すのは決まった物だけ（騎士・聖獣の剣、カラーの花、武者の笠と刀、紳士の帽子と銃、給仕長の懐中時計、番人の岩の山、ゴーレムは前の演出のまま）。幽霊は前の演出のまま。
+- 撃破の最後に残してよい物の一覧は、同じテストの `STAYS`。
+
 ---
 
 ## 6. ドット絵の統一

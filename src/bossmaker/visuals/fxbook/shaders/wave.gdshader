@@ -16,6 +16,8 @@ uniform vec3 pal[5];
 // 出す向き（rad）と幅。幅が 7 より小さい時だけ、その向きの扇だけに出す
 uniform float dir = 0.;
 uniform float arc = 7.;
+// 1 = 線の端とちりを、網点でなく透明度で薄くする（登場・撃破）
+uniform float smooth_a = 0.;
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
 	vec2 p = (uv * size - center) / vec2(1., squash);
@@ -40,10 +42,15 @@ void fragment(){
 		float l = lead * near * (.35 + 1.35 * seg);
 		vec3 c = vec3(0.);
 		float a = 0.;
+		bool soft = smooth_a > .5;
 		if (dd >= -l && dd < l) {
 			float k = 1. - abs(dd) / l;
 			float v = pw * (.35 + .75 * k);
-			if (v > .24 + bay * .5) {
+			if (soft) {
+				float s = floor(smoothstep(.22, .62, v) * 6. + .5) / 6.;
+				c = pal[clamp(int(.6 + v * 3.6 + bay * .5), 0, 4)];
+				COLOR = vec4(c * s, s);
+			} else if (v > .24 + bay * .5) {
 				c = pal[clamp(int(.6 + v * 3.6 + bay * .5), 0, 4)];
 				a = 1.;
 			}
@@ -55,7 +62,12 @@ void fragment(){
 				float k = hfx_fbm(fp * .060 - cs * radius * .034 + vec2(seed * 3.1, seed), 3);
 				k = smoothstep(.34, .70, k);
 				float dens = pw * k * pow(1. - u, 1.1) * 1.15;
-				if (dens > .10 + bay * .72) {
+				if (soft) {
+					float s = floor(smoothstep(.06, .66, dens) * 7. + .5) / 7. * .80;
+					float g = (1. - u) * (1. - u) * pw * .10;
+					c = pal[clamp(int(dens * 2.7 + .2), 0, 3)];
+					COLOR = vec4(c * s + pal[2] * g * (1. - s), s);
+				} else if (dens > .10 + bay * .72) {
 					c = pal[clamp(int(dens * 2.7 + bay * .4), 0, 3)];
 					a = 1.;
 				} else {

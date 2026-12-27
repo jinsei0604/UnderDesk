@@ -36,6 +36,8 @@ uniform float tail = 0.;
 uniform float loop_n = 0.;
 // 根元（下の端）の熱を下げ、床との境目をちぎれた形にする（体を包む炎）。0で使わない
 uniform float foot = 0.;
+// 1 = 光のにじみ・薄れ・欠けを網点にせず、なめらかにする（登場・撃破）
+uniform float smooth_a = 0.;
 
 vec3 pick(vec2 p, float f, float lod){
 	float n = clamp(f, 0., count - 1.);
@@ -65,11 +67,12 @@ void fragment(){
 	float keep = 1.;
 	if (erode > 0.) {
 		float d = clamp((hfx_fbm(p * .055 + vec2(seed * 3.1, -frame * .02), 3) - .26) / .48, 0., 1.);
-		keep = step(erode * 1.04, d * .62 + clamp(cov, 0., 1.) * .30 + bay * .08);
+		float kv = d * .62 + clamp(cov, 0., 1.) * .30;
+		keep = smooth_a > .5 ? smoothstep(erode * 1.04 - .06, erode * 1.04 + .06, kv + .04) : step(erode * 1.04, kv + bay * .08);
 	}
 	vec4 col = vec4(0.);
 	float cut = cover + tail * (1. - uv.y) * (1. - uv.y) * 1.6 + (tail > 0. ? g * .7 * tail : 0.);
-	if (cov > cut && keep > .5 && bay < fade) {
+	if (cov > cut && (smooth_a > .5 ? keep * fade > .02 : keep > .5 && bay < fade)) {
 		vec3 c;
 		if (he > heat_cut) {
 			float hk = (he - heat_cut) / (1. - heat_cut) * 9.;
@@ -83,10 +86,11 @@ void fragment(){
 			float lk = clamp(li * 1.25 - .25 + g * .5, 0., 1.);
 			c = mix(c, lit * (.10 + .95 * floor(lk * 6. + .5) / 6.), lit_k) + under * (1. - li) * smoothstep(.2, 1., uv.y);
 		}
-		col = vec4(c, 1.);
+		col = vec4(c, 1.) * (smooth_a > .5 ? keep * fade : 1.);
 	} else if (halo > 0.) {
 		float hb = pick(p, f0, 4.).r * .6 + pick(p, f0, 5.).r * .4;
-		float gl = floor(clamp(hb * heat * halo, 0., 1.) * 7. + bay) / 7.;
+		float gl = clamp(hb * heat * halo, 0., 1.);
+		gl = smooth_a > .5 ? max(gl - .02, 0.) : floor(gl * 7. + bay) / 7.;
 		col = vec4(halo_col * gl * .55 * fade, 0.);
 	}
 	COLOR = col;

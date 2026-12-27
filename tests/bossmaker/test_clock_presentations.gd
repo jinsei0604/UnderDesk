@@ -8,11 +8,10 @@ const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd"
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const Intro = preload("res://src/bossmaker/visuals/encounter/intro/rbm_intro_clock.gd")
-const Defeat = preload("res://src/bossmaker/visuals/clock/rbm_clock_defeat.gd")
+const Defeat = preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_clock.gd")
 const Support = preload("res://src/bossmaker/visuals/clock/rbm_clock_support.gd")
 const IntroFx = preload("res://src/bossmaker/visuals/clock/rbm_clock_fx_intro.gd")
-const FallFx = preload("res://src/bossmaker/visuals/clock/rbm_clock_fx_fall.gd")
-const FallAwakenedFx = preload("res://src/bossmaker/visuals/clock/rbm_clock_fx_fall_awakened.gd")
+const Runner = preload("res://tests/bossmaker/encounter_scene_runner.gd")
 var _ready_assets: Array = []
 
 func before_all() -> void:
@@ -220,38 +219,44 @@ func test_intro_shatters_then_stops_time_and_bows() -> void:
 	for call in ["camera.cut(", "\tcut(", "\tpan("]:
 		assert_false(src.contains(call), "no zoom (shake only): " + call)
 
-## 撃破（2026-11-16〜17）: 覚醒前は寝かせた小さな懐中時計、覚醒後は大時計の針が逆回転して12時で砕け、立てた懐中時計が残る。残った時計は照らされたまま。
+## 撃破（2026-11-16〜17。2026-12-27 エフェクトを作り直し）: 覚醒前は寝かせた小さな懐中時計、覚醒後は大時計の針が逆回転して12時で砕け、立てた懐中時計が残る。
+## 残った時計は照らされたまま。
 func test_defeats_leave_a_lit_pocket_watch_and_the_awakened_one_rewinds() -> void:
-	var t_map: Dictionary = (FallFx as Script).get_script_constant_map()["T"]
-	var ta_map: Dictionary = (FallAwakenedFx as Script).get_script_constant_map()["TP"]
-	for pair in [[t_map, ["slow", "stop", "crack", "melt", "gone", "remain", "end"]], [ta_map, ["surge", "sky", "twelve", "gone", "remain", "end"]]]:
+	for pair in [[Defeat.T, ["slow", "stop", "crack", "melt", "gone", "remain", "end"]], [Defeat.TA, ["surge", "sky", "twelve", "gone", "remain", "end"]]]:
 		var tm: Dictionary = pair[0]
 		var order: Array = pair[1]
 		for i in range(1, order.size()):
 			assert_lt(float(tm[order[i - 1]]), float(tm[order[i]]), str(order[i]))
-	assert_gt(float(ta_map.end), float(t_map.end), "the awakened defeat lasts longer")
-	for script in [FallFx, FallAwakenedFx]:
-		var fx: RBMClockFxBase = _fx_in_tree(script)
-		var end := float(fx.duration())
-		fx.advance_pose(float(fx.impact()) + 1.2)
-		assert_almost_eq(float(fx.body.dissolve), 1.0, 0.001, "gone by then")
-		fx.advance_pose(end)
-		assert_true(fx.left.visible, "a pocket watch is left on the floor")
+	assert_gt(float(Defeat.TA.end), float(Defeat.T.end), "the awakened defeat lasts longer")
+	for aw in [false, true]:
+		var tm: Dictionary = Defeat.TA if aw else Defeat.T
+		var r = Runner.defeat(self, "clock", aw)
+		r.begin()
+		var d = r.player.defeat
+		assert_eq(d.duration(), float(tm.end))
+		assert_eq(d.fx.parts.has("sky"), aw, "only the awakened defeat has the great clock in the sky")
+		if aw:
+			# 大時計の針は反時計回り（角度が減っていく）
+			var minutes: Array = []
+			for t in [float(tm.sky) + 0.3, float(tm.sky) + 0.6, float(tm.sky) + 0.9]:
+				r.to(t)
+				minutes.append(float((d.fx.parts["sky"].material as ShaderMaterial).get_shader_parameter("minute")))
+			assert_lt(float(minutes[1]), float(minutes[0]), "the hands rewind (counter-clockwise)")
+			assert_lt(float(minutes[2]), float(minutes[1]))
+		r.to(float(tm.end))
+		assert_true(d.gone)
+		assert_does_not_have(r.showing(), "pieces", "nothing of the body is left")
+		if aw:
+			assert_false(d.fx.parts["sky"].visible, "the great clock has shattered")
+		r.to(float(tm.end) + 1.0)
+		assert_true(d.fx.parts["watch"].visible, "a pocket watch is left on the floor until the victory layer is cleared")
 		var lit := 0.0
-		for c in fx.b_shaft._c:
+		for c in d.fx.parts["shaft"]._c:
 			lit = maxf(lit, c.a)
 		assert_gt(lit, 0.05, "and stays lit until the result screen")
-	# 覚醒後: 大時計の針は反時計回り（角度が減っていく）
-	var fa: RBMClockFxBase = _fx_in_tree(FallAwakenedFx)
-	var minutes: Array = []
-	for t in [float(ta_map.sky) + 0.3, float(ta_map.sky) + 0.6, float(ta_map.sky) + 0.9]:
-		fa.advance_pose(t)
-		minutes.append(float((fa.sky.material as ShaderMaterial).get_shader_parameter("minute")))
-	assert_lt(float(minutes[1]), float(minutes[0]), "the hands rewind (counter-clockwise)")
-	assert_lt(float(minutes[2]), float(minutes[1]))
-	var src := FileAccess.get_file_as_string((Defeat as Script).resource_path)
-	assert_false(src.contains("_world.visible = false"), "the watch stays until the victory layer is cleared")
-	assert_eq(Array((Defeat as Script).get_script_constant_map()["SOUNDS"]).size(), 2, "the awakened defeat has its own sound")
+		assert_true(r.played("game:clock/defeat_awakened" if aw else "game:clock/defeat"), "each form has its own sound")
+		assert_false(r.played("game:clock/defeat" if aw else "game:clock/defeat_awakened"))
+		r.player.cancel()
 
 func test_actions_show_partial_and_total_numbers_once_without_battle_mutation() -> void:
 	for aw in [false, true]:

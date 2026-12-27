@@ -4,7 +4,7 @@ extends "res://src/bossmaker/visuals/encounter/survival/rbm_survival_base.gd"
 ## → 雪煙と蹴った跡だけが残る。雪は初めから終わりまで同じ向き・同じ速さで静かに降る（2026-12-04 ユーザーの指摘で、途中で向きを変えない）。撃破（鳴いてのけぞり、伏せて霊気になって昇る）とは逆に、自分の足で去る。
 ## ポーズ: 9=うなる 7=立つ 5=遠吠え 8・3=走る（集める・伸びる）
 
-const SOUNDS := ["enc:wolf_growl", "enc:wolf_howl", "enc:wolf_run", "enc:wolf_skid", "game:wind_swing"]
+const SOUNDS := ["enc:wolf_growl", "enc:wolf_howl_short", "enc:wolf_run", "enc:wolf_skid", "game:wind_swing"]
 const SNOW := Color(0.93, 0.97, 1.0)
 const ICE := Color(0.62, 0.8, 1.0)
 const HOWL := 0.42
@@ -21,7 +21,7 @@ func advance(t: float, _dt: float) -> void:
 	var h := home()
 	p.at(0.0, "growl", func(): p.sfx.play("enc:wolf_growl", -4.0))
 	p.at(HOWL, "howl", func():
-		p.sfx.play("enc:wolf_howl", -1.0)
+		p.sfx.play("enc:wolf_howl_short", -1.0)  # 2026-12-27 本物の狼の声。口を閉じて走り去る時刻に合う、短い方
 		p.camera.shake(1, 0.6))
 	p.at(TURN - 0.02, "turn", func(): p.sfx.play("enc:wolf_skid", -12.0, 0.0, 0.25))
 	p.at(RUN, "run", func():

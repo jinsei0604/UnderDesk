@@ -21,7 +21,8 @@ Contents / 目次
   6. Rajdhani (font, SIL Open Font License 1.1)
   7. PixelMplus (font, M+ FONT LICENSE)
   8. "Female Scream 1" (sound)
-  9. SIL Open Font License 1.1
+  9. Wolf howl (sound)
+  10. SIL Open Font License 1.1
 
 
 --------------------------------------------------------------------------------
@@ -177,7 +178,18 @@ The author of the recording does not endorse this game.
 
 
 --------------------------------------------------------------------------------
-9. SIL Open Font License 1.1
+9. Wolf howl (sound)
+--------------------------------------------------------------------------------
+
+Recorded in Yellowstone National Park. Credit: National Park Service
+https://www.nps.gov/yell/learn/photosmultimedia/sounds-wolves.htm
+License: public domain (a work of the United States government)
+Edited for Makers & Challengers. Credit is not required; it is given with thanks.
+The National Park Service does not endorse this game.
+
+
+--------------------------------------------------------------------------------
+10. SIL Open Font License 1.1
 --------------------------------------------------------------------------------
 
 SIL OPEN FONT LICENSE

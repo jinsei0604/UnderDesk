@@ -2,7 +2,7 @@ extends GutTest
 ## 焼いた爆発・煙・しぶきの「本」（RBMFxBook、2026-12-26 覚醒できるボス10体のエフェクトの作り直し）の契約テスト。
 ## - 一覧に書いた絵とシェーダーが全部あり、大きさ・小さくした絵（ミップマップ。爆発のまわりの光に使う）が合っている
 ## - 技ごとの一覧（USES）が、本物の再生で実際に使った物とぴったり同じ
-##   （書き忘れると初めての再生で止まり、余計に書くと使わない絵を戦闘の間ずっと持つ）
+##   （書き忘れると初めての再生で止まり、余計に書くと使わない絵を戦闘の間ずっと持つ）。登場・撃破（SCENES）は test_rbm_encounter_scenes.gd
 ## 見た目そのものは実GPUの動画で確かめる（ここでは測らない）。
 const PARTY := ["hero", "butler", "healer", "samurai"]
 ## [ボス, 種類, 覚醒後か, USES の名前]
@@ -19,11 +19,18 @@ const MOVES := [
 	["plush", "single", false, "plush:normal_single"], ["plush", "all", false, "plush:normal_all"], ["plush", "single", true, "plush:awakened_single"], ["plush", "all", true, "plush:awakened_all"],
 ]
 
+## 技（USES）と、登場・撃破（SCENES、2026-12-27）
+func _keys() -> Array:
+	return RBMFxBook.USES.keys() + RBMFxBook.SCENES.keys()
+
+func _row(key: String) -> Array:
+	return RBMFxBook.USES[key] if RBMFxBook.USES.has(key) else RBMFxBook.SCENES[key]
+
 func _books_of(key: String) -> Array:
-	return Array(str(RBMFxBook.USES[key][0]).split(" ", false))
+	return Array(str(_row(key)[0]).split(" ", false))
 
 func _shaders_of(key: String) -> Array:
-	return Array(str(RBMFxBook.USES[key][1]).split(" ", false))
+	return Array(str(_row(key)[1]).split(" ", false))
 
 func test_every_book_has_its_picture_in_the_declared_size() -> void:
 	assert_gt(RBMFxBook.BOOKS.size(), 15)
@@ -33,7 +40,7 @@ func test_every_book_has_its_picture_in_the_declared_size() -> void:
 		var image := RBMFxBook.tex(book).get_image()
 		var rows := ceili(float(info["count"]) / float(info["cols"]))
 		assert_eq(Vector2(image.get_size()), Vector2(info["cell"]) * Vector2(info["cols"], rows), "%s: コマの大きさ×並び" % book)
-	for key: String in RBMFxBook.USES:
+	for key: String in _keys():
 		for book: String in _books_of(key):
 			if _shaders_of(key).has("book") and not book.begins_with("slab_") and not book in ["puff", "rocks", "giant"]:
 				assert_true(RBMFxBook.tex(book).get_image().has_mipmaps(), "%s: 爆発のまわりの光は、小さくした絵を使う" % book)
@@ -41,10 +48,12 @@ func test_every_book_has_its_picture_in_the_declared_size() -> void:
 func test_every_name_in_the_table_exists_and_nothing_is_left_over() -> void:
 	var books := {}
 	var shaders := {}
-	for key: String in RBMFxBook.USES:
+	for key: String in RBMFxBook.SCENES:
+		assert_false(RBMFxBook.USES.has(key), "技と場面の名前は重ならない: " + key)
+	for key: String in _keys():
 		var paths: Array[String] = []
 		RBMFxBook.add_warm(paths, key)
-		assert_gt(paths.size(), 1, key)
+		assert_gt(paths.size(), 0 if RBMFxBook.SCENES.has(key) else 1, key)
 		for path in paths:
 			assert_true(ResourceLoader.exists(path), "%s: %s" % [key, path])
 		for book: String in _books_of(key):

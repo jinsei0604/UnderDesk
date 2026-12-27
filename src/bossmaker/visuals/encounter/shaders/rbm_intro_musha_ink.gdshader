@@ -4,7 +4,7 @@ shader_type canvas_item;
 // - 一滴が弾けて広がる: cover 0→1 で center から指のような縁と周りの小さな滴ごと広がって画面を呑む
 // - 墨の濃淡: ほとんど黒。わずかな溜まりのむら・紙の繊維・やわらかい濡れた艶だけで墨に見せる（大きな濃淡は付けない）
 // - 渦: churn で武者の方へわずかに引き込まれて震える
-// - 3本の切れ目から弾けて開く: hole 0→1 で、斬った線（hole_line1〜3）からぎざぎざの縁で一気に開く
+// - 3本の切れ目から弾けて開く: hole 0→1 で、斬った線（hole_line1〜3）から膜がちぎれて開く（2026-12-27 縁を濡れた膜へ作り直し）
 
 uniform vec2 screen = vec2(1280.0, 720.0);
 uniform float pix = 2.0;              // ドット絵に合わせた格子（px）
@@ -35,6 +35,7 @@ float fbm(vec2 p, int oct){
 	return v / n;
 }
 float rn(vec2 p){ return vnoise(mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * p); }
+float smax(float a, float b, float k){ float h = max(k - abs(a - b), 0.0) / k; return max(a, b) + h * h * k * 0.25; }
 vec2 rot(vec2 v, float a){ float c = cos(a); float s = sin(a); return vec2(c * v.x - s * v.y, s * v.x + c * v.y); }
 
 void fragment(){
@@ -86,18 +87,20 @@ void fragment(){
 	}
 	// --- 3本の切れ目から弾けて開く ---
 	if (hole > 0.0) {
-		float gap = hole * 560.0;
-		float v = -999.0;
+		float gap = hole * 720.0;
+		float nA = (fbm(p / 84.0 + 3.3, 3) - 0.5) * 96.0 * smoothstep(0.0, 0.18, hole);
+		float o = -999.0;
 		vec4 ls[3] = vec4[3](hole_line1, hole_line2, hole_line3);
 		for (int i = 0; i < 3; i++) {
 			vec2 a1 = ls[i].xy; vec2 d1 = normalize(ls[i].zw - a1);
 			float al = dot(p - a1, d1);
 			float di = abs(d1.x * (p.y - a1.y) - d1.y * (p.x - a1.x));
-			float jag = (fbm(p / 38.0 + float(i) * 4.1, 3) - 0.5) * 110.0 + pow(vnoise(vec2(al / 22.0, 1.0 + float(i) * 3.0)), 3.0) * 160.0 * hole;
-			v = max(v, gap + jag - di);
+			float fing = vnoise(vec2(al / 38.0, 2.0 + float(i) * 3.0));
+			o = smax(o, gap * 0.80 + min(gap * 0.70, 90.0) * (fing * fing - 0.25) + nA - di, 30.0);
 		}
-		if (v > 0.0) { a = 0.0; }
-		else if (v > -5.0) { col *= 0.5; }
+		if (o > 0.0) { a = 0.0; }
+		else if (o > -4.0) { col = ink_dark * 0.4; }
+		else if (o > -16.0) { col = mix(vec3(0.24, 0.28, 0.37), col, smoothstep(4.0, 16.0, -o)); }
 	}
 	COLOR = vec4(col, a * COLOR.a);
 }

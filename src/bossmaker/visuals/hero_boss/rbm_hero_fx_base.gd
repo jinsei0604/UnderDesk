@@ -453,6 +453,7 @@ func _show_dust(q: ColorRect, c: Vector2, k: float, age: float, opt: Dictionary)
 	var li := clampf(float(opt.get("light", 0.9)) + 0.8 * float(opt.get("light_add", 0.0)), 0.3, 1.25)
 	var fade := float(opt.get("fade", 1.0))
 	var n := int(clampf(16.0 + 15.0 * k, 16.0, 54.0))
+	var melt: bool = q.get_meta("dust_melt", false)
 	q.visible = true
 	pf.reset()
 	for i in range(n):
@@ -467,6 +468,10 @@ func _show_dust(q: ColorRect, c: Vector2, k: float, age: float, opt: Dictionary)
 		var tall := RBMHeroFx.r(i, sd + 4) * RBMHeroFx.r(i, sd + 5)
 		p.y -= (2.0 + (12.0 if near else 26.0) * tall) * sqrt(k) * (0.3 + 0.7 * u)
 		var size_ := (11.0 + 13.0 * RBMHeroFx.r(i, sd + 6)) * (0.68 + 0.42 * k) * (0.30 + 1.0 * sqrt(u)) * (1.0 if near else 1.25)
+		if melt:
+			# 登場・撃破: 小さな玉に割れる後半のコマを使わず、ふくらんだまま透けて消える
+			pf.add(p, size_ * 1.55, clampi(int((0.12 + 0.34 * u) * 32.0), 0, 31), Color(0.0, 0.0, li * 0.5 * (0.84 + 0.26 * RBMHeroFx.r(i, sd + 7)), fade * 0.94 * (1.0 - smoothstep(0.34, 1.0, u)) * (1.0 - smoothstep(0.10, 1.0, er))), RBMHeroFx.r(i, sd + 8) < 0.5, (RBMHeroFx.r(i, sd + 9) - 0.5) * 1.1, Vector2(1.38, 0.84))
+			continue
 		var gone := clampf(smoothstep(0.30, 1.0, u) * 0.80 + er * 0.55, 0.0, 0.95)
 		pf.add(p, size_ * 1.5, clampi(int((0.22 + 0.76 * u) * 32.0), 0, 31), Color(0.0, gone, li * 0.5 * (0.84 + 0.26 * RBMHeroFx.r(i, sd + 7)), fade * (1.0 - 0.55 * smoothstep(0.45, 1.0, u))), RBMHeroFx.r(i, sd + 8) < 0.5, (RBMHeroFx.r(i, sd + 9) - 0.5) * 1.1, Vector2(1.38, 0.84))
 	pf.commit()
@@ -603,8 +608,8 @@ func debris(rk: RBMFxSprites, pf: RBMFxSprites, o: Vector2, age: float, n: int, 
 		if sh != null and h > 1.0:
 			var w_ := sz * 0.5 * clampf(1.0 - h / 260.0, 0.35, 1.0)
 			sh.quad(p + Vector2(-w_, -1), p + Vector2(w_, -1), p + Vector2(w_, 1), p + Vector2(-w_, 1), Color(0.03, 0.02, 0.02, 0.5), Color(0.03, 0.02, 0.02, 0.5), Color(0.03, 0.02, 0.02, 0.5), Color(0.03, 0.02, 0.02, 0.5))
-		if trail > 0.0 and big > 0.25 and pf != null:
-			var step := 0.030
+		if trail > 0.0 and big > float(opt.get("trail_min", 0.25)) and pf != null:
+			var step := float(opt.get("trail_step", 0.030))
 			var k := int(age / step)
 			for j in range(maxi(0, k - int(trail / step)), k + 1):
 				var tb := j * step
@@ -613,16 +618,16 @@ func debris(rk: RBMFxSprites, pf: RBMFxSprites, o: Vector2, age: float, n: int, 
 				var s2: Array = _fly(tb, vy, g, y0)
 				var u := (age - tb) / trail
 				var pp := o + Vector2(vx * float(s2[1]), vz * float(s2[1]) * 0.32 - float(s2[0]) - u * 9.0)
-				book_puff(pf, pp + Vector2(RBMHeroFx.r(j, i + 3) - 0.5, RBMHeroFx.r(j, i + 5) - 0.5) * sz * 0.4, sz * (1.1 + 1.6 * u), u, i * 7 + j, 1.0 - 0.85 * smoothstep(0.15, 0.7, tb))
+				book_puff(pf, pp + Vector2(RBMHeroFx.r(j, i + 3) - 0.5, RBMHeroFx.r(j, i + 5) - 0.5) * sz * 0.4, sz * (1.1 + 1.6 * u) * float(opt.get("trail_wide", 1.0)), u, i * 7 + j, 1.0 - 0.85 * smoothstep(0.15, 0.7, tb))
 		book_rock(rk, p + Vector2(0, -h - sz * 0.32), sz, i + seed_, spin, hot * (1.0 - smoothstep(0.5, 1.5, age)), glow * (1.0 - smoothstep(0.1, 0.8, age)), 1.0, fade)
 
 ## 高さ・進んだ割合（弾むたびに遅くなる時間）・回転の量・最初の着地の時刻
-func _fly(age: float, vy: float, g: float, y0: float) -> Array:
+func _fly(age: float, vy: float, g: float, y0: float, hop: float = 0.32) -> Array:
 	var t1 := (vy + sqrt(vy * vy + 2.0 * g * y0)) / g
 	if age <= t1:
 		return [maxf(0.0, y0 + vy * age - 0.5 * g * age * age), age, age, t1]
 	var a := age - t1
-	var v2 := vy * 0.32
+	var v2 := vy * hop
 	var t2 := 2.0 * v2 / g
 	if a <= t2:
 		return [maxf(0.0, v2 * a - 0.5 * g * a * a), t1 + a * 0.5, t1 + a * 0.6, t1]
@@ -1003,7 +1008,7 @@ func stains(lq: RBMFxLiquid, o: Vector2, age: float, n: int, seed_: int, opt: Di
 		if a < 0.0 or a > stay:
 			continue
 		var s := size_ * (0.5 + 1.1 * pow(RBMHeroFx.r(k, seed_ + 5), 2.0)) * smoothstep(0.0, 0.05, a) * (1.0 - smoothstep(stay * 0.55, stay, a))
-		lq.add(p0 + Vector2(v0.x * tl, fy - p0.y), s * 1.25, 0.25, 0.0, Vector2.ZERO, 0.34)
+		lq.add(p0 + Vector2(v0.x * tl, fy - p0.y), s * 1.25, float(opt.get("heat", 0.25)), 0.0, Vector2.ZERO, 0.34)
 
 # --- 先に描いておく（命中の瞬間に初めて描くと、絵の転送とシェーダーの用意で1コマ止まる） ---
 

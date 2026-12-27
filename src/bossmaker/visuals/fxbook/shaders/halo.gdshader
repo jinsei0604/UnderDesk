@@ -15,6 +15,8 @@ uniform float front = 0.;
 uniform vec3 pal[6];
 uniform float glow = .6;
 uniform vec3 glow_col = vec3(1., .75, .3);
+// 1 = 光のにじみを網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
 	vec2 o = uv * size - center;
@@ -38,7 +40,8 @@ void fragment(){
 		if (t > .10 + bay * .14) {
 			COLOR = vec4(pal[int(floor(clamp(t * 1.12, 0., .999) * 6.))], 1.);
 		} else {
-			float g = floor(clamp(exp(-max(abs(d) - w, 0.) / (flare * 1.1 + 4.)) * glow * power, 0., 1.) * 7. + bay) / 7.;
+			float g = clamp(exp(-max(abs(d) - w, 0.) / (flare * 1.1 + 4.)) * glow * power, 0., 1.);
+			g = smooth_a > .5 ? max(g - .03, 0.) : floor(g * 7. + bay) / 7.;
 			COLOR = vec4(glow_col * g * .55, 0.);
 		}
 	}

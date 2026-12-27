@@ -25,6 +25,7 @@ const SHAPED := [
 	["res://src/bossmaker/visuals/encounter/rbm_encounter_sprite.gdshader", Shape.POLYGON],
 	["res://src/bossmaker/visuals/encounter/rbm_encounter_sprite.gdshader", Shape.LINE],
 	["res://src/bossmaker/visuals/encounter/shaders/rbm_intro_musha_ink.gdshader", Shape.POLYGON],
+	["res://src/bossmaker/visuals/encounter/shaders/rbm_encounter_cool.gdshader", Shape.POLYGON],
 	["res://src/bossmaker/visuals/hero_boss/shaders/ribbon.gdshader", Shape.POLYGON],
 	["res://src/bossmaker/visuals/fxbook/shaders/puffs.gdshader", Shape.POLYGON],
 	["res://src/bossmaker/visuals/fxbook/shaders/rocks.gdshader", Shape.POLYGON],

@@ -1,4 +1,4 @@
-extends "res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd"
+extends "res://src/bossmaker/visuals/encounter/rbm_intro_stage_base.gd"
 ## 朽ちた機械武者の登場「落墨・三連斬」（2026-11-04 ユーザー採用。試作 prototypes/musha_entrance_ink_2026-11-04 の案2第3版、
 ## 目が光る溜めだけ約0.5秒短縮）。武者だけ特別に長い登場（約6.5秒。ほかのボスは約4.6秒）。
 ## 墨: 戦場の真ん中に一滴の墨が落ち、弾けた瞬間に冠のような飛沫ごと画面を呑む（0.3秒）。濃く艶のある墨。
@@ -9,6 +9,8 @@ extends "res://src/bossmaker/visuals/encounter/rbm_intro_choreo.gd"
 ## 登場: 覚醒後の全体攻撃の納刀と同じく、居合の構えのまま刀身の最後をゆっくり鞘へ納めている途中の武者が現れる
 ##     （kcn1 → kcs26 … kcs3 → kc。覚醒後の眼の上書きはせず原画のまま描く＝覚醒前の姿）。納めきった鍔鳴りで、
 ##     残った墨がもう一度弾ける → 立ち上がって通常の姿へ。
+## 2026-12-27 ユーザーの選択: 画面を覆うまでの墨は前のまま。3本の線から開く所から後は作り直した物
+## （膜がちぎれ、糸を引いて飛び散る。風で舞う笹の葉は鍔鳴りと同時に断たれる。月明かり）。
 ## 墨の層は rbm_intro_musha_ink.gd。絵は本番のコマ（rbm_musha_frames.gd）をそのまま使い、伸縮・回転はしない。
 
 const Frames = preload("res://src/bossmaker/visuals/rbm_musha_frames.gd")
@@ -21,9 +23,9 @@ const FRAMES := ["idle", "p0", "p0k", "p2k", "kc1", "kc", "kcn1", "kcs26", "kcs2
 ## 音・コマのほかに先に読む素材（墨のシェーダー）。
 const EXTRA_PATHS := ["res://src/bossmaker/visuals/encounter/shaders/rbm_intro_musha_ink.gdshader"]
 
-const EYE := Color(1.0, 0.16, 0.12)
 const INK := Color(0.035, 0.032, 0.045, 1.0)
 const STAIN := Color(0.02, 0.02, 0.035, 0.92)
+const EYE := Color(1.0, 0.16, 0.12)
 const GLOW := Color(1.0, 0.55, 0.45)
 const DROP_AT := 0.50
 const HIT_AT := 0.72
@@ -166,18 +168,6 @@ func koiguchi(t: float, at_t: float, key: String, f: String) -> void:
 			glint_at = point_of(f, "tsuba", Vector2(-10, -90))
 			glint_k = k
 
-## 3本の切れ目に沿って、両側へ墨の滴を飛ばす（n: 1本あたりの数）。
-func burst(n: int, speed: float, r1: float) -> void:
-	for ends in lines:
-		var a: Vector2 = ends[0]
-		var b: Vector2 = ends[1]
-		var d := (b - a).normalized()
-		var nrm := Vector2(-d.y, d.x)
-		for i in range(n):
-			var side := -1.0 if ink.rng.randf() < 0.5 else 1.0
-			var v := nrm * side * speed * ink.rng.randf_range(0.4, 1.0) + d * ink.rng.randf_range(-340.0, 340.0)
-			ink.drop(a.lerp(b, ink.rng.randf()) + nrm * side * 4.0, v, ink.rng.randf_range(2.0, r1), 1.1 * ink.rng.randf_range(0.7, 1.1), INK, 1300.0)
-
 ## 画面に付いた墨（いびつな本体・飛んできた向きの尾・周りの細かい飛沫）。
 func stains(count: int, rect: Rect2, r0: float, r1: float, life: float) -> void:
 	for i in range(count):
@@ -195,15 +185,15 @@ func stains(count: int, rect: Rect2, r0: float, r1: float, life: float) -> void:
 
 # --- 振付 -------------------------------------------------------------------
 
-func advance(t: float, dt: float) -> void:
+func act(t: float, dt: float) -> void:
 	foot = p.boss_foot()
 	glint_k = 0.0
 	top_glint_k = 0.0
-	var slow := _step(t)
+	var slow := _flow(t)
 	ink.advance(dt, slow)
 
 ## 1コマ分を進め、墨と滴の時間の進み（1=普通・0=止める）を返す。
-func _step(t: float) -> float:
+func _flow(t: float) -> float:
 	open_from_list(t)
 	fade_in(t, 0.36, 0.14)
 	bars(t, OPEN_AT + 0.25)
@@ -257,15 +247,9 @@ func _step(t: float) -> float:
 			else:
 				p.sfx.play("enc:musha_slash", -5.0, 0.0, -1.0, 0.86))
 	# --- 3本の切れ目から一気に弾け飛ぶ ---
-	ink.param("hole", ease_out((t - OPEN_AT) / 0.42) if t >= OPEN_AT else 0.0)
+	ink.param("hole", 1.0 - pow(1.0 - clampf((t - OPEN_AT) / 0.46, 0.0, 1.0), 1.6) if t >= OPEN_AT else 0.0)
 	p.at(OPEN_AT, "open", func():
-		burst(170, 1300.0, 12.0)
-		var c := Vector2(630, 340)
-		for i in range(40):
-			var a := ink.rng.randf() * TAU
-			ink.drop(c + Vector2.from_angle(a) * ink.rng.randf_range(0, 160), Vector2.from_angle(a) * ink.rng.randf_range(500, 1050) + Vector2(0, -260),
-				ink.rng.randf_range(6.0, 12.0), ink.rng.randf_range(0.8, 1.3), INK, 1500.0)
-		stains(34, Rect2(20, 20, 1240, 680), 5.0, 15.0, 2.6)
+		ink.drops.clear() # 墨の面に紛れている滴は、面と一緒に無くす
 		p.camera.shake(9, 0.5)
 		p.sfx.play("enc:musha_splatter", 0.0)
 		p.sfx.play("enc:musha_drop_hit", -3.0)
@@ -279,8 +263,6 @@ func _step(t: float) -> float:
 	eye = 1.0 if t < OPEN_AT + CLICK + 0.4 else 0.6
 	koiguchi(t, OPEN_AT + CLICK, "noto", "kc")
 	p.at(OPEN_AT + CLICK, "noto_burst", func():
-		burst(60, 900.0, 8.0)
-		stains(12, Rect2(40, 40, 1200, 640), 4.0, 10.0, 1.6)
 		p.camera.shake(3, 0.25)
 		p.sfx.play("enc:musha_splatter", -5.0))
 	p.at(OPEN_AT + 0.12, "brace", func(): allies_brace(true, 0.0))
@@ -292,3 +274,136 @@ func _step(t: float) -> float:
 	if t >= HUSH_AT and t < float(SLASHES[0][0]):
 		return 0.12
 	return 1.0
+
+# --- エフェクト（論理ドット） --------------------------------------------------
+
+const INKF := ["#030406", "#05060a", "#06080d", "#090c12", "#0d1119", "#151b27", "#263044", "#566a85", "#c8d6e2"]
+const MOON := Vector2(438, 14)
+const MOON_COL := Color(0.62, 0.74, 1.0)
+## 茶色い地面に落ちる月の光（青を強めに。紫やオレンジに転ばないように）
+const MOON_FLOOR := Color(0.42, 0.68, 1.0)
+## 笹の葉 [影, 明るい面, 照り]
+const SASA := [[Color(0.16, 0.38, 0.18), Color(0.50, 0.76, 0.30), Color(0.86, 0.98, 0.56)], [Color(0.14, 0.32, 0.22), Color(0.36, 0.62, 0.34), Color(0.70, 0.90, 0.58)]]
+
+func build(f: RBMHeroFxBase) -> void:
+	f.parts["beam"] = f.live(f.pixel_batch(f.back))
+	f.parts["dust_b"] = f.book_quad(f.back, "dust_back", RBMFxBook.COTTONLIT, RBMFxBook.COURTDUST, {"seed": 4.0, "halo": 0.0})
+	f.parts["leaf_b"] = f.live(f.batch(f.back, false))
+	f.parts["dust_f"] = f.book_quad(f.front, "dust_front", RBMFxBook.COTTONLIT, RBMFxBook.COURTDUST, {"seed": 4.0, "halo": 0.0})
+	f.parts["leaf_f"] = f.live(f.batch(f.front, false))
+	f.parts["ink"] = f.live(RBMFxLiquid.make(f.front, hexes(INKF), {"glow": 0.0, "thresh": 0.15}))
+	f.parts["add"] = f.live(f.pixel_batch(f.front))
+
+func step(f: RBMHeroFxBase, t: float) -> void:
+	var g := dot(foot)
+	var out := tail(t)
+	var lq: RBMFxLiquid = f.parts["ink"]
+	var a := t - OPEN_AT
+	if a < 0.0:
+		return
+	_fling(lq, g, a)
+	# 開いた風: 足元から外へ土ぼこり、味方は押される
+	var o := {"speed": 1.25, "start": 0.06, "kick": 0.12, "heat": 0.0, "light": 0.72, "erode": RBMHeroFx.ramp(a, 0.42, 1.15)}
+	f.show_book(f.parts["dust_b"], g + Vector2(0, 2), 0.82, a, o)
+	f.show_book(f.parts["dust_f"], g + Vector2(0, 5), 0.82, a, o)
+	gust(f, a, 0.85, 0.7)
+	# 月明かり
+	f.beam(f.parts["beam"], MOON, g + Vector2(0, 2), 6.0, 32.0, Color(MOON_COL, 0.17 * smoothstep(0.15, 1.0, a) * out), t, 0.35, 5.0)
+	f.lamp(g, 40.0, 110.0, MOON_FLOOR, 0.20 * smoothstep(0.0, 0.8, a) * out)
+	# 鍔鳴り: 笹の葉が断たれ、細い光が3本の線をなぞって消える
+	var ac := a - CLICK
+	_sasa(f, g, a, ac, out)
+	if ac >= 0.0 and ac < 0.12:
+		var k := 1.0 - ac / 0.12
+		for ends in lines:
+			var p0 := dot(ends[0])
+			var p1 := dot(ends[1])
+			var head := minf(1.0, ac / 0.035)
+			f.parts["add"].line(p0, p0.lerp(p1, head), 0.8, Color(0.75, 0.84, 1.0, 0.0), Color(0.90, 0.95, 1.0, 0.55 * k))
+	f.ripple(g, 12.0 + 210.0 * ease_out(ac / 0.55), 0.24 * RBMHeroFx.env(ac, 0.0, 0.05, 0.12, 0.55), Color(0.50, 0.76, 1.0))
+	if ac >= 0.0:
+		gust(f, ac, 0.30, 0.45)
+
+## 3本の切れ目から、糸を引いて飛び散る墨（1筋=5粒。後ろの粒ほど遅いので伸びてからちぎれる）
+func _fling(lq: RBMFxLiquid, g: Vector2, a: float) -> void:
+	if a > 1.3:
+		return
+	for li in range(lines.size()):
+		var p0 := dot(lines[li][0])
+		var p1 := dot(lines[li][1])
+		var d := (p1 - p0).normalized()
+		var n := Vector2(-d.y, d.x)
+		for i in range(34):
+			var k := li * 40 + i
+			var side := -1.0 if n1(k, 101) < 0.5 else 1.0
+			var o := p0.lerp(p1, 0.04 + 0.92 * n1(k, 102))
+			var v := n * side * (230.0 + 470.0 * n1(k, 103)) + d * (n1(k, 104) - 0.5) * 320.0 + Vector2(0, -90.0)
+			# 大きな塊は遅く、細い筋は速い
+			var size_ := 1.4 + 5.6 * pow(n1(k, 105), 2.8) * (1.25 - 0.75 * n1(k, 103))
+			var gone := 0.34 + 0.24 * n1(k, 107)
+			if a >= gone:
+				continue
+			# 武者の前には大きな塊を飛ばさない
+			if absf(o.x + v.x * 0.25 - g.x) < 52.0:
+				size_ = minf(size_, 2.4)
+			# 尾は動いてきた向きへつながった1本の筋: 速い間は長く、遅くなると丸い滴になる
+			var r := size_ * (1.0 - smoothstep(gone - 0.20, gone, a))
+			if r <= 0.5:
+				continue
+			var vel := v * exp(-2.4 * a) + Vector2(0, 920.0 * a)
+			var sp := maxf(vel.length(), 1.0)
+			var back := vel / sp
+			var head := o + v * (1.0 - exp(-2.4 * a)) / 2.4 + Vector2(0, 460.0 * a * a)
+			var long := minf(minf(4.6 * r, sp * 0.036 * (0.7 + 0.6 * n1(k, 108))), sp * a)
+			var parts_ := clampi(ceili(long / (0.75 * r)), 1, 10)
+			for j in range(parts_ + 1):
+				var x := float(j) / float(parts_ + 1)
+				lq.add(head - back * long * (1.0 - pow(1.0 - x, 1.5)), maxf(0.8, r * pow(1.0 - 0.86 * x, 1.35)), 0.60 if j == 0 else 0.30)
+
+## 笹の葉: 開いた風で外へ舞い、ゆっくり落ちる。鍔鳴りと同時に、宙の葉が2つに断たれる
+func _sasa(f: RBMHeroFxBase, g: Vector2, a: float, ac: float, out: float) -> void:
+	for i in range(30):
+		var to := Vector2(226.0 + 396.0 * n1(i, 161), 66.0 + 190.0 * n1(i, 162))
+		if absf(to.x - g.x) < 26.0 and to.y > g.y - 100.0:
+			to.x += 56.0 * (1.0 if n1(i, 163) < 0.5 else -1.0)
+		var from := Vector2(320.0, 190.0).lerp(to, 0.42)
+		var u := 1.0 - exp(-(2.6 + 1.6 * n1(i, 164)) * a)
+		var run := a if ac < 0.0 else CLICK
+		var sway := sin(run * (2.2 + 1.2 * n1(i, 165)) + i * 1.7)
+		var q := from.lerp(to, u) + Vector2(sway * 9.0, 20.0 * run + absf(sway) * -3.0)
+		var length := 5.4 + 4.6 * n1(i, 166)
+		var wide := length * 0.28
+		var spin_ := 9.0 * exp(-2.2 * run)
+		var rot := n1(i, 167) * TAU + spin_ * 0.25 * sin(run * 6.0 + i) + sway * 0.5
+		var face := 0.35 + 0.65 * absf(cos(run * (1.8 + 1.4 * n1(i, 168)) + i))
+		var cols: Array = SASA[i % 2]
+		var b: RBMHeroFxBatch = f.parts["leaf_b"] if to.y + 20.0 < g.y else f.parts["leaf_f"]
+		var show := minf(1.0, a * 8.0) * out
+		if ac < 0.0:
+			f.leaf(b, q, length, wide, rot, face, cols, show)
+			continue
+		var fade := show * (1.0 - smoothstep(0.75, 1.25, ac))
+		var d := Vector2.from_angle(rot)
+		var cutn := d.rotated(0.35 * (n1(i, 169) - 0.5) * 2.0)
+		var gap := cutn * (4.0 + 26.0 * (1.0 - exp(-3.0 * ac)))
+		var drop := Vector2(0, 16.0 * ac + 46.0 * ac * ac)
+		_half_leaf(b, q + gap * 0.5 + drop, length, wide * face, rot + 1.1 * ac, cols, fade, true)
+		_half_leaf(b, q - gap * 0.5 + drop * 1.15, length, wide * face, rot - 0.9 * ac, cols, fade, false)
+		var k := 1.0 - ac / 0.14
+		if k > 0.0:
+			var ln := Vector2(-cutn.y, cutn.x) * (5.0 + 6.0 * minf(1.0, ac / 0.04))
+			f.parts["add"].line(q - ln, q, 1.1, Color(0.86, 0.93, 1.0, 0.0), Color(1.0, 1.0, 1.0, k))
+			f.parts["add"].line(q, q + ln, 1.1, Color(1.0, 1.0, 1.0, k), Color(0.86, 0.93, 1.0, 0.0))
+
+## 断たれた葉の半分（front: 先の側。切り口はまっすぐ）
+func _half_leaf(b: RBMHeroFxBatch, p: Vector2, length: float, wide: float, rot: float, cols: Array, fade: float, front: bool) -> void:
+	if fade <= 0.02:
+		return
+	var d := Vector2.from_angle(rot)
+	var n := Vector2(-d.y, d.x) * maxf(wide, 0.6)
+	var tip := p + d * length * (0.95 if front else -0.85)
+	var dk := Color(cols[0], fade)
+	var lt := Color(cols[1], fade)
+	b.tri(tip, p + n * 0.95, p, dk, dk, dk)
+	b.tri(tip, p - n * 0.95, p, lt, lt, lt)
+	b.line(p - n * 0.95, p + n * 0.95, 0.7, Color(cols[2], fade), Color(cols[2], fade * 0.6))

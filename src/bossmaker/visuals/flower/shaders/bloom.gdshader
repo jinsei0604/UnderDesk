@@ -8,6 +8,8 @@ render_mode blend_premul_alpha;
 // 開花（open）は閉じた蕾から花びらが外へ倒れていく動き（外の段から順に）。枯れ（wither）は花びらが垂れて縮み、縁がほつれ、枯れ色へ。
 // crumble（0〜1）で点描で崩れて消える。花びらは先の丸いしずく形（尖らせない）。2px 格子・8段の色・点描・縁の輪郭。
 uniform vec2 size = vec2(240., 160.);
+// 1 = 明るさの境目を網点にしない（登場・撃破）
+uniform float smooth_a = 0.;
 uniform vec2 center = vec2(120., 80.);
 uniform float radius = 60.;
 uniform float open = 1.;
@@ -40,7 +42,7 @@ vec3 tone_col(float t, float w){
 void fragment(){
 	vec2 uv = hfx_grid(UV, FRAGCOORD.xy, 2.);
 	vec2 p = uv * size - center;
-	float bay = hfx_bayer(FRAGCOORD.xy, 2.);
+	float bay = smooth_a > .5 ? .5 : hfx_bayer(FRAGCOORD.xy, 2.);
 	float sq = clamp(squash, .15, .95);
 	float cb = sqrt(1. - sq * sq);
 	vec3 V = vec3(0., cb, sq);

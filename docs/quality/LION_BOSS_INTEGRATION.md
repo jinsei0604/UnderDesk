@@ -19,7 +19,7 @@
 - 咆哮の声は竜の登場・覚醒と同じ `dragon_roar` を高さを変えずに使う（ユーザー指定）。
 - 支援の振り分けは `BOSS_SUPPORT_PRESENTATIONS`（入口 `rbm_lion_support.gd`）。回復か強化かは `stage._skill.effect`（`heal`・`self_heal` なら回復）。ポーズは他の技のキーポーズを1枚借りる（`rbm_lion_presentation.gd` の `SUPPORT_POSE`・`pose_source()`）。
 
-- **2026-12-26 爆発・煙・割れる床・光を作り直した**（ユーザー「爆発の演出が少し雑になっている」）。技の流れ・時刻・音・当たりは前と同じ。絵は焼いた「本」（COMBAT_PRESENTATION §5.8）。登場・撃破・支援は前のまま。
+- **2026-12-26 爆発・煙・割れる床・光を作り直した**（ユーザー「爆発の演出が少し雑になっている」）。技の流れ・時刻・音・当たりは前と同じ。絵は焼いた「本」（COMBAT_PRESENTATION §5.8）。支援は前のまま。
 
 ## 登場（2026-11-13 ユーザーの案。挑戦・クリアチェックの画面）
 - `encounter/intro/rbm_intro_lion.gd`（つなぎ）＋ `rbm_lion_fx_intro.gd`（中身）。登録は `RBMIntroPlayer.CHOREO`。
@@ -27,11 +27,11 @@
 - 剣の描き方は `RBMLionFxBase.draw_sword()`（撃破の後に残る剣と共通）。音は `intro.wav`（登場の再生の0.34秒から）。
 
 ## 撃破（2026-11-13 ユーザーの案）
-- `rbm_lion_defeat.gd`（つなぎ。`RBMVictoryPlayer.DEFEAT` の `lion`・`lion_awakened`）＋ `rbm_lion_fx_fall.gd`（中身。覚醒前の時刻 `T`、覚醒後の時刻 `TA`）。
+- `encounter/defeat/rbm_defeat_lion.gd`（`RBMVictoryPlayer.DEFEAT` の `lion`・`lion_awakened`。覚醒前の時刻 `T`、覚醒後の時刻 `TA`）。2026-12-27 に登場も撃破もエフェクトだけ作り直した（COMBAT_PRESENTATION §5.9。流れ・時刻・音は前と同じ）。残る剣だけは前の絵のまま（ユーザー指定。`RBMLionFxBase.draw_sword()`）。
 - 覚醒前: 倒れた聖獣の背に金環日食 → 金の輪が上から両側へ欠けていき、欠けた所から金の破片がこぼれる → 輪に合わせて聖獣も光の粒にほどける → 最後のかけらが光の剣になって、聖獣のいた床へ刺さる。
 - 覚醒後（ユーザー「覚醒後はもっと派手に」）: 大きな深紅の日蝕 → 光冠が一度燃え上がる → 欠けていく間も深紅の閃光が脈打つ → 最後のかけらで深紅の大爆発（衝撃波・閃光）→ 煙の中から深紅の大剣が空から落ちて突き刺さる。音は覚醒前 `defeat.wav`、覚醒後 `defeat_awakened.wav`。
 - 消えた後も剣は床に刺さったまま残り、静かに光る（ユーザー指定。結果の画面まで。勝利の層が片付く時に一緒に消える）。輪が欠けるのに合わせて月の黒い円盤も薄くする（`eclipse.gdshader` の `disc_fade`。ほかの技は既定の1のまま）。
-- 2026-11-14 ユーザー「ボスの中心に変なマークが出る」: 全ボス共通のとどめ（`final_blow`）の胸の小さな光の円と火花を、`rbm_lion_defeat.gd` で上書きして出さない（白く光る体の真ん中に印のように見えた）。`rbm_lion_fx_fall.gd` も、聖獣のいた所に出る平らな光の丸（飛ぶ剣の先・最後のかけら・刺さる瞬間・覚醒後の爆発の中心）と刺さる所の平らな光の輪をやめ、覚醒後の光冠の火花は中心の1点ではなく縁から外へ出す。1280×720 の実時間で撃破2種とも20ms超0。
+- 2026-11-14 ユーザー「ボスの中心に変なマークが出る」: 全ボス共通のとどめ（`final_blow`）の胸の小さな光の円と火花を出さない（白く光る体の真ん中に印のように見えた）。撃破の中身も、聖獣のいた所に出る平らな光の丸（飛ぶ剣の先・最後のかけら・刺さる瞬間・覚醒後の爆発の中心）と刺さる所の平らな光の輪をやめ、覚醒後の光冠の火花は中心の1点ではなく縁から外へ出す。1280×720 の実時間で撃破2種とも20ms超0。
 - 振り分けは `rbm_battle_stage.gd` の `BOSS_SINGLE_PRESENTATIONS`・`BOSS_ALL_PRESENTATIONS`・`BOSS_AWAKENING_PRESENTATIONS`。入口は `rbm_lion_presentation.gd`（ステージとのつなぎ）と `rbm_lion_single/all/awakening.gd`。エフェクトの土台は `rbm_lion_fx_base.gd`（ヒーローの部品 `RBMHeroFxBase` をそのまま使い、日蝕・暗がりの目を足す）。
 - 覚醒後の常時の太陽のオーラ: `rbm_lion_sun_aura.gd`＋`shaders/sun_aura.gdshader`。体の輪郭から立ち上る炎の形はヒーローの黒い炎と同じ作り方で、色は体に近いほど白金→外へ金・橙・紅。距離はポーズごとに事前に焼いた物（`assets_bossmaker/battle/lion/aura_fields/`）。待機の立ち絵（`rbm_lion_visual.gd`）と覚醒後の技の間ずっと付く。
 - 途中の当たりは小さな数字、最後の一撃で合計（`begin_multi_hit`）。単体は確定した対象へ踏み込み先をずらす（`focus_delta`）。全体は実際の対象の位置へ基準の4か所を割り当てる。かばう・侍のカウンター・中断・巻き戻しはヒーローと同じ流れで元へ戻す。

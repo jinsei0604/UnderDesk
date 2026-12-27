@@ -8,11 +8,10 @@ const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd"
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
 const IntroPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_intro_player.gd")
 const Intro = preload("res://src/bossmaker/visuals/encounter/intro/rbm_intro_lava.gd")
-const Defeat = preload("res://src/bossmaker/visuals/lava/rbm_lava_defeat.gd")
+const Defeat = preload("res://src/bossmaker/visuals/encounter/defeat/rbm_defeat_lava.gd")
 const Support = preload("res://src/bossmaker/visuals/lava/rbm_lava_support.gd")
 const IntroFx = preload("res://src/bossmaker/visuals/lava/rbm_lava_fx_intro.gd")
-const FallFx = preload("res://src/bossmaker/visuals/lava/rbm_lava_fx_fall.gd")
-const FallAwakenedFx = preload("res://src/bossmaker/visuals/lava/rbm_lava_fx_fall_awakened.gd")
+const Runner = preload("res://tests/bossmaker/encounter_scene_runner.gd")
 var _ready_assets: Array = []
 
 func before_all() -> void:
@@ -213,34 +212,45 @@ func test_intro_falls_trembles_bursts_and_reveals() -> void:
 	assert_eq(int(fx.view.body.pose), 0, "then takes the stance")
 	_assert_no_zoom()
 
-## 撃破（2026-11-14〜16）: 冷えて崩れ、岩の山が残る。覚醒後は最後の大噴火（炎の柱は最後に地面を離れて上へ抜ける）の後に岩の山。
+## 撃破（2026-11-14〜16。2026-12-27 エフェクトを作り直し）: 冷えて崩れ、岩の山が残る。覚醒後は最後の大噴火（炎の柱は最後に消える）の後に岩の山。
 func test_defeat_leaves_a_rock_pile_and_the_awakened_one_erupts() -> void:
-	var t_map: Dictionary = (FallFx as Script).get_script_constant_map()["T"]
-	var ta_map: Dictionary = (FallAwakenedFx as Script).get_script_constant_map()["TP"]
-	for pair in [[t_map, ["cool", "crack", "melt", "gone", "end"]], [ta_map, ["surge", "erupt", "gone", "end"]]]:
+	for pair in [[Defeat.T, ["cool", "crack", "melt", "gone", "end"]], [Defeat.TA, ["surge", "erupt", "gone", "end"]]]:
 		var tm: Dictionary = pair[0]
 		var order: Array = pair[1]
 		for i in range(1, order.size()):
 			assert_lt(float(tm[order[i - 1]]), float(tm[order[i]]), str(order[i]))
-	assert_gt(float(ta_map.end), float(t_map.end), "the awakened defeat lasts longer")
-	for script in [FallFx, FallAwakenedFx]:
-		var fx: RBMLavaFxBase = _fx_in_tree(script)
-		var end := float(fx.duration())
-		fx.advance_pose(float(fx.impact()) + 2.0)
-		assert_almost_eq(float(fx.body.dissolve), 1.0, 0.001, "gone by then")
-		fx.advance_pose(end)
-		assert_gt(fx.b_front._c.size(), 0, "the rock pile is still there at the end")
-	var fx_a: RBMLavaFxBase = _fx_in_tree(FallAwakenedFx)
-	fx_a.advance_pose(float(ta_map.erupt) + 0.3)
-	assert_true(fx_a.column.visible, "the last eruption sends up a column")
-	var p: ShaderMaterial = fx_a.column.material
-	assert_eq(float(p.get_shader_parameter("round_top")), 1.0, "the column never starts as a flat box (2026-11-15)")
-	assert_eq(float(p.get_shader_parameter("soft_base")), 1.0, "its base follows the crater rim (2026-11-15)")
-	fx_a.advance_pose(float(ta_map.end))
-	assert_false(fx_a.column.visible, "and has lifted away by the end")
-	var src := FileAccess.get_file_as_string((Defeat as Script).resource_path)
-	assert_false(src.contains("_world.visible = false"), "the rock pile stays until the victory layer is cleared")
-	assert_eq(Array((Defeat as Script).get_script_constant_map()["SOUNDS"]).size(), 2, "the awakened defeat has its own sound")
+	assert_gt(float(Defeat.TA.end), float(Defeat.T.end), "the awakened defeat lasts longer")
+	for aw in [false, true]:
+		var tm: Dictionary = Defeat.TA if aw else Defeat.T
+		var r = Runner.defeat(self, "lava", aw)
+		r.begin()
+		var d = r.player.defeat
+		assert_eq(d.duration(), float(tm.end))
+		assert_eq(d.fx.parts.has("col_b"), aw, "only the awakened defeat erupts")
+		var tall: float = d.pose_area(0, d.stand()).size.y * 0.5
+		if aw:
+			r.to(float(tm.erupt) + 0.3)
+			assert_true(d.fx.parts["col_b"].visible and d.fx.parts["col_f"].visible, "the last eruption sends up a column around the crater")
+		r.to(float(tm.end))
+		assert_true(d.gone, "the body is gone")
+		if aw:
+			assert_false(d.fx.parts["col_b"].visible or d.fx.parts["col_f"].visible, "and the column has died down by the end")
+		# 岩の山: 体のかけらが床に積もったまま、結果の画面まで残る
+		r.to(float(tm.end) + 1.0)
+		assert_has(r.showing(), "pieces", "the rock pile stays until the victory layer is cleared")
+		var box := _box_of(d.sh)
+		assert_gt(box.size.x, box.size.y, "a pile, not a standing body")
+		assert_gt(box.end.y, d.ground().y - 6.0, "it lies on the floor")
+		assert_lt(box.size.y, tall * 0.75, "the body has collapsed")
+		assert_true(r.played("game:lava/defeat_awakened" if aw else "game:lava/defeat"), "each form has its own sound")
+		assert_false(r.played("game:lava/defeat" if aw else "game:lava/defeat_awakened"))
+		r.player.cancel()
+
+static func _box_of(shards: Node2D) -> Rect2:
+	var box := Rect2(shards._p[0], Vector2.ZERO)
+	for q in shards._p:
+		box = box.expand(q)
+	return box
 
 func test_actions_show_partial_and_total_numbers_once_without_battle_mutation() -> void:
 	for aw in [false, true]:
