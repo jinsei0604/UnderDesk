@@ -97,6 +97,8 @@ func _audit_steps(mode: String) -> void:
 	var party: RBMCreatorStep5Party = _main._step_views[3]
 	await _press(party, "PerformanceTabButton")
 	await _audit("%s_step4_performance_tab" % mode)
+	await _press(party, "SkillPowerTabButton")
+	await _audit("%s_step4_skill_power_tab" % mode)
 	await _press(party, "SkillsTabButton")
 	await _press(party, "EditPartySkillsButton_hero")
 	await _audit("%s_step4_skills_edit" % mode)

@@ -135,7 +135,7 @@ func _stats(values: Dictionary) -> void:
 		box.add_theme_stylebox_override("panel", look)
 		add_child(box)
 		_words("CaptionLabel", q[1], 7, 4, q[3], i < 2 or not japanese, false, box)
-		# 英語などの「Rare Clears」だけでは基準がわからないので、クリア率の意味を添える（2026-10-17 ユーザー指定）
+		# 英語などの「Brutal Clears」だけでは基準がわからないので、クリア率の意味を添える（2026-10-17 ユーザー指定）
 		var under := "≤5%" if i == 2 and not japanese else tr("倒したボス", "stat_card")
 		_words("RareClearThreshold" if i == 2 and not japanese else "SubLabel", under, 7, 23, Color("a8977a"), false, _width(under, 12) > 84.0, box)
 		var value := _words("ValueLabel", str(int(counts.get(q[2], 0))), 0, 21, q[3], true, false, box)

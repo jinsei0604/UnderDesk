@@ -36,6 +36,7 @@ const GAP := 8.0
 
 const TAB_SKILLS := "skills"
 const TAB_PERFORMANCE := "performance"
+const TAB_SKILL_POWER := "skill_power"
 
 const K := preload("res://src/bossmaker/creator/rbm_party_roster_kit.gd")
 
@@ -57,6 +58,8 @@ var _move_armed := false
 var _selected_tab: String = TAB_PERFORMANCE
 ## ステータス編集を開いているか。
 var _status_sheet_open := false
+## ステータス編集の左で「全員」を選んでいるか（4つの能力を全員同じ数値にする、2026-12-29）。
+var _all_selected := false
 
 ## ステータス編集（重ねて開く）。中のタブ・技の一覧・操作ボタンの作りは以前のまま。
 var _sheet_layer: Control
@@ -65,6 +68,8 @@ var _selected_header_label: Label
 var _tab_row: HBoxContainer
 var _skills_tab_button: Button
 var _performance_tab_button: Button
+var _skill_power_tab_button: Button
+var _all_hint: Label
 var _tab_content: VBoxContainer
 var _tab_scroll: ScrollContainer
 ## 使用可能スキルタブの操作ボタン行(編集 / 決定・キャンセル)。一覧のスクロールに入れず、タブ領域のすぐ下に常に出す。
@@ -113,7 +118,7 @@ func _on_visibility_changed() -> void:
 # ---------------------------------------------------------------------------
 
 ## 2026-12-21（「パソコンとカセットの世界」試作 14・15）: 画面の上に重ねる紙。上に青い帯、左に編成の人、
-## 右に「強さ」「使える技」のタブ、下に「やめる」（開いた時の値へ戻して閉じる）と「決定」（そのまま閉じる）。
+## 右に「強さ」「技の強さ」「使える技」のタブ（2026-12-29 に「技の強さ」を分け、能力のバーを横いっぱいにした）、下に「やめる」（開いた時の値へ戻して閉じる）と「決定」（そのまま閉じる）。
 const SHEET_RECT := Rect2(20, 52, 1240, 600)
 const TAB_AREA := Rect2(217, 112, 1007, 420)
 const SKILL_TAB_AREA := Rect2(217, 164, 1007, 368)
@@ -124,6 +129,24 @@ const COL_TURN := 160.0
 const COL_SP := 160.0
 const STAT_FILL := {"hp": Color("c9543f"), "atk": Color("d98a2b"), "spd": Color("3f7fb5"), "max_sp": Color("7a52b0")}
 const STAT_CAPTION := {"hp": "HP", "atk": "ATK", "spd": "SPD", "max_sp": "最大SP"}
+const STAT_FIELDS: Array[String] = ["hp", "atk", "spd", "max_sp"]
+## 能力のバーの下の数字。バーの上では全部同じ間隔に並べる（間は同じ割合で増える）。最後は入れられる上限。
+const STAT_MARKS := {
+	"hp": [1, 1000, 4000, 10000, 20000, 40000, 60000, 99999],
+	"atk": [1, 100, 400, 1000, 2000, 4000, 6000, 9999],
+	"spd": [1, 200, 400, 600, 800, 999],
+	"max_sp": [1, 200, 400, 600, 800, 999],
+}
+## 手で動かしている間のきざみ（[この値まで, きざみ]）。数の欄では 1 ずつ入れられる。
+const STAT_STEPS := {
+	"hp": [[1000, 10], [4000, 50], [20000, 100], [99999, 500]],
+	"atk": [[100, 1], [400, 5], [2000, 10], [9999, 50]],
+	"spd": [[999, 5]],
+	"max_sp": [[999, 5]],
+}
+const STAT_NAME_WIDTH := 118.0
+const STAT_BAR_WIDTH := 640.0
+const STAT_ROW_HEIGHT := 94.0
 
 var _sheet: Panel
 var _members_box: VBoxContainer
@@ -174,7 +197,7 @@ func _build_status_sheet() -> void:
 	_members_box.name = "StatusEditMembers"
 	_members_box.position = Vector2(13, 64)
 	_members_box.size = Vector2(186, 420)
-	_members_box.add_theme_constant_override("separation", 12)
+	_members_box.add_theme_constant_override("separation", 10)
 	_sheet.add_child(_members_box)
 
 	_selected_empty_label = _sheet_label(_sheet, tr("編成に入れると、ステータスを編集できます"), Vector2(217, 130), RBMDesktop.GRAY, false, RBMDesktop.SIZE, "SelectedCharacterEmptyLabel")
@@ -185,7 +208,10 @@ func _build_status_sheet() -> void:
 	_tab_row.add_theme_constant_override("separation", 0)
 	_sheet.add_child(_tab_row)
 	_performance_tab_button = _tab_button(tr("強さ"), "PerformanceTabButton", TAB_PERFORMANCE)
+	_skill_power_tab_button = _tab_button(tr("技の強さ"), "SkillPowerTabButton", TAB_SKILL_POWER)
 	_skills_tab_button = _tab_button(tr("使える技"), "SkillsTabButton", TAB_SKILLS)
+	_all_hint = _sheet_label(_sheet, tr("全員を同じ数値にします"), Vector2(217, 71), RBMDesktop.INK, true, RBMDesktop.SIZE, "StatusEditAllHint")
+	_all_hint.visible = false
 
 	_reset_character_button = Button.new()
 	_reset_character_button.name = "ResetAllyStatsButton"
@@ -195,7 +221,11 @@ func _build_status_sheet() -> void:
 		RBMDesktop.style_button(_reset_character_button, "sub", RBMDesktop.SIZE, 6.0)
 	_reset_character_button.position = Vector2(1015, 61)
 	_reset_character_button.size = Vector2(209, 44)
-	_reset_character_button.pressed.connect(func() -> void: _on_reset_character_pressed(_selected_character_id))
+	_reset_character_button.pressed.connect(func() -> void:
+		if _all_selected:
+			_on_reset_all_stats_pressed()
+		else:
+			_on_reset_character_pressed(_selected_character_id))
 	_sheet.add_child(_reset_character_button)
 
 	_skills_hint = _sheet_label(_sheet, tr("チェックを外した技は、この挑戦では使えません。"), Vector2(217, 124), RBMDesktop.GRAY, false, RBMDesktop.SIZE_SMALL, "SkillsTabHint")
@@ -287,6 +317,7 @@ func open_status_sheet() -> void:
 	if not _status_sheet_open:
 		_snapshot_overrides = draft.ally_overrides.duplicate(true)
 		_snapshot_allowed = draft.ally_allowed_skill_ids.duplicate(true)
+		_all_selected = false
 	_status_sheet_open = true
 	_move_armed = false
 	refresh()
@@ -945,7 +976,9 @@ func _refresh_selected_settings() -> void:
 	var has_selection := draft.party_character_ids.has(_selected_character_id)
 	_sheet_layer.visible = _status_sheet_open and has_selection
 	_selected_empty_label.visible = not has_selection
-	_tab_row.visible = has_selection
+	_all_selected = _all_selected and _can_edit_all()
+	_tab_row.visible = has_selection and not _all_selected
+	_all_hint.visible = has_selection and _all_selected
 	_reset_character_button.visible = has_selection
 	for child in _tab_content.get_children():
 		_tab_content.remove_child(child)
@@ -958,53 +991,88 @@ func _refresh_selected_settings() -> void:
 		return
 	_rebuild_members()
 	var master := draft.master_character_def(_selected_character_id)
-	_reset_character_button.name = "ResetAllyStatsButton_%s" % _selected_character_id
+	_reset_character_button.name = "ResetAllyStatsButton_%s" % ("all" if _all_selected else _selected_character_id)
+	_reset_character_button.text = tr("全員を標準値へ") if _all_selected else tr("標準値へ戻す")
 	_skills_tab_button.set_pressed_no_signal(_selected_tab == TAB_SKILLS)
+	_skill_power_tab_button.set_pressed_no_signal(_selected_tab == TAB_SKILL_POWER)
 	_performance_tab_button.set_pressed_no_signal(_selected_tab == TAB_PERFORMANCE)
-	var skills_tab := _selected_tab == TAB_SKILLS
+	var skills_tab := _selected_tab == TAB_SKILLS and not _all_selected
 	_skills_hint.visible = skills_tab
 	var area := SKILL_TAB_AREA if skills_tab else TAB_AREA
 	_tab_scroll.position = area.position
 	_tab_scroll.size = area.size
-	if skills_tab:
+	if _all_selected:
+		_build_all_stats()
+	elif skills_tab:
 		_build_skills_tab(_selected_character_id, master)
+	elif _selected_tab == TAB_SKILL_POWER:
+		_build_skill_power_tab(_selected_character_id)
 	else:
 		_build_performance_tab(_selected_character_id)
 	RBMDesktopControls.mark(_sheet_layer)
+
+## 2人以上いる時だけ、左の一番上に「全員」を出す。
+func _can_edit_all() -> bool:
+	return draft.party_character_ids.size() >= 2
 
 ## 左の編成の人（顔・名前・標準／変更あり）。押すとその人を編集する。
 func _rebuild_members() -> void:
 	for child in _members_box.get_children():
 		_members_box.remove_child(child)
 		child.queue_free()
+	if _can_edit_all():
+		_build_all_card()
 	for id in draft.party_character_ids:
 		var card := MemberCard.new()
 		card.name = "StatusEditMember_%s" % id
-		card.custom_minimum_size = Vector2(182, 88)
-		card.selected = id == _selected_character_id
+		card.custom_minimum_size = Vector2(182, MEMBER_CARD_HEIGHT)
+		card.selected = id == _selected_character_id and not _all_selected
 		card.focus_mode = Control.FOCUS_ALL
 		card.pressed.connect(func() -> void:
 			_selected_character_id = id
+			_all_selected = false
 			refresh())
 		_members_box.add_child(card)
 		var face := RBMBattleUiKit.build_portrait(id, 64, "StatusEditMemberFace_%s" % id)
-		face.position = Vector2(8, 12)
+		face.position = Vector2(8, 9)
 		face.size = Vector2(64, 64)
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(face)
-		var name_label := _sheet_label(card, K.name_of(id), Vector2(82, 14), RBMDesktop.INK, true, RBMDesktop.SIZE, "StatusEditMemberName_%s" % id)
+		var name_label := _sheet_label(card, K.name_of(id), Vector2(82, 11), RBMDesktop.INK, true, RBMDesktop.SIZE, "StatusEditMemberName_%s" % id)
 		var two_lines := RBMDesktop.text_size(name_label).x > MEMBER_NAME_WIDTH
 		if two_lines:
 			# 「ハンマー使い」は1行だと札の外（右の表の上）まで出るので、2行にする
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			name_label.add_theme_constant_override("line_spacing", -3)
-			name_label.position = Vector2(82, 5)
+			name_label.position = Vector2(82, 2)
 			name_label.size = Vector2(MEMBER_NAME_WIDTH, 52)
-		var status := _sheet_label(card, "", Vector2(82, 58 if two_lines else 50), RBMDesktop.GRAY, false, RBMDesktop.SIZE_SMALL, "StatusEditMemberState_%s" % id)
+		var status := _sheet_label(card, "", Vector2(82, 55 if two_lines else 46), RBMDesktop.GRAY, false, RBMDesktop.SIZE_SMALL, "StatusEditMemberState_%s" % id)
 		_set_member_state(status, id)
+
+## 左の一番上の「全員」（編成の人の小さな顔・「まとめて」）。
+func _build_all_card() -> void:
+	var card := MemberCard.new()
+	card.name = "StatusEditAll"
+	card.custom_minimum_size = Vector2(182, MEMBER_CARD_HEIGHT)
+	card.selected = _all_selected
+	card.focus_mode = Control.FOCUS_ALL
+	card.pressed.connect(func() -> void:
+		_all_selected = true
+		refresh())
+	_members_box.add_child(card)
+	for i in range(draft.party_character_ids.size()):
+		var face := RBMBattleUiKit.build_portrait(draft.party_character_ids[i], 32, "StatusEditAllFace_%d" % i)
+		face.position = Vector2(8 + (i % 2) * 33, 8 + floorf(i / 2.0) * 33)
+		face.size = Vector2(32, 32)
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(face)
+	_sheet_label(card, tr("全員"), Vector2(82, 11), RBMDesktop.INK, true, RBMDesktop.SIZE, "StatusEditAllName")
+	_sheet_label(card, tr("まとめて"), Vector2(82, 46), RBMDesktop.BLUE, false, RBMDesktop.SIZE_SMALL, "StatusEditAllNote")
 
 ## 札（182px）の中で、顔の右の名前に使える幅。
 const MEMBER_NAME_WIDTH := 98.0
+## 札の高さ（「全員」と4人が「やめる」の上に収まる高さ）。
+const MEMBER_CARD_HEIGHT := 82.0
 
 func _set_member_state(label: Label, id: String) -> void:
 	var changed := draft.is_ally_customized(id)
@@ -1151,12 +1219,17 @@ func _build_performance_tab(character_id: String) -> void:
 	var master := draft.master_character_def(character_id)
 	if master.is_empty():
 		return
+	_build_stat_override_editor(character_id, draft.effective_character_def(character_id))
+	_refresh_change_marks(character_id)
+
+# --- 技の強さ --------------------------------------------------------------
+
+func _build_skill_power_tab(character_id: String) -> void:
+	var master := draft.master_character_def(character_id)
+	if master.is_empty():
+		return
 	var effective := draft.effective_character_def(character_id)
-	_build_stat_override_editor(character_id, effective)
-	var rule := ColorRect.new()
-	rule.color = RBMDesktop.PAPER_LINE
-	rule.custom_minimum_size = Vector2(0, 2)
-	_tab_content.add_child(rule)
+	_add_top_pad()
 	var caption := HBoxContainer.new()
 	caption.add_theme_constant_override("separation", 16)
 	_tab_content.add_child(caption)
@@ -1344,59 +1417,247 @@ func _refresh_skill_effect_lines(character_id: String) -> void:
 			_apply_effect_tooltip(card, holder)
 
 func _build_stat_override_editor(character_id: String, effective: Dictionary) -> void:
-	var grid := GridContainer.new()
-	grid.name = "AllyStatGrid"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 40)
-	grid.add_theme_constant_override("v_separation", 0)
-	_tab_content.add_child(grid)
 	var master := draft.master_character_def(character_id)
-	for field in ["hp", "atk", "spd", "max_sp"]:
-		if not RBMDefinitionLoader.ALLY_STAT_OVERRIDE_FIELDS.has(field):
-			continue
-		var row := HBoxContainer.new()
-		row.name = "AllyStatOverrideRow_%s_%s" % [character_id, field]
-		row.add_theme_constant_override("separation", 14)
-		grid.add_child(row)
-		var value_label := Label.new()
-		value_label.name = "AllyStatOverrideLabel_%s_%s" % [character_id, field]
-		value_label.text = tr(str(STAT_CAPTION[field]))
-		RBMDesktop.style_label(value_label, RBMDesktop.INK, true)
-		value_label.custom_minimum_size.x = 82
-		value_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(value_label)
-		# バーは標準値の2倍まで（それより大きい値は数の欄で入れる。入れた値がバーの端を広げる）。
-		var bar := RBMCreatorStep2Stats.StatBar.new()
-		bar.name = "AllyStatOverrideBar_%s_%s" % [character_id, field]
-		bar.fill = STAT_FILL[field]
-		bar.min_value = 1.0
-		bar.max_value = maxf(float(effective[field]), float(master.get(field, 1)) * 2.0)
-		bar.step = 1.0
-		bar.drag_step = 10 if field == "hp" else 1
-		bar.custom_minimum_size = Vector2(196, 56)
-		bar.value = float(effective[field])
-		row.add_child(bar)
-		var spin := SpinBox.new()
-		spin.name = "AllyStatOverrideSpin_%s_%s" % [character_id, field]
-		spin.min_value = 1.0
-		spin.max_value = float(RBMDefinitionLoader.ally_stat_override_max(field))
-		spin.step = 1.0
-		spin.value = float(effective[field])
-		_cell_spin(spin, 148)
-		row.add_child(spin)
-		var syncing := [false]
-		bar.value_changed.connect(func(v: float) -> void:
-			if syncing[0]:
-				return
-			syncing[0] = true
-			spin.value = v
-			syncing[0] = false)
-		spin.value_changed.connect(func(v: float) -> void:
-			if v > bar.max_value:
-				bar.max_value = v
-			bar.set_value_no_signal(v)
-			bar.queue_redraw())
-		spin.value_changed.connect(_on_stat_override_changed.bind(character_id, field))
+	var grid := _stat_grid()
+	for field in STAT_FIELDS:
+		var row := _build_stat_row(grid, character_id, field, tr("標準 %d") % int(master.get(field, 1)), int(effective[field]))
+		(row["spin"] as SpinBox).value_changed.connect(_on_stat_override_changed.bind(character_id, field))
+
+## タブと中身の間の余白。
+func _add_top_pad() -> void:
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(0, 8)
+	_tab_content.add_child(pad)
+
+func _stat_grid() -> VBoxContainer:
+	_add_top_pad()
+	var grid := VBoxContainer.new()
+	grid.name = "AllyStatGrid"
+	grid.add_theme_constant_override("separation", 4)
+	_tab_content.add_child(grid)
+	return grid
+
+## 能力の1行: 名前と小さな説明・横いっぱいのバー・数の欄。バーと欄は同期する（値の持ち主は欄）。
+func _build_stat_row(parent: Control, owner_id: String, field: String, note: String, value: int) -> Dictionary:
+	var row := HBoxContainer.new()
+	row.name = "AllyStatOverrideRow_%s_%s" % [owner_id, field]
+	row.custom_minimum_size = Vector2(0, STAT_ROW_HEIGHT)
+	row.add_theme_constant_override("separation", 20)
+	parent.add_child(row)
+	var names := VBoxContainer.new()
+	names.custom_minimum_size.x = STAT_NAME_WIDTH
+	names.add_theme_constant_override("separation", 0)
+	row.add_child(names)
+	var value_label := Label.new()
+	value_label.name = "AllyStatOverrideLabel_%s_%s" % [owner_id, field]
+	value_label.text = tr(str(STAT_CAPTION[field]))
+	RBMDesktop.style_label(value_label, RBMDesktop.INK, true)
+	names.add_child(value_label)
+	var note_label := Label.new()
+	note_label.name = "AllyStatOverrideNote_%s_%s" % [owner_id, field]
+	note_label.text = note
+	RBMDesktop.style_label(note_label, RBMDesktop.GRAY, false, true)
+	names.add_child(note_label)
+	var bar := MarkedStatBar.new()
+	bar.name = "AllyStatOverrideBar_%s_%s" % [owner_id, field]
+	bar.fill = STAT_FILL[field]
+	bar.marks = STAT_MARKS[field]
+	bar.steps = STAT_STEPS[field]
+	bar.custom_minimum_size = Vector2(STAT_BAR_WIDTH, 76)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bar.show_stat(value)
+	row.add_child(bar)
+	var spin := SpinBox.new()
+	spin.name = "AllyStatOverrideSpin_%s_%s" % [owner_id, field]
+	spin.min_value = 1.0
+	# 前の版で作った 999 を超える最大SP は、変えるまでそのまま見せる（変えたら上限まで下げる）。
+	var limit := RBMDefinitionLoader.ally_stat_override_max(field)
+	spin.max_value = float(maxi(limit, value))
+	spin.step = 1.0
+	spin.value = float(value)
+	_cell_spin(spin, 150)
+	spin.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(spin)
+	bar.stat_changed.connect(func(v: int) -> void: spin.value = float(v))
+	spin.value_changed.connect(func(v: float) -> void:
+		if v > float(limit):
+			spin.max_value = float(limit)
+		bar.show_stat(int(spin.value)))
+	return {"spin": spin, "bar": bar, "note": note_label}
+
+# --- 全員まとめて（2026-12-29） ---------------------------------------------
+
+## 4つの能力を全員同じ数値にする。人によって違う間は、欄を「—」にして、入れた時に全員へ入れる。
+func _build_all_stats() -> void:
+	var grid := _stat_grid()
+	for field in STAT_FIELDS:
+		var values := _all_stat_values(field)
+		var mixed: bool = values.min() != values.max()
+		var row := _build_stat_row(grid, "all", field, "", int(values[0]))
+		var spin: SpinBox = row["spin"]
+		var bar: MarkedStatBar = row["bar"]
+		var note: Label = row["note"]
+		_set_all_note(note, mixed)
+		bar.mixed = mixed
+		var edit := spin.get_line_edit()
+		var limit := RBMDefinitionLoader.ally_stat_override_max(field)
+		var apply := func(wanted: int) -> void:
+			var v := mini(wanted, limit)
+			bar.mixed = false
+			bar.show_stat(v)
+			_set_all_note(note, false)
+			_apply_stat_to_all(field, v)
+		spin.value_changed.connect(func(v: float) -> void: apply.call(int(v)))
+		if mixed:
+			edit.set_deferred("text", "—")
+			var typed := [""]
+			edit.text_changed.connect(func(t: String) -> void: typed[0] = t.strip_edges())
+			# 欄が隠して持っている値（1人目の値）と同じ数を入れても value_changed は出ないので、入れた時に確かめる。
+			var commit := func() -> void:
+				if not bar.mixed:
+					return
+				if str(typed[0]).is_valid_int():
+					var v := clampi(int(typed[0]), 1, limit)
+					edit.text = str(v)
+					apply.call(v)
+				else:
+					edit.text = "—"
+			# 欄を選んだら空にして、そのまま数を打てるようにする（SpinBox は選ばれた次のコマに持っている値を書くので、その後で）
+			edit.focus_entered.connect(func() -> void:
+				typed[0] = ""
+				await get_tree().process_frame
+				if is_instance_valid(edit) and bar.mixed and edit.has_focus() and str(typed[0]) == "":
+					edit.text = "")
+			edit.text_submitted.connect(func(_t: String) -> void: commit.call_deferred())
+			edit.focus_exited.connect(func() -> void: commit.call_deferred())
+			bar.stat_pressed.connect(func(v: int) -> void:
+				if bar.mixed:
+					edit.text = str(v)
+					apply.call(v))
+
+func _all_stat_values(field: String) -> Array:
+	var out: Array = []
+	for id in draft.party_character_ids:
+		out.append(int(draft.effective_character_def(id).get(field, 1)))
+	return out
+
+func _set_all_note(note: Label, mixed: bool) -> void:
+	note.text = tr("ばらばら") if mixed else tr("全員同じ")
+
+func _apply_stat_to_all(field: String, value: int) -> void:
+	for id in draft.party_character_ids:
+		draft.set_ally_stat_override(id, field, value)
+		_refresh_change_marks(id)
+
+## 「全員を標準値へ」: 4つの能力だけを戻す（技の値・使える技は、この画面に出ていないので変えない）。
+func _on_reset_all_stats_pressed() -> void:
+	for id in draft.party_character_ids:
+		draft.reset_ally_character_stats(id)
+	refresh()
+
+## 能力のバー: 下の数字（marks）を全部同じ間隔に並べ、右の端が入れられる上限。Range の値（0〜1）はつまみの位置で、
+## 能力の値は stat。間の数字どうしは同じ割合で増える。
+class MarkedStatBar:
+	extends RBMCreatorStep2Stats.StatBar
+	signal stat_changed(value: int)
+	## 溝やつまみを押した時（値が変わらなくても出る）。
+	signal stat_pressed(value: int)
+	var marks: Array = [1, 100]
+	var steps: Array = [[100, 1]]
+	## 全員の値がそろっていない間は、中身の色を付けない。
+	var mixed := false:
+		set(v):
+			mixed = v
+			queue_redraw()
+	var stat := 1
+	## 数の欄の値を見せている間（つまみの位置からきざみにそろえ直さない）。
+	var _showing := false
+
+	func _init() -> void:
+		super()
+		min_value = 0.0
+		max_value = 1.0
+		step = 0.0
+		scrollable = false
+
+	func position_of(v: float) -> float:
+		var n := marks.size() - 1
+		for i in range(n):
+			if v <= float(marks[i + 1]):
+				return (float(i) + maxf(0.0, v - float(marks[i])) / (float(marks[i + 1]) - float(marks[i]))) / float(n)
+		return 1.0
+
+	func stat_at(t: float) -> int:
+		var n := marks.size() - 1
+		if t >= 1.0:
+			return int(marks[n])
+		var at := clampf(t, 0.0, 1.0) * float(n)
+		var i := mini(int(at), n - 1)
+		var raw := lerpf(float(marks[i]), float(marks[i + 1]), at - float(i))
+		var unit := _unit_of(raw)
+		return clampi(int(roundf(raw / unit)) * unit, int(marks[0]), int(marks[n]))
+
+	func _unit_of(v: float) -> int:
+		for s in steps:
+			if v < float(s[0]):
+				return int(s[1])
+		return int(steps[-1][1])
+
+	func show_stat(v: int) -> void:
+		stat = v
+		_showing = true
+		set_value_no_signal(position_of(float(v)))
+		_showing = false
+		queue_redraw()
+
+	func _value_changed(t: float) -> void:
+		if _showing:
+			return
+		var v := stat_at(t)
+		if v != stat:
+			stat = v
+			stat_changed.emit(v)
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		super(event)
+		# キーの左右は、きざみ1つずつ
+		for pair in [["ui_left", -1], ["ui_right", 1]]:
+			if event.is_action_pressed(pair[0], true):
+				var unit := _unit_of(float(stat) - (0.5 if pair[1] < 0 else 0.0))
+				var v := clampi((int(floorf(float(stat) / unit)) + 1) * unit if pair[1] > 0 else (int(ceilf(float(stat) / unit)) - 1) * unit, int(marks[0]), int(marks[-1]))
+				show_stat(v)
+				stat_changed.emit(v)
+				stat_pressed.emit(v)
+				accept_event()
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			stat_pressed.emit(stat)
+
+	func _draw() -> void:
+		var w := size.x
+		var t := position_of(float(stat))
+		draw_rect(Rect2(0, 16, w, 20), RBMDesktop.INK)
+		var inner := Rect2(2, 18, w - 4, 16)
+		draw_rect(inner, Color("4a4450"))
+		var fw := roundf(inner.size.x * t)
+		if not mixed:
+			draw_rect(Rect2(inner.position, Vector2(fw, inner.size.y)), fill)
+			draw_rect(Rect2(inner.position, Vector2(fw, 4)), Color(1, 1, 1, 0.35))
+		var font := RBMDesktop.dot_font()
+		var last := marks.size() - 1
+		for i in range(marks.size()):
+			var cx := roundf(2 + (w - 6) * float(i) / float(last))
+			draw_rect(Rect2(cx, 44, 2, 9), RBMDesktop.GRAY)
+			var text := RBMBattleHudPixel.commas(int(marks[i]))
+			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.DOT_SIZE).x
+			draw_string(font, Vector2(roundf(maxf(0.0, cx + 1 - tw / 2.0)), 71), text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.DOT_SIZE, RBMDesktop.RED if i == last else RBMDesktop.GRAY)
+		var gx := clampf(roundf(inner.position.x + fw), 15, w - 15)
+		draw_rect(Rect2(gx - 13, 0, 26, 52), RBMDesktop.INK)
+		draw_rect(Rect2(gx - 15, 2, 30, 48), RBMDesktop.INK)
+		var face := Rect2(gx - 13, 2, 26, 48)
+		draw_rect(face, Color("f3eee2") if (has_focus() or is_hovered()) else Color("e8e2d4"))
+		draw_rect(Rect2(face.position.x, face.end.y - 6, face.size.x, 6), Color("b8a987"))
+		draw_rect(Rect2(gx - 1, face.position.y + 6, 2, 34), RBMDesktop.RED)
 
 ## 技の値の入力欄（表の1マス）。倍率・軽減率は % で見せる（元の値の欄は隠して、% の欄と同期する）。
 func _add_skill_override_spin(parent: Control, character_id: String, master_skill: Dictionary, effective_skill: Dictionary, field: String) -> void:
@@ -1530,7 +1791,9 @@ func escape() -> bool:
 ## 今のタブのページ（性能調整は能力のページから。スキルの性能は次のページ）。
 func guide_page_id() -> String:
 	if _status_sheet_open:
-		return "make_status_stats" if _selected_tab == TAB_PERFORMANCE else "make_status_skills"
+		if _all_selected or _selected_tab == TAB_PERFORMANCE:
+			return "make_status_stats"
+		return "make_status_skill_perf" if _selected_tab == TAB_SKILL_POWER else "make_status_skills"
 	return "make_step4"
 
 func is_step_valid() -> bool:

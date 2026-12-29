@@ -158,10 +158,15 @@ func _build(boss: Dictionary, category: String) -> void:
 		var badge := _label("RankBadge", str(_rank), Rect2((CART.x + 1) * K, (CART.y - 1) * K, 19 * K, 18 * K), RBMDesktop.dot_font(), RBMDesktop.DOT_SIZE, RBMDesktop.INK)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _hard:
-		var hard := _label("HardTag", tr("難関"), Rect2((CART.x + 84) * K, (CART.y + 107) * K, 30 * K, 15 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
+		var hw := hard_tag_width()
+		var hard := _label("HardTag", tr("難関"), Rect2((CART.x + 114 - hw) * K, (CART.y + 107) * K, hw * K, 15 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
 		hard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hard.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name_label.size.x = (84 - TAG.position.x - 6) * K
+		name_label.size.x = (114 - hw - TAG.position.x - 6) * K
+
+## 「難関」の札の幅（ドット）。英語の「Brutal」は字が端につくので、字に合わせて広げる
+static func hard_tag_width() -> float:
+	return maxf(30.0, ceilf(_small_width(str(TranslationServer.translate("難関"))) / K) + 4.0)
 
 static func _small_width(text: String) -> float:
 	return RBMDesktop.font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
@@ -191,7 +196,8 @@ func _draw() -> void:
 	RBMDesktop.round_rect(self, t.position.x, t.position.y, t.size.x, t.size.y, TAG_FILL, 1)
 	RBMDesktop.rect(self, t.position.x, t.position.y, t.size.x, 2, (RBMDesktop.MODE_COLORS[_mode] as Array)[0])
 	if _hard:
-		RBMDesktop.round_rect(self, c.x + 84, c.y + 107, 30, 15, RBMDesktop.YELLOW, 1)
+		var hw := hard_tag_width()
+		RBMDesktop.round_rect(self, c.x + 114 - hw, c.y + 107, hw, 15, RBMDesktop.YELLOW, 1)
 	if has_focus(true):
 		draw_style_box(get_theme_stylebox("focus"), Rect2(Vector2.ZERO, size))  # 選んだ印（黄色）に隠れないよう、上にも描く
 

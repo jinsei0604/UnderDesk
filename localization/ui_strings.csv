@@ -626,7 +626,7 @@ to continue or revise it."
 %s を倒した！,%s defeated!
 撃破ターン %d　｜　クリアタイム %s,Turns %d　|　Clear Time %s
 あなたの討伐記録,Clear Record
-難関ボス討伐,Rare Clears
+難関ボス討伐,Brutal Clears
 ボスが毎ターン使う行動です。使用率の割合で選ばれます。,"Actions the boss uses every turn, picked by their usage rate."
 決まったターンに使う行動です。,Actions the boss uses on a specific turn.
 ＋ 通常行動を追加する,+ Add Normal Action
@@ -989,7 +989,7 @@ BGMの音量,Music Volume
 まだ倒したボスはいません。挑戦で勝つと、ここに並びます。,No defeated bosses yet. Win a challenge and it will appear here.
 まだボスを作っていません。,You haven't made a boss yet.
 （名前の記録なし）,(name not recorded)
-難関,Rare
+難関,Brutal
 クリアチェック済み,Clear-checked
 作成中,In progress
 "朽ちぬは身にあらず
@@ -1678,3 +1678,12 @@ HAMALより,From HAMAL,
 終わりを運ぶ竜に終わりが来た。その目は少しうれしそうだった。,The end came for the dragon that brought the end. Its eyes looked a little glad.,
 十五通の挑戦状をすべて返してくれてありがとう。HAMALの称号は君のものだ。次回の挑戦状に期待していてくれ。,Thank you for answering all fifteen challenges. The title of HAMAL is yours. Look forward to the next challenge.,
 準備をしています,Getting ready,
+全員まとめて,Everyone at Once,
+左上の「全員」を選ぶと全員を同じ数値にできます。,Pick Everyone at the top left to give the whole party the same value.,
+全員,Everyone,
+まとめて,Together,
+全員を同じ数値にします,Set everyone to the same value,
+全員を標準値へ,Reset Everyone,
+全員同じ,All same,
+ばらばら,Mixed,
+標準 %d,Default %d,

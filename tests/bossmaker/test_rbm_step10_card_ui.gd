@@ -453,6 +453,7 @@ func test_step4_status_edit_opens_over_the_formation_and_closes() -> void:
 	assert_true(step4.is_status_sheet_open(), "「ステータス編集」で開くこと")
 	assert_true(_btn(step4, "SkillsTabButton").is_visible_in_tree())
 	assert_true(_btn(step4, "PerformanceTabButton").is_visible_in_tree())
+	assert_true(_btn(step4, "SkillPowerTabButton").is_visible_in_tree())
 	_btn(step4, "StatusEditCloseButton").pressed.emit()
 	await get_tree().process_frame
 	assert_false(step4.is_status_sheet_open(), "「やめる」で閉じること")
@@ -663,6 +664,11 @@ func test_step4_selected_card_opens_editable_performance_from_real_master_data()
 		assert_not_null(spin, "SIMPLE でも %s を編集できる" % field)
 		assert_eq(int(spin.value), int(master.get(field, 0)), "初期値は標準の値")
 	assert_false(_all_label_texts(step4._tab_content).any(func(text: String): return text.contains("DEF")), "存在しないDEFを表示しないこと")
+	assert_true(step4._tab_content.find_children("*", "CheckBox", true, false).is_empty(), "強さのタブに使用可能スキルのチェックは混ざらない")
+	# 2026-12-29 ユーザーの決定: 技の値は「技の強さ」のタブに分けた
+	_btn(step4, "SkillPowerTabButton").pressed.emit()
+	await get_tree().process_frame
+	assert_false(_all_label_texts(step4._tab_content).any(func(text: String): return text.contains("DEF")), "存在しないDEFを表示しないこと")
 	assert_eq(step4._tab_content.find_children("CharacterSkillCard_*", "", true, false).size(), (master.get("skills", []) as Array).size(), "マスターが持つ全スキルだけを表示すること")
 
 	for skill_variant in master.get("skills", []):
@@ -691,7 +697,7 @@ func test_step4_attack_base_damage_display_matches_real_neutral_unbuffed_battle_
 	await get_tree().process_frame
 	step4.select_character("hero")
 	step4.open_status_sheet()
-	_btn(step4, "PerformanceTabButton").pressed.emit()
+	_btn(step4, "SkillPowerTabButton").pressed.emit()
 	await get_tree().process_frame
 	var effect_label := _label(step4, "SkillEffectLabel_hero_slash")
 	var note_label := _label(step4, "SkillEffectNoteLabel_hero_slash")
@@ -712,7 +718,7 @@ func test_step4_heal_base_amount_display_matches_real_battle_when_enough_hp_is_m
 	await get_tree().process_frame
 	step4.select_character("healer")
 	step4.open_status_sheet()
-	_btn(step4, "PerformanceTabButton").pressed.emit()
+	_btn(step4, "SkillPowerTabButton").pressed.emit()
 	await get_tree().process_frame
 	var effect_label := _label(step4, "SkillEffectLabel_healer_heal_single")
 	assert_true(effect_label.text.begins_with("基本回復量："))
@@ -742,7 +748,7 @@ func test_step4_performance_switches_character_shows_real_effects_and_never_chan
 
 	step4.select_character("hero")
 	step4.open_status_sheet()
-	_btn(step4, "PerformanceTabButton").pressed.emit()
+	_btn(step4, "SkillPowerTabButton").pressed.emit()
 	await get_tree().process_frame
 	assert_true(_label(step4, "SkillEffectLabel_hero_flame_wrap").text.contains("1.75倍"))
 	assert_eq(_label(step4, "SkillDurationLabel_hero_flame_wrap").text, "効果時間：3ターン")
@@ -777,7 +783,7 @@ func test_step4_all_fixed_characters_show_every_real_skill_and_special_effect_da
 		await get_tree().process_frame
 		step4.select_character(character_id)
 		step4.open_status_sheet()
-		_btn(step4, "PerformanceTabButton").pressed.emit()
+		_btn(step4, "SkillPowerTabButton").pressed.emit()
 		await get_tree().process_frame
 		var master := main.draft.master_character_def(character_id)
 		assert_eq(step4._tab_content.find_children("CharacterSkillCard_*", "", true, false).size(), (master.get("skills", []) as Array).size(), "%sの実スキルを全件表示すること" % character_id)
@@ -820,7 +826,7 @@ func test_step4_performance_skill_list_scrolls_to_last_skill_without_overlapping
 		step4.select_character("hero")
 		await get_tree().process_frame
 		_btn(step4, "StatusEditButton").pressed.emit()
-		_btn(step4, "PerformanceTabButton").pressed.emit()
+		_btn(step4, "SkillPowerTabButton").pressed.emit()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var scroll: ScrollContainer = step4.find_child("SelectedCharacterTabScroll", true, false)

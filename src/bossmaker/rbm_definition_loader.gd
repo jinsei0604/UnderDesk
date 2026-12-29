@@ -73,8 +73,11 @@ const ALLY_OVERRIDE_INT_MAX := 1000000000
 const ALLY_OVERRIDE_MULTIPLIER_MAX := 1000.0
 const ALLY_STAT_OVERRIDE_FIELDS: Array[String] = ["hp", "atk", "spd", "max_sp"]
 ## 味方の能力の上限（2026-10-28 ユーザー指示: ボスの上限に合わせる。以前は ALLY_OVERRIDE_INT_MAX＝10億だった）。
-## 最大SP はボスに無いので HP と同じ 99,999。技の値（倍率・回復量・SP消費など）の上限は変えていない。
-const ALLY_STAT_OVERRIDE_MAX := {"hp": BOSS_HP_MAX, "atk": BOSS_ATK_MAX, "spd": BOSS_SPD_MAX, "max_sp": 99999}
+## 技の値（倍率・回復量・SP消費など）の上限は変えていない。
+## 2026-12-29 ユーザー指示: 味方の SPD と最大SP の上限は 999（ボスの SPD の上限は 500 のまま）。
+const ALLY_STAT_OVERRIDE_MAX := {"hp": BOSS_HP_MAX, "atk": BOSS_ATK_MAX, "spd": 999, "max_sp": 999}
+## 前の版（最大SP の上限 99,999）で作られたボスは、そのまま読めて挑戦できる。画面で新しく入れる値だけを 999 までにする。
+const ALLY_STAT_LEGACY_MAX := {"max_sp": 99999}
 const ALLY_SKILL_OVERRIDE_FIELDS_BY_EFFECT := {
 	"damage": ["atk_multiplier", "sp_cost"],
 	"heal": ["heal_amount", "sp_cost"],
@@ -115,12 +118,14 @@ static func ally_skill_override_fields(skill: Dictionary) -> Array[String]:
 			out.append(field)
 	return out
 
+## 保存・公開されたデータの値として正しいか（前の版の大きい最大SP も受け取る）。
 static func validate_ally_stat_override_value(field: String, value: Variant) -> bool:
 	return ALLY_STAT_OVERRIDE_FIELDS.has(field) \
 		and _is_integral_number(value) \
 		and int(value) >= 1 \
-		and int(value) <= ally_stat_override_max(field)
+		and int(value) <= maxi(ally_stat_override_max(field), int(ALLY_STAT_LEGACY_MAX.get(field, 0)))
 
+## 画面で入れられる上限。
 static func ally_stat_override_max(field: String) -> int:
 	return int(ALLY_STAT_OVERRIDE_MAX.get(field, ALLY_OVERRIDE_INT_MAX))
 

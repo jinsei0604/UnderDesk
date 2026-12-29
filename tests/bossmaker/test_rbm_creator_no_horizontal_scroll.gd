@@ -172,8 +172,12 @@ func test_step4_formation_and_bench_share_the_width_without_a_horizontal_scroll(
 	await _press(party, "StatusEditButton")
 	await _press(party, "PerformanceTabButton")
 	await _assert_fits(root, "party performance tab")
+	await _press(party, "SkillPowerTabButton")
+	await _assert_fits(root, "party skill power tab")
 	await _press(party, "SkillsTabButton")
 	await _assert_fits(root, "party skills tab")
+	await _press(party, "StatusEditAll")
+	await _assert_fits(root, "party everyone page")
 
 # ---------------------------------------------------------------------------
 # HARDCORE STEP3

@@ -1389,9 +1389,12 @@ func _prune_ally_override(character_id: String) -> void:
 	if character.is_empty():
 		ally_overrides.erase(character_id)
 
-func set_ally_stat_override(character_id: String, field: String, value: Variant) -> bool:
+## from_save: 保存・公開されたデータから戻す時だけ true（前の版の 999 を超える最大SP をそのまま残す）。
+func set_ally_stat_override(character_id: String, field: String, value: Variant, from_save: bool = false) -> bool:
 	var master := master_character_def(character_id)
 	if master.is_empty() or not RBMDefinitionLoader.validate_ally_stat_override_value(field, value):
+		return false
+	if not from_save and int(value) > RBMDefinitionLoader.ally_stat_override_max(field):
 		return false
 	var normalized := int(value)
 	if normalized == int(master.get(field, 0)):
@@ -2494,7 +2497,7 @@ func _restore_ally_overrides(raw: Dictionary) -> Dictionary:
 		var character: Dictionary = raw[character_id_variant]
 		var stats: Dictionary = character.get("stats", {})
 		for field in stats.keys():
-			set_ally_stat_override(character_id, str(field), stats[field])
+			set_ally_stat_override(character_id, str(field), stats[field], true)
 		var skills: Dictionary = character.get("skills", {})
 		for skill_id in skills.keys():
 			var values: Dictionary = skills[skill_id]

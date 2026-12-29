@@ -425,9 +425,9 @@ func test_english_damage_lines_and_defeat_record_are_translated() -> void:
 	RBMLocale.set_locale("en")
 	var line: String = TranslationServer.translate("%s に %d ダメージ") % ["Slime", 140]
 	assert_eq(line, "Slime takes 140 damage")
-	# 2026-10-17 ユーザー指定の表記（Clear Record／Rare Clears ＋小さく ≤5%）
+	# 2026-10-17 ユーザー指定の表記（Clear Record／Brutal Clears ＋小さく ≤5%、2026-12-29 に Rare から Brutal へ）
 	assert_eq(TranslationServer.translate("あなたの討伐記録"), "Clear Record")
-	assert_eq(TranslationServer.translate("難関ボス討伐"), "Rare Clears")
+	assert_eq(TranslationServer.translate("難関ボス討伐"), "Brutal Clears")
 
 ## 2026-12-11: 技の命中・回復の行は「%s に %d %s」に単位（ダメージ・回復）を入れて作っていたため、英語の画面で
 ## 「Test Boss: 422 ダメージ」と日本語の単位が残っていた。英語は通常攻撃と同じ文、日本語は前と同じ文字であること。
@@ -470,7 +470,7 @@ func test_skill_damage_and_heal_lines_use_the_english_sentences() -> void:
 	assert_eq(RBMBattleUiKit._amount_line("", 1000, "回復", TranslationServer.translate("回復")), "Recovers 1000 HP", "ボスの自己回復の行も英語")
 	assert_eq(RBMBattleUiKit._amount_line("", 50, "ダメージ", TranslationServer.translate("ダメージ")), "50 damage")
 
-## 2026-12-15 に挑戦トップから討伐記録を外したので、基準の添え書きはアカウントページの「Rare Clears」で確かめる。
+## 2026-12-15 に挑戦トップから討伐記録を外したので、基準の添え書きはアカウントページの「Brutal Clears」で確かめる。
 func test_rare_clears_shows_the_5_percent_threshold_only_in_english() -> void:
 	var values := {"name": "n", "since_unix": 1764900000, "counts": {"simple": 1, "hardcore": 1, "hard": 1}, "challenges": 1, "wins": 1, "defeated": [], "made": []}
 	RBMLocale.set_locale("en")
@@ -481,7 +481,7 @@ func test_rare_clears_shows_the_5_percent_threshold_only_in_english() -> void:
 	await get_tree().process_frame
 	var hard_en := page_en.find_child("StatHard", true, false) as Control
 	var threshold := hard_en.find_child("RareClearThreshold", true, false) as Label
-	assert_not_null(threshold, "英語では Rare Clears に基準を添える")
+	assert_not_null(threshold, "英語では Brutal Clears に基準を添える")
 	assert_eq(threshold.text, "≤5%")
 	var caption := hard_en.find_child("CaptionLabel", true, false) as Label
 	assert_eq(threshold.position.x, caption.position.x, "the note sits under the caption")

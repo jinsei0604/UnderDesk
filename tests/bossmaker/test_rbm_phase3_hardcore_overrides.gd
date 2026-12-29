@@ -206,7 +206,8 @@ func test_override_ranges_reject_nan_inf_fractional_integers_and_out_of_range_va
 	assert_false(draft.set_ally_stat_override("hero", "hp", 1.5))
 	assert_false(draft.set_ally_stat_override("hero", "hp", RBMDefinitionLoader.BOSS_HP_MAX + 1))
 	assert_false(draft.set_ally_stat_override("hero", "atk", RBMDefinitionLoader.BOSS_ATK_MAX + 1))
-	assert_false(draft.set_ally_stat_override("hero", "spd", RBMDefinitionLoader.BOSS_SPD_MAX + 1))
+	assert_false(draft.set_ally_stat_override("hero", "spd", 1000))
+	assert_false(draft.set_ally_stat_override("hero", "max_sp", 1000))
 	assert_false(draft.set_ally_skill_override("hero", "hero_slash", "atk_multiplier", NAN))
 	assert_false(draft.set_ally_skill_override("hero", "hero_slash", "atk_multiplier", INF))
 	assert_false(draft.set_ally_skill_override("hero", "hero_slash", "sp_cost", 1.5))
@@ -217,7 +218,12 @@ func test_override_ranges_reject_nan_inf_fractional_integers_and_out_of_range_va
 func test_every_override_range_accepts_its_exact_lower_and_upper_bound() -> void:
 	for field in RBMDefinitionLoader.ALLY_STAT_OVERRIDE_FIELDS:
 		assert_true(RBMDefinitionLoader.validate_ally_stat_override_value(field, 1), "%s lower" % field)
-		var upper := RBMDefinitionLoader.ally_stat_override_max(field)
+		var draft := _draft()
+		var limit := RBMDefinitionLoader.ally_stat_override_max(field)
+		assert_true(draft.set_ally_stat_override("hero", field, limit), "%s edit upper" % field)
+		assert_false(draft.set_ally_stat_override("hero", field, limit + 1), "%s edit above" % field)
+		# 最大SP だけは、前の版（上限 99,999）で保存・公開された値も読める
+		var upper := 99999 if field == "max_sp" else limit
 		assert_true(RBMDefinitionLoader.validate_ally_stat_override_value(field, upper), "%s upper" % field)
 		assert_false(RBMDefinitionLoader.validate_ally_stat_override_value(field, 0), "%s below" % field)
 		assert_false(RBMDefinitionLoader.validate_ally_stat_override_value(field, upper + 1), "%s above" % field)
@@ -614,6 +620,8 @@ func test_hardcore_party_ui_edits_and_resets_via_real_controls_without_draft_sid
 	hp_spin.value = 777
 	assert_eq(int(main.draft.ally_overrides["hero"]["stats"]["hp"]), 777)
 	assert_eq((step.find_child("AllyStatOverrideLabel_hero_hp", true, false) as Label).text, "HP", "編集後も標準値→設定値表示へ戻らない")
+	(step.find_child("SkillPowerTabButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
 	var slash_spin := step.find_child("AllySkillOverrideSpin_hero_hero_slash_atk_multiplier", true, false) as SpinBox
 	assert_not_null(slash_spin)
 	assert_eq(slash_spin.tooltip_text, "倍率", "表の列の数字。何の数字かは吹き出しでも出る")
@@ -625,8 +633,13 @@ func test_hardcore_party_ui_edits_and_resets_via_real_controls_without_draft_sid
 	assert_false((main.draft.ally_overrides["hero"] as Dictionary).has("skills"))
 	(step.find_child("ResetAllyStatsButton_hero", true, false) as Button).pressed.emit()
 	assert_true(main.draft.ally_overrides.is_empty())
+	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
 	hp_spin = step.find_child("AllyStatOverrideSpin_hero_hp", true, false) as SpinBox
+	assert_eq(int(hp_spin.value), 650, "標準値へ戻した値が欄に出る")
 	hp_spin.value = 888
+	(step.find_child("SkillPowerTabButton", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
 	(step.find_child("AllySkillOverrideSpin_hero_hero_slash_sp_cost", true, false) as SpinBox).value = 44
 	assert_false(main.draft.ally_overrides.is_empty())
 	(step.find_child("StatusEditConfirmButton", true, false) as Button).pressed.emit()
@@ -669,6 +682,8 @@ func test_every_hardcore_override_row_shows_only_its_caption_and_editable_curren
 			var stat_spin := step.find_child("AllyStatOverrideSpin_%s_%s" % [character_id, field], true, false) as SpinBox
 			assert_eq(stat_label.text, str(stat_labels[field]), "%s.%sは項目名だけを表示" % [character_id, field])
 			assert_eq(int(stat_spin.value), int(master[field]), "%s.%sの現在値は編集欄に表示" % [character_id, field])
+		(step.find_child("SkillPowerTabButton", true, false) as Button).pressed.emit()
+		await get_tree().process_frame
 		for skill_variant in master.get("skills", []):
 			var skill: Dictionary = skill_variant
 			var skill_id := str(skill.get("id", ""))
@@ -709,12 +724,13 @@ func test_challenge_confirm_shows_effective_values_in_both_modes_and_does_not_mu
 	assert_not_null(simple_stats, "SIMPLE でも味方の実戦の値を出す")
 	assert_true(simple_stats.text.contains("ATK 999"))
 
-## 2026-10-28 ユーザー指示: 味方の能力の上限はボスに合わせる（HP 99,999・ATK 9,999・SPD 500、最大SP は 99,999）。
+## 2026-10-28 ユーザー指示: 味方の HP・ATK の上限はボスに合わせる（99,999・9,999）。
+## 2026-12-29 ユーザー指示: 味方の SPD と最大SP の上限は 999。
 func test_ally_stat_limits_match_the_boss_limits() -> void:
 	assert_eq(RBMDefinitionLoader.ally_stat_override_max("hp"), RBMDefinitionLoader.BOSS_HP_MAX)
 	assert_eq(RBMDefinitionLoader.ally_stat_override_max("atk"), RBMDefinitionLoader.BOSS_ATK_MAX)
-	assert_eq(RBMDefinitionLoader.ally_stat_override_max("spd"), RBMDefinitionLoader.BOSS_SPD_MAX)
-	assert_eq(RBMDefinitionLoader.ally_stat_override_max("max_sp"), 99999)
+	assert_eq(RBMDefinitionLoader.ally_stat_override_max("spd"), 999)
+	assert_eq(RBMDefinitionLoader.ally_stat_override_max("max_sp"), 999)
 	assert_false(RBMDefinitionLoader.validate_ally_stat_override_value("hp", 1000000000), "the old 1-billion limit is gone")
 	for character_id in ["hero", "butler", "healer", "samurai", "tank"]:
 		var master := RBMDataLoader.load_dict("res://data_bossmaker/allies/%s.json" % character_id)

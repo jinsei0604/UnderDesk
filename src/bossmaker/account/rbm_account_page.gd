@@ -264,7 +264,7 @@ func _build_cream_card(card_rect: Rect2) -> Control:
 	if not demo:
 		_stat(card, Rect2(text_x + w + 16, sy, w, 84), "HARDCORE", str(int(counts.get("hardcore", 0))), (mode["HARDCORE"] as Array)[0], "StatHardcore")
 	_stat(card, Rect2(text_x + (w + 16) * (boxes - 1), sy, w, 84), tr("難関ボス討伐"), str(int(counts.get("hard", 0))), GOLD, "StatHard")
-	# 英語の「Rare Clears」だけでは基準が分からないので、クリア率5%以下の意味を小さく添える（2026-10-17 ユーザー指定。
+	# 英語の「Brutal Clears」だけでは基準が分からないので、クリア率5%以下の意味を小さく添える（2026-10-17 ユーザー指定。
 	# 2026-12-15 に挑戦トップから討伐記録を外したので、ここへ移した）。日本語の表記は変えない。
 	if not TranslationServer.get_locale().begins_with("ja"):
 		var hard_box := card.get_node("StatHard") as Control

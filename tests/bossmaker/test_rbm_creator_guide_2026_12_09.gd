@@ -172,7 +172,17 @@ func test_status_edit_opens_the_page_for_its_tab() -> void:
 	party._on_tab_selected(RBMCreatorStep5Party.TAB_SKILLS)
 	assert_eq(await _press_guide(main), "make_status_skills")
 	await _close_guide(main)
+	# 2026-12-29: 「技の強さ」のタブと「全員」
+	party._on_tab_selected(RBMCreatorStep5Party.TAB_SKILL_POWER)
+	assert_eq(await _press_guide(main), "make_status_skill_perf")
+	await _close_guide(main)
 	assert_true(party.is_status_sheet_open(), "closing the guide keeps the status sheet open")
+	main.draft.add_party_character("healer")
+	party.refresh()
+	(party.find_child("StatusEditAll", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	assert_eq(await _press_guide(main), "make_status_stats")
+	await _close_guide(main)
 
 func test_hardcore_screens_open_the_hardcore_pages() -> void:
 	var main := await _start(true)

@@ -418,10 +418,11 @@ func _build_header(summary: Dictionary) -> void:
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var hard := _is_hard(summary)
 	_paper.hard = hard
+	var hard_w := RBMOnlineBossCard.hard_tag_width()
 	if hard:
-		var hard_label := _label("DetailHardTag", tr("難関"), Rect2(510, 62, 30, 15), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
+		var hard_label := _label("DetailHardTag", tr("難関"), Rect2(540 - hard_w, 62, hard_w, 15), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
 		hard_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var name_right := 506.0 if hard else 540.0
+	var name_right := 536.0 - hard_w if hard else 540.0
 	var title := _label("DetailBossName", str(summary.get("boss_name", "")), Rect2(292, 56, name_right - 292, 30), RBMDesktop.font_bold(), RBMDesktop.SIZE_BIG, RBMDesktop.INK)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	# 長い名前は少し小さく、それでも入らなければ2行（カセットのラベルと同じ分け方）
@@ -559,7 +560,8 @@ class _Paper:
 		RBMDesktop.rect(self, p.position.x + 2, p.position.y + 2, p.size.x - 4, 24, colors[0])
 		RBMDesktop.round_rect(self, 544, 62, 66, 15, colors[0], 1)
 		if hard:
-			RBMDesktop.round_rect(self, 510, 62, 30, 15, RBMDesktop.YELLOW, 1)
+			var hw := RBMOnlineBossCard.hard_tag_width()
+			RBMDesktop.round_rect(self, 540 - hw, 62, hw, 15, RBMDesktop.YELLOW, 1)
 		for i in range(2):
 			RBMDesktop.rect(self, 440 + i * 88, 90, 82, 28, CELL_FILL)
 		for y in rules:

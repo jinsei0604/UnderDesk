@@ -202,7 +202,11 @@ func test_simple_party_step_shows_editors_and_the_reset_all_button() -> void:
 	_btn(step, "PerformanceTabButton").pressed.emit()
 	await get_tree().process_frame
 	assert_not_null(step.find_child("AllyStatOverrideSpin_hero_atk", true, false))
+	_btn(step, "SkillPowerTabButton").pressed.emit()
+	await get_tree().process_frame
 	assert_not_null(step.find_child("AllySkillOverrideSpin_hero_hero_awakening_awakening_multiplier", true, false), "味方の覚醒の倍率も編集できる")
+	_btn(step, "PerformanceTabButton").pressed.emit()
+	await get_tree().process_frame
 	var spin := step.find_child("AllyStatOverrideSpin_hero_atk", true, false) as SpinBox
 	spin.value = 777
 	assert_eq(int(creator.draft.effective_character_def("hero")["atk"]), 777)
@@ -327,7 +331,7 @@ func test_hardcore_extra_action_editor_uses_trigger_turn_and_timing_labels() -> 
 	var timing := advanced.find_child("ExtraTimingOption", true, false) as OptionButton
 	assert_eq(timing.item_count, 2, "ターン開始時・終了時の2つのまま（HARDCORE に「通常行動の代わり」は無い）")
 
-func _open_hero_performance(creator: RBMCreatorMain) -> RBMCreatorStep5Party:
+func _open_hero_skill_power(creator: RBMCreatorMain) -> RBMCreatorStep5Party:
 	creator.draft.add_party_character("hero")
 	creator.go_to_step(creator.party_step())
 	var step: RBMCreatorStep5Party = creator._step_views[3]
@@ -335,7 +339,7 @@ func _open_hero_performance(creator: RBMCreatorMain) -> RBMCreatorStep5Party:
 	step.select_character("hero")
 	await get_tree().process_frame
 	_btn(step, "StatusEditButton").pressed.emit()
-	_btn(step, "PerformanceTabButton").pressed.emit()
+	_btn(step, "SkillPowerTabButton").pressed.emit()
 	await get_tree().process_frame
 	return step
 
@@ -348,7 +352,7 @@ func test_ally_awakening_description_follows_the_inputs_immediately_in_both_mode
 	for mode in [RBMCreatorDraft.CREATOR_MODE_SIMPLE, RBMCreatorDraft.CREATOR_MODE_ADVANCED]:
 		var creator := _new_creator()
 		creator.draft.set_creator_mode(mode)
-		var step := await _open_hero_performance(creator)
+		var step := await _open_hero_skill_power(creator)
 		assert_true(_label_text(step, "SkillEffectLabel_hero_awakening").contains(tr("全能力：%s倍") % "1.5"), "%s: 初めは標準の1.5倍" % mode)
 		var spin := step.find_child("AllySkillOverrideSpin_hero_hero_awakening_awakening_multiplier", true, false) as SpinBox
 		spin.value = 2.0
@@ -359,7 +363,11 @@ func test_ally_awakening_description_follows_the_inputs_immediately_in_both_mode
 		(step.find_child("AllySkillOverrideSpin_hero_hero_awakening_awakening_sp_percent", true, false) as SpinBox).value = 40
 		var max_sp := int(creator.draft.effective_character_def("hero")["max_sp"])
 		assert_eq(_label_text(step, "SkillSpCostLabel_hero_awakening"), tr("消費SP：最大SPの%d%%（%d）") % [40, RBMDataLoader.awakening_sp_cost(max_sp, 40)])
-		# 最大SP を変えると、消費SP の数も合わせる
-		(step.find_child("AllyStatOverrideSpin_hero_max_sp", true, false) as SpinBox).value = 200
-		assert_eq(_label_text(step, "SkillSpCostLabel_hero_awakening"), tr("消費SP：最大SPの%d%%（%d）") % [40, RBMDataLoader.awakening_sp_cost(200, 40)])
 		assert_eq(step.find_child("AllySkillOverrideSpin_hero_hero_awakening_awakening_multiplier", true, false), spin, "%s: 入力欄は作り直さない（入力中のフォーカスを外さない）" % mode)
+		# 最大SP を「強さ」のタブで変えると、「技の強さ」の消費SP の数も合う
+		_btn(step, "PerformanceTabButton").pressed.emit()
+		await get_tree().process_frame
+		(step.find_child("AllyStatOverrideSpin_hero_max_sp", true, false) as SpinBox).value = 200
+		_btn(step, "SkillPowerTabButton").pressed.emit()
+		await get_tree().process_frame
+		assert_eq(_label_text(step, "SkillSpCostLabel_hero_awakening"), tr("消費SP：最大SPの%d%%（%d）") % [40, RBMDataLoader.awakening_sp_cost(200, 40)])

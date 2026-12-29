@@ -78,7 +78,7 @@ func test_skill_override_field_labels_translate_to_english() -> void:
 	step.refresh()
 	step.select_character("hero")
 	step.open_status_sheet()
-	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
+	(step.find_child("SkillPowerTabButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 
 	# 2026-12-21（試作 14）: 技の表。項目の名前は表の見出しと、数の欄に指を置いた時の説明に出る
@@ -99,7 +99,7 @@ func test_skill_override_field_labels_stay_japanese_in_japanese() -> void:
 	step.refresh()
 	step.select_character("hero")
 	step.open_status_sheet()
-	(step.find_child("PerformanceTabButton", true, false) as Button).pressed.emit()
+	(step.find_child("SkillPowerTabButton", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 
 	# 2026-12-21（試作 14）: 技の表。項目の名前は表の見出しと、数の欄に指を置いた時の説明に出る

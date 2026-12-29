@@ -1516,3 +1516,29 @@ func test_the_detail_shows_the_author_picture() -> void:
 	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 	assert_eq((_detail_node(view, "DetailAuthorAvatar").get_node("Picture") as TextureRect).texture, RBMAvatar.default_texture(), "no picture: the default icon")
+
+## 2026-12-29: 英語の「難関」を Rare から Brutal へ。字が長くなっても、棚と「はこのうら」の札の中に、左右に余白を残して収まること。
+func test_the_brutal_tag_fits_its_box_on_the_shelf_and_the_detail() -> void:
+	var before := TranslationServer.get_locale()
+	for locale in ["en", "ja"]:
+		TranslationServer.set_locale(locale)
+		var api := _fake_api()
+		api.configure_list_popular_response({"ok": true, "bosses": [
+			{"id": "a", "boss_name": "A Boss With A Long Name", "author_name": "AAA", "published_at": "2026-09-30T03:00:00+00:00", "creator_mode": "simple", "appearance_id": "appearance_dragon", "unique_challengers": 1000, "unique_clearers": 12}]})
+		api.configure_get_response({"ok": true, "boss": {"id": "a", "boss_name": "", "author_name": "", "revision": 1, "payload": _published_payload("詳細ボス")}})
+		var view := _view_with(api)
+		await view.refresh_with("", RBMOnlineBossListView.CATEGORY_POPULAR, "人気")
+		var card := _card(view, "a")
+		var tag := card.find_child("HardTag", true, false) as Label
+		assert_eq(tag.text, "Brutal" if locale == "en" else "難関")
+		var name_label := card.find_child("NameLabel", true, false) as Label
+		assert_lte(name_label.get_rect().end.x, tag.position.x, "the name stops before the tag")
+		card.pressed.emit()
+		await get_tree().process_frame
+		var detail_tag := _detail_node(view, "DetailHardTag") as Label
+		for l: Label in [tag, detail_tag]:
+			var text_w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			assert_gte(l.size.x, text_w + 6.0, "%s: the word has room on both sides" % locale)
+		assert_lte((_detail_node(view, "DetailBossName") as Control).get_rect().end.x, detail_tag.position.x, "the name stops before the tag")
+		assert_lte(detail_tag.get_rect().end.x, (_detail_node(view, "DetailModeTag") as Control).position.x, "the tag stops before the mode tag")
+	TranslationServer.set_locale(before)

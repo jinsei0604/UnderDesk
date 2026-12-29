@@ -118,7 +118,7 @@ func _assert_sheet_layout(party: RBMCreatorStep5Party, label: String) -> void:
 	assert_gte(tab.size.y, RBMCreatorStep5Party.TAB_SCROLL_MIN_HEIGHT_PX - 0.5, "%s: 一覧は最小の高さを保つこと" % label)
 	assert_eq(tab.scroll_horizontal, 0, "%s: 横には動かないこと" % label)
 	assert_eq(tab.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "%s: 横スクロールは無し" % label)
-	for button_name in ["StatusEditCloseButton", "StatusEditConfirmButton", "PerformanceTabButton", "SkillsTabButton"]:
+	for button_name in ["StatusEditCloseButton", "StatusEditConfirmButton", "PerformanceTabButton", "SkillPowerTabButton", "SkillsTabButton"]:
 		var button := party.find_child(button_name, true, false) as Control
 		assert_true(button.is_visible_in_tree(), "%s: %s が見える" % [label, button_name])
 		assert_true(sheet.get_global_rect().encloses(button.get_global_rect()), "%s: %s が紙の中" % [label, button_name])
@@ -179,7 +179,10 @@ func test_normal_state_fits_without_scrolling_the_whole_step() -> void:
 	for mode in ["simple", "advanced"]:
 		var party := await _open_step4(root, mode, PARTY)
 		_assert_sheet_layout(party, "%s 強さ" % mode)
-		await _assert_last_row_reachable(party, "CharacterSkillCard_*", "%s 強さ" % mode)
+		await _assert_last_row_reachable(party, "AllyStatOverrideRow_*", "%s 強さ" % mode)
+		await _press(party, "SkillPowerTabButton")
+		_assert_sheet_layout(party, "%s 技の強さ" % mode)
+		await _assert_last_row_reachable(party, "CharacterSkillCard_*", "%s 技の強さ" % mode)
 		await _press(party, "SkillsTabButton")
 		_assert_sheet_layout(party, "%s 使える技" % mode)
 		await _assert_last_row_reachable(party, "SkillAllowRow_*", "%s 使える技" % mode)
