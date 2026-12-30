@@ -99,6 +99,28 @@ func test_the_trial_picker_lists_only_the_four_bosses() -> void:
 		assert_not_null(picker.find_child("Appearance_%s" % id, true, false))
 	assert_null(picker.find_child("Appearance_appearance_golem", true, false))
 
+## 2026-12-30: STEP1 のシールは、2026-12-21 の作り直しから体験版でも15体ぜんぶ並んでいた（選べても公開で断られる）。
+func test_the_trial_step1_stickers_are_only_the_four_bosses() -> void:
+	RBMEdition.set_demo_for_testing(true)
+	var main := RBMCreatorMain.new()
+	add_child_autofree(main)
+	await get_tree().process_frame
+	var step1: RBMCreatorStep1Basic = main._step_views[0]
+	var ids := step1._seals.keys()
+	ids.sort()
+	assert_eq(ids, ["appearance_dragon", "appearance_ghost", "appearance_musha", "appearance_slime"])
+	assert_eq(step1._seal_grid.get_child_count(), 4, "nothing else is on the sheet")
+	(step1._seals["appearance_ghost"] as Button).pressed.emit()
+	assert_eq(main.draft.appearance_id, "appearance_ghost", "a sticker still picks its boss")
+	assert_true(step1._seals["appearance_ghost"].selected)
+
+func test_the_full_version_step1_has_every_sticker() -> void:
+	RBMEdition.set_demo_for_testing(false)
+	var main := RBMCreatorMain.new()
+	add_child_autofree(main)
+	await get_tree().process_frame
+	assert_eq((main._step_views[0] as RBMCreatorStep1Basic)._seals.size(), RBMCreatorAppearanceCatalog.all().size())
+
 func test_the_trial_only_shows_trial_bosses_online() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	var listed := RBMBossApiAdapter._limit_to_edition({"ok": true, "bosses": [

@@ -278,6 +278,9 @@ func _build_appearance_card(parent: Control) -> void:
 	_seal_grid.add_theme_constant_override("v_separation", 8)
 	grid_bg.add_child(_seal_grid)
 	for entry in RBMCreatorAppearanceCatalog.all():
+		# 体験版は体験版のボスだけ（「動きを見て選ぶ」の一覧と同じ、RBMEdition）。製品版は全員。
+		if not RBMEdition.allows_appearance(str(entry["id"])):
+			continue
 		var seal := AppearanceSeal.new()
 		seal.appearance_id = str(entry["id"])
 		seal.name = "AppearanceSeal_%s" % seal.appearance_id
