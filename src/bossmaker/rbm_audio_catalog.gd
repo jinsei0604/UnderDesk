@@ -140,6 +140,7 @@ const FILES := {
   "desk_tick4": "res://assets_bossmaker/audio/desk/tick4.wav",
   "desk_tick5": "res://assets_bossmaker/audio/desk/tick5.wav",
   "desk_trace": "res://assets_bossmaker/audio/desk/trace.wav",
+  "desk_news": "res://assets_bossmaker/audio/desk/news.wav",
   "desk_window_open": "res://assets_bossmaker/audio/desk/window_open.wav",
   "desk_env_fly": "res://assets_bossmaker/audio/desk/env_fly.wav",
   "desk_env_stop": "res://assets_bossmaker/audio/desk/env_stop.wav",

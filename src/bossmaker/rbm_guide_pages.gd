@@ -5,7 +5,81 @@ extends RefCounted
 ## image: ページの名前（ボス作成の各画面の「ガイド」が、この名前でページを開く。page_index_of()）。
 ## 段の中身は上から順に並べる: {"h": 見出し, "c": 色}・{"t": 文}・{"p": [絵の名前]}（assets_bossmaker/ui/guide_book/<名前>_<ja|en>.png、
 ## 本物のゲームの画面を同じ大きさで切り抜いた物）・{"d": その場で描く絵}（RBMDemoGuide.Drawing）。
-## 文は日本語をキーに localization/ui_strings.csv で訳す。
+## 文は日本語をキーに localization/ui_strings.csv で訳す（本の中だけ訳が違う言葉は context「guide」。RBMGuideBook.say）。
+## 2026-12-30: 最初のページは、押すとそのページへ飛ぶ「もくじ」。挑戦の部に、戦闘画面の見方・スキルとSP・仲間の覚醒・HAMALからの挑戦状を足した。
+
+## もくじの行: [言葉, 開くページ（image の名前）]。3つ目に "R" があれば、右の頁の番号を出す。1つの話は1つの行（頁をまたぐ書き方はしない）。
+const INDEX_PLAY := [["カセットの選び方", "online"], ["戦闘画面の見方", "battle_screen"], ["戦い方", "battle"], ["勝ち負けと弱点", "battle", "R"], ["スキルとSP", "battle_sp"], ["仲間の覚醒", "battle_awaken"]]
+const INDEX_MAKE := [["外見と名前", "make_step1"], ["能力", "make_step2"], ["行動", "make_step3"], ["指定行動", "make_scripted"], ["覚醒", "make_awakening"], ["攻略パーティ", "make_step4"], ["ステータス編集", "make_status_skills"], ["テストと公開", "make_step5"], ["せつめいしょ", "make_step5_settings"]]
+const INDEX := {"section": "index", "title": "もくじ", "image": "index", "left": [], "right": [], "plate_at": Vector2(188, 260),
+	"index_left": [{"head": "挑戦", "tab": "play", "icon": "icon_tv", "rows": INDEX_PLAY + [["HAMALからの挑戦状", "author"]]}],
+	"index_right": [
+		{"head": "ボス作成", "tab": "make", "icon": "icon_cart", "rows": [["モードの違い", "make_mode"]] + INDEX_MAKE},
+		{"head": "HARDCORE", "tab": "hard", "two": true, "rows": [["毎ターンの行動", "hard_turns"], ["ターンの決め方", "hard_turn_setting"], ["追加の行動", "hard_extra"], ["勝利条件", "hard_victory"]]}]}
+const INDEX_DEMO := {"section": "index", "title": "もくじ", "image": "index", "left": [], "right": [], "plate_at": Vector2(452, 264),
+	"index_left": [
+		{"head": "挑戦", "tab": "play", "icon": "icon_tv", "rows": INDEX_PLAY},
+		{"head": "体験版", "tab": "trial", "rows": [["体験版でできること", "trial"]]}],
+	"index_right": [{"head": "ボス作成", "tab": "make", "icon": "icon_cart", "rows": [["作る順番", "make_mode_demo"]] + INDEX_MAKE}]}
+
+const PICK := {"section": "play", "title": "カセットの選び方", "image": "online",
+	"left": [
+		{"h": "棚から選ぶ", "c": "blue"},
+		{"t": "世界中の人が作ったボス戦が並んでいます。"},
+		{"p": ["shelf_a"]}],
+	"right": [
+		{"h": "はこのうら", "c": "blue"},
+		{"t": "作者のメッセージや使う仲間が書いてあります。"},
+		{"p": ["box"]},
+		{"t": "「このカセットで挑戦する」でテレビに入れて戦います。"},
+		{"d": "play"}]}
+const SCREEN := {"section": "play", "title": "戦闘画面の見方", "image": "battle_screen",
+	"left": [
+		{"h": "上はボス", "c": "red"},
+		{"t": "ボスのHPです。0にすると勝ちです。"},
+		{"p": ["battle_c"]},
+		{"h": "行動の順番", "c": "red"},
+		{"t": "左から順に動きます。"},
+		{"p": ["hud_order"]}],
+	"right": [
+		{"h": "下は仲間", "c": "blue"},
+		{"t": "赤いバーがHPで青いバーがSPです。"},
+		{"p": ["hud_party"]},
+		{"h": "速さとログ", "c": "ink"},
+		{"t": "速さは2倍にできます。ログで前の行動を見返せます。"},
+		{"p": ["hud_menu"]}]}
+const SP := {"section": "play", "title": "スキルとSP", "image": "battle_sp",
+	"left": [
+		{"h": "スキル", "c": "blue"},
+		{"t": "強い技ほどSPをたくさん使います。右の数字が使うSPです。"},
+		{"p": ["skill_list"]}],
+	"right": [
+		{"h": "SPをためる", "c": "blue"},
+		{"t": "通常攻撃をするとSPが10もどります。"},
+		{"p": ["cmd_attack"]},
+		{"h": "防御", "c": "green"},
+		{"t": "受けるダメージが半分になります。大技が来そうな時に使います。"},
+		{"p": ["cmd_defend"]}]}
+const ALLY := {"section": "play", "title": "仲間の覚醒", "image": "battle_awaken",
+	"left": [
+		{"h": "覚醒する", "c": "purple"},
+		{"t": "スキルの一番下にあります。すべての能力が上がります。"},
+		{"p": ["skill_awaken"]}],
+	"right": [
+		{"h": "続く長さ", "c": "purple"},
+		{"t": "札の数字が残りのターンです。0になると元に戻ります。"},
+		{"p": ["card_awaken"]},
+		{"t": "SPをたくさん使うので使い時が大事です。"}]}
+const LETTERS := {"section": "play", "title": "HAMALからの挑戦状", "image": "author",
+	"left": [
+		{"h": "15体のボス", "c": "red"},
+		{"t": "作者のHAMALが作った手ごわいボスと戦えます。"},
+		{"p": ["author_a"]}],
+	"right": [
+		{"h": "称号", "c": "purple"},
+		{"t": "倒すと称号がもらえます。アカウントで付けかえられます。"},
+		{"p": ["author_b"]},
+		{"t": "ネットにつながっていなくても遊べます。"}]}
 
 const BATTLE := {"section": "play", "title": "戦闘の遊び方", "image": "battle",
 	"left": [
@@ -49,6 +123,18 @@ const MAKE_STEP1 := {"section": "make", "title": "STEP1 外見と基本情報", 
 		{"h": "ボスの外見", "c": "red"},
 		{"t": "シールを選ぶとカセットに貼られます。星のついたボスは覚醒できます。"},
 		{"p": ["step1_b"]},
+		{"t": "技の動きも見られます。"},
+		{"p": ["step1_c"]}]}
+## 体験版: 選べる外見は4体なので、シートの絵も体験版の画面の物
+const MAKE_STEP1_DEMO := {"section": "make", "title": "STEP1 外見と基本情報", "image": "make_step1",
+	"left": [
+		{"h": "ボスの名前", "c": "red"},
+		{"t": "「編集」で名前を決めます。名前はカセットのラベルに印刷されます。"},
+		{"p": ["step1_a"]}],
+	"right": [
+		{"h": "ボスの外見", "c": "red"},
+		{"t": "シールを選ぶとカセットに貼られます。星のついたボスは覚醒できます。"},
+		{"p": ["step1_b_demo"]},
 		{"t": "技の動きも見られます。"},
 		{"p": ["step1_c"]}]}
 const MAKE_STEP2 := {"section": "make", "title": "STEP2 能力", "image": "make_step2",
@@ -232,18 +318,7 @@ const HARD_VICTORY := {"section": "hard", "title": "HARDCORE：勝利条件", "i
 		{"t": "決めたターンの終わりまで味方が1人でも残れば勝ちです。ボスのHPを0にしても戦いは続きます。"},
 		{"p": ["win_b"]},
 		{"p": ["win_c"]}]}
-const ONLINE := {"section": "online", "title": "みんなのカセットで遊ぶ", "image": "online",
-	"left": [
-		{"h": "棚から選ぶ", "c": "blue"},
-		{"t": "世界中の人が作ったボス戦が並んでいます。"},
-		{"p": ["shelf_a"]}],
-	"right": [
-		{"h": "はこのうら", "c": "blue"},
-		{"t": "作者のメッセージや使う仲間が書いてあります。"},
-		{"p": ["box"]},
-		{"t": "「このカセットで挑戦する」でテレビに入れて戦います。"},
-		{"d": "play"}]}
-const ONLINE_DEMO := {"section": "trial", "title": "体験版でできること", "image": "online",
+const ONLINE_DEMO := {"section": "trial", "title": "体験版でできること", "image": "trial",
 	"left": [
 		{"h": "みんなのカセットで遊ぶ", "c": "blue"},
 		{"t": "世界中の人が作ったボス戦が並んでいます。"},
@@ -256,6 +331,12 @@ const ONLINE_DEMO := {"section": "trial", "title": "体験版でできること"
 		{"h": "製品版では", "c": "purple"},
 		{"t": "HARDCOREでも作れます。体験版のデータは同じPCの製品版に引き継げます。"}]}
 
-## 体験版のページ（ボスの作り方は SIMPLE だけ）と、製品版のページ（SIMPLE と HARDCORE）。
-const DEMO := [BATTLE, MAKE_MODE_DEMO, MAKE_STEP1, MAKE_STEP2, MAKE_STEP3, MAKE_ACTION_NEW, MAKE_SCRIPTED, MAKE_AWAKENING, MAKE_AWAKENING_CONDITION, MAKE_STEP4, MAKE_STATUS_SKILLS, MAKE_STATUS_STATS, MAKE_STATUS_SKILL_PERF, MAKE_STEP5, MAKE_STEP5_SETTINGS, ONLINE_DEMO]
-const PRODUCT := [BATTLE, MAKE_MODE, MAKE_STEP1, MAKE_STEP2, MAKE_STEP3, MAKE_ACTION_NEW, MAKE_SCRIPTED, MAKE_AWAKENING, MAKE_AWAKENING_CONDITION, MAKE_STEP4, MAKE_STATUS_SKILLS, MAKE_STATUS_STATS, MAKE_STATUS_SKILL_PERF, MAKE_STEP5, MAKE_STEP5_SETTINGS, HARD_TURNS, HARD_TURN_SETTING, HARD_EXTRA, HARD_VICTORY, ONLINE]
+## 部（本の上の見出しの札。押すとその部の最初のページへ）: [id, 名前]
+const DEMO_SECTIONS := [["index", "もくじ"], ["play", "挑戦"], ["make", "ボス作成"], ["trial", "体験版"]]
+const PRODUCT_SECTIONS := [["index", "もくじ"], ["play", "挑戦"], ["make", "ボス作成"], ["hard", "HARDCORE"]]
+
+## 体験版のページ（ボスの作り方は SIMPLE だけ。最後に体験版の説明）と、製品版のページ（SIMPLE と HARDCORE。体験版の説明は無い）。
+const MAKE_REST := [MAKE_STEP2, MAKE_STEP3, MAKE_ACTION_NEW, MAKE_SCRIPTED, MAKE_AWAKENING, MAKE_AWAKENING_CONDITION, MAKE_STEP4, MAKE_STATUS_SKILLS, MAKE_STATUS_STATS, MAKE_STATUS_SKILL_PERF, MAKE_STEP5, MAKE_STEP5_SETTINGS]
+const MAKE := [MAKE_STEP1] + MAKE_REST
+const DEMO := [INDEX_DEMO, PICK, SCREEN, BATTLE, SP, ALLY, MAKE_MODE_DEMO, MAKE_STEP1_DEMO] + MAKE_REST + [ONLINE_DEMO]
+const PRODUCT := [INDEX, PICK, SCREEN, BATTLE, SP, ALLY, LETTERS, MAKE_MODE] + MAKE + [HARD_TURNS, HARD_TURN_SETTING, HARD_EXTRA, HARD_VICTORY]

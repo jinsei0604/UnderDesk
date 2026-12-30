@@ -12,14 +12,12 @@ func before_each() -> void:
 	RBMEdition.set_demo_for_testing(false)
 	RBMLocalStageRepository.set_stages_dir_for_testing(TEST_DIR + "/stages")
 	TranslationServer.set_locale("ja")
-	DirAccess.remove_absolute(RBMDemoGuide.seen_path())
 
 func after_each() -> void:
 	TranslationServer.set_locale("ja")
 	RBMEdition.reset_for_testing()
 	_remove_recursive(TEST_DIR)
 	RBMLocalStageRepository.set_stages_dir_for_testing("")
-	DirAccess.remove_absolute(RBMDemoGuide.seen_path())
 	await get_tree().process_frame
 
 func _remove_recursive(path: String) -> void:
@@ -240,7 +238,8 @@ func test_the_trial_creator_opens_simple_pages() -> void:
 	await get_tree().process_frame
 	assert_eq(await _press_guide(main), "make_step3")
 	var guide := main.find_child("CreatorGuide", true, false) as RBMDemoGuide
-	assert_eq((guide.find_child("DemoGuideCaption", true, false) as Label).text, "体験版ガイド")
+	assert_not_null(guide.find_child("DemoGuideSection_trial", true, false), "the trial's own guide")
+	assert_null(guide.find_child("DemoGuideSection_hard", true, false))
 
 func test_an_unknown_page_opens_the_first_making_page() -> void:
 	var guide := RBMDemoGuide.new()
@@ -280,7 +279,8 @@ func test_the_guide_is_drawn_above_the_creator_and_not_restyled() -> void:
 	assert_eq(str(guide.name), "CreatorGuide", "not confused with the home guide (DemoGuide) by name")
 
 ## 画面を移るたびに、ボス作成の見た目の置き換え（RBMDesktopCreator.walk）がもう一度走る。ガイドの字はその対象にしない
-## （2026-12-24: 2回目に開いた時から、緑の帯の白い題とページの番号が、太い黒い字になっていた）。
+## （2026-12-24: 2回目に開いた時から、題とページの番号が、太い黒い字になっていた。2026-12-30 から題と番号は紙に描くので、
+## 中の見出しと文・下のボタンの字を比べる）。
 func test_the_guide_looks_the_same_every_time_it_is_opened() -> void:
 	for advanced in [false, true]:
 		var main := await _start(advanced)
@@ -288,21 +288,22 @@ func test_the_guide_looks_the_same_every_time_it_is_opened() -> void:
 		await _press_guide(main)
 		var guide := main.find_child("CreatorGuide", true, false) as RBMDemoGuide
 		var first := _looks(guide)
-		assert_eq(first["DemoGuideTitle"][0], Color.WHITE.to_html(), "the title is white on the green band")
 		await _close_guide(main)
 		for step in range(1, main.step_count() + 1):
 			main.go_to_step(step)
 			await get_tree().process_frame
 			await get_tree().process_frame
 			await _press_guide(main)
+			guide.turn_to(RBMDemoGuide.page_index_of("make_step1"))
 			assert_eq(_looks(guide), first, "STEP%d advanced=%s" % [step, advanced])
 			await _close_guide(main)
 
 func _looks(guide: RBMDemoGuide) -> Dictionary:
 	var out := {}
-	for key in ["DemoGuideTitle", "DemoGuideCaption", "DemoGuidePage", "DemoGuidePrevButton", "DemoGuideCloseButton", "DemoGuideNextButton"]:
-		var c := guide.find_child(key, true, false) as Control
-		out[key] = [c.get_theme_color("font_color").to_html(), c.get_theme_font("font").get_font_name(), c.get_theme_font("font").get_font_style(), c.get_theme_font_size("font_size")]
+	var parts: Array = guide.find_children("DemoGuide*Button", "Button", true, false) + guide.find_children("*", "Label", true, false)
+	assert_gt(parts.size(), 5, "headings, sentences and buttons")
+	for c: Control in parts:
+		out[str(guide.get_path_to(c)).get_file() + " " + str(c.get("text"))] = [c.get_theme_color("font_color").to_html(), c.get_theme_font("font").get_font_name(), c.get_theme_font("font").get_font_style(), c.get_theme_font_size("font_size")]
 	return out
 
 func test_closing_the_window_with_unsaved_changes_closes_the_guide_and_shows_the_confirmation() -> void:

@@ -773,7 +773,7 @@ func request_window_close() -> bool:
 	if not has_unsaved_changes():
 		return false
 	if is_guide_open():
-		_guide.close_guide()  # 確認がガイドの下に隠れないように
+		_guide.close_guide(true)  # 確認がガイドの下に隠れないように、すぐ閉じる
 	_exit_confirm_for_window_close = true
 	_exit_confirm_panel.visible = true
 	return true

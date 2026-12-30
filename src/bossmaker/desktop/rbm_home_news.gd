@@ -9,6 +9,8 @@ extends Node
 ## 通信できない・まだ公開していない時は、手元だけで分かる文を出す（エラーは出さない）。
 
 signal news_changed(text: String)
+## 新しい挑戦者がいた時だけ（文は先に news_changed で届く）。ホームの窓が通知音を鳴らして「NEW」を付ける（RBMHomeNotice）
+signal arrived
 
 const FILE_NAME := "home_news.json"
 const MAX_CHECK := 5
@@ -115,6 +117,7 @@ func refresh() -> void:
 		boss_name = boss_name.substr(0, 11) + "…"
 	message = {"kind": "first" if first_time else "new", "name": boss_name, "count": best_new}
 	news_changed.emit(current_text())
+	arrived.emit()
 
 func _load_seen() -> Dictionary:
 	if not FileAccess.file_exists(seen_path()):

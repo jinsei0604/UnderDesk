@@ -2,70 +2,50 @@ class_name RBMDemoGuide
 extends Control
 
 ## ガイド（2026-10-28 体験版のガイドとして作り、2026-12-08 から製品版にも置く。クラス名は前のまま）。ホーム・ボス作成・挑戦の
-## 上の帯の「ガイド」と、体験版の初めての起動の歓迎画面（RBMDemoWelcome）の「はじめる」の後に出す。
-## 2026-12-22: 見た目を「パソコンとカセットの世界」の試作 19（開いた本）に作り直した。1ページ＝見開きで、左右に見出し・文・
-## 本物の画面の切り抜きを上から順に並べる。中身は RBMGuidePages。本の右の端の見出し札で、その部の最初のページへ飛べる。
+## 上の帯の「ガイド」を押した時だけ開く（2026-12-30 ユーザー決定: 初めての起動でも自分からは開かない）。
+## 2026-12-30: 本物の本の形に作り直した（ユーザーが動画で決めた）。下から出て表紙がめくれて開き、もくじから各ページへ飛べる。
+## 見出しの札は本の上。1ページ＝見開きで、左右に見出し・文・本物の画面の切り抜きを上から順に並べる。
+## 中身は RBMGuidePages、本の部品は RBMGuideBook、動きは RBMGuideBookFx（出さない環境＝自動テストではすぐ切り替わる）。
 
 signal closed
 
-## 初めての起動で一度だけ自動で出したかを覚えるファイル（体験版の置き場の中）。
-const SEEN_FILE := "demo_guide_seen.json"
+const Book := preload("res://src/bossmaker/desktop/rbm_guide_book.gd")
 const IMAGE_DIR := "res://assets_bossmaker/ui/guide_book/"
-## 本の大きさ（試作の x60 y30 w520 h284 の2倍）と、左右のページの中身の範囲。
-const BOOK := Rect2(120, 60, 1040, 568)
-const LEFT_AREA := Rect2(148, 126, 464, 490)
-const RIGHT_AREA := Rect2(672, 82, 464, 534)
-const BAND := Rect2(120, 60, 518, 48)
-const PAGE_COLOR := Color("fbf6e8")
-const SPINE_COLOR := Color("d6cbb0")
-const BAND_COLOR := Color("4f8f4f")
+## 見開きの紙と、左右のページの中身の範囲（もくじは、右も左と同じ高さから始める）。
+const BOOK := Rect2((Book.CX - Book.PW) * 2.0, Book.PT * 2.0, Book.PW * 4.0, Book.PH * 2.0)
+const LEFT_AREA := Rect2(144, 160, 464, 460)
+const RIGHT_AREA := Rect2(672, 104, 464, 516)
 const HEAD_COLORS := {"red": Color("c23a2e"), "blue": Color("2f6ea5"), "green": Color("3f7d3d"), "purple": Color("79569a"), "ink": Color("2b2430")}
 const TEXT_COLOR := Color("2b2430")
-## 段と段のすきま（見出しの下・文の下・絵の下）。
+## 段と段のすきま（見出しの下・文の下・絵の下）。1ページに入らない時は、文と絵の下を TIGHTER ずつ詰める。
 const GAP_HEAD := 4.0
 const GAP_TEXT := 12.0
 const GAP_PIC := 14.0
+const TIGHTER := 5.0
 ## 見出しの前のすきま（ページの一番上の見出しには付けない）。
 const GAP_BEFORE_HEAD := 10.0
 
-## 部（本の右の端の見出し札。押すとその部の最初のページへ）: [id, 名前]
-const DEMO_SECTIONS := [["play", "遊び方"], ["make", "ボスの作り方"], ["trial", "体験版でできること"]]
-const PRODUCT_SECTIONS := [["play", "遊び方"], ["make", "SIMPLE の作り方"], ["hard", "HARDCORE の作り方"], ["online", "オンライン"]]
-
-## 今の版（体験版／製品版）のページ。
+## 今の版（体験版／製品版）のページ（0 = もくじ）。
 static func pages() -> Array:
 	return RBMGuidePages.DEMO if RBMEdition.is_demo() else RBMGuidePages.PRODUCT
 
+## 部（本の上の見出しの札）: [id, 名前]
 static func sections() -> Array:
-	return DEMO_SECTIONS if RBMEdition.is_demo() else PRODUCT_SECTIONS
+	return RBMGuidePages.DEMO_SECTIONS if RBMEdition.is_demo() else RBMGuidePages.PRODUCT_SECTIONS
 
 var _page := 0
-var _book: Control
-var _title: Label
-var _left: Control
-var _right: Control
-var _page_label: Label
+var _dim: Control
+var _cover: RBMGuideBook.Cover
+var _spread: RBMGuideBook.Spread
 var _prev: Button
 var _next: Button
-var _caption: Label
 var _close: Button
-## 見出し札（id → Button）と、作った時の部（[id, 名前]。版は起動中に変わらないが、テストで版を切り替えても崩れないように持っておく）
+## 見出しの札（id → Button）と、作った時の部（[id, 名前]。版は起動中に変わらないが、テストで版を切り替えても崩れないように持っておく）
 var _section_buttons := {}
 var _sections: Array = []
-
-## 帯の右の小さな文字（体験版は「体験版ガイド」、製品版は「ガイド」）。
-static func caption_text() -> String:
-	return TranslationServer.translate("体験版ガイド") if RBMEdition.is_demo() else TranslationServer.translate("ガイド")
-
-static func seen_path() -> String:
-	return RBMEdition.data_root() + "/" + SEEN_FILE
-
-static func was_seen() -> bool:
-	return FileAccess.file_exists(seen_path())
-
-static func mark_seen() -> void:
-	DirAccess.make_dir_recursive_absolute(RBMEdition.data_root())
-	RBMLocalStageRepository._atomic_write(seen_path(), JSON.stringify({"seen": true}))
+var _fx: RBMGuideBookFx
+## ページの文と絵の下を詰める分（_fill が決める）
+var _squeeze := 0.0
 
 ## 絵のファイル（今の言語のもの。無ければ日本語のもの）。
 static func image_path(picture: String, locale: String) -> String:
@@ -79,61 +59,28 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	set_meta("world_skip", true)
-	set_meta("desktop_skip", true)  # 自分で見た目を持つ。ボス作成の画面の置き換え（RBMDesktopCreator.walk）に入られると、2回目から題が黒い字になる
+	set_meta("desktop_skip", true)  # 自分で見た目を持つ。ボス作成の画面の置き換え（RBMDesktopCreator.walk）に入られると、2回目から字の色が変わる
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	theme = RBMDesktop.build_paper_theme()
-	var dim := _Dim.new()
-	dim.name = "DemoGuideDim"
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-	_book = _Book.new()
-	_book.name = "DemoGuidePanel"
-	_book.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_book.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_book)
-	# 見出し札は本の下に差し込まれて見えるように、本より後ろに置く
+	_dim = RBMGuideBook.Dim.new()
+	_dim.name = "DemoGuideDim"
+	add_child(_dim)
+	_cover = RBMGuideBook.Cover.new()
+	_cover.name = "DemoGuidePanel"
+	add_child(_cover)
 	_sections = sections()
 	for s in _sections:
 		var id := str(s[0])
-		var b := _SectionTab.new()
+		var b := RBMGuideBook.Sticker.new()
 		b.name = "DemoGuideSection_%s" % id
-		b.pressed.connect(func(): _show_page(first_page_of(id)))
+		b.color = Book.TAB[id]
+		b.pressed.connect(func(): turn_to(first_page_of(id)))
 		add_child(b)
-		move_child(b, _book.get_index())
 		_section_buttons[id] = b
-	_title = Label.new()
-	_title.name = "DemoGuideTitle"
-	RBMDesktop.style_label(_title, Color.WHITE, true)
-	_title.position = BAND.position + Vector2(28, 0)
-	_title.size = Vector2(370, BAND.size.y)
-	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_title)
-	_caption = _small("DemoGuideCaption")
-	_page_label = _small("DemoGuidePage")
-	_left = Control.new()
-	_left.name = "DemoGuideLeft"
-	_right = Control.new()
-	_right.name = "DemoGuideRight"
-	for pair in [[_left, LEFT_AREA], [_right, RIGHT_AREA]]:
-		var c := pair[0] as Control
-		c.position = (pair[1] as Rect2).position
-		c.size = (pair[1] as Rect2).size
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(c)
-	_page_label.text = "0"
-	_prev = _button("DemoGuidePrevButton", Rect2(148, 644, 132, 48), "sub", func(): _show_page(_page - 1), "L")
-	_close = _button("DemoGuideCloseButton", Rect2(560, 644, 160, 48), "main", close_guide)
-	_next = _button("DemoGuideNextButton", Rect2(1000, 644, 132, 48), "sub", func(): _show_page(_page + 1), "R")
+	_prev = _button("DemoGuidePrevButton", Rect2(112, 662, 148, 46), "sub", func(): turn_to(_page - 1), "L")
+	_close = _button("DemoGuideCloseButton", Rect2(560, 662, 160, 46), "main", close_guide)
+	_next = _button("DemoGuideNextButton", Rect2(1020, 662, 148, 46), "sub", func(): turn_to(_page + 1), "R")
 	refresh_locale()
-
-func _small(node_name: String) -> Label:
-	var l := Label.new()
-	l.name = node_name
-	RBMDesktop.style_label(l, Color("d5ecd0"), false, true)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(l)
-	return l
 
 func _button(node_name: String, rect: Rect2, kind: String, on_pressed: Callable, arrow: String = "") -> Button:
 	var b := Button.new()
@@ -146,6 +93,7 @@ func _button(node_name: String, rect: Rect2, kind: String, on_pressed: Callable,
 	b.position = rect.position
 	b.size = rect.size
 	b.focus_mode = Control.FOCUS_ALL
+	b.set_meta("rbm_audio_bound", true)  # 音は紙をめくる音・本を置く音だけ（押した音を重ねない）
 	b.pressed.connect(on_pressed)
 	add_child(b)
 	return b
@@ -170,66 +118,241 @@ static func page_index_of(image_key: String) -> int:
 func refresh_locale() -> void:
 	if not is_instance_valid(_next):
 		return
-	_caption.text = caption_text()
 	_prev.text = tr("前へ")
 	_next.text = tr("次へ")
 	_close.text = tr("とじる")
-	var y := 96.0
+	var x := 70.0
 	for s in _sections:
-		var b: _SectionTab = _section_buttons[str(s[0])]
-		b.set_words(tr(str(s[1])))
-		b.position = Vector2(BOOK.end.x - 12, y)
-		y += b.size.y + 8.0
+		var b: RBMGuideBook.Sticker = _section_buttons[str(s[0])]
+		b.words = Book.say(str(s[1]))
+		b.at = Vector2(x, 20)
+		b.fit()
+		x += b.size.x / 2.0 + 8.0
 	_show_page(_page)
 
+# =============================================================================
+# 開く・閉じる・めくる
+# =============================================================================
+
+## 表紙から開く（もくじ）。
 func open_guide() -> void:
-	_show_page(0)
-	visible = true
-	_next.grab_focus()
+	open_at(0)
 
 ## ボス作成の各画面の「ガイド」（2026-12-09）: その画面のページを開く（前へ・次へで他のページも見られる）。
 ## 今の版に無いページなら、ボスの作り方の部の最初のページ。
 func open_guide_at(image_key: String) -> void:
 	var index := page_index_of(image_key)
-	_show_page(index if index >= 0 else first_page_of("make"))
+	open_at(index if index >= 0 else first_page_of("make"))
+
+func open_at(index: int) -> void:
+	_finish_fx()
+	_show_page(index)
+	if visible:
+		return
 	visible = true
+	if not RBMDeskFx.enabled():
+		_next.grab_focus()
+		return
+	_show_parts(false)
+	_fx = RBMGuideBookFx.book(true, null, func(_i): return _snap(_page), _dim, _page, pages().size() - 1)
+	_fx.finished.connect(_on_opened)
+	_fx.start(self)
+
+func _on_opened() -> void:
+	_fx = null
+	_show_parts(true)
+	var wait := 0.0
+	for id in _section_buttons:
+		(_section_buttons[id] as RBMGuideBook.Sticker).pop(wait)
+		wait += 4.0
 	_next.grab_focus()
 
-func close_guide() -> void:
+## 閉じる。at_once = 動きを出さずにすぐ閉じる（ガイドの下に確認の窓を出す時）。
+func close_guide(at_once := false) -> void:
+	if not visible or (_is_closing() and not at_once):
+		return
+	_finish_fx()
+	if at_once or not RBMDeskFx.enabled():
+		_on_closed()
+		return
+	# 開いている見開きを、そのまま写しに使う（もう一度作らない。次に開く時に作り直す）
+	_fx = RBMGuideBookFx.book(false, _snap(_page, _spread), Callable(), _dim, _page, pages().size() - 1)
+	_fx.finished.connect(_on_closed)
+	_fx.start(self)
+	_show_parts(false)
+
+func _is_closing() -> bool:
+	return is_instance_valid(_fx) and _fx.kind == "close"
+
+func _on_closed() -> void:
+	_fx = null
+	if not visible:
+		return
 	visible = false
-	mark_seen()
+	_show_parts(true)
 	closed.emit()
+
+func _show_parts(on: bool) -> void:
+	for part in [_cover, _spread, _prev, _next, _close] + _section_buttons.values():
+		if is_instance_valid(part):
+			(part as Control).visible = on
+
+func _finish_fx() -> void:
+	if is_instance_valid(_fx):
+		_fx.stop()
+	_fx = null
 
 func current_page() -> int:
 	return _page
 
+## 紙をめくってそのページへ（遠いページへ飛ぶ時は紙が3枚めくれる）。めくっている途中なら、その紙はすぐ着く。
+func turn_to(index: int) -> void:
+	var to := clampi(index, 0, pages().size() - 1)
+	if to == _page:
+		return
+	_finish_fx()
+	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var shown := focus != null and focus.has_focus(true)
+	if visible and RBMDeskFx.enabled():
+		var from := _page
+		var sheets := 1 if absi(to - from) == 1 else 3
+		# めくる前の見開きは、そのまま写しに使う。残りは1コマに1枚ずつ作る
+		var shots: Array = [_snap(from, _spread)]
+		shots.resize(sheets + 1)
+		_show_page(to)
+		_fx = RBMGuideBookFx.turn(shots, func(i): return _snap(roundi(lerpf(from, to, float(i) / sheets))), to < from)
+		_fx.start(self)
+	else:
+		_show_page(to)
+	# もくじの行を押した時は、選んでいた行が無くなる
+	if focus is RBMGuideBook.IndexRow and is_ancestor_of(_next):
+		(_next if not _next.disabled else _prev).grab_focus(not shown)
+
+## 見開き1つだけの写し（めくる紙の表と裏・開く本の中に使う）。shown = 今出ている見開き（あれば作らずに移して使う）。
+func _snap(index: int, shown: RBMGuideBook.Spread = null) -> SubViewport:
+	var view := SubViewport.new()
+	view.name = "GuidePageShot"
+	view.size = Vector2i(get_viewport().get_texture().get_size())
+	view.size_2d_override = Vector2i(1280, 720)
+	view.size_2d_override_stretch = true
+	view.disable_3d = true
+	view.transparent_bg = true
+	view.gui_disable_input = true
+	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var paper := Control.new()
+	paper.size = Vector2(1280, 720)
+	paper.theme = theme
+	view.add_child(paper)
+	add_child(view)
+	if shown != null:
+		_spread = null
+		shown.reparent(paper, false)
+		shown.visible = true
+	else:
+		paper.add_child(_make_spread(index))
+	return view
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_guide()
+
+# =============================================================================
+# ページの中身
+# =============================================================================
+
 func _show_page(index: int) -> void:
 	var list := pages()
 	_page = clampi(index, 0, list.size() - 1)
-	var page: Dictionary = list[_page]
-	_title.text = tr(str(page["title"]))
-	_page_label.text = "%d/%d" % [_page + 1, list.size()]
-	var pw := RBMDesktop.font_small().get_string_size(_page_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
-	var cw := RBMDesktop.font_small().get_string_size(_caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
-	_page_label.position = Vector2(BAND.end.x - 28 - pw, BAND.position.y)
-	_page_label.size = Vector2(pw + 2, BAND.size.y)
-	_caption.position = Vector2(_page_label.position.x - 10 - cw, BAND.position.y)
-	_caption.size = Vector2(cw + 2, BAND.size.y)
-	# 長い題の時は、題を切らずに「ガイド」の字のほうを引っこめる（ページの番号は残す）
-	_caption.visible = _title.position.x + _title.get_minimum_size().x + 12.0 <= _caption.position.x
+	if is_instance_valid(_spread):
+		remove_child(_spread)
+		_spread.queue_free()
+	_spread = _make_spread(_page)
+	add_child(_spread)
+	move_child(_spread, _cover.get_index() + 1)
+	_cover.spread = _page
+	_cover.last = list.size() - 1
+	_cover.queue_redraw()
 	_prev.disabled = _page == 0
 	_next.disabled = _page == list.size() - 1
 	for id in _section_buttons:
-		(_section_buttons[id] as _SectionTab).current = str(id) == str(page.get("section", ""))
-	_fill(_left, page["left"])
-	_fill(_right, page["right"])
+		# 今の部の札は紙の手前、ほかは紙の後ろから出ている
+		var b: RBMGuideBook.Sticker = _section_buttons[id]
+		b.current = str(id) == str(list[_page].get("section", ""))
+		move_child(b, _cover.get_index() + 1)
+	for id in _section_buttons:
+		if (_section_buttons[id] as RBMGuideBook.Sticker).current:
+			move_child(_section_buttons[id], _spread.get_index() + 1)
 
-## 左右のページの中身を上から並べる。大きい字で入らない時（英語の長い文など）は、文だけ1段小さい字にする。
+## 見開き1つ（紙・題・中身・頁の番号）。
+func _make_spread(index: int) -> RBMGuideBook.Spread:
+	var page: Dictionary = pages()[index]
+	var spread := RBMGuideBook.Spread.new()
+	spread.index = index
+	spread.color = Book.TAB[str(page["section"])]
+	spread.title = Book.say(str(page["title"]))
+	spread.left = Control.new()
+	spread.left.name = "DemoGuideLeft"
+	spread.right = Control.new()
+	spread.right.name = "DemoGuideRight"
+	for pair in [[spread.left, LEFT_AREA], [spread.right, RIGHT_AREA]]:
+		var area := pair[0] as Control
+		area.position = (pair[1] as Rect2).position
+		area.size = (pair[1] as Rect2).size
+		area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		spread.add_child(area)
+	if page.has("index_left"):
+		spread.right.position.y = LEFT_AREA.position.y
+		spread.right.size.y = LEFT_AREA.size.y
+		spread.plate_at = page["plate_at"]
+		_fill_index(spread.left, page["index_left"])
+		_fill_index(spread.right, page["index_right"])
+	else:
+		_fill(spread.left, page["left"])
+		_fill(spread.right, page["right"])
+	return spread
+
+## もくじの片側。groups = [{"head": 見出し, "tab": 部の色, "icon": 絵, "two": 2列に並べるか, "rows": [[言葉, 開くページ, 右の頁か], …]}, …]
+func _fill_index(area: Control, groups: Array) -> void:
+	var y := 0.0
+	for g in groups:
+		var rows: Array = g["rows"]
+		var color: Color = Book.TAB[g["tab"]]
+		var two: bool = g.get("two", false)
+		var head := RBMGuideBook.Head.new()
+		head.name = "GuideIndexHead_%s" % g["tab"]
+		head.words = Book.say(str(g["head"]))
+		head.color = color
+		head.icon = str(g.get("icon", ""))
+		head.position = Vector2(0, y)
+		head.size = Vector2(area.size.x, 40)
+		area.add_child(head)
+		var many := rows.size() > 7
+		y += 42.0 if two else (50.0 if many else 54.0)
+		var step := 29.0 if two or many else 38.0
+		for i in rows.size():
+			var to := page_index_of(str(rows[i][1]))
+			var row := RBMGuideBook.IndexRow.new()
+			row.name = "GuideIndex_%s_%d" % [g["tab"], i]
+			row.words = Book.say(str(rows[i][0]))
+			row.number = Book.page_number(to, rows[i].size() > 2)
+			row.color = color
+			row.dots = not two
+			row.position = Vector2((i % 2) * 240.0 if two else 0.0, y)
+			row.size = Vector2(224.0 if two else area.size.x, step)
+			row.pressed.connect(turn_to.bind(to))
+			area.add_child(row)
+			if not two or i % 2 == 1:
+				y += step
+		y += 6.0 if many else 14.0
+
+## 左右のページの中身を上から並べる。入らない時は、まず段と段のすきまを詰め、それでも入らなければ文だけ1段小さい字にする。
 func _fill(area: Control, blocks: Array) -> void:
-	for child in area.get_children():
-		area.remove_child(child)
-		child.queue_free()
 	var size_px := RBMDesktop.SIZE
+	_squeeze = 0.0
+	if _height_of(blocks, area.size.x, size_px) > area.size.y - 14.0:
+		_squeeze = TIGHTER
 	if _height_of(blocks, area.size.x, size_px) > area.size.y:
 		size_px = RBMDesktop.SIZE_SMALL
 	var y := 0.0
@@ -241,7 +364,7 @@ func _fill(area: Control, blocks: Array) -> void:
 				y += GAP_BEFORE_HEAD
 			var l := Label.new()
 			l.name = "DemoGuideHead%d" % n
-			l.text = tr(str(block["h"]))
+			l.text = Book.say(str(block["h"]))
 			RBMDesktop.style_label(l, HEAD_COLORS.get(str(block.get("c", "ink")), TEXT_COLOR), true)
 			l.position = Vector2(0, y)
 			l.size = Vector2(area.size.x, 32)
@@ -259,7 +382,7 @@ func _fill(area: Control, blocks: Array) -> void:
 			area.add_child(l)
 			var h := _text_height(l.text, area.size.x, size_px)
 			l.size = Vector2(area.size.x, h)
-			y += h + GAP_TEXT
+			y += h + GAP_TEXT - _squeeze
 		elif block.has("p"):
 			var h := 0.0
 			var x := 0.0
@@ -272,14 +395,14 @@ func _fill(area: Control, blocks: Array) -> void:
 				area.add_child(pic)
 				x += pic.size.x + 16.0
 				h = maxf(h, pic.size.y)
-			y += h + GAP_PIC
+			y += h + GAP_PIC - _squeeze
 		else:
 			var art := Drawing.new(str(block["d"]))
 			art.name = "DemoGuideDrawing_%s" % str(block["d"])
 			art.position = Vector2(0, y)
 			area.add_child(art)
-			y += art.size.y + GAP_PIC
-	area.set_meta("used_height", maxf(0.0, y - GAP_TEXT))
+			y += art.size.y + GAP_PIC - _squeeze
+	area.set_meta("used_height", maxf(0.0, y - GAP_TEXT + _squeeze))
 
 ## 並べた時の高さ（字の大きさを決めるのに使う）。
 func _height_of(blocks: Array, width: float, size_px: int) -> float:
@@ -288,16 +411,16 @@ func _height_of(blocks: Array, width: float, size_px: int) -> float:
 		if block.has("h"):
 			y += 32.0 + GAP_HEAD + (GAP_BEFORE_HEAD if y > 0.0 else 0.0)
 		elif block.has("t"):
-			y += _text_height(wrapped(tr(str(block["t"])), width, size_px), width, size_px) + GAP_TEXT
+			y += _text_height(wrapped(tr(str(block["t"])), width, size_px), width, size_px) + GAP_TEXT - _squeeze
 		elif block.has("p"):
 			var h := 0.0
 			for picture in block["p"]:
 				var t := load(image_path(str(picture), TranslationServer.get_locale())) as Texture2D
 				h = maxf(h, t.get_height() if t != null else 0)
-			y += h + GAP_PIC
+			y += h + GAP_PIC - _squeeze
 		else:
-			y += Drawing.size_of(str(block["d"])).y + GAP_PIC
-	return y - GAP_TEXT
+			y += Drawing.size_of(str(block["d"])).y + GAP_PIC - _squeeze
+	return y - GAP_TEXT + _squeeze
 
 ## 日本語の文を、言葉の途中で切らないように改行を入れて返す（英語は単語で折り返すので、そのまま）。
 ## 切ってよい所は、「、」「。」などの後と、ひらがなから漢字・カタカナ・英数字・かぎかっこへ変わる所（「使い方」の「方」の前は除く）。
@@ -353,112 +476,9 @@ static func _text_height(text: String, width: float, size_px: int) -> float:
 	var rows := maxi(1, roundi(size.y / one))
 	return rows * one + (rows - 1) * _line_spacing(size_px)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
-		close_guide()
-
 # =============================================================================
 # 描く部品
 # =============================================================================
-
-## 本の後ろの暗くした画面（試作 19 の数字のまま。K=2）。見出し札は、これと本の間に入る。
-class _Dim:
-	extends Control
-	func _draw() -> void:
-		draw_rect(Rect2(0, 36, 1280, 684), Color(10 / 255.0, 22 / 255.0, 18 / 255.0, 0.62))
-		draw_rect(Rect2(0, 644, 1280, 76), Color(10 / 255.0, 22 / 255.0, 18 / 255.0, 0.96))
-
-## 開いた本。
-class _Book:
-	extends Control
-	func _ready() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	func _draw() -> void:
-		draw_rect(Rect2(BOOK.position + Vector2(10, 14), BOOK.size), Color(0, 0, 0, 0.4))
-		draw_rect(BOOK, PAGE_COLOR)
-		var mid := BOOK.position.x + BOOK.size.x / 2.0
-		draw_rect(Rect2(mid - 2, BOOK.position.y, 4, BOOK.size.y), SPINE_COLOR)
-		for i in range(1, 10):
-			var c := Color(120 / 255.0, 100 / 255.0, 70 / 255.0, 0.16 - i * 0.016)
-			draw_rect(Rect2(mid - 2 - i * 2, BOOK.position.y, 2, BOOK.size.y), c)
-			draw_rect(Rect2(mid + i * 2, BOOK.position.y, 2, BOOK.size.y), c)
-		draw_rect(BAND, BAND_COLOR)
-
-## 本の右の端の見出し札（今の部は本と同じ紙の色、ほかは少し暗い）。
-class _SectionTab:
-	extends Button
-	const W := 126.0
-	var current := false:
-		set(v):
-			current = v
-			_paper.queue_redraw()
-			_recolor()
-	## 札の紙。字の上に重ならないよう、自分の後ろに描く
-	var _paper := Control.new()
-	func _init() -> void:
-		_paper.show_behind_parent = true
-		_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_paper.draw.connect(_draw_paper)
-		add_child(_paper)
-		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		focus_mode = Control.FOCUS_ALL
-		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		alignment = HORIZONTAL_ALIGNMENT_LEFT
-		add_theme_font_override("font", RBMDesktop.font_small())
-		add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
-		add_theme_constant_override("line_spacing", 4)
-		var box := StyleBoxEmpty.new()
-		box.content_margin_left = 22
-		box.content_margin_right = 2
-		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			add_theme_stylebox_override(state, box)
-		add_theme_stylebox_override("focus", RBMDesktop.focus_box())
-		set_meta("desktop_styles", true)
-		mouse_entered.connect(_paper.queue_redraw)
-		mouse_exited.connect(_paper.queue_redraw)
-		_recolor()
-	func _recolor() -> void:
-		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			add_theme_color_override(key, TEXT_COLOR if current else Color("4c4436"))
-	## 幅に入らない名前は、切れ目のよい所で2行にする（「HARDCORE の作り方」→「HARDCORE」「の作り方」）。
-	func set_words(words: String) -> void:
-		var font := RBMDesktop.font_small()
-		var room := W - 24.0
-		var lines := words
-		if font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x > room:
-			# 英語は単語ごとに詰める（長い名前は3行まで）
-			lines = ""
-			var line := ""
-			for word in words.split(" "):
-				var longer := word if line == "" else line + " " + word
-				if line != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x > room:
-					lines += line + "\n"
-					longer = word
-				line = longer
-			lines += line
-			for cut: String in [" の", "の", "で", " "]:
-				var at := words.find(cut)
-				if at <= 0:
-					continue
-				var second: int = at + (1 if cut == " の" or cut == " " else cut.length())
-				var first := words.substr(0, second).strip_edges()
-				var rest := words.substr(second).strip_edges()
-				if font.get_string_size(first, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= room and font.get_string_size(rest, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= room:
-					lines = first + "\n" + rest
-					break
-		text = lines
-		tooltip_text = words
-		custom_minimum_size = Vector2(W, 44 + 22 * lines.count("\n"))
-		size = custom_minimum_size
-	func _draw_paper() -> void:
-		var c := PAGE_COLOR if current else (Color("e4d9bd") if is_hovered() else Color("cfc3a4"))
-		_paper.draw_rect(Rect2(6, 6, size.x - 6, size.y), Color(0, 0, 0, 0.35))
-		_paper.draw_rect(Rect2(0, 0, size.x, size.y), c)
-		_paper.draw_rect(Rect2(0, size.y - 2, size.x, 2), Color("a8997a"))
-		if current:
-			_paper.draw_rect(Rect2(size.x - 6, 0, 6, size.y - 2), BAND_COLOR)
 
 ## 本に貼った絵（本物の画面の切り抜き。同じ大きさ・細い枠）。
 class _Picture:

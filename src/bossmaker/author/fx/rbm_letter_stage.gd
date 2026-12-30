@@ -88,8 +88,9 @@ static func words(c: CanvasItem, text: String, x: float, y: float, col: Color, b
 		x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x / 2.0
 	c.draw_string(font, Vector2(roundf(x), roundf(y) + px / 12 * 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
-## 封筒: x,y = 左上、th = ふたの角度（0 = 閉じている、PI = 開ききった）、inside = 中から出る紙を描く関数
-static func envelope(c: CanvasItem, x: float, y: float, th := 0.0, inside := Callable(), shadow := true) -> void:
+## 封筒: x,y = 左上、th = ふたの角度（0 = 閉じている、PI = 開ききった）、inside = 中から出る紙を描く関数。
+## behind・lining = 中とふたの裏の絵（空なら挑戦状の封筒。HAMALからの手紙は紺色）
+static func envelope(c: CanvasItem, x: float, y: float, th := 0.0, inside := Callable(), shadow := true, behind: Texture2D = null, lining: Texture2D = null) -> void:
 	x = roundf(x)
 	y = roundf(y)
 	var front := art("env_front")
@@ -97,16 +98,16 @@ static func envelope(c: CanvasItem, x: float, y: float, th := 0.0, inside := Cal
 		box(c, x + 5, y + 7, front.get_width(), front.get_height(), Color(0, 0, 0, 0.38))
 	var k := cos(th)
 	if k < 0.0:
-		_flap(c, x, y, k, th)
-	put(c, art("env_back"), x, y, Color(0.72, 0.72, 0.78))
+		_flap(c, x, y, k, th, lining)
+	put(c, behind if behind != null else art("env_back"), x, y, Color(0.72, 0.72, 0.78))
 	if inside.is_valid():
 		inside.call()
 	put(c, front, x, y)
 	if k >= 0.0:
 		_flap(c, x, y, k, th)
 
-static func _flap(c: CanvasItem, x: float, y: float, k: float, th: float) -> void:
-	var t := art("env_flap") if k >= 0.0 else art("env_inner")
+static func _flap(c: CanvasItem, x: float, y: float, k: float, th: float, lining: Texture2D = null) -> void:
+	var t := art("env_flap") if k >= 0.0 else (lining if lining != null else art("env_inner"))
 	var w := float(t.get_width())
 	var h := t.get_height() * absf(k) * (1.0 + 0.18 * sin(th))
 	var s := 1.0 if k >= 0.0 else -1.0

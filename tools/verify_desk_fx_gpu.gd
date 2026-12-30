@@ -50,10 +50,6 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 		await _click(_center(start))
 	await _until(func(): return not _shown_in(game, "TitleBootLauncher"), 12.0)
 	await _pause(0.6)
-	# 体験版（--mc-demo）の歓迎の画面は隠すだけ（見たことは保存しない）
-	var welcome = game.get("_demo_welcome")
-	if is_instance_valid(welcome):
-		(welcome as Control).visible = false
 	for i in 2:
 		_round = i + 1
 		await _challenge_side()

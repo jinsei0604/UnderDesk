@@ -146,7 +146,7 @@ func _draw() -> void:
 	_draw_main_window("create", CREATE_WINDOW, tr("ボス作成"), tr("カセットを作って公開する"), tr("作成する"), _create_art)
 	# おしらせ
 	RBMDesktop.window(self, NEWS_WINDOW.position.x, NEWS_WINDOW.position.y, NEWS_WINDOW.size.x, NEWS_WINDOW.size.y, tr("おしらせ"), false)
-	_fit_line(NEWS_WINDOW.position.x + 12, NEWS_WINDOW.position.y + 24, NEWS_WINDOW.size.x - 24, news_text, RBMDesktop.PX)
+	fit_line(self, NEWS_WINDOW.position.x + 12, NEWS_WINDOW.position.y + 24, NEWS_WINDOW.size.x - 24, news_text, RBMDesktop.PX)
 	# つづき
 	var cw := CONTINUE_WINDOW
 	RBMDesktop.window(self, cw.position.x, cw.position.y, cw.size.x, cw.size.y, tr("つづき"), false)
@@ -158,7 +158,7 @@ func _draw() -> void:
 		text_x = cw.position.x + 40
 	var empty := continue_entry.is_empty()
 	var right := cw.position.x + cw.size.x - (22 if not empty else 12)
-	_fit_line(text_x, cw.position.y + 24, right - text_x, continue_text((right - text_x) * RBMDesktop.K), DESC if empty else RBMDesktop.PX)
+	fit_line(self, text_x, cw.position.y + 24, right - text_x, continue_text((right - text_x) * RBMDesktop.K), DESC if empty else RBMDesktop.PX)
 	if not empty:
 		RBMDesktop.draw_icon(self, "R", cw.position.x + cw.size.x - 16, cw.position.y + 26, RBMDesktop.PT)
 
@@ -208,12 +208,12 @@ func _draw_main_window(which: String, w: Rect2, title: String, desc: String, but
 	RBMDesktop.draw_icon(self, "R", bx + (bw + btw) / 2.0 + shift, by + (bh - 9) / 2.0 + shift, text_color)
 
 ## 字の幅（試作のドット）。
-func _measure(text: String, size_mock: int, bold: bool) -> float:
+static func _measure(text: String, size_mock: int, bold: bool) -> float:
 	var font := RBMDesktop.font_for(size_mock, bold)
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_mock * K).x / K
 
 ## 1行に収める（入らなければ 10 の大きさ、それでも入らなければ末尾を「…」）。
-func _fit_line(x: float, y: float, width: float, text: String, color: Color) -> void:
+static func fit_line(ci: CanvasItem, x: float, y: float, width: float, text: String, color: Color) -> void:
 	if text.is_empty():
 		return
 	var size_mock := 12
@@ -222,7 +222,7 @@ func _fit_line(x: float, y: float, width: float, text: String, color: Color) -> 
 	var shown := text
 	while shown.length() > 1 and _measure(shown, size_mock, false) > width:
 		shown = shown.substr(0, shown.length() - 2) + "…"
-	RBMDesktop.draw_text(self, x, y + (12 - size_mock) / 2.0, shown, size_mock, color)
+	RBMDesktop.draw_text(ci, x, y + (12 - size_mock) / 2.0, shown, size_mock, color)
 
 # -----------------------------------------------------------------------------
 # 右の列のアイコン（今あるボタンに絵を付ける）

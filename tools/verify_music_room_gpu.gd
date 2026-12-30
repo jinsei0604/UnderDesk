@@ -11,7 +11,7 @@ extends RefCounted
 ## - 「再生中」の欄: 日本語の画面だけ英語の題の下に日本語の訳（RBMBgmCatalog.TITLE_MEANINGS）、題・訳・ボスの名前が重ならない
 ## - ページを開いたコマの重さ（実時間。最初に開いた時と2回目）
 ## - ホームを出している間に、ページの絵と行を前もって作る間のホームのコマの重さ（実時間）
-## 保存先は出力フォルダの中の一時フォルダだけ。体験版の歓迎画面は隠すだけ（見たことを保存しない）。通信・Steam には触れない。
+## 保存先は出力フォルダの中の一時フォルダだけ。おしらせの手紙は読んだ物として始める（通知音を曲の音量に混ぜない）。通信・Steam には触れない。
 ## 言語は表示だけを切り替える（RBMLocale.set_locale は設定ファイルへ保存するので使わない。終わったら元へ戻す）。
 ## 起動: Godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_music_room_gpu.gd --output=<dir> [--size=1920x1080]
 ##   [--edition=product|demo] [--locale=ja|en]（省くと4通り全部。分けると同時に回せる）
@@ -161,6 +161,7 @@ func _run(edition: String, locale: String) -> void:
 	var stages := out.path_join(size_tag).path_join(tag).path_join("stages")
 	DirAccess.make_dir_recursive_absolute(stages)
 	RBMLocalStageRepository.set_stages_dir_for_testing(stages)
+	RBMHomeNotice.mark_letter_read()
 	var game: RBMGameRoot = RBMGameRoot.new()
 	tree.root.add_child(game)
 	# 挑戦の一覧は偽物から（通信しない。空の一覧で、届いた後の曲の替わりだけを見る）
@@ -184,7 +185,6 @@ func _run(edition: String, locale: String) -> void:
 	if start != null and start.is_visible_in_tree():
 		await _click(start)
 	await _wait_for_home(game)
-	_hide_demo_welcome(game)
 	# ホームが出てから3秒間のコマ（この間にページの絵と行を前もって作る）
 	var room: RBMMusicRoom = game.get("_music_room")
 	var home_frames := await _frame_times(3.0)
@@ -362,11 +362,6 @@ func _frame_times(sec: float) -> Dictionary:
 		if ms > 33.0:
 			r.over33 += 1
 	return r
-
-func _hide_demo_welcome(game: RBMGameRoot) -> void:
-	var welcome = game.get("_demo_welcome")
-	if welcome != null and is_instance_valid(welcome) and (welcome as Control).visible:
-		(welcome as Control).visible = false
 
 ## ホームの上の段（右上）のボタンが互いに重ならず、1280×720 の中に収まるか。
 func _top_buttons_ok(game: RBMGameRoot) -> bool:

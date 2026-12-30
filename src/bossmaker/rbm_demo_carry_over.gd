@@ -8,8 +8,8 @@ extends RefCounted
 ##   （公開の持ち主は Steam のアカウントなので、体験版と製品版で同じ）。
 ## - 討伐記録（defeat_records/<アカウント>.json）: 製品版の記録と「ボスごとの和集合・早い方」でまとめる（RBMDefeatRecord.merge）。
 ## 体験版の側のファイルは消さない・変えない。引き継いだ後の製品版の保存の数には上限が無い。
-## 引き継いだ記録（製品版の置き場の demo_carry_over.json）: 自動で尋ねたか（「あとで」を選んだ後は自動では尋ねない。
-## ホームの「体験版から引き継ぐ」でいつでも引き継げる）と、引き継いだ stage_id（製品版で消しても、もう一度は写さない）。
+## 引き継ぐのは、ホームの上の帯の「体験版から引き継ぐ」を押した時だけ（2026-12-30 ユーザー決定: 自動では尋ねない）。
+## 引き継いだ記録（製品版の置き場の demo_carry_over.json）: 引き継いだ stage_id（製品版で消しても、もう一度は写さない）。
 
 const STAGES := "stages"
 const STAGE_STATS := RBMLocalStageRepository.STAGE_STATS_SUBDIR_NAME
@@ -29,21 +29,11 @@ static func _marker() -> Dictionary:
 	var marker: Dictionary = parsed if parsed is Dictionary else {}
 	if not (marker.get("imported_stage_ids") is Array):
 		marker["imported_stage_ids"] = []
-	marker["prompted"] = bool(marker.get("prompted", false))
 	return marker
 
 static func _save_marker(marker: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(marker_path().get_base_dir())
 	RBMLocalStageRepository._atomic_write(marker_path(), JSON.stringify(marker))
-
-## 自動の確認を一度出したか（「引き継ぐ」でも「あとで」でも、以後は自動では尋ねない）。
-static func was_prompted() -> bool:
-	return bool(_marker()["prompted"])
-
-static func mark_prompted() -> void:
-	var marker := _marker()
-	marker["prompted"] = true
-	_save_marker(marker)
 
 ## まだ引き継いでいない体験版のボス戦か（製品版に同じ stage_id が無く、前に引き継いでもいない）。
 static func _should_copy(file_name: String, imported: Array) -> bool:

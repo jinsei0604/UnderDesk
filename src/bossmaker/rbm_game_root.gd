@@ -28,6 +28,7 @@ var _quit_dialog: RBMDesktopDialog
 var _desktop_home: RBMDesktopHome
 var _home_bar: RBMDesktopParts.Bar
 var _home_news: RBMHomeNews
+var _home_notice: RBMHomeNotice
 var _title_boot_launcher: RBMTitleBootLauncher
 var _challenge_monitor: RBMHomeMonitorPanel
 var _creator_monitor: RBMHomeMonitorPanel
@@ -315,7 +316,12 @@ func _build_ui() -> void:
 	_home_news = RBMHomeNews.new()
 	_home_news.name = "HomeNews"
 	add_child(_home_news)
-	_home_news.news_changed.connect(func(text: String): _desktop_home.news_text = text)
+	# おしらせに手紙や知らせが届く所（2026-12-30。通知音と「NEW」・HAMALからの手紙）
+	_home_notice = RBMHomeNotice.new()
+	_home_notice.home = _desktop_home
+	_title_screen.add_child(_home_notice)
+	_home_news.news_changed.connect(_home_notice.set_news)
+	_home_news.arrived.connect(_home_notice.notify_news)
 
 	# §3: 旧・文字ベースの仮タイトル「RPG BOSS MAKER」は削除——完成画像自身
 	# がロゴを含むため二重表示になる。
@@ -359,6 +365,7 @@ func _build_ui() -> void:
 	_challenge_monitor.label_key = "挑戦"
 	_challenge_monitor.desktop_style = true
 	_title_screen.add_child(_challenge_monitor)
+	_home_notice.next_focus = _challenge_monitor  # 手紙を閉じると、挑戦の窓が光る
 
 	_creator_monitor = RBMHomeMonitorPanel.new()
 	_creator_monitor.name = "CreatorHomeMonitor"
@@ -672,9 +679,9 @@ func sync_account_avatar() -> void:
 	if stats.avatar_needs_sync() or (sent_name != null and stats.player_name() != str(sent_name)) or (sent_name == null and stats.name_needs_sync()):
 		sync_account_avatar()
 
-## 製品版／体験版（RBMEdition、2026-10-28）。製品版の見た目・動きは変えない（体験版の時だけ置く・製品版は体験版のデータがある時だけ尋ねる）。
-## 体験版: 左上の「ガイド」と、初めて起動した時のガイド（RBMDemoGuide）。製品版も左上に「ガイド」（自動では開かない、2026-12-08）。
-## 製品版: 同じ保存フォルダに体験版のデータ（RBMDemoCarryOver）があれば、ホームに来た時に引き継ぐか尋ねる。
+## 製品版／体験版（RBMEdition、2026-10-28）。どちらも上の帯に「ガイド」（RBMDemoGuide）。
+## 製品版: 同じ保存フォルダに体験版のデータ（RBMDemoCarryOver）があれば、上の帯に「体験版から引き継ぐ」も出す。
+## 2026-12-30 ユーザー決定: 初めての起動でも、歓迎の画面・ガイド・引き継ぎの確認は自分からは開かない。おしらせに手紙が届くだけ（RBMHomeNotice）。
 var _game_settings: RBMGameSettings
 var _settings_button: Button
 var _settings_panel: RBMSettingsPanel
@@ -685,14 +692,12 @@ var _music_room: RBMMusicRoom
 var _menu_bgm: RBMMenuBgm
 var _demo_guide: RBMDemoGuide
 var _demo_guide_button: Button
-## 体験版の初めての起動だけの歓迎画面（2026-10-29）。「はじめる」で閉じると、続けてガイドを開く（同時には出さない）。
-var _demo_welcome: RBMDemoWelcome
 var _carry_over_dialog: RBMDesktopDialog
 var _carry_over_button: Button
 
 func _build_edition_ui() -> void:
 	var style = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
-	# 左上の「ガイド」（2026-12-08 から製品版にも置く。製品版のガイドは SIMPLE と HARDCORE の作り方も。自動で開くのは体験版だけ）。
+	# 左上の「ガイド」（2026-12-08 から製品版にも置く。製品版のガイドは SIMPLE と HARDCORE の作り方も）。
 	_demo_guide = RBMDemoGuide.new()
 	var guide_button := Button.new()
 	guide_button.name = "DemoGuideButton"
@@ -706,12 +711,8 @@ func _build_edition_ui() -> void:
 	_title_screen.add_child(_demo_guide)
 	# 2026-12-21: 「ガイド」は上の帯の押せる字（ソフトの名前の右）
 	_home_bar.add_menu(guide_button)
-	if RBMEdition.is_demo():
-		_demo_welcome = RBMDemoWelcome.new()
-		_demo_welcome.started.connect(_on_demo_welcome_started)
-		_title_screen.add_child(_demo_welcome)
-	else:
-		# 製品版: 体験版のデータを引き継ぐ確認（最初の1回だけ自動で出す）と、ホーム左上の「体験版から引き継ぐ」（引き継げる物がある時だけ出す）。
+	if not RBMEdition.is_demo():
+		# 製品版: ホームの上の帯の「体験版から引き継ぐ」（引き継げる物がある時だけ出す）と、押した時の確認。
 		# 2026-12-23: 「ゲームを終了しますか？」と同じ、パソコンの世界の窓
 		_carry_over_dialog = _carry_over_window("DemoCarryOverConfirmation")
 		_carry_over_dialog.ok_button_text = tr("引き継ぐ")
@@ -737,29 +738,13 @@ func _build_edition_ui() -> void:
 	# タイトル（ボスの部屋）が一番上のまま（ガイドのボタンもタイトルの下）。
 	_title_screen.move_child(_title_boot_launcher, _title_screen.get_child_count() - 1)
 	# ホームの上に重ねて開く画面が出ている間は、後ろのホームのボタンをキーボードで選べないようにする
-	for page in [_settings_panel, _account_page, _music_room, _demo_guide, _demo_welcome, _quit_dialog]:
+	for page in [_settings_panel, _account_page, _music_room, _demo_guide, _quit_dialog]:
 		if is_instance_valid(page):
 			RBMDesktop.guard_focus(page, _title_screen)
 
+## タイトルが終わってホームが出た時（起動して1回）。まだ読んでいない手紙があれば、おしらせに届く。
 func _on_boot_completed_for_edition() -> void:
-	# 体験版の初めての起動: 先に歓迎画面だけを出す（ガイドは「はじめる」の後。_on_demo_welcome_started）。
-	if is_instance_valid(_demo_welcome) and not RBMDemoWelcome.was_seen():
-		_demo_welcome.open_welcome()
-	elif RBMEdition.is_demo() and is_instance_valid(_demo_guide) and not RBMDemoGuide.was_seen():
-		RBMDemoGuide.mark_seen()  # 自動で出すのは1回だけ（途中でゲームを終えても、次の起動でまた出し続けない）
-		_demo_guide.open_guide()
-	# 製品版: 体験版のデータが残っていて、まだ一度も自動で尋ねていない時だけ尋ねる（「あとで」の後はホームのボタンから）。
-	if is_instance_valid(_carry_over_dialog) and not RBMLocalStageRepository.running_under_gut() and not RBMDemoCarryOver.was_prompted() and RBMDemoCarryOver.has_pending():
-		RBMDemoCarryOver.mark_prompted()
-		_open_carry_over_dialog()
-
-## 歓迎画面の「はじめる」: 閉じた直後にガイドを開く（タイトルの「ガイド」と同じガイド）。ガイドの自動表示は
-## これで済んだことにする（途中でゲームを終えても、次の起動では歓迎画面もガイドも自動では出さない）。
-func _on_demo_welcome_started() -> void:
-	if not is_instance_valid(_demo_guide):
-		return
-	RBMDemoGuide.mark_seen()
-	_demo_guide.open_guide()
+	_home_notice.start()
 
 func _open_carry_over_dialog() -> void:
 	_show_carry_over_question(RBMDemoCarryOver.pending())
@@ -894,7 +879,7 @@ func _update_quit_text() -> void:
 func _on_locale_changed(_locale: String) -> void:
 	_update_quit_text()
 	if is_instance_valid(_desktop_home):
-		_desktop_home.news_text = _home_news.current_text()
+		_home_notice.set_news(_home_news.current_text())
 		_desktop_home.queue_redraw()
 	_update_locale_button_text()
 	_challenge_monitor.refresh_locale()
@@ -924,8 +909,6 @@ func _refresh_demo_ui_locale() -> void:
 		_demo_guide_button.text = tr("ガイド")
 	if is_instance_valid(_demo_guide):
 		_demo_guide.refresh_locale()
-	if is_instance_valid(_demo_welcome):
-		_demo_welcome.refresh_locale()
 	if is_instance_valid(_carry_over_button):
 		_carry_over_button.text = tr("体験版から引き継ぐ")
 	if is_instance_valid(_carry_over_dialog):

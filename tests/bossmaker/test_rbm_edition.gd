@@ -194,12 +194,11 @@ func test_the_trial_itself_never_imports() -> void:
 # ---------------------------------------------------------------------------
 # 体験版のガイド
 
-func test_the_trial_guide_pages_and_seen_flag() -> void:
+func test_the_trial_guide_turns_from_the_first_page_to_the_last_and_closes() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	var guide := RBMDemoGuide.new()
 	add_child_autofree(guide)
 	assert_false(guide.visible)
-	assert_false(RBMDemoGuide.was_seen())
 	guide.open_guide()
 	assert_true(guide.visible)
 	assert_eq(guide.current_page(), 0)
@@ -209,19 +208,27 @@ func test_the_trial_guide_pages_and_seen_flag() -> void:
 	assert_true((guide.find_child("DemoGuideNextButton", true, false) as Button).disabled)
 	(guide.find_child("DemoGuideCloseButton", true, false) as Button).pressed.emit()
 	assert_false(guide.visible)
-	assert_true(RBMDemoGuide.was_seen(), "the first-run guide is not shown again")
-	assert_true(RBMDemoGuide.seen_path().begins_with(RBMLocalStageRepository.GUT_DEFAULT_ROOT), "tests never write the real save folder")
 
-func test_carry_over_asks_once_and_never_duplicates() -> void:
+## 2026-12-30 ユーザー決定: 引き継ぐかは自分からは尋ねない。ホームの上の帯のボタンを押した時だけ。
+func test_carry_over_never_asks_by_itself_and_never_duplicates() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	RBMLocalStageRepository.set_stages_dir_for_testing(RBMEdition.demo_root() + "/stages")
 	var trial := RBMLocalStageRepository.save_new(_draft("体験版C"))
 	RBMEdition.set_demo_for_testing(false)
 	RBMLocalStageRepository.set_stages_dir_for_testing(TMP + "/full/stages")
-	assert_false(RBMDemoCarryOver.was_prompted())
-	RBMDemoCarryOver.mark_prompted()
-	assert_true(RBMDemoCarryOver.was_prompted(), "after 'later' the automatic question is not shown again")
-	assert_true(RBMDemoCarryOver.has_pending(), "but the manual carry-over is still available")
+	assert_true(RBMDemoCarryOver.has_pending())
+	var root := RBMGameRoot.new()
+	add_child_autofree(root)
+	await get_tree().process_frame
+	root._on_boot_completed_for_edition()
+	await get_tree().process_frame
+	var question := root.find_child("DemoCarryOverConfirmation", true, false) as RBMDesktopDialog
+	assert_false(question.visible, "the home never asks by itself")
+	var button := root.find_child("DemoCarryOverButton", true, false) as Button
+	assert_true(button.visible, "the button in the top bar offers it")
+	button.pressed.emit()
+	assert_true(question.visible, "pressing it asks first")
+	question.hide()
 	assert_eq(int(RBMDemoCarryOver.import_all()["stages"]), 1)
 	assert_eq(int(RBMDemoCarryOver.import_all()["stages"]), 0, "running it again copies nothing")
 	# 引き継いだボス戦を製品版で消しても、もう一度は写さない（重複・復活しない）
