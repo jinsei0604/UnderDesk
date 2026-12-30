@@ -183,6 +183,13 @@ var _slot_use_counts: Dictionary = {}
 var awakening: Dictionary = {}
 var is_awakened: bool = false
 var awakening_used: bool = false
+## 覚醒後の行動（2026-12-30 ユーザー確定「緑の基板の裏」）。boss_def["awakened_actions"] が無い・空なら、覚醒しても
+## 今までと同じ行動を使う。あれば、覚醒した後はこちらの行動だけを使い、ターンは覚醒してから数える
+## （awakened_turn_start = 覚醒して1ターン目にあたる戦闘のターン。覚醒した時にボスの番がまだならそのターン、
+## もう動いた後なら次のターン＝どちらも「覚醒した後の最初のボスの番」が1ターン目）。
+## 裏に通常行動が1つも無い時（指定行動だけの時）は、通常行動は表の物を使う。
+var awakened_actions: Dictionary = {}
+var awakened_turn_start: int = 0
 
 ## HARDCORE の勝利条件「指定ターンを生き残る」（2026-10-29 ユーザー確定）。0 なら通常（ボスの HP を0にすれば勝利）。
 ## 1以上なら、ボスの HP が0になっても戦闘は続き（ボスは行動を続ける、RBMUnit.never_downed）、
@@ -208,6 +215,7 @@ func _init(ally_defs: Array[Dictionary], p_boss_def: Dictionary, rng_seed: int =
 	# 初期化する（Clear Check/Challenge/Test問わず、再戦時に前回Battleの
 	# 覚醒状態が持ち越されないようにするための唯一の初期化箇所）。
 	awakening = (p_boss_def.get("awakening", {}) as Dictionary).duplicate(true)
+	awakened_actions = p_boss_def.get("awakened_actions", {})
 	var victory: Dictionary = p_boss_def.get("victory_condition", {})
 	if str(victory.get("type", "")) == RBMActionPatternRules.VICTORY_SURVIVE_TURNS:
 		survive_turns = int(victory.get("turns", 0))
@@ -388,6 +396,24 @@ func _maybe_trigger_awakening(log: Array[Dictionary]) -> void:
 	if heal_amount > 0:
 		entry["heal_amount"] = boss.heal(heal_amount)
 	log.append(_log_entry(entry))
+	if not _uses_awakened_actions():
+		return
+	awakened_turn_start = current_turn if turn_order.find("boss") >= _round_cursor else current_turn + 1
+	## 覚醒して1ターン目がこのターンなら、そのターンの「開始時」はもう過ぎているので、覚醒した直後に使う。
+	if _boss_turn() == 1:
+		for scripted in _scripted_actions_for(1, "turn_start_interrupt"):
+			log.append(_log_entry(_resolve_scripted_boss_action(scripted)))
+			_check_battle_over()
+			if battle_over:
+				return
+			_maybe_announce_endure(log)
+
+func _uses_awakened_actions() -> bool:
+	return is_awakened and not awakened_actions.is_empty()
+
+## ボスの行動を決める時のターンの番号（覚醒後の行動を使っている間は、覚醒してから数える。0 = 1ターン目の前）。
+func _boss_turn() -> int:
+	return current_turn - awakened_turn_start + 1 if _uses_awakened_actions() else current_turn
 
 ## Turn REWIND (Step 4 §9, per the prior technical investigation's 案B):
 ## RBMBattle provides only the generic capture/restore primitive here — it has
@@ -444,6 +470,7 @@ func snapshot() -> Dictionary:
 		# 巻き戻せるようにする——他のHARDCORE実行時状態と同じ扱い。
 		"is_awakened": is_awakened,
 		"awakening_used": awakening_used,
+		"awakened_turn_start": awakened_turn_start,
 		# 「まだ倒れない」を出したか（1戦闘に1回）も巻き戻す。
 		"endure_announced": endure_announced,
 		# 味方の覚醒で SPD が変わると行動順が変わる（ラウンドの始めに決め直す）。そのラウンドの順を戻せるように持つ。
@@ -510,6 +537,7 @@ func restore(state: Dictionary) -> void:
 	_slot_use_counts = (state.get("slot_use_counts", {}) as Dictionary).duplicate(true)
 	is_awakened = bool(state.get("is_awakened", false))
 	awakening_used = bool(state.get("awakening_used", false))
+	awakened_turn_start = int(state.get("awakened_turn_start", 0))
 	endure_announced = bool(state.get("endure_announced", false))
 	if state.has("turn_order"):
 		turn_order.assign(state["turn_order"])
@@ -700,12 +728,17 @@ func advance_to_next_decision(stop_before_turn_processing: bool = false) -> Arra
 				unit.protecting_ally_id = -1
 			# 味方の覚醒で SPD が変わった時は、次のラウンドの行動順から反映する（ラウンドの途中では並べ替えない）。
 			turn_order = _compute_turn_order()
-			for scripted in _scripted_actions_for(current_turn, "turn_start_interrupt"):
+			var started_awakened := _uses_awakened_actions()
+			for scripted in _scripted_actions_for(_boss_turn(), "turn_start_interrupt"):
 				log.append(_log_entry(_resolve_scripted_boss_action(scripted)))
 				_check_battle_over()
 				if battle_over:
 					return log
 				_maybe_trigger_awakening(log)
+				if battle_over:
+					return log
+				if _uses_awakened_actions() != started_awakened:
+					break  # 残りは表の行動なので、覚醒した後は使わない
 			_round_turn_start_fired = true
 			# 条件なし覚醒(conditions=[])は_evaluate_condition_group()が常に
 			# trueを返すため、「誰かの行動が初めて解決されるまで待つ」のでは
@@ -718,6 +751,8 @@ func advance_to_next_decision(stop_before_turn_processing: bool = false) -> Arra
 			# decision()を呼ばないビュー層）の既存の呼び出し規約を変えずに
 			# 満たす。
 			_maybe_trigger_awakening(log)
+			if battle_over:
+				return log
 
 		if _round_cursor < turn_order.size():
 			var token: String = turn_order[_round_cursor]
@@ -745,12 +780,15 @@ func advance_to_next_decision(stop_before_turn_processing: bool = false) -> Arra
 			continue
 
 		# このラウンドの全スロットを処理し終えた — TURN END → 次ラウンドへ。
-		for scripted in _scripted_actions_for(current_turn, "turn_end_interrupt"):
+		var ended_awakened := _uses_awakened_actions()
+		for scripted in _scripted_actions_for(_boss_turn(), "turn_end_interrupt"):
 			log.append(_log_entry(_resolve_scripted_boss_action(scripted)))
 			_check_battle_over()
 			if battle_over:
 				return log
 			_maybe_trigger_awakening(log)
+			if _uses_awakened_actions() != ended_awakened:
+				break  # 残りは表の行動なので、覚醒した後は使わない
 		_check_survival_victory(log)
 		if battle_over:
 			return log
@@ -1051,8 +1089,7 @@ func _resolve_sp_recover_all(caster: RBMUnit, skill: Dictionary, result: Diction
 			recovered[unit.id] = unit.sp - before
 	result["recovered"] = recovered
 
-func _pick_boss_normal_action() -> Dictionary:
-	var candidates: Array = boss_def.get("normal_action_candidates", [])
+func _pick_boss_normal_action(candidates: Array) -> Dictionary:
 	if candidates.is_empty():
 		return {}
 	return _find_skill(boss, _pick_weighted_skill_id(candidates))
@@ -1104,23 +1141,43 @@ func _pick_weighted_skill_id(candidates: Array) -> String:
 ## turn_start_interrupt/turn_end_interruptはこの分岐と無関係——確定どおり
 ## 常に無条件で個別に発火し続ける（advance_to_next_decision()/resolve_turn()
 ## 自身の既存ループ、この関数の外）。
+## 覚醒後の行動（awakened_actions）を使っている間は、裏の「ターンごとの通常行動 → 通常行動の代わりの指定行動 →
+## 通常行動」の順に見て、裏に通常行動が無ければ表の通常行動へ続く（表の指定行動は使わない）。
 func _resolve_boss_turn_actions(unit: RBMUnit) -> Array[Dictionary]:
+	var awakened := _uses_awakened_actions()
+	if awakened:
+		var awakened_turn_actions: Array = awakened_actions.get("turn_actions", [])
+		if not awakened_turn_actions.is_empty():
+			return _resolve_turn_plan_boss_turn(awakened_turn_actions, _boss_turn())
+		var awakened_replacements := _scripted_actions_for(_boss_turn(), "replace")
+		if not awakened_replacements.is_empty():
+			return _resolve_replacements(awakened_replacements)
+		var awakened_candidates: Array = awakened_actions.get("normal_action_candidates", [])
+		if not awakened_candidates.is_empty():
+			return _resolve_normal_pick(unit, awakened_candidates)
 	# HARDCORE の通常行動（ターンごと、2026-10-28）。あれば最優先で、旧方式・SIMPLE の経路は見ない。
 	var turn_actions: Array = boss_def.get("turn_actions", [])
 	if not turn_actions.is_empty():
-		return _resolve_turn_plan_boss_turn(turn_actions)
+		return _resolve_turn_plan_boss_turn(turn_actions, current_turn)
 	var action_sequence: Array = boss_def.get("action_sequence", [])
 	if not action_sequence.is_empty():
 		return _resolve_hardcore_boss_turn(action_sequence)
-	var replacements := _scripted_actions_for(current_turn, "replace")
-	if not replacements.is_empty():
-		var results: Array[Dictionary] = []
-		for scripted in replacements:
-			if battle_over:
-				break
-			results.append(_resolve_scripted_boss_action(scripted))
-		return results
-	var skill := _pick_boss_normal_action()
+	if not awakened:
+		var replacements := _scripted_actions_for(current_turn, "replace")
+		if not replacements.is_empty():
+			return _resolve_replacements(replacements)
+	return _resolve_normal_pick(unit, boss_def.get("normal_action_candidates", []))
+
+func _resolve_replacements(replacements: Array[Dictionary]) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	for scripted in replacements:
+		if battle_over:
+			break
+		results.append(_resolve_scripted_boss_action(scripted))
+	return results
+
+func _resolve_normal_pick(unit: RBMUnit, candidates: Array) -> Array[Dictionary]:
+	var skill := _pick_boss_normal_action(candidates)
 	if skill.is_empty():
 		return [{"actor": "boss", "action": "none"}]
 	return [_apply_boss_skill(unit, skill)]
@@ -1180,8 +1237,9 @@ func _apply_boss_skill(unit: RBMUnit, skill: Dictionary) -> Dictionary:
 ## its author-specified "order" (ascending; ties keep JSON declaration order,
 ## since Array.sort_custom in Godot is not required to be stable, but for
 ## Phase 1's small fixed lists this is not a meaningfully observable gap).
+## 覚醒後の行動を使っている間は裏の指定行動から探す（turn は覚醒してから数えた番号、_boss_turn()）。
 func _scripted_actions_for(turn: int, timing: String) -> Array[Dictionary]:
-	var all_scripted: Array = boss_def.get("scripted_actions", [])
+	var all_scripted: Array = (awakened_actions if _uses_awakened_actions() else boss_def).get("scripted_actions", [])
 	var matches: Array[Dictionary] = []
 	for entry_variant in all_scripted:
 		var entry: Dictionary = entry_variant
@@ -1342,21 +1400,22 @@ func _resolve_hardcore_boss_turn(action_sequence: Array) -> Array[Dictionary]:
 ##   fixed       … その行動
 ##   random      … 使用率で抽選（SIMPLE と同じ _pick_weighted_skill_id、乱数を1回使う）
 ##   conditional … 上から順に条件を見て最初に満たした行動、どれも満たさなければ「それ以外」（乱数は使わない）
-func _resolve_turn_plan_boss_turn(turn_actions: Array) -> Array[Dictionary]:
-	var turn: Dictionary = turn_actions[(maxi(current_turn, 1) - 1) % turn_actions.size()]
-	var skill := _find_skill(boss, _turn_plan_skill_id(turn))
+## turn_number は戦闘のターン（覚醒後の行動なら、覚醒してから数えたターン）。「ターン」の条件もこの番号で見る。
+func _resolve_turn_plan_boss_turn(turn_actions: Array, turn_number: int) -> Array[Dictionary]:
+	var turn: Dictionary = turn_actions[(maxi(turn_number, 1) - 1) % turn_actions.size()]
+	var skill := _find_skill(boss, _turn_plan_skill_id(turn, turn_number))
 	if skill.is_empty():
 		return [{"actor": "boss", "action": "none"}]  # 読み込みで検証済みのため通常は起きない防御。
 	return [_apply_boss_skill(boss, skill)]
 
-func _turn_plan_skill_id(turn: Dictionary) -> String:
+func _turn_plan_skill_id(turn: Dictionary, turn_number: int) -> String:
 	var entries: Array = turn.get("entries", [])
 	match str(turn.get("mode", "")):
 		RBMActionPatternRules.TURN_MODE_RANDOM:
 			return _pick_weighted_skill_id(entries)
 		RBMActionPatternRules.TURN_MODE_CONDITIONAL:
 			for entry in entries:
-				if _evaluate_condition_group(entry):
+				if _evaluate_condition_group(entry, turn_number):
 					return str((entry as Dictionary).get("skill_id", ""))
 			return str(turn.get("else_skill_id", ""))
 	return "" if entries.is_empty() else str((entries[0] as Dictionary).get("skill_id", ""))
@@ -1389,26 +1448,28 @@ func _mark_action_slot_used(slot: Dictionary) -> void:
 ## 条件グループ全体（単一のAND/ORのみ、ネストなし）の評価。旧仕様にあった
 ## 瞬間条件（active_events引数、edge-trigger判定）は新仕様に一切存在しない
 ## ため、この関数は現在のライブ状態だけを問い合わせる単純な形へ縮小した。
-func _evaluate_condition_group(slot: Dictionary) -> bool:
+## turn_number: 「ターン」の条件で見る番号（0 = 戦闘のターン）。
+func _evaluate_condition_group(slot: Dictionary, turn_number: int = 0) -> bool:
 	var conditions: Array = slot.get("conditions", [])
 	if conditions.is_empty():
 		return true  # 条件なしの攻撃は常に発動可能。
 	var logic := str(slot.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC))
 	if logic == "OR":
 		for condition_variant in conditions:
-			if _evaluate_condition(condition_variant):
+			if _evaluate_condition(condition_variant, turn_number):
 				return true
 		return false
 	for condition_variant in conditions:
-		if not _evaluate_condition(condition_variant):
+		if not _evaluate_condition(condition_variant, turn_number):
 			return false
 	return true
 
 ## 単一条件の評価。現在のライブ状態をそのまま問い合わせる（旧仕様にあった
 ## 瞬間条件のedge-trigger判定は削除済み、RBMActionPatternRules冒頭コメント
 ## 参照）。
-func _evaluate_condition(condition: Dictionary) -> bool:
+func _evaluate_condition(condition: Dictionary, turn_number: int = 0) -> bool:
 	var condition_type := str(condition.get("type", ""))
+	var turn_now := turn_number if turn_number > 0 else current_turn
 	match condition_type:
 		"hp_at_most":
 			return _boss_hp_percent() <= float(condition.get("percent", 0.0))
@@ -1418,16 +1479,16 @@ func _evaluate_condition(condition: Dictionary) -> bool:
 			var pct := _boss_hp_percent()
 			return pct >= float(condition.get("percent_min", 0.0)) and pct <= float(condition.get("percent_max", 100.0))
 		"turn_at":
-			return current_turn == int(condition.get("turn", -1))
+			return turn_now == int(condition.get("turn", -1))
 		"turn_at_least":
-			return current_turn >= int(condition.get("turn", 1))
+			return turn_now >= int(condition.get("turn", 1))
 		"turn_at_most":
-			return current_turn <= int(condition.get("turn", 1))
+			return turn_now <= int(condition.get("turn", 1))
 		"turn_every_n":
 			var n := int(condition.get("n", 0))
-			return n > 0 and current_turn % n == 0
+			return n > 0 and turn_now % n == 0
 		"turn_between":
-			return current_turn >= int(condition.get("turn_min", 1)) and current_turn <= int(condition.get("turn_max", 1))
+			return turn_now >= int(condition.get("turn_min", 1)) and turn_now <= int(condition.get("turn_max", 1))
 		"allies_at_most":
 			return _living_allies().size() <= int(condition.get("count", 0))
 		"allies_at_least":

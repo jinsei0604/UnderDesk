@@ -53,8 +53,14 @@ var main: Node
 signal awakening_requested
 
 var _scroll_container: ScrollContainer
-var _board: Control
+var _board: RBMDesktopBoard.Board
 var _sheet: PanelContainer
+## 基板の表・裏（裏 = 覚醒した後の行動。RBMCreatorStep4 の札で裏返す）
+var _side: RBMActionBoardSide
+var _back: bool:
+	get:
+		return _side != null and _side.back
+var _turn_hint: Label
 var _total_dots: Label
 var _scroll_content: VBoxContainer
 var _all_views: Array[Control] = []
@@ -132,6 +138,23 @@ func setup(p_draft: RBMCreatorDraft, p_main: Node) -> void:
 	main = p_main
 	_build_ui()
 
+## 今の面（表か裏）の行動。
+func _percentages() -> Dictionary:
+	return draft.percentages_of(_back)
+
+func _scripted() -> Array[Dictionary]:
+	return draft.scripted_of(_back)
+
+## 基板を裏返す（RBMCreatorStep4 が呼ぶ）。
+func set_back(on: bool) -> void:
+	if on != _back and not _list_view.visible:
+		_on_editor_cancel_pressed()  # 開いたままの設定は、前の面のもの
+	_side.back = on
+	_board.back = on
+	if _list_view.visible:
+		_scroll_container.scroll_vertical = 0
+	refresh()
+
 func _build_ui() -> void:
 	# 2026-12-21（パソコンとカセットの世界、試作の 06）: 一覧は緑の基板の上。設定の画面（追加・選ぶ・設定）は紙の上。
 	_board = RBMDesktopBoard.Board.new()
@@ -174,6 +197,11 @@ func _build_ui() -> void:
 	_form.cancelled.connect(_on_form_cancelled)
 
 	_list_view = _build_list_view()
+	_side = RBMActionBoardSide.new(draft, _list_view, {
+		"NormalActionHeaderHint": [tr("毎ターンこの中からどれか1つを使う"), tr("覚醒したらこの中からどれか1つを使う")],
+		"ScriptedActionHeaderHint": [tr("決めたターンに必ず使う"), tr("覚醒してから数えたターンに使う")],
+		"AwakeningHeaderHint": [tr("条件を満たすと、姿と強さが変わる"), tr("条件を満たすとこの裏の行動に切り替わる")],
+	}, _on_make_back_pressed, _on_copy_back_pressed)
 	_add_choice_view = _build_add_choice_view()
 	_pick_existing_view = _build_pick_existing_view()
 	_editor_view = _build_editor_view()
@@ -319,6 +347,7 @@ func _apply_sheet_layout() -> void:
 	RBMDesktop.style_label(turn_hint, RBMDesktop.GRAY, false, true)
 	turn_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	turn_head.add_child(turn_hint)
+	_turn_hint = turn_hint
 	_turn_grid = RBMDesktopControls.TurnGrid.new(_scripted_turn_spin, 11, RBMDesktop.RED)
 	_turn_grid.name = "ScriptedTurnGrid"
 	turn_row.add_child(_turn_grid)
@@ -435,7 +464,12 @@ func _lift_sheet(on: bool) -> void:
 		_sheet_footer.visible = false
 		_layout_sheet_footer()
 
-## 帯の見出しの色（新しく作る・通常行動＝緑、指定行動＝赤）。
+func _kind_band() -> Color:
+	if _kind == KIND_SCRIPTED:
+		return RBMDesktopControls.BAND_RED
+	return RBMDesktopControls.BAND_PURPLE if _back else RBMDesktopControls.BAND_GREEN
+
+## 帯の見出しの色（新しく作る・通常行動＝緑（裏の行動は紫）、指定行動＝赤）。
 func _set_band(color: Color) -> void:
 	_band_color = color
 	for header in [_add_choice_title, _pick_existing_view.get_node("PickExistingTitle"), _editor_title]:
@@ -469,7 +503,7 @@ func _refresh_share_bar() -> void:
 	for id in _normal_skill_ids():
 		if id == _editor_skill_id and _editor_editing_existing:
 			continue
-		others.append([str(draft.find_skill(id).get("name", "?")), float(draft.normal_action_percentages.get(id, 0.0))])
+		others.append([str(draft.find_skill(id).get("name", "?")), float(_percentages().get(id, 0.0))])
 	_share_bar.others = others
 	_share_bar.value = float(_editor_percent_spin.value)
 	_share_bar.queue_redraw()
@@ -622,7 +656,7 @@ func _normal_skill_ids() -> Array[String]:
 	var out: Array[String] = []
 	for skill in draft.skills:
 		var skill_id := str(skill.get("skill_id", ""))
-		if draft.normal_action_percentages.has(skill_id):
+		if _percentages().has(skill_id):
 			out.append(skill_id)
 	return out
 
@@ -653,7 +687,7 @@ func _rebuild_normal_list() -> void:
 		card.add_child(info)
 		_chip_name(info, str(skill.get("name", "")), "NormalActionName_%s" % skill_id)
 		_performance_detail(card, info, skill, "NormalActionDetail_%s" % skill_id)
-		var pct := float(draft.normal_action_percentages.get(skill_id, 0.0))
+		var pct := float(_percentages().get(skill_id, 0.0))
 		if pct < 0.05:
 			var zero_note := _chip_detail(info, tr("使用率が0%の行動は使われません"), "NormalActionZeroNote_%s" % skill_id)
 			zero_note.add_theme_color_override("font_color", WARNING_COLOR)
@@ -709,7 +743,7 @@ func _rebuild_normal_list() -> void:
 			arrow.add_theme_stylebox_override("focus", RBMDesktop.focus_box())
 			arrow.tooltip_text = tr("使用率")
 			arrow.set_meta("desktop_styles", true)
-			arrow.pressed.connect(func(): set_percentage(skill_id, roundf((float(draft.normal_action_percentages.get(skill_id, 0.0)) + float(dir[1])) / 5.0) * 5.0))
+			arrow.pressed.connect(func(): set_percentage(skill_id, roundf((float(_percentages().get(skill_id, 0.0)) + float(dir[1])) / 5.0) * 5.0))
 			arrows.add_child(arrow)
 		var remove := RBMDesktopBoard.remove_button("NormalActionRemove_%s" % skill_id)
 		remove.pressed.connect(_on_delete_normal_pressed.bind(skill_id))
@@ -800,7 +834,7 @@ func _on_card_gui_input(event: InputEvent, on_pressed: Callable) -> void:
 func _rebuild_scripted_list() -> void:
 	_clear(_scripted_list)
 	for i in _scripted_display_order():
-		var entry: Dictionary = draft.scripted_actions[i]
+		var entry: Dictionary = _scripted()[i]
 		var skill := draft.find_skill(str(entry.get("skill_id", "")))
 		var line := HBoxContainer.new()
 		line.name = "ScriptedActionLine_%d" % i
@@ -839,7 +873,7 @@ func _rebuild_scripted_list() -> void:
 		tag.add_child(tag_column)
 		var turn_label := Label.new()
 		turn_label.name = "ScriptedActionTurn_%d" % i
-		turn_label.text = tr("%dターン目") % int(entry.get("turn", 1))
+		turn_label.text = (tr("覚醒して%dターン目") if _back else tr("%dターン目")) % int(entry.get("turn", 1))
 		turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		RBMDesktop.style_label(turn_label, RBMDesktop.RED, true)
 		turn_label.set_meta("desktop_styles", true)
@@ -861,7 +895,7 @@ func _rebuild_scripted_list() -> void:
 ## 起きる順）。同じターン・タイミングの中は保存の並び（＝戦闘で実行する順）のまま。draft の並びは変えない。
 func _scripted_display_order() -> Array[int]:
 	var order: Array[int] = []
-	for i in range(draft.scripted_actions.size()):
+	for i in range(_scripted().size()):
 		order.append(i)
 	order.sort_custom(func(a: int, b: int) -> bool:
 		var ka := _scripted_display_key(a)
@@ -870,7 +904,7 @@ func _scripted_display_order() -> Array[int]:
 	return order
 
 func _scripted_display_key(index: int) -> int:
-	var entry: Dictionary = draft.scripted_actions[index]
+	var entry: Dictionary = _scripted()[index]
 	return int(entry.get("turn", 1)) * 10 + DISPLAY_TIMING_ORDER.find(str(entry.get("timing", "")))
 
 # ---------------------------------------------------------------------------
@@ -878,12 +912,12 @@ func _scripted_display_key(index: int) -> int:
 # ---------------------------------------------------------------------------
 
 func set_percentage(skill_id: String, value: float) -> void:
-	draft.normal_action_percentages[skill_id] = clampf(value, 0.0, 100.0)
+	_percentages()[skill_id] = clampf(value, 0.0, 100.0)
 	_sync_normal_actions_enabled_flag()
 	refresh()
 
 func _on_equalize_pressed() -> void:
-	draft.equalize_normal_action_percentages_among_normal_actions()
+	draft.equalize_normal_action_percentages_among_normal_actions(_back)
 	_sync_normal_actions_enabled_flag()
 	refresh()
 
@@ -896,11 +930,11 @@ func _sync_normal_actions_enabled_flag() -> void:
 func _is_evenly_distributed(ids: Array[String]) -> bool:
 	if ids.is_empty():
 		return true
-	if absf(draft.normal_action_percentage_total() - 100.0) >= 0.05:
+	if absf(draft.normal_action_percentage_total(_back) - 100.0) >= 0.05:
 		return false
-	var first := float(draft.normal_action_percentages.get(ids[0], 0.0))
+	var first := float(_percentages().get(ids[0], 0.0))
 	for skill_id in ids:
-		if absf(float(draft.normal_action_percentages.get(skill_id, 0.0)) - first) > EVEN_TOLERANCE:
+		if absf(float(_percentages().get(skill_id, 0.0)) - first) > EVEN_TOLERANCE:
 			return false
 	return true
 
@@ -912,7 +946,7 @@ func default_percent_for_new_normal() -> float:
 		return 100.0
 	if _is_evenly_distributed(ids):
 		return snappedf(100.0 / float(ids.size() + 1), 0.1)
-	return clampf(snappedf(100.0 - draft.normal_action_percentage_total(), 0.1), 0.0, 100.0)
+	return clampf(snappedf(100.0 - draft.normal_action_percentage_total(_back), 0.1), 0.0, 100.0)
 
 # ---------------------------------------------------------------------------
 # 追加: 「＋ 追加する」→ 方法を選ぶ（既存の行動から選ぶ／新しく行動を作る）
@@ -924,7 +958,7 @@ func _pickable_skill_ids(kind: String) -> Array[String]:
 	var out: Array[String] = []
 	for skill in draft.skills:
 		var skill_id := str(skill.get("skill_id", ""))
-		if kind == KIND_NORMAL and draft.normal_action_percentages.has(skill_id):
+		if kind == KIND_NORMAL and _percentages().has(skill_id):
 			continue
 		out.append(skill_id)
 	return out
@@ -934,6 +968,18 @@ func _on_add_normal_pressed() -> void:
 
 func _on_add_scripted_pressed() -> void:
 	_begin_add(KIND_SCRIPTED)
+
+## 裏の「＋ 覚醒後の行動を作る」: 空の一覧を出して、そのまま通常行動の追加へ（やめても一覧から指定行動などを足せる）。
+func _on_make_back_pressed() -> void:
+	_side.started = true
+	refresh()
+	_begin_add(KIND_NORMAL)
+
+## 裏の「表の行動をコピーして始める」。
+func _on_copy_back_pressed() -> void:
+	if draft.copy_front_actions_to_back():
+		main.on_skills_changed()
+		refresh()
 
 ## まだ選べる既存の行動が無い時は、方法を選ぶ画面を飛ばして、新しく作る設定画面を開く。
 func _begin_add(kind: String) -> void:
@@ -945,7 +991,7 @@ func _begin_add(kind: String) -> void:
 			_open_editor_for_new()
 		return
 	_add_choice_title.text = tr("通常行動の追加方法を選んでください") if kind == KIND_NORMAL else tr("指定行動の追加方法を選んでください")
-	_set_band(RBMDesktopControls.BAND_GREEN if kind == KIND_NORMAL else RBMDesktopControls.BAND_RED)
+	_set_band(_kind_band())
 	_add_choice_create_new_button.disabled = not can_create
 	_show_only(_add_choice_view)
 
@@ -1145,7 +1191,8 @@ func _set_editor_error(text: String) -> void:
 ## 設定画面を開く共通の処理（種類ごとの設定の初期値・表示）。
 func _open_editor(title: String, confirm_text: String, show_delete: bool) -> void:
 	_editor_title.text = title
-	_set_band(RBMDesktopControls.BAND_GREEN if _kind == KIND_NORMAL else RBMDesktopControls.BAND_RED)
+	_set_band(_kind_band())
+	_turn_hint.text = tr("覚醒してから数えたターンで決めます") if _back else tr("マスを押すか、数字で決めます")
 	_preview_row.visible = _editor_is_new_creation
 	_form.set_title_visible(false)
 	_confirm_button.text = confirm_text
@@ -1210,15 +1257,15 @@ func _on_edit_normal_pressed(skill_id: String) -> void:
 	_editor_editing_existing = true
 	_original_skill_snapshot = draft.find_skill(skill_id).duplicate(true)
 	_has_original_snapshot = true
-	_set_editor_percent(float(draft.normal_action_percentages.get(skill_id, 0.0)))
+	_set_editor_percent(float(_percentages().get(skill_id, 0.0)))
 	_open_editor(tr("通常行動を編集"), tr("保存"), true)
 
 func _on_edit_scripted_pressed(index: int) -> void:
-	if index < 0 or index >= draft.scripted_actions.size():
+	if index < 0 or index >= _scripted().size():
 		return
 	_kind = KIND_SCRIPTED
 	_reset_editor_state()
-	var entry: Dictionary = draft.scripted_actions[index]
+	var entry: Dictionary = _scripted()[index]
 	_editor_skill_id = str(entry.get("skill_id", ""))
 	_editor_editing_existing = true
 	_editor_scripted_index = index
@@ -1257,12 +1304,15 @@ func _refresh_editor_view() -> void:
 	_shared_skill_notice.visible = not _editor_skill_id.is_empty() and _skill_use_count(_editor_skill_id) > (1 if _editor_editing_existing else 0)
 	_editor_actions_row.visible = not (_form_active and _form_context == "edit_performance")
 
-## その行動を使っている所の数（通常行動・指定行動・HARDCORE の配置を合わせて）。
+## その行動を使っている所の数（通常行動・指定行動。表と裏を合わせて）。
 func _skill_use_count(skill_id: String) -> int:
-	var count := 1 if draft.normal_action_percentages.has(skill_id) else 0
-	for entry in draft.scripted_actions:
-		if str(entry.get("skill_id", "")) == skill_id:
+	var count := 0
+	for back in [false, true]:
+		if draft.percentages_of(back).has(skill_id):
 			count += 1
+		for entry in draft.scripted_of(back):
+			if str(entry.get("skill_id", "")) == skill_id:
+				count += 1
 	return count
 
 func _on_form_saved(skill_id: String) -> void:
@@ -1312,8 +1362,8 @@ func _on_confirm_pressed() -> void:
 	var card_name := "NormalActionCard_%s" % skill_id
 	if kind == KIND_SCRIPTED:
 		# 同じターン・使い方の中では最後に足される
-		for i in range(draft.scripted_actions.size()):
-			var entry: Dictionary = draft.scripted_actions[i]
+		for i in range(_scripted().size()):
+			var entry: Dictionary = _scripted()[i]
 			if int(entry.get("turn", 1)) == turn and str(entry.get("timing", "")) == timing and str(entry.get("skill_id", "")) == skill_id:
 				card_name = "ScriptedActionCard_%d" % i
 	var card := (_normal_list if kind == KIND_NORMAL else _scripted_list).find_child(card_name, true, false) as Control
@@ -1323,14 +1373,14 @@ func _on_confirm_pressed() -> void:
 func _commit_normal(skill_id: String) -> void:
 	var value := float(_editor_percent_spin.value)
 	if _editor_editing_existing:
-		draft.normal_action_percentages[skill_id] = clampf(value, 0.0, 100.0)
+		_percentages()[skill_id] = clampf(value, 0.0, 100.0)
 		return
 	var ids := _normal_skill_ids()
 	var was_even := _is_evenly_distributed(ids)
-	draft.normal_action_percentages[skill_id] = clampf(value, 0.0, 100.0)
+	_percentages()[skill_id] = clampf(value, 0.0, 100.0)
 	# 今の使用率が均等で、作者が初期値のまま追加したら、追加後も均等に分け直す
 	if not ids.is_empty() and was_even and absf(value - _default_percent) < 0.05:
-		draft.equalize_normal_action_percentages_among_normal_actions()
+		draft.equalize_normal_action_percentages_among_normal_actions(_back)
 
 ## 編集で発動ターン・タイミングを変えた時は、元の指定行動をいったん外して入れ直す（add_scripted_action() の
 ## 「同じ(ターン,タイミング)を連続して並べる」既存の約束をそのまま使うため）。変えていなければ、その位置のまま
@@ -1339,12 +1389,12 @@ func _commit_scripted(skill_id: String) -> void:
 	var turn := int(_scripted_turn_spin.value)
 	var timing: String = TIMING_ORDER[_scripted_timing_option.selected]
 	if _editor_scripted_index >= 0:
-		var entry: Dictionary = draft.scripted_actions[_editor_scripted_index]
+		var entry: Dictionary = _scripted()[_editor_scripted_index]
 		if int(entry.get("turn", 1)) == turn and str(entry.get("timing", "")) == timing:
 			entry["skill_id"] = skill_id
 			return
-		draft.remove_scripted_action(_editor_scripted_index)
-	draft.add_scripted_action(turn, skill_id, timing)
+		draft.remove_scripted_action(_editor_scripted_index, _back)
+	draft.add_scripted_action(turn, skill_id, timing, _back)
 
 ## キャンセル: 「性能を編集」で変えた中身は、開いた時の内容へ戻す（HARDCORE と同じ）。
 func _on_editor_cancel_pressed() -> void:
@@ -1379,19 +1429,19 @@ func _close_editor() -> void:
 ## 先にこのエントリ自身の参照を外してから判定する。使用率が均等だった時は、残りを均等に分け直す。
 func _on_delete_normal_pressed(skill_id: String) -> void:
 	var was_even := _is_evenly_distributed(_normal_skill_ids())
-	draft.normal_action_percentages.erase(skill_id)
+	_percentages().erase(skill_id)
 	draft.remove_skill_if_unreferenced(skill_id)
 	if was_even and not _normal_skill_ids().is_empty():
-		draft.equalize_normal_action_percentages_among_normal_actions()
+		draft.equalize_normal_action_percentages_among_normal_actions(_back)
 	_sync_normal_actions_enabled_flag()
 	main.on_skills_changed()
 	refresh()
 
 func remove_scripted_action(index: int) -> void:
-	if index < 0 or index >= draft.scripted_actions.size():
+	if index < 0 or index >= _scripted().size():
 		return
-	var skill_id := str(draft.scripted_actions[index].get("skill_id", ""))
-	draft.remove_scripted_action(index)
+	var skill_id := str(_scripted()[index].get("skill_id", ""))
+	draft.remove_scripted_action(index, _back)
 	draft.remove_skill_if_unreferenced(skill_id)
 	main.on_skills_changed()
 	refresh()
@@ -1405,24 +1455,26 @@ func refresh() -> void:
 	_rebuild_normal_list()
 	_rebuild_scripted_list()
 	_rebuild_awakening_card()
-	refocus.call()
 	var can_create := draft.can_add_skill()
 	_add_normal_button.disabled = not can_create and _pickable_skill_ids(KIND_NORMAL).is_empty()
 	_add_scripted_button.disabled = not can_create and _pickable_skill_ids(KIND_SCRIPTED).is_empty()
 	_normal_capacity_notice.visible = not can_create
 	_scripted_capacity_notice.visible = not can_create
 	var ids := _normal_skill_ids()
-	_equalize_button.disabled = ids.size() < 2 and (ids.is_empty() or absf(draft.normal_action_percentage_total() - 100.0) < 0.05)
+	_equalize_button.disabled = ids.size() < 2 and (ids.is_empty() or absf(draft.normal_action_percentage_total(_back) - 100.0) < 0.05)
 	_percentage_total_label.visible = true
-	var shown_total := draft.normal_action_percentage_total() if not ids.is_empty() else 0.0
+	var shown_total := draft.normal_action_percentage_total(_back) if not ids.is_empty() else 0.0
 	_total_dots.text = percent_text(shown_total)
 	_total_dots.add_theme_color_override("font_color", Color("ffe38a") if absf(shown_total - 100.0) < 0.05 else Color("ffb0a0"))
 	if ids.is_empty():
 		# 通常行動0件かつ指定行動0件の時だけ知らせる（is_step_valid() はこの時も真）。
-		_percentage_total_label.text = tr("このボスは行動しません") if draft.scripted_actions.is_empty() else ""
+		_percentage_total_label.text = tr("このボスは行動しません") if _scripted().is_empty() else ""
+		if _back:
+			_percentage_total_label.text = tr("ここが空のままなら表の通常行動を使います")
+		_percentage_total_label.add_theme_color_override("font_color", RBMDesktopBoard.HINT if _back else Color("ffd0a0"))
 		_percentage_total_label.visible = not _percentage_total_label.text.is_empty()
 	else:
-		var total := draft.normal_action_percentage_total()
+		var total := draft.normal_action_percentage_total(_back)
 		if absf(total - 100.0) < 0.05:
 			# 合計は見出しの右に出す（試作の 06）
 			_percentage_total_label.text = tr("使用率の合計: 100.0%")
@@ -1431,6 +1483,8 @@ func refresh() -> void:
 			_percentage_total_label.add_theme_color_override("font_color", WARNING_COLOR)
 			# 文字の「%」は、% 演算子の左側では必ず「%%」と書く（実行時の書式の失敗を防ぐ）
 			_percentage_total_label.text = tr("発動確率の合計を100%%にしてください（現在%.1f%%）") % total
+	_side.apply()
+	refocus.call()
 	if _editor_view.visible:
 		_refresh_editor_view()
 
@@ -1478,7 +1532,7 @@ func _rebuild_awakening_card() -> void:
 	var when := _chip_name(info, RBMActionPatternSummary.when_line(awakening.get("conditions", []), str(awakening.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)), draft), "AwakeningWhen")
 	card.tooltip_text = when.text  # 長い条件2つ（英語）は「…」で切れるので、全部の文をツールチップで読める（HARDCORE の札と同じ）
 	_chip_detail(info, RBMActionPatternSummary.awakening_buff_line(awakening), "AwakeningBuff")
-	_chip_detail(info, RBMActionPatternSummary.awakening_heal_line(awakening), "AwakeningHeal")
+	_chip_detail(info, RBMActionPatternSummary.awakening_heal_line(awakening), "AwakeningHeal").visible = not (awakening.get("heal", {}) as Dictionary).is_empty()
 	_finish_card(card)
 	var edit := RBMDesktopBoard.edit_button("AwakeningEdit")
 	edit.pressed.connect(_on_awakening_pressed)
@@ -1510,7 +1564,7 @@ func escape() -> bool:
 func guide_page_id() -> String:
 	if _editor_view.visible or _add_choice_view.visible or _pick_existing_view.visible:
 		return "make_scripted" if _kind == KIND_SCRIPTED else "make_action_new"
-	return "make_step3"
+	return "make_awakened_actions" if _back else "make_step3"
 
 func is_step_valid() -> bool:
 	return draft.step4_is_valid()
@@ -1523,4 +1577,4 @@ func validation_message() -> String:
 		return tr("通常行動の使用率がすべて0%です。使用率を設定してください")
 	if draft.normal_actions_enabled and absf(draft.normal_action_percentage_total() - 100.0) >= 0.05:
 		return tr("発動確率の合計を100%%にしてください（現在%.1f%%）") % draft.normal_action_percentage_total()
-	return ""
+	return draft.awakened_actions_problem()

@@ -303,12 +303,12 @@ func _build_page_more(draft: RBMCreatorDraft) -> void:
 	scroll.add_child(list)
 	if not draft.is_challenge_info_visible("boss_skills"):
 		_skill_line(list, tr("ひみつ"), false)
-	elif draft.skills.is_empty():
+	elif draft.listed_skills().is_empty():
 		_skill_line(list, tr("（なし）"), false)
 	else:
-		for skill in draft.skills:
-			_skill_line(list, str(skill.get("name", "")), true)
-			_skill_line(list, _boss_skill_detail_text(skill, draft), false)
+		for entry in draft.listed_skills():
+			_skill_line(list, str(entry["name"]), true)
+			_skill_line(list, _boss_skill_detail_text(entry["skill"], draft), false)
 
 func _skill_line(list: VBoxContainer, text: String, title: bool) -> void:
 	var line := Label.new()
@@ -358,7 +358,7 @@ func _actions_text(draft: RBMCreatorDraft) -> String:
 	if not draft.is_challenge_info_visible("boss_skills"):
 		return tr("ひみつ")
 	if draft.creator_mode == RBMCreatorDraft.CREATOR_MODE_ADVANCED:
-		return RBMCreatorUiKit.BossProfilePanel.count_text(draft.skills.size())
+		return RBMCreatorUiKit.BossProfilePanel.count_text(draft.listed_skills().size())
 	var normal := draft.normal_action_percentages.size() if draft.normal_actions_enabled else 0
 	if draft.scripted_actions.is_empty():
 		return RBMCreatorUiKit.BossProfilePanel.count_text(normal)

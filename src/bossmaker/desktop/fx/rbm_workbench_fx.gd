@@ -89,7 +89,7 @@ func _build_under(panel: Control, ground: Control) -> void:
 	_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_under.set_meta("world_skip", true)
 	for e: Array in [["news", Rect2(14, 300, 276, 54), Rect2(0, 0, 272, 50)], ["cont", Rect2(298, 300, 276, 54), Rect2(0, 0, 272, 50)],
-			["icons", Rect2(574, 30, 66, 326), Rect2()], ["challenge", Rect2(14, 30, 276, 262), Rect2(0, 0, 272, 258)], ["create", Rect2(298, 30, 276, 262), Rect2(0, 0, 272, 258)]]:
+			["icons", Rect2(574, 20, 66, 340), Rect2()], ["challenge", Rect2(14, 30, 276, 262), Rect2(0, 0, 272, 258)], ["create", Rect2(298, 30, 276, 262), Rect2(0, 0, 272, 258)]]:
 		var piece := _shot.piece(e[1], true, e[2])
 		_pieces[e[0]] = piece
 		_under.add_child(piece)

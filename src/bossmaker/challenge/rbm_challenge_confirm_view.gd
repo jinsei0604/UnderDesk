@@ -321,12 +321,12 @@ func _refresh_boss_skills_section() -> void:
 	if not _draft.is_challenge_info_visible("boss_skills"):
 		_boss_skills_section.add_child(_wrapped_label(tr("非公開")))
 		return
-	if _draft.skills.is_empty():
+	if _draft.listed_skills().is_empty():
 		_boss_skills_section.add_child(_wrapped_label(tr("（なし）")))
 		return
-	for skill in _draft.skills:
-		_boss_skills_section.add_child(_wrapped_label(tr("・%s") % str(skill.get("name", ""))))
-		_boss_skills_section.add_child(_wrapped_label("  %s" % _skill_detail_text(skill)))
+	for entry in _draft.listed_skills():
+		_boss_skills_section.add_child(_wrapped_label(tr("・%s") % str(entry["name"])))
+		_boss_skills_section.add_child(_wrapped_label("  %s" % _skill_detail_text(entry["skill"])))
 
 ## §14「ボススキル詳細」: 公開時はRBMCreatorStep7Summary._add_skill_summary()
 ## と同等の粒度（種類/対象/属性/倍率、または回復方式/回復量、または強化倍率/

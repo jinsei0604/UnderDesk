@@ -469,6 +469,15 @@ static func _validate_draft_shape(draft_data: Dictionary) -> bool:
 	if draft_data.has("turn_actions"):
 		if not (draft_data["turn_actions"] is Array) or not _validate_turn_actions_array(draft_data["turn_actions"]):
 			return false
+	# 覚醒後の行動（2026-12-30）。フィールドが無い旧 stage は常に合格（覚醒しても表の行動を使う）。
+	if draft_data.has("awakened_actions"):
+		if not (draft_data["awakened_actions"] is Dictionary):
+			return false
+		var awakened: Dictionary = draft_data["awakened_actions"]
+		if not (awakened.get("normal_action_percentages", {}) is Dictionary) or not _validate_normal_action_percentages(awakened.get("normal_action_percentages", {})):
+			return false
+		if not _validate_awakened_lists(awakened):
+			return false
 	# HARDCORE 限定の勝利条件（2026-10-29）。フィールドが無い旧 stage は常に合格（ボスを撃破する）。
 	if draft_data.has("victory_condition"):
 		var victory: Variant = draft_data["victory_condition"]
@@ -595,6 +604,12 @@ static func _validate_turn_actions_array(raw: Array) -> bool:
 					if not (entry["conditions"] is Array) or not _validate_action_sequence_conditions_array(entry["conditions"]):
 						return false
 	return true
+
+## 覚醒後の行動の「指定行動」「ターンごとの通常行動」の型確認（下書き・クリアチェックの記録で同じ形）。
+static func _validate_awakened_lists(awakened: Dictionary) -> bool:
+	var scripted: Variant = awakened.get("scripted_actions", [])
+	var turns: Variant = awakened.get("turn_actions", [])
+	return scripted is Array and _validate_scripted_actions_array(scripted) and turns is Array and _validate_turn_actions_array(turns)
 
 ## §12確定: ランダム攻撃スロットの候補は「参照するskill_idと抽選重み」
 ## だけを持つ——候補自身の条件・使用回数という概念は存在しない。
@@ -840,10 +855,41 @@ static func validate_snapshot_shape_for_online(snapshot: Variant) -> bool:
 		return false
 	if data.has("awakening") and (not (data["awakening"] is Dictionary) or not _validate_awakening_shape(data["awakening"])):
 		return false
+	if data.has("awakened_actions"):
+		if not (data["awakened_actions"] is Dictionary):
+			return false
+		var normal: Variant = data["awakened_actions"].get("normal_actions", [])
+		if not (normal is Array) or not _validate_clear_check_normal_actions(normal) or not _validate_awakened_lists(data["awakened_actions"]):
+			return false
 	if data.has("victory_condition"):
 		var victory: Variant = data["victory_condition"]
 		if not (victory is Dictionary) or not _optional_string_ok(victory, "type") or not _optional_numeric_ok(victory, "turns"):
 			return false
+	return true
+
+## ゲームが書くファイルに null は無い。手で書きかえられて null になった値は、無い物として読む（各項目の既定値になる。「<null>」という名前や int(null) のエラーを出さない）
+static func _without_nulls(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key in value:
+			if value[key] != null:
+				out[key] = _without_nulls(value[key])
+		return out
+	if value is Array:
+		return (value as Array).filter(func(v): return v != null).map(func(v): return _without_nulls(v))
+	return value
+
+## クリアチェックの記録の中の、数の項目。数でない物が入っていたら（手で書きかえられたファイル）、記録を無い物として読む
+## （ボスは残り、クリアチェックだけがやり直しになる）
+const RECORD_NUMBERS := ["percent", "percent_min", "percent_max", "turn", "turn_min", "turn_max", "n", "count", "max_uses", "weight", "order",
+	"hp", "atk", "spd", "max_sp", "turns", "duration_turns", "heal_amount", "heal_fixed_amount", "heal_percent", "atk_multiplier", "buff_multiplier"]
+static func _record_numbers_ok(value: Variant) -> bool:
+	if value is Array:
+		return (value as Array).all(func(v): return _record_numbers_ok(v))
+	if value is Dictionary:
+		for key in value:
+			if key in RECORD_NUMBERS and not _is_numeric(value[key]) or not _record_numbers_ok(value[key]):
+				return false
 	return true
 
 static func load_stage(stage_id: String) -> Dictionary:
@@ -868,6 +914,7 @@ static func load_stage(stage_id: String) -> Dictionary:
 	var data: Dictionary = parsed
 	if not _validate_payload_shape(data):
 		return {"ok": false, "error": "invalid_shape"}
+	data = _without_nulls(data)
 	var version := int(data.get("save_format_version", LEGACY_SAVE_FORMAT_VERSION))
 	var draft_data: Dictionary = (data.get("draft", {}) as Dictionary).duplicate(true)
 	# v1 predates ally customization.  Even a hand-edited/forward-written v1
@@ -876,11 +923,12 @@ static func load_stage(stage_id: String) -> Dictionary:
 	# bulk; this is an in-memory compatibility normalization at load time.
 	if version == LEGACY_SAVE_FORMAT_VERSION:
 		draft_data.erase("ally_overrides")
+	var record: Dictionary = data.get("clear_check_success_snapshot", {})
 	return {
 		"ok": true,
 		"stage_id": stage_id,
 		"draft_data": draft_data,
-		"clear_check_data": data.get("clear_check_success_snapshot", {}),
+		"clear_check_data": record if _record_numbers_ok(record) else {},
 		"save_format_version": version,
 		"created_unix_time": int(data.get("created_unix_time", 0)),
 		"updated_unix_time": int(data.get("updated_unix_time", 0)),

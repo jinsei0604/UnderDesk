@@ -1,7 +1,7 @@
 class_name RBMDesktopHome
 extends Control
 ## ホーム（2026-12-21 ユーザー決定「パソコンとカセットの世界」のホーム案A）。パソコンのデスクトップの上に、
-## 挑戦・ボス作成の2つの窓、下におしらせ・つづきの窓、右にアイコンの列（アカウント・BGM・設定・言語・終了）。
+## 挑戦・ボス作成の2つの窓、下におしらせ・つづきの窓、右にアイコンの列（アカウント・挑戦状・図鑑・BGM・設定・言語・終了）。
 ## 寸法は試作（640×360 のドット、MC_決定版\06_パソコンとカセットの世界\5_ホーム・アカウント・BGM\01_ホーム.png）と同じ。
 ## 押す所は今までの部品のまま: 2つの窓＝RBMHomeMonitorPanel（desktop_style）、右の列＝RBMHomeCornerButton と
 ## QuitGameButton（RBMDesktopHome.style_icon_button で絵を付ける）、帯の「ガイド」。この Control は絵と字を描き、
@@ -17,10 +17,11 @@ const CONTINUE_WINDOW := Rect2(298, 300, 272, 50)
 ## 右の列の1つ（試作の dic: 32×32 の絵の下に字）。x は列の左、幅 60 ドット。
 const ICON_LEFT := 576.0
 const ICON_WIDTH := 60.0
-const ICON_HEIGHT := 50.0
-const ICON_TOPS := {"account": 34.0, "bgm": 92.0, "gear": 150.0, "lang": 208.0, "power": 300.0}
-## 挑戦状のアイコンがある時（製品版、2026-12-24）: 6つを同じ間で並べる
-const ICON_TOPS_WITH_LETTER := {"account": 34.0, "letter": 87.0, "bgm": 140.0, "gear": 193.0, "lang": 246.0, "power": 300.0}
+const ICON_HEIGHT := 48.0
+## 体験版は6つ（2026-12-30 に「図鑑」を足した）
+const ICON_TOPS := {"account": 34.0, "book": 87.0, "bgm": 140.0, "gear": 193.0, "lang": 246.0, "power": 300.0}
+## 挑戦状のアイコンがある時（製品版、2026-12-24）: 7つを同じ間で並べる
+const ICON_TOPS_WITH_LETTER := {"account": 22.0, "letter": 70.0, "book": 118.0, "bgm": 166.0, "gear": 214.0, "lang": 262.0, "power": 310.0}
 const ART_DIR := "res://assets_bossmaker/ui/desktop/"
 const RED_BUTTON := Color("c9473a")
 const RED_HI := Color("e0796a")

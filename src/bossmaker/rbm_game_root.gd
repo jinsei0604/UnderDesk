@@ -458,7 +458,7 @@ func _build_ui() -> void:
 	_build_edition_ui()
 
 	# 2026-12-21: 右の列（アカウント・BGM・設定・言語・終了）をパソコンのアイコンにする（試作の dic）。
-	for pair in [[_account_button, "account"], [_music_room_button, "bgm"], [_settings_button, "gear"], [_locale_button, "lang"], [_quit_button, "power"]]:
+	for pair in [[_account_button, "account"], [_book_button, "book"], [_music_room_button, "bgm"], [_settings_button, "gear"], [_locale_button, "lang"], [_quit_button, "power"]]:
 		RBMDesktopHome.style_icon_button(pair[0], pair[1])
 
 	_build_creator_entry()
@@ -483,7 +483,7 @@ func _build_settings_ui() -> void:
 	_build_account_ui()
 	# 右上のボタンは、ホームの上に重ねて開く画面（設定・アカウント・BGM）より下に置く（2026-12-07）。
 	# 後から足した「アカウント」「BGM」は設定の画面より後に入っていて、設定・アカウントの画面の上に出ていた。
-	for corner_button in [_account_button, _music_room_button]:
+	for corner_button in [_account_button, _book_button, _music_room_button]:
 		_title_screen.move_child(corner_button, _settings_panel.get_index())
 
 ## ホームの右の列の「挑戦状」と、HAMALからの挑戦状の画面（2026-12-24 ユーザーの依頼。RBMAuthorChallengeEntry）。体験版には出さない。
@@ -533,7 +533,20 @@ func _build_account_ui() -> void:
 	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
 	_account_button.pressed.connect(sync_account_avatar)
 	_account_page.closed.connect(func(): _account_button.grab_focus(true))
+	_build_book_ui()
 	_build_music_room_ui()
+
+## ホームの右の列の「図鑑」と、ボス図鑑（2026-12-30 ユーザー決定の案A「シール帳」。RBMBossBook）。
+func _build_book_ui() -> void:
+	_book_button = RBMHomeCornerButton.create("BossBookButton", "note", 5)
+	_book_button.text = tr("図鑑")
+	_title_screen.add_child(_book_button)
+	_boss_book = RBMBossBook.new()
+	_title_screen.add_child(_boss_book)
+	_book_button.pressed.connect(_boss_book.open)
+	_boss_book.closed.connect(func():
+		_home_notice.set_news(_home_news.current_text())  # 「シールが増えました」は、図鑑を見たら消える
+		_book_button.grab_focus(true))
 
 ## アカウントのページを1つ作る（ホームの「アカウント」と、挑戦状で称号をもらった後）。
 func _new_account_page() -> RBMAccountPage:
@@ -687,6 +700,8 @@ var _settings_button: Button
 var _settings_panel: RBMSettingsPanel
 var _account_button: Button
 var _account_page: RBMAccountPage
+var _book_button: Button
+var _boss_book: RBMBossBook
 var _music_room_button: Button
 var _music_room: RBMMusicRoom
 var _menu_bgm: RBMMenuBgm
@@ -738,7 +753,7 @@ func _build_edition_ui() -> void:
 	# タイトル（ボスの部屋）が一番上のまま（ガイドのボタンもタイトルの下）。
 	_title_screen.move_child(_title_boot_launcher, _title_screen.get_child_count() - 1)
 	# ホームの上に重ねて開く画面が出ている間は、後ろのホームのボタンをキーボードで選べないようにする
-	for page in [_settings_panel, _account_page, _music_room, _demo_guide, _quit_dialog]:
+	for page in [_settings_panel, _account_page, _boss_book, _music_room, _demo_guide, _quit_dialog]:
 		if is_instance_valid(page):
 			RBMDesktop.guard_focus(page, _title_screen)
 
@@ -901,6 +916,10 @@ func _refresh_demo_ui_locale() -> void:
 		_account_page.refresh_locale()
 	if is_instance_valid(_author_button):
 		_author_button.text = tr("挑戦状")
+	if is_instance_valid(_book_button):
+		_book_button.text = tr("図鑑")
+	if is_instance_valid(_boss_book):
+		_boss_book.refresh_locale()
 	if is_instance_valid(_music_room_button):
 		_music_room_button.text = tr("BGM")
 	if is_instance_valid(_music_room):

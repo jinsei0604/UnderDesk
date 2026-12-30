@@ -104,6 +104,8 @@ func test_simple_list_opens_the_shared_hardcore_awakening_editor_and_comes_back(
 	var simple := step3._simple_view
 	var advanced := step3._advanced_view
 	step3.refresh()
+	step3.set_back(true)  # 覚醒は基板の裏（2026-12-30）
+	assert_true((simple.find_child("AwakeningHeader", true, false) as Label).is_visible_in_tree())
 	assert_eq((simple.find_child("AwakeningHeader", true, false) as Label).text, tr("覚醒"))
 	assert_false(_btn(simple, "AddAwakeningButton").disabled)
 	_btn(simple, "AddAwakeningButton").pressed.emit()
@@ -128,6 +130,7 @@ func test_non_awakening_appearance_cannot_add_and_says_why() -> void:
 	creator.go_to_step(3)
 	var step3: RBMCreatorStep4 = creator._step_views[2]
 	step3.refresh()
+	step3.set_back(true)  # 覚醒は基板の裏（2026-12-30）
 	var simple := step3._simple_view
 	assert_true(_btn(simple, "AddAwakeningButton").disabled)
 	var note := simple.find_child("AwakeningUnsupportedNote", true, false) as Label

@@ -428,8 +428,12 @@ func test_the_music_room_button_sits_next_to_settings() -> void:
 	assert_gte(settings.global_position.y, music.get_global_rect().end.y, "設定のすぐ上")
 	assert_gte(music.global_position.y, letter.get_global_rect().end.y, "その上に挑戦状")
 	assert_gte(letter.global_position.y, account.get_global_rect().end.y, "その上にアカウント")
-	assert_almost_eq(settings.global_position.y - music.global_position.y, music.global_position.y - letter.global_position.y, 0.5, "同じ間隔")
-	assert_almost_eq(music.global_position.y - letter.global_position.y, letter.global_position.y - account.global_position.y, 0.5, "同じ間隔")
+	# 2026-12-30: 挑戦状とBGMの間に「図鑑」（ユーザー決定の並び）
+	var book := root.find_child("BossBookButton", true, false) as Control
+	assert_almost_eq(settings.global_position.y - music.global_position.y, music.global_position.y - book.global_position.y, 0.5, "同じ間隔")
+	assert_almost_eq(music.global_position.y - book.global_position.y, book.global_position.y - letter.global_position.y, 0.5, "同じ間隔")
+	assert_almost_eq(book.global_position.y - letter.global_position.y, letter.global_position.y - account.global_position.y, 0.5, "同じ間隔")
+	assert_gt(settings.global_position.y, music.global_position.y)
 	assert_eq(music.text, "BGM")
 	RBMLocale.set_locale("en")
 	await get_tree().process_frame

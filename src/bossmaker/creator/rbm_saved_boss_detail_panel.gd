@@ -150,7 +150,7 @@ func show_boss(summary: Dictionary, draft: RBMCreatorDraft) -> void:
 			(_content.get_node("DetailPublishStateValue") as Label).text = tr("公開中（ID %s）") % public_id
 	_label("DetailPartyCaption", tr("攻略パーティ"), Rect2(CAPTION_X, y + 12, VALUE_X - CAPTION_X - 4, 24), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
 	if draft.party_character_ids.is_empty():
-		_label("DetailPartyEmpty", tr("（まだ選ばれていません）"), Rect2(VALUE_X, y + 12, size.x - VALUE_X - 12, 24), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
+		_label("DetailPartyEmpty", tr("まだ選ばれていません"), Rect2(VALUE_X, y + 12, size.x - VALUE_X - 12, 24), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.GRAY)
 	else:
 		var x := VALUE_X
 		for id in draft.party_character_ids:

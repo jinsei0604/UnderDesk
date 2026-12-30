@@ -381,7 +381,75 @@ static func _resolve_author_boss(boss_entry: Dictionary, errors: Array[String]) 
 		known_boss_skill_ids[skill_id] = true
 		resolved_skills.append(resolved_skill)
 
-	var normal_actions: Array = boss_entry.get("normal_actions", [])
+	var resolved_candidates := _resolve_normal_actions(boss_entry.get("normal_actions", []), known_boss_skill_ids, errors)
+	var resolved_scripted := _resolve_scripted_actions(boss_entry.get("scripted_actions", []), known_boss_skill_ids, errors)
+
+	# action_sequenceが未指定/空なら resolved_action_sequence も常に空配列
+	# ——RBMBattle側は「resolved boss_def["action_sequence"]が空かどうか」
+	# だけでSIMPLE経路（_pick_boss_normal_action()/scripted_actions replace）
+	# とHARDCORE経路（1ターン1スロットのラウンドロビン評価器）を切り替える。
+	# RBMCreatorDraft.creator_modeはこのDefinition解決レイヤーには一切現れ
+	# ない（Creator UI表示専用のため、意図的にDefinitionへ含めていない——
+	# RBMCreatorDraft.to_definition()参照）。
+	var action_sequence: Array = boss_entry.get("action_sequence", [])
+	var resolved_action_sequence := _resolve_action_sequence(action_sequence, known_boss_skill_ids, errors)
+	# HARDCORE の通常行動（ターンごと、2026-10-28）。空ならキーが無いのと同じ（戦闘は今までの経路）。
+	var resolved_turn_actions := _resolve_turn_actions(boss_entry.get("turn_actions", []), known_boss_skill_ids, errors)
+
+	# 覚醒（Awakening）: 通常actionsとは独立したトップレベルの特別イベント。
+	# キー自体が無い（覚醒未設定、または覚醒実装以前の旧ボスデータ）なら
+	# resolved_awakeningは常に空Dictionary——RBMBattle側は
+	# "boss_def["awakening"]が空かどうか"だけで機構の有無を判定する。
+	var resolved_awakening := _resolve_awakening(boss_entry, known_boss_skill_ids, errors)
+	var resolved_awakened_actions := {}
+	if not resolved_awakening.is_empty():
+		resolved_awakened_actions = _resolve_awakened_actions(boss_entry.get("awakened_actions", {}), known_boss_skill_ids, errors)
+
+	var resolved_boss := {
+		"id": boss_id,
+		"display_name": str(boss_entry.get("boss_name", boss_id)),
+		"hp": hp,
+		"atk": atk,
+		"spd": spd,
+		# Singular keys kept EXACTLY as before (a single attribute-name String,
+		# or null) for full backward compatibility with anything reading them
+		# directly -- always just the first entry of the resolved list, never
+		# an independent second source of truth (see _validate_optional_attribute_list_field).
+		"weak_attribute": weak_attributes[0] if not weak_attributes.is_empty() else null,
+		"resist_attribute": resist_attributes[0] if not resist_attributes.is_empty() else null,
+		# v0.1-C: the full multi-attribute lists (each may be empty).
+		"weak_attributes": weak_attributes,
+		"resist_attributes": resist_attributes,
+		"skills": resolved_skills,
+		"normal_action_candidates": resolved_candidates,
+		"scripted_actions": resolved_scripted,
+		"action_sequence": resolved_action_sequence,
+		"turn_actions": resolved_turn_actions,
+		"awakening": resolved_awakening,
+		"victory_condition": _resolve_victory_condition(boss_entry.get("victory_condition", {}), errors),
+	}
+	if not resolved_awakened_actions.is_empty():
+		resolved_boss["awakened_actions"] = resolved_awakened_actions
+	return resolved_boss
+
+## 覚醒後の行動（2026-12-30「緑の基板の裏」）。{"normal_actions", "scripted_actions", "turn_actions"} のどれも、表と同じ形・同じ検証。
+## 覚醒が無い・キーが無い・全部空なら {}（覚醒しても表の行動を使う＝今までのボス）。
+static func _resolve_awakened_actions(raw: Variant, known_boss_skill_ids: Dictionary, errors: Array[String]) -> Dictionary:
+	if not (raw is Dictionary):
+		errors.append("awakened_actions is not an object")
+		return {}
+	for key in ["normal_actions", "scripted_actions", "turn_actions"]:
+		if not (raw.get(key, []) is Array):
+			errors.append("awakened_actions %s is not an array" % key)
+			return {}
+	var resolved := {
+		"normal_action_candidates": _resolve_normal_actions(raw.get("normal_actions", []), known_boss_skill_ids, errors),
+		"scripted_actions": _resolve_scripted_actions(raw.get("scripted_actions", []), known_boss_skill_ids, errors),
+		"turn_actions": _resolve_turn_actions(raw.get("turn_actions", []), known_boss_skill_ids, errors),
+	}
+	return {} if resolved.values().all(func(list: Array) -> bool: return list.is_empty()) else resolved
+
+static func _resolve_normal_actions(normal_actions: Array, known_boss_skill_ids: Dictionary, errors: Array[String]) -> Array:
 	var resolved_candidates: Array = []
 	for candidate_variant in normal_actions:
 		if not (candidate_variant is Dictionary):
@@ -414,8 +482,9 @@ static func _resolve_author_boss(boss_entry: Dictionary, errors: Array[String]) 
 			total_weight += float(candidate["weight"])
 		if total_weight <= 0.0:
 			errors.append("normal_actions total weight must be greater than 0 when at least one candidate is configured (got %f)" % total_weight)
+	return resolved_candidates
 
-	var scripted_actions: Array = boss_entry.get("scripted_actions", [])
+static func _resolve_scripted_actions(scripted_actions: Array, known_boss_skill_ids: Dictionary, errors: Array[String]) -> Array:
 	var resolved_scripted: Array = []
 	for scripted_variant in scripted_actions:
 		if not (scripted_variant is Dictionary):
@@ -447,48 +516,7 @@ static func _resolve_author_boss(boss_entry: Dictionary, errors: Array[String]) 
 			"timing": timing,
 			"order": int(scripted.get("order", 0)),
 		})
-
-	# action_sequenceが未指定/空なら resolved_action_sequence も常に空配列
-	# ——RBMBattle側は「resolved boss_def["action_sequence"]が空かどうか」
-	# だけでSIMPLE経路（_pick_boss_normal_action()/scripted_actions replace）
-	# とHARDCORE経路（1ターン1スロットのラウンドロビン評価器）を切り替える。
-	# RBMCreatorDraft.creator_modeはこのDefinition解決レイヤーには一切現れ
-	# ない（Creator UI表示専用のため、意図的にDefinitionへ含めていない——
-	# RBMCreatorDraft.to_definition()参照）。
-	var action_sequence: Array = boss_entry.get("action_sequence", [])
-	var resolved_action_sequence := _resolve_action_sequence(action_sequence, known_boss_skill_ids, errors)
-	# HARDCORE の通常行動（ターンごと、2026-10-28）。空ならキーが無いのと同じ（戦闘は今までの経路）。
-	var resolved_turn_actions := _resolve_turn_actions(boss_entry.get("turn_actions", []), known_boss_skill_ids, errors)
-
-	# 覚醒（Awakening）: 通常actionsとは独立したトップレベルの特別イベント。
-	# キー自体が無い（覚醒未設定、または覚醒実装以前の旧ボスデータ）なら
-	# resolved_awakeningは常に空Dictionary——RBMBattle側は
-	# "boss_def["awakening"]が空かどうか"だけで機構の有無を判定する。
-	var resolved_awakening := _resolve_awakening(boss_entry, known_boss_skill_ids, errors)
-
-	return {
-		"id": boss_id,
-		"display_name": str(boss_entry.get("boss_name", boss_id)),
-		"hp": hp,
-		"atk": atk,
-		"spd": spd,
-		# Singular keys kept EXACTLY as before (a single attribute-name String,
-		# or null) for full backward compatibility with anything reading them
-		# directly -- always just the first entry of the resolved list, never
-		# an independent second source of truth (see _validate_optional_attribute_list_field).
-		"weak_attribute": weak_attributes[0] if not weak_attributes.is_empty() else null,
-		"resist_attribute": resist_attributes[0] if not resist_attributes.is_empty() else null,
-		# v0.1-C: the full multi-attribute lists (each may be empty).
-		"weak_attributes": weak_attributes,
-		"resist_attributes": resist_attributes,
-		"skills": resolved_skills,
-		"normal_action_candidates": resolved_candidates,
-		"scripted_actions": resolved_scripted,
-		"action_sequence": resolved_action_sequence,
-		"turn_actions": resolved_turn_actions,
-		"awakening": resolved_awakening,
-		"victory_condition": _resolve_victory_condition(boss_entry.get("victory_condition", {}), errors),
-	}
+	return resolved_scripted
 
 ## HARDCORE 限定の勝利条件（2026-10-29）。キーが無い・空なら通常（{}）。「指定ターンを生き残る」は turns が 1〜99。
 static func _resolve_victory_condition(raw: Variant, errors: Array[String]) -> Dictionary:

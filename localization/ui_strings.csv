@@ -619,7 +619,7 @@ to continue or revise it."
 設定できること,What you can set
 読み込めないボス戦が%d件あります（ファイルが壊れている可能性）,%d boss battle(s) couldn't be read (the file may be damaged)
 迷ったら SIMPLE から始めるのがおすすめです,Not sure? SIMPLE is a good place to start
-（まだ選ばれていません）,(None chosen yet)
+まだ選ばれていません,None chosen yet
 （名前未設定）,(No name)
 
 制作,Created by
@@ -1728,3 +1728,41 @@ HAMALから手紙が届きました,A letter from HAMAL has arrived,
 ボス作成,Boss Creator,guide
 スキル,Skills,guide
 称号,Titles,guide
+裏返す,Flip Over,
+表に戻す,Flip Back,
+覚醒後の行動,After awakening,
+覚醒前の行動,Before awakening,
+まだ何も入っていません,Nothing here yet,
+空のままなら覚醒しても表と同じ行動を使います,Left empty it keeps using the front actions,
+＋ 覚醒後の行動を作る,+ Make awakened actions,
+表の行動をコピーして始める,Start from a copy of the front,
+覚醒を追加するまで裏の行動は使われません,The back is not used until you add an awakening,
+ここが空のままなら表の通常行動を使います,"If this is empty, the front normal actions are used",
+条件を満たすとこの裏の行動に切り替わる,Switches to this side when conditions are met,
+覚醒したらこの中からどれか1つを使う,Uses one of these once awakened,
+覚醒したら1ターン目から始まる,Starts from Turn 1 when it awakens,
+覚醒してから数えたターンに使う,Used on turns counted from the awakening,
+覚醒して%dターン目,Awakened Turn %d,
+覚醒して%dターン目の%s,Awakened Turn %d: %s,
+覚醒して%dターン目の設定,Awakened Turn %d Settings,
+覚醒してから数えたターンで決めます,Counted from the awakening,
+ターンは覚醒してから数えます,Turns are counted from the awakening,
+覚醒後の行動の%dターン目：%s,Awakened Turn %d: %s,
+覚醒後の通常行動の使用率がすべて0%です。使用率を設定してください,All awakened normal actions have a 0% usage rate. Set a usage rate.,
+覚醒後の行動の使用率の合計を100%%にしてください（現在%.1f%%）,Make the awakened usage rates add up to 100%% (currently %.1f%%),
+覚醒後の行動,Actions After Awakening,guide
+覚醒の条件と覚醒した後の行動は裏で決めます。下の札を押すと裏返ります。,The awakening and the actions used after it are set on the back. Press the tag at the bottom to flip over.,
+もう一度押すと表に戻ります。,Press it again to go back to the front.,
+行動を入れる,Add Actions,
+コピーすると表と同じ行動から直していけます。,A copy lets you start from the same actions as the front.,
+空のままなら覚醒しても表の行動を使います。,"If it is empty, the boss keeps using the front actions.",
+ターンの数え方,Counting Turns,
+裏のターンは覚醒してから数えます。,Turns on the back are counted from the awakening.,
+図鑑,Album,
+ボス図鑑,Boss Album,
+シール　%d / %d,Stickers %d / %d,
+ボスを作って保存するとシールが貼られます,Finish and save a boss to earn its sticker,
+一覧へ,View All,
+覚醒した姿,Awakened,
+図鑑に「%s」のシールが貼られました,"""%s"" was added to your Boss Album",
+図鑑に「%s」のシールが増えました,"New sticker in your album: %s",

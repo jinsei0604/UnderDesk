@@ -261,19 +261,25 @@ func test_awakening_card_is_hidden_when_unset() -> void:
 	assert_not_null(advanced._awakening_container.find_child("AwakeningEmpty", false, false))
 	assert_eq(advanced._awakening_container.find_children("*", "BaseButton", true, false).size(), 0)
 
-func test_awakening_card_appears_below_the_normal_action_list_with_no_reorder_buttons() -> void:
+## 2026-12-30: 覚醒は基板の裏の一番上（表には出さない）。
+func test_awakening_card_appears_at_the_top_of_the_back_with_no_reorder_buttons() -> void:
 	var creator := _new_creator()
 	_fill_minimum_valid_boss(creator)
 	var advanced := _open_advanced(creator)
 	creator.draft.add_turn_action(_fixed_turn(creator))
 	creator.draft.set_awakening({"conditions": [], "condition_logic": "AND",
 		"buff": {"buff_multiplier": 1.5, "duration_turns": 3}, "heal": {}})
+	creator.draft.copy_front_actions_to_back()
 	advanced.refresh()
+	assert_false((advanced.find_child("AwakeningCardButton", true, false) as Control).is_visible_in_tree(), "not on the front")
+	(creator._step_views[2] as RBMCreatorStep4).set_back(true)
 	var card := advanced.find_child("AwakeningCardButton", true, false) as Control
 	assert_not_null(card)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_gte(card.get_global_rect().position.y, (advanced._turn_list as Control).get_global_rect().end.y, "below the normal actions")
+	assert_true(card.is_visible_in_tree())
+	assert_true((advanced._turn_list as Control).is_visible_in_tree())
+	assert_lte(card.get_global_rect().end.y, (advanced._turn_list as Control).get_global_rect().position.y, "above the awakened actions")
 	assert_eq(advanced._awakening_container.find_children("*", "BaseButton", true, false).size(), 0, "no reorder/edit/delete buttons -- the card itself opens the settings")
 
 func test_normal_action_reorder_still_ignores_awakening() -> void:

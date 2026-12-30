@@ -45,6 +45,9 @@ static func published_entries() -> Array:
 
 ## 手元だけで分かる文（尋ねる前・尋ねられなかった時）。
 static func local_text() -> String:
+	var sticker := RBMBossBookRecord.unseen()
+	if sticker != "":
+		return TranslationServer.translate("図鑑に「%s」のシールが増えました") % RBMCreatorAppearanceCatalog.display_name(sticker)
 	if published_entries().is_empty():
 		return TranslationServer.translate("カセットを公開すると、おしらせが届きます")
 	return TranslationServer.translate("新しいおしらせはありません")

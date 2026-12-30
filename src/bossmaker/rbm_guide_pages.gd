@@ -10,7 +10,7 @@ extends RefCounted
 
 ## もくじの行: [言葉, 開くページ（image の名前）]。3つ目に "R" があれば、右の頁の番号を出す。1つの話は1つの行（頁をまたぐ書き方はしない）。
 const INDEX_PLAY := [["カセットの選び方", "online"], ["戦闘画面の見方", "battle_screen"], ["戦い方", "battle"], ["勝ち負けと弱点", "battle", "R"], ["スキルとSP", "battle_sp"], ["仲間の覚醒", "battle_awaken"]]
-const INDEX_MAKE := [["外見と名前", "make_step1"], ["能力", "make_step2"], ["行動", "make_step3"], ["指定行動", "make_scripted"], ["覚醒", "make_awakening"], ["攻略パーティ", "make_step4"], ["ステータス編集", "make_status_skills"], ["テストと公開", "make_step5"], ["せつめいしょ", "make_step5_settings"]]
+const INDEX_MAKE := [["外見と名前", "make_step1"], ["能力", "make_step2"], ["行動", "make_step3"], ["指定行動", "make_scripted"], ["覚醒", "make_awakened_actions"], ["攻略パーティ", "make_step4"], ["ステータス編集", "make_status_skills"], ["テストと公開", "make_step5"], ["せつめいしょ", "make_step5_settings"]]
 const INDEX := {"section": "index", "title": "もくじ", "image": "index", "left": [], "right": [], "plate_at": Vector2(188, 260),
 	"index_left": [{"head": "挑戦", "tab": "play", "icon": "icon_tv", "rows": INDEX_PLAY + [["HAMALからの挑戦状", "author"]]}],
 	"index_right": [
@@ -182,6 +182,21 @@ const MAKE_SCRIPTED := {"section": "make", "title": "指定行動", "image": "ma
 		{"t": "3つの中から選びます。"},
 		{"p": ["scripted_b"]},
 		{"t": "「追加で使う」は通常行動とは別にもう1回動きます。"}]}
+const MAKE_AWAKENED_ACTIONS := {"section": "make", "title": "覚醒後の行動", "image": "make_awakened_actions",
+	"left": [
+		{"h": "裏返す", "c": "purple"},
+		{"t": "覚醒の条件と覚醒した後の行動は裏で決めます。下の札を押すと裏返ります。"},
+		{"p": ["flip_a"]},
+		{"t": "もう一度押すと表に戻ります。"},
+		{"d": "change"}],
+	"right": [
+		{"h": "行動を入れる", "c": "purple"},
+		{"p": ["flip_b"]},
+		{"t": "コピーすると表と同じ行動から直していけます。"},
+		{"t": "空のままなら覚醒しても表の行動を使います。"},
+		{"h": "ターンの数え方", "c": "red"},
+		{"t": "裏のターンは覚醒してから数えます。"},
+		{"p": ["flip_c"]}]}
 const MAKE_AWAKENING := {"section": "make", "title": "覚醒した時の効果", "image": "make_awakening",
 	"left": [
 		{"h": "自己強化", "c": "purple"},
@@ -336,7 +351,7 @@ const DEMO_SECTIONS := [["index", "もくじ"], ["play", "挑戦"], ["make", "�
 const PRODUCT_SECTIONS := [["index", "もくじ"], ["play", "挑戦"], ["make", "ボス作成"], ["hard", "HARDCORE"]]
 
 ## 体験版のページ（ボスの作り方は SIMPLE だけ。最後に体験版の説明）と、製品版のページ（SIMPLE と HARDCORE。体験版の説明は無い）。
-const MAKE_REST := [MAKE_STEP2, MAKE_STEP3, MAKE_ACTION_NEW, MAKE_SCRIPTED, MAKE_AWAKENING, MAKE_AWAKENING_CONDITION, MAKE_STEP4, MAKE_STATUS_SKILLS, MAKE_STATUS_STATS, MAKE_STATUS_SKILL_PERF, MAKE_STEP5, MAKE_STEP5_SETTINGS]
+const MAKE_REST := [MAKE_STEP2, MAKE_STEP3, MAKE_ACTION_NEW, MAKE_SCRIPTED, MAKE_AWAKENED_ACTIONS, MAKE_AWAKENING, MAKE_AWAKENING_CONDITION, MAKE_STEP4, MAKE_STATUS_SKILLS, MAKE_STATUS_STATS, MAKE_STATUS_SKILL_PERF, MAKE_STEP5, MAKE_STEP5_SETTINGS]
 const MAKE := [MAKE_STEP1] + MAKE_REST
 const DEMO := [INDEX_DEMO, PICK, SCREEN, BATTLE, SP, ALLY, MAKE_MODE_DEMO, MAKE_STEP1_DEMO] + MAKE_REST + [ONLINE_DEMO]
 const PRODUCT := [INDEX, PICK, SCREEN, BATTLE, SP, ALLY, LETTERS, MAKE_MODE] + MAKE + [HARD_TURNS, HARD_TURN_SETTING, HARD_EXTRA, HARD_VICTORY]

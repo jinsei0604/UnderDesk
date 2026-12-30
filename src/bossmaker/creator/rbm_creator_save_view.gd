@@ -446,6 +446,7 @@ func open() -> void:
 	_shelf.visible = false
 	_shelf.prepare(RBMLocalStageRepository.list())
 	RBMShelveFx.warm(self)
+	RBMBossStickerFx.warm(self)
 	# 最初のフォーカスは安全な側（上書きは置かない。UI_UX §12/§13）
 	_present(_choice_panel, _back_button if has_current_stage else _save_new_button)
 
@@ -540,7 +541,17 @@ func _show_success(stage_id: String) -> void:
 	if shot == null:
 		Audio.cue(self, "ui_save")
 		return
-	RBMShelveFx.play(self, shot).finished.connect(shot.queue_free)
+	var shelve := RBMShelveFx.play(self, shot)
+	shelve.finished.connect(shot.queue_free)
+	shelve.finished.connect(_play_new_sticker)
+
+## 図鑑のシールが新しく増えた時は、棚にしまい終わった後に、はがして貼る演出（2026-12-30）。
+func _play_new_sticker() -> void:
+	var id := str(main.get("new_book_sticker")) if main != null else ""
+	if id.is_empty() or not is_inside_tree() or not is_visible_in_tree() or not _success_panel.visible:
+		return
+	main.set("new_book_sticker", "")
+	RBMBossStickerFx.play(self, id)
 
 ## 「オンラインに公開する」: 最終確認と同じ公開の処理（RBMCreatorStep7Summary.publish_online）を、この画面の上の演出つきで。
 func _on_publish_pressed() -> void:

@@ -297,10 +297,10 @@ func _boss_kinds(battle) -> Array[String]:
 			kinds.append(kind)
 	return kinds
 
-## 1ターン目の指定行動(timing ごと)の技の種類。
+## 1ターン目の指定行動(timing ごと)の技の種類。覚醒後の行動を使っている間は、裏の1ターン目（覚醒した直後に使う）。
 func _scripted_kinds(battle, timing: String) -> Array[String]:
 	var kinds: Array[String] = []
-	for entry in battle.boss_def.get("scripted_actions", []):
+	for entry in (battle.awakened_actions if battle._uses_awakened_actions() else battle.boss_def).get("scripted_actions", []):
 		if int(entry.get("turn", -1)) != 1 or str(entry.get("timing", "")) != timing:
 			continue
 		for skill in battle.boss.skills:

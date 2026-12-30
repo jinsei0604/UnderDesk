@@ -266,7 +266,12 @@ func test_creator_step_1_through_5_have_real_nonzero_layout_and_no_fatal_overlap
 		assert_true(view.visible, "STEP %d must be the one currently showing" % step)
 		assert_gt(view.size.y, MIN_LARGE_AREA_HEIGHT, "STEP %d: the visible STEP view itself must also receive real space from _steps_root" % step)
 
-		var column: Control = view.get_child(0)
+		# 2026-12-30: 「行動」の最初の子は、下の送りの段に並ぶ「裏返す」の札（中身は Step4ViewsRoot）。札は下のボタンのどれとも重ならない。
+		var column: Control = view._views_root if view is RBMCreatorStep4 else view.get_child(0)
+		if view is RBMCreatorStep4:
+			for button: Button in [main._back_button, main._return_to_summary_button, main._next_button]:
+				assert_false(view._flip_tab.get_global_rect().intersects(button.get_global_rect()), "STEP %d: the flip tag must not cover %s" % [step, button.name])
+			_assert_within_viewport(view._flip_tab, viewport, "STEP3 flip tag")
 		assert_gt(column.size.x, 0.0, "STEP %d: its content column must have a real, non-zero width" % step)
 		assert_gt(column.size.y, 0.0, "STEP %d: its content column must have a real, non-zero height" % step)
 

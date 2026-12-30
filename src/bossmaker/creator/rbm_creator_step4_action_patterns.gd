@@ -41,6 +41,8 @@ const CONTEXT_TURN_ENTRY := "turn_entry"  # ターンの候補・条件の行（
 const CONTEXT_TURN_ELSE := "turn_else"    # 条件で分岐の「それ以外」
 const CONTEXT_EXTRA := "extra"            # ターン開始・終了時に追加する行動（_entry_index は scripted_actions の位置、-1 は追加）
 const CONTEXT_AWAKENING := "awakening"
+## 覚醒の条件を足した時の、ボスHPの最初の数字（2026-12-30 ユーザー確定。0% のままだと一度も覚醒しない）。
+const AWAKENING_START_PERCENT := 50.0
 
 # ---------------------------------------------------------------------------
 # 画面骨格
@@ -161,8 +163,14 @@ var _awakening_art: AwakenedArt
 var _awakening_flow: HFlowContainer
 var _flow_key := ""
 ## ターンの並べ替えで動かしているカードと、動かし始めた位置。
-var _board: Control
+var _board: RBMDesktopBoard.Board
 var _sheet: PanelContainer
+## 基板の表・裏（裏 = 覚醒した後の行動。RBMCreatorStep4 の札で裏返す）
+var _side: RBMActionBoardSide
+var _back: bool:
+	get:
+		return _side != null and _side.back
+var _back_turn_note: Label
 var _drag_card: PanelContainer = null
 var _drag_from := -1
 const DRAG_SCROLL_EDGE := 48.0
@@ -172,6 +180,24 @@ func setup(p_draft: RBMCreatorDraft, p_main: Node) -> void:
 	draft = p_draft
 	main = p_main
 	_build_ui()
+
+## 今の面（表か裏）の行動。
+func _turns() -> Array[Dictionary]:
+	return draft.turns_of(_back)
+
+func _scripted() -> Array[Dictionary]:
+	return draft.scripted_of(_back)
+
+## 基板を裏返す（RBMCreatorStep4 が呼ぶ）。
+func set_back(on: bool) -> void:
+	if on != _back and not _list_view.visible:
+		_restore_skills_snapshot()  # 開いたままの設定は、前の面のもの
+		_close_entry_to_list()
+	_side.back = on
+	_board.back = on
+	if _list_view.visible:
+		_scroll_container.scroll_vertical = 0
+	refresh()
 
 func _build_ui() -> void:
 	# 2026-12-21（パソコンとカセットの世界、試作の 10・11）: 一覧は緑の基板の上。ターンの設定などは紙の上。
@@ -218,6 +244,10 @@ func _build_ui() -> void:
 	_condition_block = _build_condition_block()
 
 	_list_view = _build_list_view()
+	_side = RBMActionBoardSide.new(draft, _list_view, {
+		"NormalActionsHeaderHint": [tr("1ターンずつ順番に使う"), tr("覚醒したら1ターン目から始まる")],
+		"AwakeningHeaderHint": [tr("条件を満たすと、姿と強さが変わる"), tr("条件を満たすとこの裏の行動に切り替わる")],
+	}, _on_make_back_pressed, _on_copy_back_pressed)
 	_turn_view = _build_turn_view()
 	_add_choice_view = _build_add_choice_view()
 	_pick_existing_view = _build_pick_existing_view()
@@ -537,9 +567,12 @@ func _lift_sheet(on: bool) -> void:
 	var margin := _scroll_content.get_parent() as MarginContainer
 	margin.add_theme_constant_override("margin_right", 26 if on else 32)
 
-## 帯の色（覚醒＝紫、ほか＝緑）。
-func _set_entry_band(color: Color) -> void:
-	var box := _entry_title.get_theme_stylebox("normal") as StyleBoxFlat
+## 行動の設定の帯の色（表の行動＝緑、裏＝覚醒した後の行動＝紫）。
+func _action_band() -> Color:
+	return RBMDesktopControls.BAND_PURPLE if _back else RBMDesktopControls.BAND_GREEN
+
+func _set_band_color(title: Label, color: Color) -> void:
+	var box := title.get_theme_stylebox("normal") as StyleBoxFlat
 	if box != null:
 		box.bg_color = color
 		box.border_color = color.lightened(0.18)
@@ -551,7 +584,7 @@ func _arrange_entry_for(awakening: bool) -> void:
 	_awakening_line.visible = awakening
 	_entry_right.move_child(_condition_slot, 0 if awakening else 1)
 	(_condition_block.get_node("ConditionHeadRow/ConditionHeading") as Label).text = tr("覚醒する条件") if awakening else tr("条件")
-	_set_entry_band(RBMDesktopControls.BAND_PURPLE if awakening else Color("4f8f4f"))
+	_set_band_color(_entry_title, RBMDesktopControls.BAND_PURPLE if awakening else _action_band())
 	var accent := RBMDesktopControls.SEG_PURPLE if awakening else RBMDesktopControls.SEG_GREEN
 	for seg_name in ["ConditionCategorySegments", "ConditionCompareSegments", "ConditionLogicSegments"]:
 		(_condition_block.find_child(seg_name, true, false) as RBMDesktopControls.OptionSegments).set_color(accent)
@@ -926,13 +959,14 @@ func refresh() -> void:
 	_rebuild_turn_list()
 	_rebuild_extra_list()
 	_rebuild_awakening_card()
+	_side.apply()
 	refocus.call()
 
 func _rebuild_turn_list() -> void:
 	_end_turn_drag()
 	_clear(_turn_list)
-	for i in range(draft.turn_actions.size()):
-		var turn: Dictionary = draft.turn_actions[i]
+	for i in range(_turns().size()):
+		var turn: Dictionary = _turns()[i]
 		var card := PanelContainer.new()
 		card.name = "TurnCard_%d" % i
 		card.set_meta("board_card", true)
@@ -1000,13 +1034,15 @@ func _rebuild_turn_list() -> void:
 		handle.drag_moved.connect(_on_turn_drag_moved.bind(card))
 		handle.drag_ended.connect(_on_turn_drag_ended.bind(card))
 	_fit_condition_tags()
-	var count := draft.turn_actions.size()
+	var count := _turns().size()
 	_turn_loop_note.text = tr("%dターン目の次は1ターン目に戻ります") % count
 	## 行動が0件でも完成できる（2026-10-29）。何も無い時だけ、ボスが行動しないことを知らせる（SIMPLE と同じ）。
 	if count == 0:
-		_turn_loop_note.text = tr("このボスは行動しません") if draft.scripted_actions.is_empty() else ""
+		_turn_loop_note.text = tr("このボスは行動しません") if _scripted().is_empty() else ""
+		if _back:
+			_turn_loop_note.text = tr("ここが空のままなら表の通常行動を使います")
 	_turn_loop_note.visible = true  # 「ターンを追加する」と同じ行なので、空でも行は残す
-	_add_turn_button.disabled = not draft.can_add_turn_action()
+	_add_turn_button.disabled = not draft.can_add_turn_action(_back)
 	var bracket := _list_view.find_child("TurnLoopBracket", true, false) as Control
 	if bracket != null:
 		bracket.visible = count > 1
@@ -1216,7 +1252,7 @@ func _on_turn_drag_ended(_global_pos: Vector2, card: PanelContainer) -> void:
 	var from := _drag_from
 	var to := card.get_index()
 	_drag_card = null
-	if draft.move_turn_action(from, to):
+	if draft.move_turn_action(from, to, _back):
 		refresh()
 	else:
 		_style_card(card, "normal")
@@ -1268,8 +1304,8 @@ func _fill_turn_summary(body: Control, turn: Dictionary, prefix: String) -> void
 
 func _rebuild_extra_list() -> void:
 	_clear(_extra_list)
-	for i in range(draft.scripted_actions.size()):
-		var entry: Dictionary = draft.scripted_actions[i]
+	for i in range(_scripted().size()):
+		var entry: Dictionary = _scripted()[i]
 		var timing := str(entry.get("timing", ""))
 		if not EXTRA_TIMINGS.has(timing):
 			continue  # HARDCORE では「通常行動の代わり」は使わない（作る経路が無い）。
@@ -1292,7 +1328,7 @@ func _rebuild_extra_list() -> void:
 			RBMDesktop.style_label(detail, RBMDesktopBoard.CHIP_TEXT, false, true)
 			detail.set_meta("desktop_styles", true)
 			(chip.get_child(0) as Control).add_child(detail)
-		detail.text = tr("%dターン目の%s") % [int(entry.get("turn", 1)), tr("はじめ") if timing == "turn_start_interrupt" else tr("終わり")]
+		detail.text = (tr("覚醒して%dターン目の%s") if _back else tr("%dターン目の%s")) % [int(entry.get("turn", 1)), tr("はじめ") if timing == "turn_start_interrupt" else tr("終わり")]
 		detail.set_meta("keep_width", RBMDesktop.text_size(detail).x + 4.0)
 		detail.tooltip_text = RBMActionPatternSummary.skill_performance_line(draft.find_skill(skill_id))
 		for child in chip.find_children("*", "Control", true, false):
@@ -1365,7 +1401,7 @@ func _rebuild_awakening_card() -> void:
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		RBMDesktop.style_label(l, RBMDesktopBoard.CHIP_TEXT, false, true)
 		l.set_meta("desktop_styles", true)
-		l.visible = not l.text.is_empty()
+		l.visible = not l.text.is_empty() and (pair[0] != "AwakeningHeal" or not (awakening.get("heal", {}) as Dictionary).is_empty())
 		line.add_child(l)
 	for child in chip.find_children("*", "Control", true, false):
 		(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1594,8 +1630,20 @@ func _restore_skills_snapshot() -> void:
 	_skills_snapshot_taken = false
 	main.on_skills_changed()
 
+## 裏の「＋ 覚醒後の行動を作る」: 空の一覧を出して、そのまま1ターン目の設定へ（やめても一覧からほかの行動を足せる）。
+func _on_make_back_pressed() -> void:
+	_side.started = true
+	refresh()
+	_on_add_turn_pressed()
+
+## 裏の「表の行動をコピーして始める」。
+func _on_copy_back_pressed() -> void:
+	if draft.copy_front_actions_to_back():
+		main.on_skills_changed()
+		refresh()
+
 func _on_add_turn_pressed() -> void:
-	if not draft.can_add_turn_action():
+	if not draft.can_add_turn_action(_back):
 		return
 	_turn_index = -1
 	_pending_turn = {"mode": RBMActionPatternRules.TURN_MODE_FIXED, "entries": []}
@@ -1603,16 +1651,17 @@ func _on_add_turn_pressed() -> void:
 	_show_turn_view()
 
 func _open_turn(index: int) -> void:
-	if index < 0 or index >= draft.turn_actions.size():
+	if index < 0 or index >= _turns().size():
 		return
 	_turn_index = index
-	_pending_turn = draft.turn_actions[index].duplicate(true)
+	_pending_turn = _turns()[index].duplicate(true)
 	_take_skills_snapshot()
 	_show_turn_view()
 
 func _show_turn_view() -> void:
-	var number := (_turn_index if _turn_index >= 0 else draft.turn_actions.size()) + 1
-	_turn_title.text = tr("%dターン目の設定") % number
+	var number := (_turn_index if _turn_index >= 0 else _turns().size()) + 1
+	_turn_title.text = (tr("覚醒して%dターン目の設定") if _back else tr("%dターン目の設定")) % number
+	_set_band_color(_turn_title, _action_band())
 	_turn_delete_button.visible = _turn_index >= 0
 	_show_only(_turn_view)
 	_rebuild_turn_view()
@@ -1800,10 +1849,10 @@ func _on_turn_confirm_pressed() -> void:
 	var before := _before_adding() if _turn_index < 0 else {}
 	var old_ids: Array[String] = []
 	if _turn_index >= 0:
-		old_ids = RBMCreatorDraft.turn_action_skill_ids(draft.turn_actions[_turn_index])
-		draft.update_turn_action(_turn_index, turn)
+		old_ids = RBMCreatorDraft.turn_action_skill_ids(_turns()[_turn_index])
+		draft.update_turn_action(_turn_index, turn, _back)
 	else:
-		draft.add_turn_action(turn)
+		draft.add_turn_action(turn, _back)
 	## 決め方を切り替えて外れた行動・作ったが使わなかった行動を片付ける（ほかで使っていれば残る）。
 	for skill_id in old_ids + _snapshot_new_skill_ids():
 		draft.remove_skill_if_unreferenced(skill_id)
@@ -1843,9 +1892,9 @@ func _on_turn_cancel_pressed() -> void:
 func _on_turn_delete_pressed() -> void:
 	if _turn_index < 0:
 		return
-	var old_ids := RBMCreatorDraft.turn_action_skill_ids(draft.turn_actions[_turn_index])
+	var old_ids := RBMCreatorDraft.turn_action_skill_ids(_turns()[_turn_index])
 	_restore_skills_snapshot()
-	draft.remove_turn_action(_turn_index)
+	draft.remove_turn_action(_turn_index, _back)
 	for skill_id in old_ids:
 		draft.remove_skill_if_unreferenced(skill_id)
 	main.on_skills_changed()
@@ -1989,6 +2038,7 @@ func _build_entry_view() -> VBoxContainer:
 	timing_row.add_child(_extra_timing_option)
 
 	_else_note = _hint_label(view, tr("どの条件も満たさない時に使います"), "EntryElseNote")
+	_back_turn_note = _hint_label(view, tr("ターンは覚醒してから数えます"), "EntryBackTurnNote")
 	_entry_error_label = _warning_label(view, "EntryErrorLabel")
 	_entry_actions_row = HBoxContainer.new()
 	_entry_actions_row.name = "EntryActionsRow"
@@ -2032,12 +2082,12 @@ func _on_add_extra_pressed() -> void:
 	_open_add_choice(CONTEXT_EXTRA)
 
 func _open_extra(index: int) -> void:
-	if index < 0 or index >= draft.scripted_actions.size():
+	if index < 0 or index >= _scripted().size():
 		return
 	_take_skills_snapshot()
 	_entry_context = CONTEXT_EXTRA
 	_entry_index = index
-	_entry_skill_id = str(draft.scripted_actions[index].get("skill_id", ""))
+	_entry_skill_id = str(_scripted()[index].get("skill_id", ""))
 	_entry_is_new_creation = false
 	_open_entry_view([], RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)
 
@@ -2078,7 +2128,7 @@ func _open_entry_view(conditions: Array, condition_logic: String) -> void:
 	_form_context = ""
 	var mode := _pending_mode()
 	var is_turn := _entry_context == CONTEXT_TURN_ENTRY
-	var number := (_turn_index if _turn_index >= 0 else draft.turn_actions.size()) + 1
+	var number := (_turn_index if _turn_index >= 0 else _turns().size()) + 1
 	match _entry_context:
 		CONTEXT_TURN_ENTRY:
 			match mode:
@@ -2112,10 +2162,11 @@ func _open_entry_view(conditions: Array, condition_logic: String) -> void:
 		_weight_slider.value = weight
 	_extra_block.visible = _entry_context == CONTEXT_EXTRA
 	if _extra_block.visible:
-		var entry: Dictionary = draft.scripted_actions[_entry_index] if _entry_index >= 0 else {}
+		var entry: Dictionary = _scripted()[_entry_index] if _entry_index >= 0 else {}
 		_extra_turn_spin.value = int(entry.get("turn", 1))
 		_extra_timing_option.select(maxi(0, EXTRA_TIMINGS.find(str(entry.get("timing", EXTRA_TIMINGS[0])))))
 	_else_note.visible = _entry_context == CONTEXT_TURN_ELSE
+	_back_turn_note.visible = _back and (_entry_context == CONTEXT_EXTRA or (is_turn and mode == RBMActionPatternRules.TURN_MODE_CONDITIONAL))
 
 	var is_existing := _entry_index >= 0 or (_entry_context == CONTEXT_TURN_ELSE and not str(_pending_turn.get("else_skill_id", "")).is_empty()) or (_entry_context == CONTEXT_AWAKENING and draft.has_awakening())
 	_entry_confirm_button.text = tr("保存") if is_existing else tr("追加")
@@ -2164,15 +2215,16 @@ func _refresh_entry_view() -> void:
 ## この行動が、いま編集している所以外でも使われているか（性能の変更が他にも反映されることを知らせる）。
 func _is_skill_shared(skill_id: String) -> bool:
 	var uses := 0
-	for turn in draft.turn_actions:
-		for entry in turn.get("entries", []):
-			if str((entry as Dictionary).get("skill_id", "")) == skill_id:
+	for back in [false, true]:
+		for turn in draft.turns_of(back):
+			for entry in turn.get("entries", []):
+				if str((entry as Dictionary).get("skill_id", "")) == skill_id:
+					uses += 1
+			if str(turn.get("else_skill_id", "")) == skill_id:
 				uses += 1
-		if str(turn.get("else_skill_id", "")) == skill_id:
-			uses += 1
-	for entry in draft.scripted_actions:
-		if str(entry.get("skill_id", "")) == skill_id:
-			uses += 1
+		for entry in draft.scripted_of(back):
+			if str(entry.get("skill_id", "")) == skill_id:
+				uses += 1
 	return uses > 1
 
 func _on_edit_performance_pressed() -> void:
@@ -2227,6 +2279,7 @@ func _on_entry_confirm_pressed() -> void:
 		})
 		_skills_snapshot_taken = false
 		_close_entry_to_list()
+		main.on_skills_changed()  # 左の札の「覚醒」も変える
 		return
 	var skill_id := _entry_skill_id
 	if _entry_is_new_creation:
@@ -2262,9 +2315,9 @@ func _on_entry_confirm_pressed() -> void:
 			var old_skill_id := ""
 			var before := _before_adding() if _entry_index < 0 else {}
 			if _entry_index >= 0:
-				old_skill_id = str(draft.scripted_actions[_entry_index].get("skill_id", ""))
-				draft.remove_scripted_action(_entry_index)
-			draft.add_scripted_action(turn, skill_id, timing)
+				old_skill_id = str(_scripted()[_entry_index].get("skill_id", ""))
+				draft.remove_scripted_action(_entry_index, _back)
+			draft.add_scripted_action(turn, skill_id, timing, _back)
 			if not old_skill_id.is_empty() and old_skill_id != skill_id:
 				draft.remove_skill_if_unreferenced(old_skill_id)
 			_skills_snapshot_taken = false
@@ -2273,8 +2326,8 @@ func _on_entry_confirm_pressed() -> void:
 			if not before.is_empty():
 				# 同じターン・使い方の中では最後に足される
 				var added := -1
-				for i in range(draft.scripted_actions.size()):
-					var extra: Dictionary = draft.scripted_actions[i]
+				for i in range(_scripted().size()):
+					var extra: Dictionary = _scripted()[i]
 					if int(extra.get("turn", 1)) == turn and str(extra.get("timing", "")) == timing and str(extra.get("skill_id", "")) == skill_id:
 						added = i
 				var row := _extra_list.find_child("ExtraActionCard_%d" % added, true, false) as Control
@@ -2308,9 +2361,9 @@ func _on_entry_delete_pressed() -> void:
 			_back_to_turn_view()
 		CONTEXT_EXTRA:
 			if _entry_index >= 0:
-				var skill_id := str(draft.scripted_actions[_entry_index].get("skill_id", ""))
+				var skill_id := str(_scripted()[_entry_index].get("skill_id", ""))
 				_restore_skills_snapshot()
-				draft.remove_scripted_action(_entry_index)
+				draft.remove_scripted_action(_entry_index, _back)
 				draft.remove_skill_if_unreferenced(skill_id)
 				main.on_skills_changed()
 			_close_entry_to_list()
@@ -2318,6 +2371,7 @@ func _on_entry_delete_pressed() -> void:
 			_restore_skills_snapshot()
 			draft.remove_awakening()
 			_close_entry_to_list()
+			main.on_skills_changed()  # 左の札の「覚醒」も変える
 
 func _back_to_turn_view() -> void:
 	_close_condition_editor()
@@ -2498,6 +2552,8 @@ func _on_add_condition_pressed() -> void:
 	_fill_compare_options(0)
 	for spin in [_condition_percent_spin, _condition_turn_spin, _condition_n_spin, _condition_count_spin]:
 		(spin as SpinBox).set_value_no_signal((spin as SpinBox).min_value)
+	if _entry_context == CONTEXT_AWAKENING:
+		_condition_percent_spin.set_value_no_signal(AWAKENING_START_PERCENT)
 	if _condition_character_option.item_count > 0:
 		_condition_character_option.select(0)
 	_refresh_condition_editor_visibility()
@@ -2624,7 +2680,7 @@ func guide_page_id() -> String:
 		return "hard_extra" if _add_target_context == CONTEXT_EXTRA else "hard_turn_setting"
 	if _turn_view.visible:
 		return "hard_turn_setting"
-	return "hard_turns"
+	return "make_awakened_actions" if _back else "hard_turns"
 
 func is_step_valid() -> bool:
 	return draft.step4_advanced_is_valid()
@@ -2637,6 +2693,8 @@ func validation_message() -> String:
 		var problem := draft.turn_action_problem(draft.turn_actions[i])
 		if not problem.is_empty():
 			return tr("%dターン目：%s") % [i + 1, problem]
+	if not draft.awakened_actions_problem().is_empty():
+		return draft.awakened_actions_problem()
 	if not is_step_valid():
 		return tr("行動の設定に不備があります")
 	return ""

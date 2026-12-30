@@ -65,6 +65,7 @@ static func install(main: RBMCreatorMain) -> void:
 	# 下の送り: [戻る] 注意の文 … [最終確認へ戻る] [次へ]
 	var nav := main._nav_row
 	nav.custom_minimum_size.y = 60
+	nav.mouse_filter = Control.MOUSE_FILTER_IGNORE  # すき間は、下に見えている物（「行動」の裏返す札）を押せるように
 	nav.add_theme_constant_override("separation", 16)
 	for child in nav.get_children():
 		if child is Control and not (child is Button):

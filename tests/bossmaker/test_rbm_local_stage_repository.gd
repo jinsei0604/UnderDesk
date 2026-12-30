@@ -245,6 +245,38 @@ func test_load_stage_corrupt_json_returns_ok_false_and_does_not_crash() -> void:
 	var result := RBMLocalStageRepository.load_stage("1234500000")
 	assert_false(bool(result.get("ok", true)), "a truncated/corrupt JSON file must be reported as a load failure, never crash")
 
+## 手で書きかえられて null になった値は、無い物として読む（2026-12-30 の検査で「<null>」という名前と int(null) のエラーが出た）
+func test_null_values_in_a_saved_file_are_read_as_missing() -> void:
+	var draft := _basic_draft()
+	draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
+	draft.add_action_slot({"kind": "skill", "skill_id": draft.skills[0]["skill_id"], "conditions": [{"type": "turn_at", "turn": 9}], "condition_logic": "AND", "max_uses": 0})
+	draft.record_clear_check_success()
+	var saved := RBMLocalStageRepository.save_new(draft)
+	assert_true(bool(saved.get("ok", false)))
+	var path := TEST_DIR + "/" + str(saved["stage_id"]) + ".json"
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	assert_eq(RBMLocalStageRepository._without_nulls(data), data, "正しいファイルは1文字も変わらない")
+	data["draft"]["boss_name"] = null
+	data["clear_check_success_snapshot"]["action_sequence"][0]["conditions"][0]["turn"] = null
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	var loaded := RBMLocalStageRepository.load_stage(str(saved["stage_id"]))
+	assert_true(bool(loaded.get("ok", false)))
+	var again := RBMCreatorDraft.new()
+	again.restore_from_saved_dict(loaded["draft_data"])
+	again.restore_clear_check_snapshot(loaded["clear_check_data"])
+	assert_eq(again.boss_name, "")
+	assert_false(again.is_clear_check_currently_valid(), "書きかえられた記録では、クリアチェック済みにならない")
+	# 数の所に別の物が入っていたら、記録だけを無い物にする（ボスは開ける）
+	data["clear_check_success_snapshot"]["action_sequence"][0]["conditions"][0]["turn"] = {}
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	loaded = RBMLocalStageRepository.load_stage(str(saved["stage_id"]))
+	assert_true(bool(loaded.get("ok", false)))
+	assert_eq(loaded["clear_check_data"], {})
+
 func test_corrupt_stage_does_not_affect_other_healthy_stages() -> void:
 	var healthy := RBMLocalStageRepository.save_new(_basic_draft("健全なボス"))
 	var healthy_id: String = str(healthy.get("stage_id", ""))

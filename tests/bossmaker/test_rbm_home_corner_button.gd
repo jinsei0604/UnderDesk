@@ -1,8 +1,8 @@
 extends GutTest
-## ホームの右の列の5つのボタン（RBMHomeCornerButton の4つと QuitGameButton）。2026-12-21 ユーザー決定のホーム案A で、
+## ホームの右の列のボタン（RBMHomeCornerButton の5つと QuitGameButton）。2026-12-21 ユーザー決定のホーム案A で、
 ## 右上の横並びのタイルから、パソコンのデスクトップのアイコンの列（絵の下に字）になった。
-## - 5つとも同じ大きさ・同じ左端（文字の種類で大きさが変わらない）
-## - 上から アカウント・BGM・設定・言語・（離して）終了。どれも画面の中で、重ならない
+## - どれも同じ大きさ・同じ左端（文字の種類で大きさが変わらない）
+## - 上から アカウント・（製品版は挑戦状）・図鑑・BGM・設定・言語・（離して）終了（2026-12-30 に「図鑑」を足した）。どれも画面の中で、重ならない
 ## - 絵は種類ごとに違う画像、文字は text のまま（言語の切り替えで変わる）
 
 var _saved_locale := "ja"
@@ -13,8 +13,8 @@ func before_each() -> void:
 func after_each() -> void:
 	RBMLocale.set_locale(_saved_locale)
 
-const ORDER := ["AccountButton", "MusicRoomButton", "SettingsButton", "LocaleToggleButton", "QuitGameButton"]
-const DESKTOP_KINDS := ["account", "bgm", "gear", "lang", "power"]
+const ORDER := ["AccountButton", "BossBookButton", "MusicRoomButton", "SettingsButton", "LocaleToggleButton", "QuitGameButton"]
+const DESKTOP_KINDS := ["account", "book", "bgm", "gear", "lang", "power"]
 const KINDS := ["globe", "gear", "note", "person"]
 
 func _root() -> RBMGameRoot:

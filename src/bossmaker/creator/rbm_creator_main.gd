@@ -94,6 +94,8 @@ var has_reached_summary: bool = false
 
 ## §23/§30: 新規未保存なら空文字列。§34: ロードした保存済みstageのidを持つ。
 var current_stage_id: String = ""
+## 保存できた時: ボス図鑑に新しく貼られるシールの appearance_id（増えなければ空。2026-12-30、RBMBossBookRecord）。貼る演出は保存の画面が出す。
+var new_book_sticker := ""
 
 ## §14/§19: 「最後に保存した」または「新規Creator起動直後」のfull_authoring_snapshot()。
 ## has_unsaved_changes()はこれと現在のdraftを比較するだけの、単一の比較ロジック
@@ -419,13 +421,21 @@ func go_to_step(step: int) -> void:
 func edit_step(step: int) -> void:
 	go_to_step(step)
 
+## 進めない理由を出す。「行動」は基板の下のはしに自分で出し（下の真ん中は裏返す札）、ほかの STEP は「戻る」の右に出す。
+func _show_validation(text: String) -> void:
+	var view = _current_view()
+	var in_view: bool = view.has_method("show_problem")
+	_status_label.text = "" if in_view else text
+	if in_view:
+		view.show_problem(text)
+
 ## §7-2: a simple linear advance -- editing from STEP N and pressing "次へ"
 ## always goes to STEP N+1, never forced back to STEP 7, regardless of
 ## whether STEP 7 was already reached.
 func press_next() -> bool:
 	if not _current_view().is_step_valid():
 		_validation_shown_step = current_step
-		_status_label.text = _current_view().validation_message()
+		_show_validation(_current_view().validation_message())
 		# 進めない理由を、その画面に出す（PX-09。名前が空の時、押しても何も起きなかった）
 		if _current_view().has_method("show_invalid_reason"):
 			_current_view().call("show_invalid_reason")
@@ -580,7 +590,11 @@ func press_save_as_new() -> Dictionary:
 	if bool(result.get("ok", false)):
 		current_stage_id = str(result.get("stage_id", ""))
 		_reference_authoring_snapshot = draft.full_authoring_snapshot()
+		_note_boss_book()
 	return result
+
+func _note_boss_book() -> void:
+	new_book_sticker = draft.appearance_id if RBMBossBookRecord.note_saved(current_stage_id, draft) else ""
 
 ## §24: 上書き保存。current_stage_idが空（新規未保存stage）の場合は失敗を返す
 ## ——RBMCreatorSaveView.open()がボタンの出し分けで到達しないようにしている
@@ -594,6 +608,7 @@ func press_overwrite_save() -> Dictionary:
 	var result := RBMLocalStageRepository.overwrite(current_stage_id, draft)
 	if bool(result.get("ok", false)):
 		_reference_authoring_snapshot = draft.full_authoring_snapshot()
+		_note_boss_book()
 	return result
 
 ## 回復量の上限（RBMCreatorDraft.HEAL_FIXED_MAX＝99,999）を超えた値は保存しない（2026-10-17）。
@@ -918,7 +933,9 @@ func _refresh() -> void:
 	var view = _current_view()
 	if _validation_shown_step != current_step:
 		_validation_shown_step = 0
-	_status_label.text = view.validation_message() if _validation_shown_step == current_step and not view.is_step_valid() else ""
+	_show_validation(view.validation_message() if _validation_shown_step == current_step and not view.is_step_valid() else "")
+	# 「行動」では下の真ん中に裏返す札があるので、「最終確認へ戻る」は「戻る」の隣に置く（ほかの STEP は「次へ」の隣）
+	_nav_row.move_child(_return_to_summary_button, _back_button.get_index() + 1 if view is RBMCreatorStep4 else _next_button.get_index() - (1 if _return_to_summary_button.get_index() < _next_button.get_index() else 0))
 	## Creator本体UI刷新（2026-09-04）§3: 現在の工程名とSTEP n / 総数は、
 	## 実際の工程数・現在位置から都度算出する（デザイン例の固定文言を
 	## 埋め込まない）。

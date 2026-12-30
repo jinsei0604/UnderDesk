@@ -208,6 +208,155 @@ func set_awakening(data: Dictionary) -> void:
 func remove_awakening() -> void:
 	awakening = {}
 
+# ---------------------------------------------------------------------------
+# 覚醒後の行動（2026-12-30 ユーザー確定「緑の基板の裏」）
+# ---------------------------------------------------------------------------
+## 形は表（normal_action_percentages・scripted_actions・turn_actions）と同じ。技の一覧（skills）は表と裏で1つ。
+## 裏が空なら、覚醒しても表の行動を使う（今までのボスと同じ。保存・クリアチェックの記録・定義にも何も足さない）。
+## 覚醒を消しても裏の行動は消さない（覚醒が無い間は戦闘に使わない。もう一度覚醒を付ければそのまま使える）。
+## 戦闘での意味は RBMBattle.awakened_actions の説明を参照（ターンは覚醒してから数える）。
+var awakened_normal_action_percentages: Dictionary = {}
+var awakened_scripted_actions: Array[Dictionary] = []
+var awakened_turn_actions: Array[Dictionary] = []
+
+## 表（back = false）・裏（back = true）の行動。返すのは写しではなく本物。
+func percentages_of(back: bool) -> Dictionary:
+	return awakened_normal_action_percentages if back else normal_action_percentages
+
+func scripted_of(back: bool) -> Array[Dictionary]:
+	return awakened_scripted_actions if back else scripted_actions
+
+func turns_of(back: bool) -> Array[Dictionary]:
+	return awakened_turn_actions if back else turn_actions
+
+func has_awakened_actions() -> bool:
+	return not (awakened_normal_action_percentages.is_empty() and awakened_scripted_actions.is_empty() and awakened_turn_actions.is_empty())
+
+func clear_awakened_actions() -> void:
+	awakened_normal_action_percentages = {}
+	awakened_scripted_actions = []
+	awakened_turn_actions = []
+
+## その面で使っている技の id（条件「直前のボスの行動」で指している技も含む）。
+func skill_ids_of(back: bool) -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(percentages_of(back).keys())
+	for entry in scripted_of(back):
+		ids.append(str(entry.get("skill_id", "")))
+	for turn in turns_of(back):
+		ids.append_array(turn_action_skill_ids(turn))
+	var unique: Array[String] = []
+	for id in ids:
+		if not id.is_empty() and not unique.has(id):
+			unique.append(id)
+	return unique
+
+## 挑戦する人に見せる技の一覧: {"skill": 技, "name": 出す名前}。覚醒した後だけ使う技には「（覚醒後）」を付け、
+## 覚醒が無くて使われない裏の技は出さない。
+func listed_skills() -> Array[Dictionary]:
+	var front := skill_ids_of(false)
+	var back := skill_ids_of(true)
+	var out: Array[Dictionary] = []
+	for skill in skills:
+		var id := str(skill.get("skill_id", ""))
+		var back_only := back.has(id) and not front.has(id)
+		if back_only and not has_awakening():
+			continue
+		var skill_name := str(skill.get("name", ""))
+		out.append({"skill": skill, "name": TranslationServer.translate("%s（覚醒後）") % skill_name if back_only else skill_name})
+	return out
+
+## 「表の行動をコピーして始める」で写す、表の行動（今のモードの画面に出ている物だけ）。
+func _front_actions_to_copy() -> Dictionary:
+	var advanced := creator_mode == CREATOR_MODE_ADVANCED
+	return {
+		"percentages": {} if advanced else normal_action_percentages,
+		"scripted": scripted_actions.filter(func(entry: Dictionary) -> bool: return not advanced or str(entry.get("timing", "")) != "replace"),
+		"turns": turn_actions if advanced else [],
+	}
+
+func _front_skill_ids_to_copy() -> Array[String]:
+	var front := _front_actions_to_copy()
+	var ids: Array[String] = []
+	for skill in skills:  # 技の並び（＝通常行動の並び）のまま写す
+		var id := str(skill.get("skill_id", ""))
+		var used: bool = front.percentages.has(id)
+		for entry in front.scripted:
+			used = used or str(entry.get("skill_id", "")) == id
+		for turn in front.turns:
+			used = used or turn_action_skill_ids(turn).has(id)
+		if used:
+			ids.append(id)
+	return ids
+
+func has_front_actions_to_copy() -> bool:
+	return not _front_skill_ids_to_copy().is_empty()
+
+func can_copy_front_actions_to_back() -> bool:
+	var count := _front_skill_ids_to_copy().size()
+	return count > 0 and skills.size() + count <= MAX_SKILLS
+
+## 表の行動を裏へ写す。技も新しく作り直すので、裏で性能を変えても表の技は変わらない（逆も同じ）。
+## 裏にもう行動がある時・技の数の上限を超える時は何もしない。
+func copy_front_actions_to_back() -> bool:
+	if has_awakened_actions() or not can_copy_front_actions_to_back():
+		return false
+	var front := _front_actions_to_copy()
+	var new_ids := {}
+	for id in _front_skill_ids_to_copy():
+		new_ids[id] = add_skill(find_skill(id))
+	for id in front.percentages:
+		if new_ids.has(id):
+			awakened_normal_action_percentages[new_ids[id]] = float(front.percentages[id])
+	for entry: Dictionary in front.scripted:
+		var copied := entry.duplicate(true)
+		copied["skill_id"] = new_ids.get(str(entry.get("skill_id", "")), "")
+		awakened_scripted_actions.append(copied)
+	for turn: Dictionary in front.turns:
+		var copied := turn.duplicate(true)
+		for entry: Dictionary in copied.get("entries", []):
+			entry["skill_id"] = new_ids.get(str(entry.get("skill_id", "")), "")
+			for condition: Dictionary in entry.get("conditions", []):
+				if str(condition.get("type", "")) == "last_boss_skill":
+					condition["skill_id"] = new_ids.get(str(condition.get("skill_id", "")), "")
+		if copied.has("else_skill_id"):
+			copied["else_skill_id"] = new_ids.get(str(copied["else_skill_id"]), "")
+		awakened_turn_actions.append(copied)
+	return true
+
+## 裏の行動の不備（無ければ空文字）。覚醒が無い間は裏を使わないので、見ない。
+func awakened_actions_problem() -> String:
+	if not has_awakening():
+		return ""
+	if creator_mode == CREATOR_MODE_ADVANCED:
+		for i in range(awakened_turn_actions.size()):
+			var problem := turn_action_problem(awakened_turn_actions[i])
+			if not problem.is_empty():
+				return TranslationServer.translate("覚醒後の行動の%dターン目：%s") % [i + 1, problem]
+	elif not awakened_normal_action_percentages.is_empty():
+		if has_zero_percent_normal_actions_only(true):
+			return TranslationServer.translate("覚醒後の通常行動の使用率がすべて0%です。使用率を設定してください")
+		if absf(normal_action_percentage_total(true) - 100.0) >= 0.05:
+			return TranslationServer.translate("覚醒後の行動の使用率の合計を100%%にしてください（現在%.1f%%）") % normal_action_percentage_total(true)
+	for entry in awakened_scripted_actions:
+		if find_skill(str(entry.get("skill_id", ""))).is_empty():
+			return TranslationServer.translate("行動の設定に不備があります")
+	return ""
+
+## 定義・クリアチェックの記録に入れる裏の行動（空の種類は入れない。覚醒が無い・裏が空なら {}）。
+func _awakened_actions_for_definition() -> Dictionary:
+	if awakening.is_empty():
+		return {}
+	var out := {
+		"normal_actions": _normal_actions_for_definition(true),
+		"scripted_actions": _scripted_actions_for_definition(true),
+		"turn_actions": _resolved_turn_actions_for_definition(true),
+	}
+	for key in out.keys():
+		if (out[key] as Array).is_empty():
+			out.erase(key)
+	return out
+
 ## to_definition()/battle_content_snapshot()共通の解決処理——著作形の
 ## heal_mode等をresolved_heal_amount()で最終heal_amountへ焼き込む
 ## （self_healスキルの_skills_for_definition()と全く同じ規則）。未設定なら
@@ -297,34 +446,36 @@ func move_action_slot(slot_id: String, direction: int) -> bool:
 ## （同じボスに2つの決め方を残さない。旧方式のデータはテスト用なので変換しない、ユーザー確定）。
 var turn_actions: Array[Dictionary] = []
 
-func can_add_turn_action() -> bool:
-	return turn_actions.size() < RBMActionPatternRules.MAX_TURN_ACTIONS
+func can_add_turn_action(back: bool = false) -> bool:
+	return turns_of(back).size() < RBMActionPatternRules.MAX_TURN_ACTIONS
 
 ## 追加したターンの位置（0始まり）を返す。上限なら -1。
-func add_turn_action(turn: Dictionary) -> int:
-	if not can_add_turn_action():
+func add_turn_action(turn: Dictionary, back: bool = false) -> int:
+	if not can_add_turn_action(back):
 		return -1
-	action_sequence.clear()
-	turn_actions.append(normalized_turn_action(turn))
-	return turn_actions.size() - 1
+	if not back:
+		action_sequence.clear()
+	turns_of(back).append(normalized_turn_action(turn))
+	return turns_of(back).size() - 1
 
-func update_turn_action(index: int, turn: Dictionary) -> void:
-	if index < 0 or index >= turn_actions.size():
+func update_turn_action(index: int, turn: Dictionary, back: bool = false) -> void:
+	if index < 0 or index >= turns_of(back).size():
 		return
-	turn_actions[index] = normalized_turn_action(turn)
+	turns_of(back)[index] = normalized_turn_action(turn)
 
-func remove_turn_action(index: int) -> void:
-	if index >= 0 and index < turn_actions.size():
-		turn_actions.remove_at(index)
+func remove_turn_action(index: int, back: bool = false) -> void:
+	if index >= 0 and index < turns_of(back).size():
+		turns_of(back).remove_at(index)
 
 ## 並べ替え（2026-10-29 ユーザー指示: 挿入型。2つを入れ替えるのではない）: from のターンを取り出して to の位置へ
 ## 入れ、その間のターンは1つずつ詰める。例: [A,B,C,D] で 0→2 なら [B,C,A,D]。動いたら true。
-func move_turn_action(from: int, to: int) -> bool:
-	if from < 0 or from >= turn_actions.size() or to < 0 or to >= turn_actions.size() or from == to:
+func move_turn_action(from: int, to: int, back: bool = false) -> bool:
+	var turns := turns_of(back)
+	if from < 0 or from >= turns.size() or to < 0 or to >= turns.size() or from == to:
 		return false
-	var turn: Dictionary = turn_actions[from]
-	turn_actions.remove_at(from)
-	turn_actions.insert(to, turn)
+	var turn: Dictionary = turns[from]
+	turns.remove_at(from)
+	turns.insert(to, turn)
 	return true
 
 ## 配列・辞書のはずの所に別の物が入っている壊れたデータを、空として読む（2026-12-25）。
@@ -412,9 +563,9 @@ static func turn_action_skill_ids(turn: Dictionary) -> Array[String]:
 		ids.append(else_id)
 	return ids
 
-func _resolved_turn_actions_for_definition() -> Array:
+func _resolved_turn_actions_for_definition(back: bool = false) -> Array:
 	var out: Array = []
-	for turn in turn_actions:
+	for turn in turns_of(back):
 		var resolved := normalized_turn_action(turn)
 		for entry in resolved["entries"]:
 			if (entry as Dictionary).has("conditions"):
@@ -489,6 +640,8 @@ func step4_advanced_is_valid() -> bool:
 	if has_awakening() and not conditions_problem(awakening.get("conditions", [])).is_empty():
 		return false
 	# 2026-10-29 ユーザー確定: 行動が0件でも完成できる（ターン表が空なら、ボスは行動しない。勝手に補わない）。
+	if not awakened_actions_problem().is_empty():
+		return false
 	for turn in turn_actions:
 		if not turn_action_problem(turn).is_empty():
 			return false
@@ -569,7 +722,7 @@ func condition_problem(condition: Dictionary) -> String:
 ## （normal_actions_enabled かつ 重み>0のスキルが2つ以上）。
 func has_random_action_variance() -> bool:
 	if creator_mode == CREATOR_MODE_ADVANCED:
-		for turn in turn_actions:
+		for turn in turn_actions + (awakened_turn_actions if has_awakening() else [] as Array[Dictionary]):
 			if str(turn.get("mode", "")) == RBMActionPatternRules.TURN_MODE_RANDOM and (turn.get("entries", []) as Array).size() > 1:
 				return true
 		for slot in action_sequence:
@@ -577,6 +730,8 @@ func has_random_action_variance() -> bool:
 				if (slot.get("candidates", []) as Array).size() > 1:
 					return true
 		return false
+	if has_awakening() and _normal_actions_for_definition(true).size() > 1:
+		return true
 	if not normal_actions_enabled:
 		return false
 	var candidate_count := 0
@@ -615,7 +770,7 @@ func _is_slot_simple_representable(slot: Dictionary) -> bool:
 	return true
 
 func has_advanced_only_settings() -> bool:
-	if not turn_actions.is_empty() or is_survival_victory():
+	if not turn_actions.is_empty() or not awakened_turn_actions.is_empty() or is_survival_victory():
 		return true
 	for slot in action_sequence:
 		if not _is_slot_simple_representable(slot):
@@ -652,6 +807,7 @@ func set_creator_mode(mode: String) -> void:
 		# 安全性を判断せず、常に破棄する。
 		action_sequence.clear()
 		turn_actions.clear()
+		awakened_turn_actions.clear()
 		victory_condition = {}
 	creator_mode = mode
 
@@ -759,6 +915,7 @@ func _resolved_prospective_simple_conversion_slots() -> Array:
 func discard_advanced_settings_and_revert_to_simple() -> void:
 	action_sequence.clear()
 	turn_actions.clear()
+	awakened_turn_actions.clear()
 	victory_condition = {}
 	creator_mode = CREATOR_MODE_SIMPLE
 
@@ -769,7 +926,7 @@ func discard_advanced_settings_and_revert_to_simple() -> void:
 ## するだけで安全に戻せる（逆変換の必要が無い）。一致しない場合（本当に
 ## HARDCORE専用の内容が存在する）は確認対象のまま。
 func can_switch_to_simple_without_confirmation() -> bool:
-	if not turn_actions.is_empty() or is_survival_victory():
+	if not turn_actions.is_empty() or not awakened_turn_actions.is_empty() or is_survival_victory():
 		return false
 	var current := _slots_without_slot_id(_action_sequence_for_definition())
 	return current == _resolved_prospective_simple_conversion_slots()
@@ -997,21 +1154,22 @@ func remove_skill(skill_id: String) -> void:
 		if str(skills[i].get("skill_id", "")) == skill_id:
 			skills.remove_at(i)
 			break
-	normal_action_percentages.erase(skill_id)
-	var kept: Array[Dictionary] = []
-	for entry in scripted_actions:
-		if str(entry.get("skill_id", "")) != skill_id:
-			kept.append(entry)
-	scripted_actions = kept
+	for back in [false, true]:
+		percentages_of(back).erase(skill_id)
+		var scripted := scripted_of(back)
+		for i in range(scripted.size() - 1, -1, -1):
+			if str(scripted[i].get("skill_id", "")) == skill_id:
+				scripted.remove_at(i)
 	_remove_boss_skill_from_action_sequence(skill_id)
-	_remove_boss_skill_from_turn_actions(skill_id)
+	_remove_boss_skill_from_turn_actions(skill_id, turn_actions)
+	_remove_boss_skill_from_turn_actions(skill_id, awakened_turn_actions)
 
 ## ボススキル削除時、ターンごとの行動からも参照を取り除く（候補・条件の行・「それ以外」・
 ## 前回のボス行動の条件）。ターン自体は残す——行動が足りなくなったターンは
 ## turn_action_problem() で知らせ、作者が直す（勝手に別の行動へ置き換えない）。
-func _remove_boss_skill_from_turn_actions(skill_id: String) -> void:
-	for i in range(turn_actions.size()):
-		var turn: Dictionary = turn_actions[i].duplicate(true)
+func _remove_boss_skill_from_turn_actions(skill_id: String, turns: Array[Dictionary]) -> void:
+	for i in range(turns.size()):
+		var turn: Dictionary = turns[i].duplicate(true)
 		var kept_entries: Array = []
 		for entry_variant in turn.get("entries", []):
 			var entry: Dictionary = entry_variant
@@ -1027,7 +1185,7 @@ func _remove_boss_skill_from_turn_actions(skill_id: String) -> void:
 		turn["entries"] = kept_entries
 		if str(turn.get("else_skill_id", "")) == skill_id:
 			turn["else_skill_id"] = ""
-		turn_actions[i] = turn
+		turns[i] = turn
 
 ## ボススキル削除時、action_sequence内の参照も追随して整理する（既存
 ## remove_skill()のscripted_actionsクリーンアップと同じ精神）。新schemaでは
@@ -1101,14 +1259,8 @@ func find_skill(skill_id: String) -> Dictionary:
 func is_boss_skill_referenced(skill_id: String) -> bool:
 	if skill_id.is_empty():
 		return false
-	if normal_action_percentages.has(skill_id):
+	if skill_ids_of(false).has(skill_id) or skill_ids_of(true).has(skill_id):
 		return true
-	for entry in scripted_actions:
-		if str(entry.get("skill_id", "")) == skill_id:
-			return true
-	for turn in turn_actions:
-		if turn_action_skill_ids(turn).has(skill_id):
-			return true
 	for slot in action_sequence:
 		if str(slot.get("kind", "")) == RBMActionPatternRules.SLOT_KIND_SKILL:
 			if str(slot.get("skill_id", "")) == skill_id:
@@ -1181,10 +1333,10 @@ func attack_skills() -> Array[Dictionary]:
 # STEP 4
 # ---------------------------------------------------------------------------
 
-func normal_action_percentage_total() -> float:
+func normal_action_percentage_total(back: bool = false) -> float:
 	var total := 0.0
 	for skill in skills:
-		total += float(normal_action_percentages.get(str(skill.get("skill_id", "")), 0.0))
+		total += float(percentages_of(back).get(str(skill.get("skill_id", "")), 0.0))
 	return total
 
 func step4_is_valid() -> bool:
@@ -1197,18 +1349,20 @@ func step4_is_valid() -> bool:
 	# （作った直後の0%のまま先へ進めて、ボスが「行動しなかった」になっていた。プレイ体験監査 PX-02）。
 	if has_zero_percent_normal_actions_only():
 		return false
+	if not awakened_actions_problem().is_empty():
+		return false
 	if not normal_actions_enabled:
 		return true
 	return absf(normal_action_percentage_total() - 100.0) < 0.05
 
 ## 通常行動が1つ以上あるのに、使用率の合計が0%（どれも使われない）か。
-func has_zero_percent_normal_actions_only() -> bool:
+func has_zero_percent_normal_actions_only(back: bool = false) -> bool:
 	var has_entry := false
 	for skill in skills:
-		if normal_action_percentages.has(str(skill.get("skill_id", ""))):
+		if percentages_of(back).has(str(skill.get("skill_id", ""))):
 			has_entry = true
 			break
-	return has_entry and normal_action_percentage_total() < 0.05
+	return has_entry and normal_action_percentage_total(back) < 0.05
 
 ## 回復量の上限（HEAL_FIXED_MAX）を超えている所の説明（無ければ空）。自己回復の行動と、覚醒のHP回復。
 ## 固定値の時だけ見る（割合の時は最大HP以下になる）。
@@ -1251,8 +1405,8 @@ func equalize_normal_action_percentages() -> void:
 ## だけを対象に均等分配する。上のequalize_normal_action_percentages()と丸め
 ## 処理自体は同一（整数0.1%単位で必ず合計100.0%になる）だが、対象範囲だけが
 ## 異なる（意図的に別メソッドとして分離、既存メソッド・既存テストは無改修）。
-func equalize_normal_action_percentages_among_normal_actions() -> void:
-	var normal_skill_ids: Array = normal_action_percentages.keys()
+func equalize_normal_action_percentages_among_normal_actions(back: bool = false) -> void:
+	var normal_skill_ids: Array = percentages_of(back).keys()
 	if normal_skill_ids.is_empty():
 		return
 	var count := normal_skill_ids.size()
@@ -1263,24 +1417,25 @@ func equalize_normal_action_percentages_among_normal_actions() -> void:
 		var units := base_units
 		if i < remainder:
 			units += 1
-		normal_action_percentages[str(normal_skill_ids[i])] = float(units) / 10.0
+		percentages_of(back)[str(normal_skill_ids[i])] = float(units) / 10.0
 
 ## §4-5: inserted at the end of its own (turn,timing) group so same-group
 ## entries always stay contiguous in the array — move_scripted_action() below
 ## relies on this invariant to only ever swap within a group.
-func add_scripted_action(turn: int, skill_id: String, timing: String) -> void:
-	var insert_at := scripted_actions.size()
-	for i in range(scripted_actions.size() - 1, -1, -1):
-		var entry: Dictionary = scripted_actions[i]
+func add_scripted_action(turn: int, skill_id: String, timing: String, back: bool = false) -> void:
+	var scripted := scripted_of(back)
+	var insert_at := scripted.size()
+	for i in range(scripted.size() - 1, -1, -1):
+		var entry: Dictionary = scripted[i]
 		if int(entry.get("turn", -1)) == turn and str(entry.get("timing", "")) == timing:
 			insert_at = i + 1
 			break
-	scripted_actions.insert(insert_at, {"turn": turn, "skill_id": skill_id, "timing": timing})
+	scripted.insert(insert_at, {"turn": turn, "skill_id": skill_id, "timing": timing})
 
-func remove_scripted_action(index: int) -> void:
-	if index < 0 or index >= scripted_actions.size():
+func remove_scripted_action(index: int, back: bool = false) -> void:
+	if index < 0 or index >= scripted_of(back).size():
 		return
-	scripted_actions.remove_at(index)
+	scripted_of(back).remove_at(index)
 
 ## §4-6: swaps `index` with its immediate neighbor in `direction` (-1 up, +1
 ## down) — but only if that neighbor shares the same (turn,timing) group.
@@ -1644,6 +1799,11 @@ func to_definition() -> Dictionary:
 	var resolved_awakening := _resolved_awakening_for_definition()
 	if not resolved_awakening.is_empty():
 		boss["awakening"] = resolved_awakening
+	var resolved_awakened_actions := _awakened_actions_for_definition()
+	if not resolved_awakened_actions.is_empty():
+		boss["awakened_actions"] = resolved_awakened_actions
+		if resolved_awakened_actions.has("turn_actions"):
+			boss["advanced_ai_version"] = ADVANCED_AI_VERSION
 
 	var party: Array = []
 	for character_id in party_character_ids:
@@ -1696,21 +1856,21 @@ func _skills_for_definition() -> Array:
 		out.append(entry)
 	return out
 
-func _normal_actions_for_definition() -> Array:
+func _normal_actions_for_definition(back: bool = false) -> Array:
 	var out: Array = []
-	if not normal_actions_enabled:
+	if not back and not normal_actions_enabled:
 		return out
 	for skill in skills:
 		var skill_id := str(skill.get("skill_id", ""))
-		var pct := float(normal_action_percentages.get(skill_id, 0.0))
+		var pct := float(percentages_of(back).get(skill_id, 0.0))
 		if pct > 0.0:
 			out.append({"skill_id": skill_id, "weight": pct})
 	return out
 
-func _scripted_actions_for_definition() -> Array:
+func _scripted_actions_for_definition(back: bool = false) -> Array:
 	var out: Array = []
 	var next_order := {}
-	for entry in scripted_actions:
+	for entry in scripted_of(back):
 		var key := "%d|%s" % [int(entry.get("turn", 0)), str(entry.get("timing", ""))]
 		var order: int = int(next_order.get(key, 0)) + 1
 		next_order[key] = order
@@ -1890,6 +2050,10 @@ func battle_content_snapshot() -> Dictionary:
 	var victory := _victory_condition_for_definition()
 	if not victory.is_empty():
 		snapshot["victory_condition"] = victory
+	## 覚醒後の行動も、ある時だけ入れる（無いボスの記録・battle_hash は前と同じまま）。
+	var awakened_actions := _awakened_actions_for_definition()
+	if not awakened_actions.is_empty():
+		snapshot["awakened_actions"] = awakened_actions
 	return snapshot
 
 ## action_sequenceが空（SIMPLE、またはHARDCOREへ切り替えたが自動変換対象が
@@ -2008,7 +2172,7 @@ func is_playable() -> bool:
 ## は一切ソートせず、配列としてそのまま複製する——JSON配列はGodotの
 ## JSON.stringify()/parse_string()を通しても順序を保持する。
 func to_saved_dict() -> Dictionary:
-	return {
+	var data := {
 		"boss_name": boss_name,
 		"appearance_id": appearance_id,
 		"battle_background": battle_background,
@@ -2066,6 +2230,13 @@ func to_saved_dict() -> Dictionary:
 		"online_boss_id": _online_boss_id,
 		"online_published": _online_published,
 	}
+	if has_awakened_actions():
+		data["awakened_actions"] = {
+			"normal_action_percentages": awakened_normal_action_percentages.duplicate(true),
+			"scripted_actions": awakened_scripted_actions.duplicate(true),
+			"turn_actions": awakened_turn_actions.duplicate(true),
+		}
+	return data
 
 ## §15/§16/§18: 保存によって失われうるユーザー設定・状態すべてを含む、未保存
 ## 変更判定専用のスナップショット（Step 5のbattle_content_snapshot()より広い
@@ -2132,6 +2303,10 @@ func restore_from_saved_dict(data: Dictionary) -> void:
 	# はawakening={}（未設定）へ安全にフォールバックする——他の任意フィールド
 	# と同じ「存在しなければ安全なデフォルト」の慣習。
 	awakening = _restore_awakening(data.get("awakening", {}))
+	var awakened := _dictionary_or_empty(data.get("awakened_actions", {}))
+	awakened_normal_action_percentages = _restore_normal_action_percentages(_dictionary_or_empty(awakened.get("normal_action_percentages", {})))
+	awakened_scripted_actions = _restore_scripted_actions(_array_or_empty(awakened.get("scripted_actions", [])))
+	awakened_turn_actions = _restore_turn_actions(awakened.get("turn_actions", []))
 	# §24〜§27（公開機能）: フィールド自体が存在しない旧stageはfalseへ安全に
 	# フォールバックする——ユーザー確定仕様「既存データを自動的に公開済みに
 	# しない」。
@@ -2175,28 +2350,6 @@ func restore_clear_check_snapshot(raw: Dictionary) -> void:
 				normalized["duration_turns"] = int(entry.get("duration_turns", 1))
 		normalized_skills[str(skill_id)] = normalized
 
-	var normalized_normal_actions: Array = []
-	for entry_variant in raw.get("normal_actions", []):
-		if not (entry_variant is Dictionary):
-			continue
-		var entry: Dictionary = entry_variant
-		normalized_normal_actions.append({
-			"skill_id": str(entry.get("skill_id", "")),
-			"weight": float(entry.get("weight", 0.0)),
-		})
-
-	var normalized_scripted_actions: Array = []
-	for entry_variant in raw.get("scripted_actions", []):
-		if not (entry_variant is Dictionary):
-			continue
-		var entry: Dictionary = entry_variant
-		normalized_scripted_actions.append({
-			"turn": int(entry.get("turn", 1)),
-			"skill_id": str(entry.get("skill_id", "")),
-			"timing": str(entry.get("timing", "")),
-			"order": int(entry.get("order", 0)),
-		})
-
 	var normalized_party := _normalized_clear_check_party(raw.get("party", {}))
 
 	# 保存されたclear_check_snapshotのaction_sequenceは、記録された時点で
@@ -2232,8 +2385,8 @@ func restore_clear_check_snapshot(raw: Dictionary) -> void:
 		"weak_attributes": _sorted_string_copy(raw.get("weak_attributes", [])),
 		"resist_attributes": _sorted_string_copy(raw.get("resist_attributes", [])),
 		"skills": normalized_skills,
-		"normal_actions": normalized_normal_actions,
-		"scripted_actions": normalized_scripted_actions,
+		"normal_actions": _normalized_clear_check_normal_actions(raw.get("normal_actions", [])),
+		"scripted_actions": _normalized_clear_check_scripted_actions(raw.get("scripted_actions", [])),
 		"action_sequence": normalized_action_sequence,
 		"awakening": normalized_awakening,
 		"party": normalized_party,
@@ -2241,17 +2394,57 @@ func restore_clear_check_snapshot(raw: Dictionary) -> void:
 	# ターンごとの行動（2026-10-28）は、記録にある時だけ戻す（battle_content_snapshot() と同じ形）。
 	var raw_turn_actions: Variant = raw.get("turn_actions", [])
 	if raw_turn_actions is Array and not (raw_turn_actions as Array).is_empty():
-		var normalized_turns: Array = []
-		for turn in _restore_turn_actions(raw_turn_actions):
-			var resolved := normalized_turn_action(turn)
-			for entry in resolved["entries"]:
-				if (entry as Dictionary).has("conditions"):
-					entry["conditions"] = _normalized_conditions(entry["conditions"])
-			normalized_turns.append(resolved)
-		_clear_check_success_snapshot["turn_actions"] = normalized_turns
+		_clear_check_success_snapshot["turn_actions"] = _normalized_clear_check_turn_actions(raw_turn_actions)
 	var raw_victory := _restore_victory_condition(raw.get("victory_condition", {}))
 	if not raw_victory.is_empty():
 		_clear_check_success_snapshot["victory_condition"] = raw_victory
+	var raw_awakened := _dictionary_or_empty(raw.get("awakened_actions", {}))
+	var awakened_actions := {
+		"normal_actions": _normalized_clear_check_normal_actions(_array_or_empty(raw_awakened.get("normal_actions", []))),
+		"scripted_actions": _normalized_clear_check_scripted_actions(_array_or_empty(raw_awakened.get("scripted_actions", []))),
+		"turn_actions": _normalized_clear_check_turn_actions(raw_awakened.get("turn_actions", [])),
+	}
+	for key in awakened_actions.keys():
+		if (awakened_actions[key] as Array).is_empty():
+			awakened_actions.erase(key)
+	if not awakened_actions.is_empty():
+		_clear_check_success_snapshot["awakened_actions"] = awakened_actions
+
+func _normalized_clear_check_normal_actions(raw: Array) -> Array:
+	var normalized_normal_actions: Array = []
+	for entry_variant in raw:
+		if not (entry_variant is Dictionary):
+			continue
+		var entry: Dictionary = entry_variant
+		normalized_normal_actions.append({
+			"skill_id": str(entry.get("skill_id", "")),
+			"weight": float(entry.get("weight", 0.0)),
+		})
+	return normalized_normal_actions
+
+func _normalized_clear_check_scripted_actions(raw: Array) -> Array:
+	var normalized_scripted_actions: Array = []
+	for entry_variant in raw:
+		if not (entry_variant is Dictionary):
+			continue
+		var entry: Dictionary = entry_variant
+		normalized_scripted_actions.append({
+			"turn": int(entry.get("turn", 1)),
+			"skill_id": str(entry.get("skill_id", "")),
+			"timing": str(entry.get("timing", "")),
+			"order": int(entry.get("order", 0)),
+		})
+	return normalized_scripted_actions
+
+func _normalized_clear_check_turn_actions(raw: Variant) -> Array:
+	var normalized_turns: Array = []
+	for turn in _restore_turn_actions(raw):
+		var resolved := normalized_turn_action(turn)
+		for entry in resolved["entries"]:
+			if (entry as Dictionary).has("conditions"):
+				entry["conditions"] = _normalized_conditions(entry["conditions"])
+		normalized_turns.append(resolved)
+	return normalized_turns
 
 func _normalized_clear_check_awakening(raw: Dictionary) -> Dictionary:
 	if raw.is_empty():

@@ -217,7 +217,7 @@ func test_hardcore_screens_open_the_hardcore_pages() -> void:
 
 ## どの画面の「ガイド」も、今の版のガイドにあるページを開く（体験版は SIMPLE だけ。HARDCORE のページは製品版だけ）。
 func test_every_page_the_creator_opens_exists_in_that_edition() -> void:
-	var simple_ids := ["make_step1", "make_step2", "make_step3", "make_action_new", "make_scripted", "make_awakening",
+	var simple_ids := ["make_step1", "make_step2", "make_step3", "make_action_new", "make_scripted", "make_awakened_actions", "make_awakening",
 		"make_awakening_condition", "make_step4", "make_status_skills", "make_status_stats", "make_step5"]
 	var hard_ids := ["hard_turns", "hard_turn_setting", "hard_extra", "hard_victory"]
 	for demo in [true, false]:

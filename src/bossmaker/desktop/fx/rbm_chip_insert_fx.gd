@@ -189,7 +189,8 @@ func _paint(f: float) -> void:
 	# 差し込み口（金の足が並ぶ）
 	var a := p(f, 4.0, 10.0)
 	var r := _rect
-	box(self, r.position.x + 4, r.position.y + 2, r.size.x - 8, r.size.y - 5, Color(0.04, 0.14, 0.08, 0.60 * a))
+	var hole := Color(0.09, 0.03, 0.16) if _board is RBMDesktopBoard.Board and _board.back else Color(0.04, 0.14, 0.08)
+	box(self, r.position.x + 4, r.position.y + 2, r.size.x - 8, r.size.y - 5, Color(hole, 0.60 * a))
 	box(self, r.position.x + 4, r.position.y + 2, r.size.x - 8, 2, Color(0, 0, 0, 0.35 * a))
 	for i in int((r.size.x - 12) / 8.0):
 		box(self, r.position.x + 8 + i * 8, r.position.y - 1, 4, 3, Color(0.88, 0.74, 0.36, a))

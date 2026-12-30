@@ -326,7 +326,7 @@ func test_card_press_shows_detail_and_edit_opens_the_creator() -> void:
 	assert_false(card.is_selected(), "only one card is selected at a time")
 	assert_not_null(detail.find_child("DetailAwakeningTag", true, false))
 	assert_eq((detail.find_child("DetailClearCheck", true, false) as Label).text, "下書き（未完成）")
-	assert_eq((detail.find_child("DetailPartyEmpty", true, false) as Label).text, "（まだ選ばれていません）")
+	assert_eq((detail.find_child("DetailPartyEmpty", true, false) as Label).text, "まだ選ばれていません")
 	(detail.find_child("DetailEditButton", true, false) as Button).pressed.emit()
 	assert_true(entry.main.visible, "the real 編集する button must open the creator")
 	assert_eq(entry.main.current_stage_id, ids["awakening"])

@@ -320,7 +320,7 @@ func test_every_guide_spread_has_real_pictures_and_fits_on_its_pages_in_both_edi
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
 		var count := RBMDemoGuide.pages().size()
-		assert_eq(count, 21 if demo else 25)
+		assert_eq(count, 22 if demo else 26)
 		for locale in ["ja", "en"]:
 			RBMLocale.set_locale(locale)
 			var guide := RBMDemoGuide.new()
@@ -415,7 +415,7 @@ func test_every_row_of_the_contents_jumps_to_its_page() -> void:
 			for i in range(1, RBMDemoGuide.pages().size()):
 				if not reached.has(i):
 					skipped.append(str(RBMDemoGuide.pages()[i]["image"]))
-			assert_eq(skipped, ["make_action_new", "make_awakening_condition", "make_status_stats", "make_status_skill_perf"], "only the second pages of a topic are not listed")
+			assert_eq(skipped, ["make_action_new", "make_awakening", "make_awakening_condition", "make_status_stats", "make_status_skill_perf"], "only the second pages of a topic are not listed")
 			guide.close_guide()
 
 ## 本の上の見出しの札: 押すとその部の最初のページへ。今の部の札だけが色で塗られて紙の手前に出る。左から右へ並び、重ならず、

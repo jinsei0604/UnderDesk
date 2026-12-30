@@ -115,7 +115,7 @@ func _paint_sheet(parts: Array, dir: float, front: Texture2D, behind: Texture2D,
 	for q: Array in parts:
 		var x0 := roundf(CX + minf(q[0] * dir, q[1] * dir))
 		var x1 := roundf(CX + maxf(q[0] * dir, q[1] * dir))
-		if x1 - x0 < 1.0 or signf((x0 + x1) / 2.0 - CX) != want:
+		if x1 - x0 < 1.0 or (1.0 if (x0 + x1) / 2.0 >= CX else -1.0) != want:
 			continue
 		var up: float = q[2] * 0.075
 		var face: bool = cos(q[3]) > 0.0
