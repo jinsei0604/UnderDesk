@@ -12,7 +12,7 @@ extends RefCounted
 ##         演出が終わった瞬間（勝利演出を待たない）/ 結果パネルは演出の間は出ず、後に出る / 決着の音（victory）は鳴らない /
 ##         撃破ターン・クリアタイム / 戦闘の状態が変わらない / 終わると入力が戻る
 ##   もう一度挑戦で登場が流れ直す・途中で画面が隠れたら元へ戻る（ボスの一部）、クリアチェックの成功の記録（クリアチェックの経路）
-## 引数: --bosses=slime,wolf,...（省略時は9体）--routes=challenge,clear_check（省略時は両方）--shots=1（要所の画面を保存）
+## 引数: --bosses=slime,wolf,...（省略時は15体）--routes=challenge,clear_check（省略時は両方）--shots=1（要所の画面を保存）
 ##       --perf=1（実時間のフレーム時間を測る。録画しない時だけ意味がある）
 const ScreenClose = preload("res://src/bossmaker/visuals/encounter/rbm_screen_close.gd")
 const TvEntry = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
@@ -24,17 +24,25 @@ var checks: Array = []
 var perf_results: Array = []
 var mouse := Vector2(640, 715)
 
-const BOSSES := ["slime", "wolf", "knight", "dragon", "ghost", "golem", "musha", "astronaut", "gentleman"]
+const BOSSES := ["slime", "wolf", "knight", "dragon", "ghost", "golem", "musha", "astronaut", "gentleman",
+	"hero_boss", "lion", "flower", "lava", "clock", "plush"]
 const NAMES := {"slime": "紅玉スライム", "wolf": "蒼牙の狼", "knight": "黒鉄の騎士団長", "dragon": "翠鱗の竜", "ghost": "宵闇の亡霊",
-	"golem": "岩窟の番人", "musha": "朽ちた機械武者・零式", "astronaut": "月面の迷子", "gentleman": "霧の紳士"}
+	"golem": "岩窟の番人", "musha": "朽ちた機械武者・零式", "astronaut": "月面の迷子", "gentleman": "霧の紳士",
+	"hero_boss": "鋼鉄のヒーロー", "lion": "金環の聖獣", "flower": "白磁のカラー", "lava": "熔鉱炉の番人", "clock": "振り子の給仕長",
+	"plush": "ぬいぐるみ"}
 ## 戦闘に出る味方は最大4人。5人全員が勝利の動きに出るよう、ボスごとに入れ替える。
 const PARTY := {
 	"slime": ["hero", "butler", "healer", "samurai"], "wolf": ["tank", "hero", "healer", "samurai"],
 	"knight": ["hero", "butler", "healer", "tank"], "dragon": ["hero", "butler", "healer", "samurai"],
 	"ghost": ["tank", "butler", "healer", "samurai"], "golem": ["tank", "hero", "healer", "samurai"],
 	"musha": ["hero", "butler", "healer", "samurai"], "astronaut": ["hero", "tank", "healer", "butler"],
-	"gentleman": ["hero", "butler", "tank", "samurai"],
+	"gentleman": ["hero", "butler", "tank", "samurai"], "hero_boss": ["hero", "butler", "healer", "tank"],
+	"lion": ["hero", "samurai", "healer", "tank"], "flower": ["butler", "hero", "healer", "samurai"],
+	"lava": ["tank", "hero", "healer", "butler"], "clock": ["butler", "hero", "healer", "samurai"],
+	"plush": ["healer", "hero", "tank", "samurai"],
 }
+## 登場の長さを、その登場が自分で決めている長さ（duration）と比べるボス（2026-11 以降の6体。ほかの9体は決まった範囲で見る）。
+const OWN_LENGTH := ["hero_boss", "lion", "flower", "lava", "clock", "plush"]
 
 class OfflineRecorder:
 	extends RBMOnlineChallengeRecorder
@@ -280,7 +288,7 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 	await _shot(tag + "_closing_a")
 	await _frames(6)
 	await _shot(tag + "_closing_b")
-	var intro := {"started_ms": -1, "started": -1.0, "ended": -1.0, "state_start": "", "state_end": "", "locked": false, "hud_hidden": false, "t": 0.0}
+	var intro := {"started_ms": -1, "started": -1.0, "ended": -1.0, "state_start": "", "state_end": "", "locked": false, "hud_hidden": false, "t": 0.0, "plan": 0.0}
 	director.connect("intro_finished", func():
 		intro.ended = intro.t
 		intro.state_end = _state_json())
@@ -317,6 +325,7 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 			intro.started = intro.t
 			intro.started_ms = Time.get_ticks_msec()
 			intro.state_start = _state_json()
+			intro.plan = float(p.get("duration"))
 		if intro.started >= 0.0 and not intro.locked and intro.t - intro.started > 0.5:
 			intro.locked = _all_disabled() and bool(director.call("is_playing"))
 			intro.hud_hidden = not _hud().visible
@@ -344,7 +353,9 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 	# 機械武者（墨を三連斬で切り裂く、2026-11-04 ユーザー採用）と異形紳士（画面のガラスを撃ち抜く、2026-11-23）は特別に長い登場
 	# （約6.5秒）。ほかのボスは今までどおり。
 	var range_s: Vector2 = Vector2(6.0, 7.0) if boss in ["musha", "gentleman"] else Vector2(4.0, 5.2)
-	_check(tag + " 登場の長さ", length > range_s.x and length < range_s.y, "%.2f 秒" % length)
+	if boss in OWN_LENGTH:
+		range_s = Vector2(intro.plan - 0.35, intro.plan + 0.5)  # 測り始めは出た次のコマなので、少し短く測れる
+	_check(tag + " 登場の長さ", length > range_s.x and length < range_s.y, "%.2f 秒（予定 %.2f 秒）" % [length, intro.plan])
 	_check(tag + " 前の画面が閉じる層は外れる", ScreenClose.active_count(tree) == 0)
 	# 開幕（ボスが先に動く時）の演出が終わり、コマンドを押せるまで待つ
 	var waited := 0.0

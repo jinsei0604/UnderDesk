@@ -148,6 +148,7 @@ func run_case(mode: String, kind: String, awakened: bool) -> void:
 	await tree.process_frame
 
 func picker_case() -> void:
+	TranslationServer.set_locale("ja")  # 名前は日本語で見る（言語は Steam の設定で英語になることがある）
 	var picker := RBMCreatorAppearancePicker.new()
 	tree.root.add_child(picker)
 	picker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

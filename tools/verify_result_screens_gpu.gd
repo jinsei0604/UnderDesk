@@ -398,7 +398,16 @@ func _scene_clear_check(win: bool) -> void:
 	await _press(save.get("_overwrite_button"), tag + " 上書き保存")
 	await _hold(1.6)
 	_check("%s 保存できた" % tag, (save.get("_success_panel") as Control).is_visible_in_tree())
-	_check("%s 保存できたの最初のフォーカス" % tag, (save.get("_success_return_button") as Button).has_focus())
+	# 図鑑のシールが新しく増えた時は、棚にしまった後に貼る演出（2026-12-30、約2.7秒）が上に出る。終わるまで待ってから確かめる
+	var waited := 0.0
+	while waited < 8.0 and tree.get_nodes_in_group(RBMDeskFx.GROUP).any(func(n: Node) -> bool: return save.is_ancestor_of(n) and bool(n.call("is_playing"))):
+		await _step_frame()
+		waited += tree.root.get_process_delta_time()
+	_check("%s 保存の後の演出が終わる" % tag, waited < 8.0, "%.1f 秒" % waited)
+	# 公開できる時は「オンラインに公開する」、できない時は「クリエイター一覧に戻る」
+	var publish := save.get("_publish_button") as Button
+	var first := publish if publish.visible and not publish.disabled else save.get("_success_return_button") as Button
+	_check("%s 保存できたの最初のフォーカス" % tag, first.has_focus(), str(first.name))
 	await _shot_named("save_done", save)
 	await _press(save.get("_success_return_button"), tag + " クリエイター一覧に戻る")
 	await _hold(0.8)

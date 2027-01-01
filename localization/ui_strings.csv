@@ -478,8 +478,8 @@ SP消費率(%),SP Cost Rate (%)
 炎属性必殺技,Blazing Burst Slash
 雷属性単体攻撃,Lightning Strike
 単体HP回復,Single Heal
-全体HP回復,Full Heal
-全体SP回復,Full SP Recovery
+全体HP回復,Heal All
+全体SP回復,SP Recovery (All)
 ハンマー強打,Hammer Smash
 かばう,Guard
 防御強化,Guard Boost
@@ -702,8 +702,8 @@ SP支援,SP support
 次の攻撃×%s,Next attack ×%s
 受けた攻撃を防いで%s・攻撃力×%sで反撃,"Blocks a hit, then counters: %s ATK ×%s"
 選んだ味方への攻撃を代わりに受ける,Takes hits aimed at a chosen ally
-防御の軽減を%d%%に（%dターン）,Defend blocks %d%% (%d turn)
-味方全員の被ダメージ-%d%%（%dターン）,Party takes %d%% less (%d turn)
+防御の軽減を%d%%に（%dターン）,Defend blocks %d%% (%d turns)
+味方全員の被ダメージ-%d%%（%dターン）,Party takes %d%% less (%d turns)
 パーティ編成,Formation
 空き,Empty
 ＋ 押して入れる,+ Press to add
@@ -1060,7 +1060,7 @@ This is the last course.,This is the last course.
 このアカウントは管理者によって公開が止められています。,Publishing from this account has been stopped by the administrator.
 初期のアイコン,Default Icon
 画像を変える,Change Picture
-公開中のボスはありません。ボス作成の最後の画面でオンラインに公開できます。,No bosses are published. You can publish a boss online on the last screen of Boss Creation.
+公開中のボスはありません。ボス作成の最後の画面でオンラインに公開できます。,No bosses published yet. You can publish one on the last screen of the Boss Creator.
 画像を選ぶ,Choose a Picture
 公開したボスの作者名の横にも出ます,Also shown next to your name on the bosses you publish
 やめる,Cancel
@@ -1134,18 +1134,19 @@ HP回復,HP Recovery
 and scripted turns
 to build quickly.
 
-Great for first-timers."
+Great for beginners."
 SIMPLE で作る,Build in SIMPLE
 作り込む,In Depth
 "ターンごとの行動や、
 複雑な発動条件まで
 作り込めます。
 
-特殊な勝利条件も。","Fine-tune actions per turn
+特殊な勝利条件も。","Fine-tune every turn
 and complex trigger
 conditions.
 
-Special win conditions too."
+Special win
+conditions too."
 HARDCORE で作る,Build in HARDCORE
 %d本・更新が新しい順,"%d cartridges, newest first"
 %d本が一致・全%d本,%d matching of %d
@@ -1259,6 +1260,7 @@ from the bench"
 空のカセットに、ボスを組み込みます。,Build a boss into a blank cartridge.
 作りはじめる,Start Building
 SIMPLE と HARDCORE から選べます。,Choose SIMPLE or HARDCORE.
+SIMPLE で作れます。,Build in SIMPLE.
 保存したボス戦はまだありません。,No saved boss battles yet.
 作ったカセットはここに並びます。,Cartridges you make are lined up here.
 カセットが %d本 あります。,You have %d cartridges.

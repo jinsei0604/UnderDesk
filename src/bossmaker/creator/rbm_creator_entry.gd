@@ -356,6 +356,9 @@ func _mode_card(index: int, category: String, title: String, description: String
 		card.cta.label.add_theme_color_override("font_color", (RBMDesktop.BUTTON_KINDS["off"] as Array)[3])
 		card.cta.label.text = tr("製品版で利用できます")
 		var tag := _card_text(card, "FullVersionOnlyTag", tr("製品版限定"), Rect2(MODE_CARD_SIZE.x - 172, 300, 148, 36), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, Color.WHITE)
+		# 英語は言葉が長いので、札を左へ広げる（右の端は下のボタンとそろえたまま）
+		tag.size.x = maxf(148.0, RBMDesktop.font_small().get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x + 24.0)
+		tag.position.x = MODE_CARD_SIZE.x - 24.0 - tag.size.x
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var tag_box := StyleBoxFlat.new()

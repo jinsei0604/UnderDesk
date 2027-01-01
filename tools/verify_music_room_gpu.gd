@@ -204,16 +204,17 @@ func _run(edition: String, locale: String) -> void:
 	var ar := account_button.get_global_rect()
 	# 2026-12-21: 右の列に縦に並ぶアイコン（アカウント → BGM → 設定）
 	_check(tag + " 設定のすぐ上（同じ列）", is_equal_approx(mr.position.x, sr.position.x) and sr.position.y >= mr.end.y and sr.position.y - mr.end.y < 40.0, "%s / %s" % [mr, sr])
-	# HAMALからの挑戦状（2026-12-24、製品版）のアイコンがある時は、アカウント → 挑戦状 → BGM の順にすぐ下へ並ぶ
-	var letter := game.find_child("AuthorChallengeOpenButton", true, false) as Button
+	# HAMALからの挑戦状（2026-12-24、製品版）と図鑑（2026-12-30）のアイコンがある時は、アカウント → 挑戦状 → 図鑑 → BGM の順にすぐ下へ並ぶ
 	var above: Array[Rect2] = [ar]
-	if letter != null and letter.is_visible_in_tree():
-		above.append(letter.get_global_rect())
+	for between: String in ["AuthorChallengeOpenButton", "BossBookButton"]:
+		var icon := game.find_child(between, true, false) as Button
+		if icon != null and icon.is_visible_in_tree():
+			above.append(icon.get_global_rect())
 	above.append(mr)
 	var in_order := true
 	for i in range(1, above.size()):
 		in_order = in_order and is_equal_approx(above[i].position.x, above[i - 1].position.x) and above[i].position.y >= above[i - 1].end.y and above[i].position.y - above[i - 1].end.y < 40.0
-	_check(tag + " アカウントのすぐ下（同じ列。挑戦状があれば間に入る）", in_order, "%s" % [above])
+	_check(tag + " アカウントのすぐ下（同じ列。挑戦状と図鑑があれば間に入る）", in_order, "%s" % [above])
 	_check(tag + " 上の段のボタンが重ならない・画面に収まる", _top_buttons_ok(game), "")
 	_check(tag + " ボタンの文字が収まる", _no_overflow(music_button.get_parent()), "")
 	var menu: RBMMenuBgm = game.get("_menu_bgm")

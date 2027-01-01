@@ -636,3 +636,14 @@ func test_every_sound_of_the_motions_is_in_the_catalog() -> void:
 	for key in catalog:
 		if str(key).begins_with("desk_"):
 			assert_true(ResourceLoader.exists(catalog[key]), "%s のファイル" % key)
+
+## 「おまかせで1本」: 棚は流れている間だけ暗い。回り始めと止まる時は元の明るさ（広い範囲の明滅を目安の中に収める。2027-01-01）。
+func test_the_spinning_shelf_is_dark_only_while_it_runs() -> void:
+	assert_eq(RBMShelfSpinFx.darkness(RBMShelfSpinFx.START, 90.0), 0.0, "回り始め")
+	assert_eq(RBMShelfSpinFx.darkness(60.0, 0.0), 0.0, "止まる時")
+	assert_almost_eq(RBMShelfSpinFx.darkness(40.0, 90.0), RBMShelfSpinFx.DARK, 0.001, "速く流れている間")
+	var before := 1.0
+	for speed in [30.0, 16.0, 10.0, 5.0, 1.0]:
+		var now := RBMShelfSpinFx.darkness(50.0, speed)
+		assert_lte(now, before, "遅くなるほど明るい（速さ %.0f）" % speed)
+		before = now

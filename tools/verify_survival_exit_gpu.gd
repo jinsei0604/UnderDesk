@@ -15,23 +15,6 @@ extends "res://tools/verify_encounter_gpu.gd"
 ##       --shots=1（要所の画面を保存。読み出しで止まるので、計測の時は付けない）
 ## 起動: godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_survival_exit_gpu.gd --output=<dir> [--repeat=2] [--1080]
 const VictoryPlayer = preload("res://src/bossmaker/visuals/encounter/rbm_victory_player.gd")
-const BOSSES15 := ["slime", "golem", "wolf", "knight", "dragon", "ghost", "astronaut", "gentleman", "musha",
-	"hero_boss", "lion", "flower", "lava", "clock", "plush"]
-const NAMES15 := {"slime": "紅玉スライム", "wolf": "蒼牙の狼", "knight": "黒鉄の騎士団長", "dragon": "翠鱗の竜", "ghost": "宵闇の亡霊",
-	"golem": "岩窟の番人", "musha": "朽ちた機械武者・零式", "astronaut": "月面の迷子", "gentleman": "霧の紳士",
-	"hero_boss": "鋼鉄のヒーロー", "lion": "金環の聖獣", "flower": "白磁のカラー", "lava": "熔鉱炉の番人", "clock": "振り子の給仕長",
-	"plush": "ぬいぐるみ"}
-## 5人全員が勝利の動きに出るよう、ボスごとに入れ替える（試作の撮影と同じ組み合わせ）。
-const PARTY15 := {
-	"slime": ["hero", "butler", "healer", "samurai"], "wolf": ["tank", "hero", "healer", "samurai"],
-	"knight": ["hero", "butler", "healer", "tank"], "dragon": ["hero", "butler", "healer", "samurai"],
-	"ghost": ["tank", "butler", "healer", "samurai"], "golem": ["tank", "hero", "healer", "samurai"],
-	"musha": ["hero", "butler", "healer", "samurai"], "astronaut": ["hero", "tank", "healer", "butler"],
-	"gentleman": ["hero", "butler", "tank", "samurai"], "hero_boss": ["hero", "butler", "healer", "tank"],
-	"lion": ["hero", "samurai", "healer", "tank"], "flower": ["butler", "hero", "healer", "samurai"],
-	"lava": ["tank", "hero", "healer", "butler"], "clock": ["butler", "hero", "healer", "samurai"],
-	"plush": ["healer", "hero", "tank", "samurai"],
-}
 var awakened_case := false
 var audio_peak_db := -200.0
 
@@ -47,7 +30,7 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	TranslationServer.set_locale(_arg("locale", "ja"))
 	var repeat := maxi(1, int(_arg("repeat", "1")))
 	tree.process_frame.connect(_observe_audio)
-	for b in _arg("bosses", ",".join(BOSSES15)).split(","):
+	for b in _arg("bosses", ",".join(BOSSES)).split(","):
 		for form in _arg("forms", "normal").split(","):
 			awakened_case = form == "awakened"
 			for i in repeat:
@@ -67,7 +50,7 @@ func _observe_audio() -> void:
 
 func _draft(boss: String, _hp: int) -> RBMCreatorDraft:
 	var d := RBMCreatorDraft.new()
-	d.boss_name = NAMES15.get(boss, boss)
+	d.boss_name = NAMES.get(boss, boss)
 	d.appearance_id = "appearance_" + boss
 	d.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 	d.hp = 99999
@@ -81,7 +64,7 @@ func _draft(boss: String, _hp: int) -> RBMCreatorDraft:
 		d.set_victory_survive_turns(2)
 	else:
 		d.set_victory_survive_turns(1)
-	for c in PARTY15.get(boss, ["hero", "butler", "healer", "samurai"]):
+	for c in PARTY.get(boss, ["hero", "butler", "healer", "samurai"]):
 		d.add_party_character(c)
 	return d
 

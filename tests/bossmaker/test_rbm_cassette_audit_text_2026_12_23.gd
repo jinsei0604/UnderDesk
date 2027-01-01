@@ -150,6 +150,18 @@ func test_english_lines_with_one_turn() -> void:
 	RBMLocale.set_locale("ja")
 	assert_eq(party._cell_unit("duration_turns", 1.0), "ターン")
 
+## 2027-01-01: 守りの技の説明は「(2 turn)」と、いつも単数だった（既定は1ターンなので、効果時間を延ばした時だけ見えた）。
+func test_english_skill_notes_count_their_turns() -> void:
+	RBMLocale.set_locale("en")
+	for skill: Dictionary in [{"effect": "guard_boost", "new_rate": 0.6}, {"effect": "party_damage_reduction", "reduction_rate": 0.1}, {"effect": "buff_atk_self", "buff_multiplier": 1.5},
+			{"effect": RBMDataLoader.AWAKENING_EFFECT, "awakening_multiplier": 1.5}]:
+		for turns: int in [1, 2, 3]:
+			skill["duration_turns"] = turns
+			skill["awakening_turns"] = turns
+			var line := RBMPartyRosterKit.skill_effect(skill)
+			assert_true(line.ends_with("(%d turn%s)" % [turns, "" if turns == 1 else "s"]), line)
+	RBMLocale.set_locale("ja")
+
 func test_english_conditions_are_lower_case_inside_a_sentence() -> void:
 	RBMLocale.set_locale("en")
 	var draft := RBMCreatorDraft.new()

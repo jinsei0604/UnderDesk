@@ -157,6 +157,7 @@ func _build_ui() -> void:
 	_name_row.add_child(name_caption)
 	_name_edit = LineEdit.new()
 	_name_edit.name = "ActionNameEdit"
+	_name_edit.max_length = RBMCreatorDraft.MAX_SKILL_NAME_LENGTH
 	_name_edit.custom_minimum_size = NAME_EDIT_MIN_SIZE
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_row.add_child(_name_edit)
@@ -786,7 +787,10 @@ func open_for_awakening(awakening: Dictionary, title: String = "") -> void:
 	visible = true
 
 func _load_from_skill(skill: Dictionary) -> void:
-	_name_edit.text = str(skill.get("name", ""))
+	var action_name := str(skill.get("name", ""))
+	# 上限ができる前に保存した長い名前は、そのまま出す（開いただけで短くしない）
+	_name_edit.max_length = maxi(RBMCreatorDraft.MAX_SKILL_NAME_LENGTH, action_name.length())
+	_name_edit.text = action_name
 	# 空のままなら「無名」（英語 Nameless）になることを、入力欄の薄い文字で見せる（開いた時の言語で）
 	_name_edit.placeholder_text = RBMCreatorDraft.default_name()
 	var type_id := str(skill.get("type", ATTACK))

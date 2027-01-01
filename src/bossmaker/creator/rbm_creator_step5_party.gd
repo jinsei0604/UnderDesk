@@ -127,6 +127,8 @@ const COL_ATTR := 120.0
 const COL_MAIN := 170.0
 const COL_TURN := 160.0
 const COL_SP := 160.0
+## 英語は属性の言葉が長い（Lightning）ので、技の名前の列から幅をもらって属性の列を広げる。倍率から右の場所は変わらない。
+const COL_ATTR_WIDER := 24.0
 const STAT_FILL := {"hp": Color("c9543f"), "atk": Color("d98a2b"), "spd": Color("3f7fb5"), "max_sp": Color("7a52b0")}
 const STAT_CAPTION := {"hp": "HP", "atk": "ATK", "spd": "SPD", "max_sp": "最大SP"}
 const STAT_FIELDS: Array[String] = ["hp", "atk", "spd", "max_sp"]
@@ -1246,7 +1248,8 @@ func _build_skill_power_tab(character_id: String) -> void:
 	head.name = "SkillTableHeader"
 	head.add_theme_constant_override("separation", 0)
 	_tab_content.add_child(head)
-	for pair in [[tr("技"), COL_NAME], [tr("属性"), COL_ATTR], [tr("倍率"), COL_MAIN], [tr("ターン"), COL_TURN], [tr("消費SP"), COL_SP]]:
+	var wider := _attr_wider()
+	for pair in [[tr("技"), COL_NAME - wider], [tr("属性"), COL_ATTR + wider], [tr("倍率"), COL_MAIN], [tr("ターン"), COL_TURN], [tr("消費SP"), COL_SP]]:
 		var h := Label.new()
 		h.text = pair[0]
 		RBMDesktop.style_label(h, RBMDesktop.GRAY, false, true)
@@ -1267,6 +1270,9 @@ func _build_skill_power_tab(character_id: String) -> void:
 		_add_skill_performance_card(character_id, master_skill, effective_by_id.get(skill_id, master_skill), i)
 		i += 1
 	_refresh_change_marks(character_id)
+
+func _attr_wider() -> float:
+	return 0.0 if TranslationServer.get_locale().begins_with("ja") else COL_ATTR_WIDER
 
 ## 技の1行（試作 14 の表）: 名前・属性・倍率・ターン・消費SP・（変えた時だけ）戻す。下の小さな行に今の値の説明。
 func _add_skill_performance_card(character_id: String, skill: Dictionary, effective_skill: Dictionary, index: int = 0) -> void:
@@ -1292,11 +1298,11 @@ func _add_skill_performance_card(character_id: String, skill: Dictionary, effect
 	name_label.clip_text = true
 	name_label.text = tr(str(skill.get("display_name", skill_id)))
 	RBMDesktop.style_label(name_label, RBMDesktop.INK, true)
-	name_label.custom_minimum_size.x = COL_NAME - 14
+	name_label.custom_minimum_size.x = COL_NAME - _attr_wider() - 14
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(name_label)
 	var attr_cell := HBoxContainer.new()
-	attr_cell.custom_minimum_size.x = COL_ATTR
+	attr_cell.custom_minimum_size.x = COL_ATTR + _attr_wider()
 	attr_cell.add_theme_constant_override("separation", 4)
 	line.add_child(attr_cell)
 	if skill.has("attribute"):

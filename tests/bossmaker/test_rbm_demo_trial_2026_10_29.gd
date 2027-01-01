@@ -310,6 +310,23 @@ func test_hardcore_is_announced_as_a_full_version_mode_on_the_mode_choice_only_i
 			assert_eq(tag.text, "製品版限定")
 			assert_eq((card.find_child("CtaLabel", true, false) as Label).text, "製品版で利用できます")
 
+## 2027-01-01: 英語の札は文字が枠いっぱいで、紙の端まで届いていた。文字の左右に余白があり、右の端は下のボタンとそろう。
+func test_the_full_version_tag_has_room_for_its_words_in_both_languages() -> void:
+	RBMEdition.set_demo_for_testing(true)
+	for locale in ["ja", "en"]:
+		RBMLocale.set_locale(locale)
+		var entry := RBMCreatorEntry.new()
+		entry.size = Vector2(1280, 720)
+		add_child_autofree(entry)
+		await get_tree().process_frame
+		entry._ensure_mode_choice_content_built()
+		await get_tree().process_frame
+		var tag := entry.find_child("FullVersionOnlyTag", true, false) as Label
+		var words := tag.get_theme_font("font").get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.get_theme_font_size("font_size")).x
+		assert_true(tag.size.x >= words + 20.0, "%s: 札 %d に文字 %d" % [locale, tag.size.x, words])
+		assert_almost_eq(tag.position.x + tag.size.x, RBMCreatorEntry.MODE_CARD_SIZE.x - 24.0, 0.5, "%s: 右の端" % locale)
+	RBMLocale.set_locale("ja")
+
 # ---------------------------------------------------------------------------
 # ガイド
 # ---------------------------------------------------------------------------

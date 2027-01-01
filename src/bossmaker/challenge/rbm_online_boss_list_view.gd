@@ -564,8 +564,7 @@ func refresh_with(mode: String, category: String, title_text: String, select_id:
 	_current_category = category
 	_title_label.text = title_text
 	_update_mode_buttons()
-	_search_query = ""
-	_search_edit.text = ""
+	_clear_search()
 	_random_shown_id = ""
 	_random_exclude_id = ""
 	_update_tabs()
@@ -608,6 +607,7 @@ func open_random() -> void:
 	var fx := _begin_spin()
 	_current_category = CATEGORY_RANDOM
 	_title_label.text = category_title(CATEGORY_RANDOM)
+	_clear_search()
 	_random_shown_id = ""
 	_random_exclude_id = ""
 	_update_tabs()
@@ -644,9 +644,14 @@ func _on_tab_pressed(category: String) -> void:
 		return
 	_current_category = category
 	_title_label.text = category_title(category)
-	_search_query = ""
+	_clear_search()
 	_update_tabs()
 	refresh()
+
+## さがした言葉を片付ける（ほかの札やおまかせに移った後も欄に残ると、その言葉で絞った棚に見える）。
+func _clear_search() -> void:
+	_search_query = ""
+	_search_edit.text = ""
 
 func _update_tabs() -> void:
 	for category in _tab_buttons:

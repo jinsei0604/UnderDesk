@@ -234,3 +234,31 @@ func test_nothing_overlaps_in_either_language() -> void:
 			assert_true(note.end.x <= bar.position.x, "%s: %s の説明がバーに重ならない" % [locale, field])
 			assert_eq(bar.position.x, _bar(step, "all", "hp").get_global_rect().position.x, "%s: バーの左がそろう" % locale)
 			assert_true(_spin(step, "all", field).get_global_rect().end.x <= sheet.end.x, "%s: 数の欄が紙の中" % locale)
+
+# --- 表示の直し（2027-01-01 発売前の検査） ----------------------------------
+
+## 英語の Lightning は属性の列より長く、その行の数の欄だけ右へずれて言葉にくっついていた。
+func test_the_columns_line_up_even_with_the_longest_attribute_word() -> void:
+	for locale in ["en", "ja"]:
+		RBMLocale.set_locale(locale)
+		for id in ["healer", "hero", "butler", "tank", "samurai"]:
+			var step := await _open([id])
+			await _press(step, "SkillPowerTabButton")
+			var head := step.find_child("SkillTableHeader", true, false) as HBoxContainer
+			for node in step.find_children("SkillAttributeLabel_*", "Label", true, false):
+				var cell := node.get_parent() as Control
+				var line := cell.get_parent() as HBoxContainer
+				var what := "%s %s %s" % [locale, id, (node as Label).text]
+				assert_true((node as Control).get_global_rect().end.x <= cell.get_global_rect().end.x - 6.0, "%s: 言葉が列からはみ出さない" % what)
+				for i in [1, 2, 3, 4]:
+					assert_almost_eq((line.get_child(i) as Control).global_position.x, (head.get_child(i) as Control).global_position.x, 0.5, "%s: %d 列目の左が見出しとそろう" % [what, i])
+			for node in step.find_children("SkillNameLabel_*", "Label", true, false):
+				var label := node as Label
+				var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+				assert_true(wide <= label.size.x, "%s %s: 技の名前が切れない（%d > %d）" % [locale, label.text, wide, label.size.x])
+
+## 「全員」の数がばらばらの時の「—」は、点の字に無くて細い線1本になり、ほとんど見えなかった。
+func test_the_dash_for_mixed_values_is_drawn_with_the_dot_letters() -> void:
+	var font := RBMDesktop.dot_font() as FontFile
+	assert_true(Array(font.get_glyph_list(0, Vector2i(8, 0))).has("—".unicode_at(0)))
+	assert_eq(font.get_string_size("—", HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.DOT_SIZE).x, 14.0, "6 点の線と 1 点のすき間（1 点 = 2px）")

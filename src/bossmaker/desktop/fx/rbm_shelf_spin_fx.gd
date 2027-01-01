@@ -13,6 +13,12 @@ const PICK_WAIT := 10.0             # 止まってから手に取るまで
 const NOTICE_FROM := 30.0
 const TICK_GAP := 2.0
 const CHOSEN := 2                   # 選ばれた1本が止まる所（上の段の真ん中）
+## 流れている間は棚を暗くする（2027-01-01 承認）。明るい枠と暗い絵が同じ所を何度も通り、画面の広い範囲が1秒に4回以上
+## 明滅していたため（docs/quality/ACCESSIBILITY.md §5）。速さ = 1コマに進むドット
+const DARK := 0.55
+const DARK_FROM := 2.0              # この速さから暗くなり始め
+const DARK_FULL := 22.0             # この速さで一番暗い
+const BLUR := 6                     # 速い時、1コマの中で重ねる数（横の流れ）
 
 var _view: RBMOnlineBossListView
 var _detail: Control
@@ -162,11 +168,16 @@ func _step(f: float) -> void:
 func _paint(f: float) -> void:
 	if f < _stop:
 		var speed := _off(f + 0.5) - _off(f - 0.5)
+		var dark := darkness(f, speed)
+		var tone := Color.WHITE.darkened(dark)
+		if dark > 0.0:
+			var top := (RBMOnlineBossListView.SHELF_Y - 8) * K
+			draw_rect(Rect2(0, top, 640 * K, 360 * K - top), Color(0, 0, 0, dark))
 		if speed > 34.0:
-			for s in [-0.33, 0.0, 0.33]:
-				for r in 2: _row(f + s, r, Color(1, 1, 1, 1.0 if s < 0.0 else 0.5))
+			for i in BLUR:
+				for r in 2: _row(f + (i + 0.5) / BLUR - 0.5, r, Color(tone, 1.0 / (i + 1)))
 		else:
-			for r in 2: _row(f, r, Color.WHITE)
+			for r in 2: _row(f, r, tone)
 		if _brake < 0.0 and f >= NOTICE_FROM:
 			notice(self, tr("読み込み中..."))
 		return
@@ -175,6 +186,10 @@ func _paint(f: float) -> void:
 	for slot in 10:
 		if slot != CHOSEN:
 			_card(_end_cells[slot], 5 + STEP * (slot % 5), slot / 5, Color(1, 1, 1, left))
+
+## 棚の暗さ（0 = そのまま）。回り始めは少しずつ暗くし、遅くなるにつれて明るさを戻す（止まった時は 0）。
+static func darkness(f: float, speed: float) -> float:
+	return DARK * smoothstep(DARK_FROM, DARK_FULL, speed) * smoothstep(START, START + 9.0, f)
 
 ## j = 並びの番号（回す前に見えている5本が 0〜4）
 func _cell(r: int, j: int) -> int:

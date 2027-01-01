@@ -24,13 +24,17 @@ func _run() -> void:
 	print("WOLF_GPU_DONE passed=",report.passed," cases=",report.case_count)
 	quit(0 if report.passed else 1)
 
-func _matching_pixels(img: Image,expected: Color) -> int:
+## before（演出の最初のコマ）を渡すと、その時から色が変わった画素だけを数える（2027-01-01: 狼の背景は地面と空が赤茶色で、全部数えると強化の赤い光が埋もれる）。
+func _matching_pixels(img: Image,expected: Color,before: Image=null) -> int:
 	if img==null: return 0
 	var count:=0
 	for y in range(0,img.get_height(),2):
 		for x in range(0,img.get_width(),2):
 			var c:=img.get_pixel(x,y)
 			if c.a<.12: continue
+			if before!=null:
+				var b:=before.get_pixel(x,y)
+				if maxf(absf(c.r-b.r),maxf(absf(c.g-b.g),absf(c.b-b.b)))<.08: continue
 			if expected.s<.12:
 				if c.s<.14: count+=1
 			else:
@@ -82,8 +86,9 @@ func _case(mode: String,kind: String,attribute: String,counter: bool) -> void:
 	var turn_seen:=false
 	var colored_pixels:=-1
 	# 2026-11-20: 狼のエフェクトを作り直し（wolf/rbm_wolf_fx.gd。ステージに直接描く）。前の版の層（rbm_wolf_vfx.gd の SubViewport）は描かないので、
-	# 画面全体（root）で、演出の最初のコマより属性・支援の色が増えたかを数える。新しいエフェクトに色が渡っていることも確かめる。
+	# 画面全体（root）で、演出の最初のコマから変わって属性・支援の色になった画素を数える。新しいエフェクトに色が渡っていることも確かめる。
 	var baseline_pixels:=-1
+	var first_image: Image
 	var expected: Color=VFX.SUPPORT[kind] if kind in VFX.SUPPORT else Palette.color_for(attribute)
 	for frame in range(780 if counter else 240):
 		if frame==30: view._present_batch([entry],before)
@@ -97,9 +102,10 @@ func _case(mode: String,kind: String,attribute: String,counter: bool) -> void:
 				if kind=="single" and driver.age>=1.0 and driver.age<1.45 and stage._visuals["boss"].scale.x<0: turn_seen=true
 				if is_instance_valid(driver._fx_host) and not driver._fx_host.fx.accent.is_equal_approx(expected): _fail(tag+": effect color input")
 				if baseline_pixels<0:
-					baseline_pixels=_matching_pixels(root.get_texture().get_image(),expected)
+					first_image=root.get_texture().get_image()
+					baseline_pixels=_matching_pixels(first_image,expected,first_image)
 				if driver.age>=driver.impact_time and driver.age<=driver.impact_time+.30:
-					colored_pixels=maxi(colored_pixels,_matching_pixels(root.get_texture().get_image(),expected))
+					colored_pixels=maxi(colored_pixels,_matching_pixels(root.get_texture().get_image(),expected,first_image))
 		await process_frame
 		await RenderingServer.frame_post_draw
 		if frame in [68,95,105,230] and mode=="test" and not counter:

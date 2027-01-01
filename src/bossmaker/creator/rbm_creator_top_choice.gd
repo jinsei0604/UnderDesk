@@ -223,7 +223,7 @@ func _ready() -> void:
 	new_card.name = "NewBossButton"
 	add_child(new_card)
 	new_card.setup(true, tr("新しいボス戦を作る"), tr("空のカセットに、ボスを組み込みます。"), NewArt.new(), tr("作りはじめる"))
-	new_card.detail_label.text = tr("SIMPLE と HARDCORE から選べます。")
+	new_card.detail_label.text = tr("SIMPLE と HARDCORE から選べます。") if RBMEdition.allows_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED) else tr("SIMPLE で作れます。")  # 体験版で作れるのは SIMPLE だけ
 	new_card.detail_label.name = "ModeNoteLabel"
 
 	_shelf = ShelfArt.new()

@@ -1482,7 +1482,7 @@ func refresh() -> void:
 		else:
 			_percentage_total_label.add_theme_color_override("font_color", WARNING_COLOR)
 			# 文字の「%」は、% 演算子の左側では必ず「%%」と書く（実行時の書式の失敗を防ぐ）
-			_percentage_total_label.text = tr("発動確率の合計を100%%にしてください（現在%.1f%%）") % total
+			_percentage_total_label.text = tr("使用率の合計を100%%にしてください（現在%.1f%%）") % total
 	_side.apply()
 	refocus.call()
 	if _editor_view.visible:
@@ -1576,5 +1576,5 @@ func validation_message() -> String:
 	if draft.has_zero_percent_normal_actions_only():
 		return tr("通常行動の使用率がすべて0%です。使用率を設定してください")
 	if draft.normal_actions_enabled and absf(draft.normal_action_percentage_total() - 100.0) >= 0.05:
-		return tr("発動確率の合計を100%%にしてください（現在%.1f%%）") % draft.normal_action_percentage_total()
+		return tr("使用率の合計を100%%にしてください（現在%.1f%%）") % draft.normal_action_percentage_total()
 	return draft.awakened_actions_problem()

@@ -286,6 +286,26 @@ func test_heal_amount_input_stops_at_99999_in_both_modes() -> void:
 		f._self_heal_fixed_spin.value = 99999
 		assert_eq(int(f._self_heal_fixed_spin.value), 99999, "99,999 は設定できる")
 
+## 行動の名前は40文字まで（決まりが無く、貼り付けた長い文で一覧やログが埋まった。2027-01-01）。前に保存した長い名前は短くしない。
+func test_action_names_stop_at_40_letters_but_an_old_long_name_stays() -> void:
+	var main := await _new_main()
+	var pasted := "あ".repeat(300)
+	for form: RBMActionEditorForm in [_simple(main)._form, _open_advanced(main)._form]:
+		form.open_for_new()
+		form._name_edit.insert_text_at_caret(pasted)
+		assert_eq(form._name_edit.text.length(), 40)
+		form._on_save_pressed()
+		assert_eq(str(main.draft.skills[-1].get("name", "")).length(), 40)
+	var old_name := "い".repeat(55)
+	var id := main.draft.add_skill({"name": old_name, "type": "attack", "target": "single", "attribute": "NEUTRAL", "atk_multiplier": 1.0})
+	var f := _simple(main)._form
+	f.open_for_editing(id)
+	assert_eq(f._name_edit.text, old_name, "開いただけで短くしない")
+	f._on_save_pressed()
+	assert_eq(str(main.draft.find_skill(id).get("name", "")), old_name)
+	f.open_for_new()
+	assert_eq(f._name_edit.max_length, 40, "次の新しい行動は、また40文字まで")
+
 func test_over_limit_heal_from_an_old_save_is_kept_reported_and_not_saved_again() -> void:
 	var draft := RBMCreatorDraft.new()
 	draft.boss_name = "上限を超えた古い保存"
@@ -622,6 +642,23 @@ func test_search_sends_the_query_and_mode_and_reads_more_pages() -> void:
 	assert_eq(api.search_calls[3]["query"], "竜")
 	assert_eq(api.search_calls[3]["mode"], RBMCreatorDraft.CREATOR_MODE_ADVANCED)
 	assert_eq(view._search_edit.text, "竜", "the list's own search field shows the query")
+
+## さがした後にほかの札・おまかせへ移ると、欄の言葉も消える（残ると、その言葉で絞った棚に見える。2027-01-01）。
+func test_the_search_words_go_away_with_the_search() -> void:
+	var api := _search_api()
+	api.configure_search_response({"ok": true, "bosses": [_boss_row(BOSS_ID_A, "黒炎竜")], "has_more": false})
+	var view := _entry(api)._online_list_view
+	await _frames(2)
+	for leave: Callable in [view._on_tab_pressed.bind(RBMOnlineBossListView.CATEGORY_NEW), view.open_random]:
+		view._search_edit.text = "竜"
+		view._search_edit.text_submitted.emit("竜")
+		await _frames(3)
+		assert_eq(view.current_category(), RBMOnlineBossListView.CATEGORY_SEARCH)
+		assert_eq(view._search_edit.text, "竜", "結果を見ている間は残る")
+		leave.call()
+		await _frames(3)
+		assert_eq(view._search_edit.text, "")
+		assert_eq(view.search_query(), "")
 
 func test_search_with_no_match_says_so() -> void:
 	var api := _search_api()

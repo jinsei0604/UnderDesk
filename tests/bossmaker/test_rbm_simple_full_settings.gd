@@ -293,6 +293,46 @@ func test_mode_choice_cards_use_the_confirmed_descriptions() -> void:
 	for node in entry.find_children("*", "Label", true, false):
 		assert_false((node as Label).text.contains(tr("SIMPLE で設定できることすべて")), "誤解を招く古い一覧は無い")
 
+## 合計が100%でない時の文も、欄の名前と同じ「使用率」と言う（「発動確率」は昔の言い方。2027-01-01）。
+func test_the_total_warning_uses_the_same_word_as_the_field() -> void:
+	var creator := _new_creator()
+	creator.draft.set_creator_mode(RBMCreatorDraft.CREATOR_MODE_SIMPLE)
+	var id := creator.draft.add_skill({"name": "斬撃", "type": "attack", "target": "single", "attribute": "NEUTRAL", "atk_multiplier": 1.0})
+	creator.draft.normal_action_percentages[id] = 30.0
+	creator.draft.normal_actions_enabled = true
+	creator.go_to_step(3)
+	var step3: RBMCreatorStep4 = creator._step_views[2]
+	step3.refresh()
+	assert_eq(step3.validation_message(), "使用率の合計を100%にしてください（現在30.0%）")
+	assert_eq(step3._simple_view._percentage_total_label.text, step3.validation_message())
+	assert_true(step3._simple_view._percentage_total_label.visible)
+
+## 札の説明は、決めた所だけで改行する（英語は幅からはみ出して、言葉の途中で折れていた。2027-01-01）。
+func test_mode_choice_descriptions_only_break_where_they_were_told_to() -> void:
+	for locale in ["en", "ja"]:
+		RBMLocale.set_locale(locale)
+		var entry := RBMCreatorEntry.new()
+		entry.size = Vector2(1280, 720)
+		add_child_autofree(entry)
+		await get_tree().process_frame
+		entry._ensure_mode_choice_content_built()
+		await get_tree().process_frame
+		for card_name in ["ChooseSimpleModeButton", "ChooseAdvancedModeButton"]:
+			var label := entry.find_child(card_name, true, false).find_child("DescriptionLabel", true, false) as Label
+			assert_eq(label.get_line_count(), label.text.count("\n") + 1, "%s %s: %s" % [locale, card_name, label.text])
+	RBMLocale.set_locale("ja")
+
+## 体験版で作れるのは SIMPLE だけなので、入口の札も「SIMPLE と HARDCORE から選べます」とは言わない（2027-01-01）。
+func test_the_entry_card_only_names_the_modes_that_can_be_built() -> void:
+	for demo in [false, true]:
+		RBMEdition.set_demo_for_testing(demo)
+		var entry := RBMCreatorEntry.new()
+		entry.size = Vector2(1280, 720)
+		add_child_autofree(entry)
+		await get_tree().process_frame
+		var note := entry.find_child("ModeNoteLabel", true, false) as Label
+		assert_eq(note.text, tr("SIMPLE で作れます。") if demo else tr("SIMPLE と HARDCORE から選べます。"))
+
 func test_demo_edition_gets_the_new_simple_settings_but_not_hardcore() -> void:
 	RBMEdition.set_demo_for_testing(true)
 	assert_false(RBMEdition.allows_creator_mode(RBMCreatorDraft.CREATOR_MODE_ADVANCED), "HARDCORE は製品版のまま")
