@@ -10,16 +10,16 @@ extends Node
 ## 単体「境」: 刀を掲げる → 溜め(刀から立ち昇る墨が大きく激しくなる) → 振り下ろし → 振り切ってから墨の三日月が飛ぶ
 ##   → 斬線に着弾 → 空間が斬線でずれて割れる(白い閃光の線・墨の飛沫) → 墨の爆発 → 閉じて墨の傷跡になり、垂れて消える
 ## 全体「界」: 血振り → 納刀(鍔鳴り) → 居合の構え・溜め(常時のオーラをすべて刀へ吸い込んで無くし、さらに溜める)
-##   → 抜く瞬間に画面全体が白くなり、見えない斬撃が8回走る → 白が引くと納め直していて鍔鳴り → 静かな間
+##   → 抜く瞬間に画面全体が墨の黒に沈み、白い斬線が8本走る → 黒が引くと納め直していて鍔鳴り → 静かな間
 ##   → 8回の斬撃が同じ速さで味方の体に現れる → 墨の大爆発(画面を貫く墨の一文字・集中線・墨の花・円相) → 抜刀待機へ
 ## 自己強化: 墨が螺旋を描いて機体を昇り、刀の墨が膨らむ → 再点灯で一気に吸い込まれ、刀の墨が赤く縁取られる
 ## 自己回復: 墨の糸が墨溜まりから関節へ流れ込む(緑の光) → 再点灯で機体に満ち、墨溜まりに光の波紋
 ##
 ## 墨は半分の解像度の描画先(2px単位)へ描き、左上の縁にだけ濡れた照りを付ける(黒煙にしない)。
 ## 空間の表現(単体の斬線で空間がずれて割れる)は、本体・VFXより下を読み取ってずらす全面パス。
-## 意図した全画面の演出の瞬間(単体の墨の爆発・全体の白い画面・全体の墨の大爆発)だけは、全画面の戦闘画面のUI欄(ステージより前、
+## 意図した全画面の演出の瞬間(全体の、画面が墨の黒に沈む所)だけは、全画面の戦闘画面のUI欄(ステージより前、
 ## z 20)の上にも墨の層の絵を重ねて見せる(UI欄の矩形の中だけ。ステージの見え方は変えない。終わればすぐUI欄が前に戻る)。
-## 承認時の確認用の動画(UIなし)と同じく、閃光・円相・飛沫・白い画面が画面いっぱいに見えるように。
+## 承認した動画と同じく、黒と白い斬線が画面いっぱいに見えるように。
 ## ほかのキャラの大技の効果がUIより前に出るのと同じ扱い(UIを常に後ろへ回すことはしない)。
 ## 攻撃・支援の時刻は各演出(rbm_musha_frame_presentation.gd / rbm_musha_awakened_frame_presentation.gd)の時刻 = 下の定数。
 const Rig = preload("res://src/bossmaker/visuals/rbm_musha_frames.gd")
@@ -46,19 +46,19 @@ const S_END := S_BACK + 0.95
 ## 空間が割れる大きさ(隙間の半分の幅・線に沿った食い違い)
 const SLICE_GAP := 12.0
 const SLICE_SLIDE := 90.0
-## 覚醒後全体「界」(演出の時刻): 血振り(風切り音) → 納刀の鍔鳴り → 居合の構え・溜め → 見えない速さの抜刀(白い画面)
+## 覚醒後全体「界」(演出の時刻): 血振り(風切り音) → 納刀の鍔鳴り → 居合の構え・溜め → 見えない速さの抜刀(墨の黒に沈む画面)
 ## → 納め直しの鍔鳴り → 遅れて入る斬撃 → 墨の大爆発(着弾)。元の時刻(技名・画面揺れ・ダメージ通知)は2.45秒で止めて着弾に合わせる。
 const A_CHIBURI := 1.38
 const A_CLICK := 2.15
 const A_STANCE := 2.30
 const A_GATHER_END := 3.95   # 常時の墨のオーラを刀へ吸い込み終わる。ここから抜く瞬間まで約0.8秒、オーラの無いまま構えて溜める
 const A_PULL := 4.81     # 右手が柄を引き、刀身が鯉口から出始める(a1c)
-## 見えない速さの抜刀: 抜く瞬間に画面全体が真っ白になり、何かが高速で走る → 白が引くと刀はもう鞘へ戻りかけている
+## 見えない速さの抜刀: 抜く瞬間に画面全体が墨の黒に沈み、白い斬線が走る → 黒が引くと刀はもう鞘へ戻りかけている
 const A_FLASH := 4.86
 const A_FLASH_END := 5.76
 const A_DRAW := A_FLASH
-const A_CLICK2 := 6.85   # 納め直しの鍔鳴り(kc)。白が引いてから約1.1秒かけてゆっくり納める
-## 鍔鳴りの後、約1.2秒の間(静かに構えたまま) → 白い画面の中で斬った8回の斬撃が、同じ速さで味方の体に現れる(A_SWEEP〜)
+const A_CLICK2 := 6.85   # 納め直しの鍔鳴り(kc)。黒が引いてから約1.1秒かけてゆっくり納める
+## 鍔鳴りの後、約1.2秒の間(静かに構えたまま) → 黒い画面の中で斬った8回の斬撃が、同じ速さで味方の体に現れる(A_SWEEP〜)
 ## → 墨の大爆発(本番の着弾 4.85)
 const A_SWEEP := 8.05
 const A_IMPACT := 8.92
@@ -597,14 +597,14 @@ func _refresh() -> void:
 	accent.queue_redraw()
 
 ## UI欄の上にも重ねる濃さ(0〜1)。意図した全画面の演出の間だけ(それ以外は0 = UI欄が前):
-##   全体の白い画面(見えない速さの抜刀): 白い画面の濃さのまま(白が引くと同時にUI欄が前に戻る)
+##   全体の見えない速さの抜刀: 画面が沈む墨の黒の濃さのまま(黒が引くと同時にUI欄が前に戻る)
 ## 着弾の墨(rbm_musha_awakened_fx.gd、2026-12-26 の作り直し)は重ねない。UI欄が前のままで、HP がずっと読める(動画で承認)。
 func _hud_peak() -> float:
 	if kind == "all" and at >= A_FLASH and at <= A_FLASH_END:
-		return _flash_white(at - A_FLASH)
+		return _night(at - A_FLASH)
 	return 0.0
 
-## 白い画面の間だけ、UI欄の上にも墨の層の絵を重ねる(UI欄の矩形は1回だけ読む)。
+## 画面が墨の黒に沈んでいる間だけ、UI欄の上にも墨の層の絵を重ねる(UI欄の矩形は1回だけ読む)。
 func _update_hud_over() -> void:
 	var k := _hud_peak()
 	if k <= 0.001:
@@ -630,7 +630,7 @@ func _update_hud_over() -> void:
 ## 全画面の戦闘画面のUI欄(rbm_fullscreen_battle_ui.gd がステージの meta "battle_hud" に渡す)の、見えている欄とボタンの矩形
 ## (ステージの座標)。ほかの矩形に含まれるものは除き、大きい順に HUD_OVER_MAX_RECTS 個まで。UI欄が無い(ホーム画面のモニター等)なら空。
 ## ドット絵の窓は、濃い線が欄の外へ1ドット出るので、印(HUD_EDGE_META)の幅だけ広げる。Panel でもボタンでもない札(ターン数など)も、
-## 印があれば入れる(2027-01-02: 線と「TURN n」の札の上半分が、白い画面に残っていた)。
+## 印があれば入れる(2027-01-02: 線と「TURN n」の札の上半分が、覆われずに残っていた)。
 func _collect_hud_rects() -> Array:
 	if not is_instance_valid(stage) or not stage.has_meta("battle_hud"):
 		return []
@@ -1650,7 +1650,7 @@ func _slice_env(u2: float) -> float:
 # → 墨の大爆発(紙の閃光・横一文字が上下に割れて墨が噴き出す・各人から墨がはじける・画面を横切る墨の斬撃が次々に走る・
 # 床を走る墨の円相・墨の雨) → 掠れて消える。空間は切らない。すべて墨。
 # 2026-12-26: 血振りの墨・吸い込まれる墨・遅れて入る斬撃・大爆発は rbm_musha_awakened_fx.gd が描く。ここには、鍔鳴りの飛沫、
-# 鯉口と鞘の墨、画面の縁の墨、白い画面(見えない速さの抜刀)がある。
+# 鯉口と鞘の墨、画面の縁の墨、墨の黒に沈む画面(見えない速さの抜刀)がある。
 # ---------------------------------------------------------------------------
 func _feet_mean() -> Vector2:
 	if feet.is_empty():
@@ -1752,25 +1752,6 @@ func _cut_path(off: float, bow: float, ang_deg: float = CUT_DEG, len_back: float
 		pts.append(A.lerp(B, f) + n * bow * sin(PI * f))
 	return pts
 
-## 斜めの筆(path に沿って、両端が尖り中ほどが太い)。reveal: 書かれた所まで(書きかけの先も尖る)、
-## gone: 書き始めの側から消えていく所まで。
-func _hbrush(ci: CanvasItem, path: Array, w: float, reveal: float, gone: float, seed: float) -> void:
-	if reveal <= gone + 0.01:
-		return
-	var pts: Array = []
-	var ws: Array = []
-	var N := path.size() - 1
-	for i in range(N + 1):
-		var f := float(i) / N
-		if f < gone or f > reveal:
-			continue
-		pts.append(path[i])
-		var head := clampf((reveal - f) / 0.07, 0.0, 1.0)
-		var tail := clampf((f - gone) / 0.07, 0.0, 1.0) if gone > 0.0 else 1.0
-		ws.append(w * pow(sin(PI * clampf(f, 0.02, 0.98)), 0.55) * sqrt(head) * sqrt(tail) * (1.0 + 0.1 * sin(f * 37.0 + seed)))
-	if pts.size() >= 2:
-		_brush(ci, pts, ws, seed, 1.0, 0.8)
-
 ## 全体の着弾点: 各対象の胴の中心(足元から 44px 上)と、武者に近い順(右から)の番号。斬撃はすべてこの点を通す。
 const TORSO := Vector2(0, -44)
 const T_STAGGER := 0.05   # 武者に近い対象から順に斬れていく間隔
@@ -1810,50 +1791,73 @@ func _shift(pts: Array, o: Vector2) -> Array:
 		out.append((p as Vector2) + o)
 	return out
 
-## 見えない速さの抜刀(A_FLASH〜A_FLASH_END): 画面全体が真っ白(紙の白)になり、その中を見えない斬撃がいくつも走る。
-## 斬るたびに(FLASH_CUTS の時刻)、太い墨の斬線が一瞬で白い画面を走って細く抜け、同時に斬る音が鳴る(音は rbm_musha_awakened_frame_presentation.gd)。
-## 細い墨の速さの線も、右(武者)から左(味方)へ流れ続ける。白は一瞬で満ち、保って、引く。引くと刀はもう鞘へ戻りかけている。
-## [白くなってからの時刻, 傾き(度、左上がりが正), 線に垂直なずらし(px), 太さ]
+## 見えない速さの抜刀(A_FLASH〜A_FLASH_END): 画面全体が墨の黒に沈み、その中を白い斬線が一本ずつ走って細く抜ける。明るくなる所は線だけ。
+## (2027-01-02 ユーザーが動画で採用した案A「墨の闇」。前は画面全体が一瞬で紙の白になり、目に強かった)
+## 斬るたびに(FLASH_CUTS の時刻)、掠れた灰の筆の帯と鋭い白い芯の斬線が一瞬で走り、同時に斬る音が鳴る(音は rbm_musha_awakened_frame_presentation.gd)。
+## 細い線も、右(武者)から左(味方)へ流れ続ける。黒は一瞬で満ち、保って、引く。引くと刀はもう鞘へ戻りかけている。
+## [沈み始めてからの時刻, 傾き(度、左上がりが正), 線に垂直なずらし(px), 太さ]
 const FLASH_CUTS := [
 	[0.04, 10.0, 0.0, 26.0], [0.15, -30.0, -40.0, 20.0], [0.26, 38.0, 34.0, 22.0], [0.36, -8.0, 64.0, 18.0],
 	[0.46, 52.0, -22.0, 20.0], [0.55, -46.0, 12.0, 18.0], [0.63, 22.0, -62.0, 16.0], [0.71, -16.0, 40.0, 24.0],
 ]
 
-## 白い画面の濃さ(A_FLASH からの経過 a 秒): 一瞬で真っ白になり、最後の0.12秒で引く。
-func _flash_white(a: float) -> float:
+const NIGHT := Color(0.022, 0.021, 0.031)  # 沈む墨の黒
+const BONE := Color(0.95, 0.92, 0.85)      # 斬線の芯
+const ASH := Color(0.36, 0.37, 0.42)       # 斬線のまわりの掠れ
+
+## 沈む濃さ(A_FLASH からの経過 a 秒): 0.05秒で満ち、最後の0.2秒で引く。
+func _night(a: float) -> float:
 	var dur := A_FLASH_END - A_FLASH
 	if a < 0.0 or a > dur:
 		return 0.0
-	return smoothstep(0.0, 0.025, a) * (1.0 - smoothstep(dur - 0.12, dur, a))
+	return smoothstep(0.0, 0.05, a) * (1.0 - smoothstep(dur - 0.20, dur, a))
 
-func _draw_flash(ci: CanvasItem) -> void:
+## 白い斬線: 掠れた灰の筆の帯と、中を通る鋭い白い芯
+func _glint(ci: CanvasItem, path: Array, w: float, reveal: float, gone: float, seed: float) -> void:
+	if reveal <= gone + 0.01:
+		return
+	var pts: Array = []
+	var ws: Array = []
+	var N := path.size() - 1
+	for i in range(N + 1):
+		var f := float(i) / N
+		if f < gone or f > reveal:
+			continue
+		pts.append(path[i])
+		var head := clampf((reveal - f) / 0.07, 0.0, 1.0)
+		var tail := clampf((f - gone) / 0.07, 0.0, 1.0) if gone > 0.0 else 1.0
+		ws.append(w * pow(sin(PI * clampf(f, 0.02, 0.98)), 0.55) * sqrt(head) * sqrt(tail))
+	if pts.size() < 2:
+		return
+	for j in range(7):
+		var cj := (float(j) / 6.0 - 0.5) * 1.25
+		for i in range(pts.size() - 1):
+			if _h(seed + j * 7.7, floorf(float(i) * 0.5)) < 0.45:
+				continue
+			var d: Vector2 = pts[i + 1] - pts[i]
+			if d.length() < 0.05:
+				continue
+			var n := Vector2(-d.y, d.x).normalized()
+			_line(ci, pts[i] + n * cj * float(ws[i]), pts[i + 1] + n * cj * float(ws[i + 1]), ASH, 2.0)
+	var core: Array = []
+	for k in ws:
+		core.append(float(k) * 0.42)
+	_ribbon(ci, pts, core, BONE)
+
+func _draw_night(ci: CanvasItem) -> void:
 	if kind != "all":
 		return
 	var a := at - A_FLASH
 	var dur := A_FLASH_END - A_FLASH
 	if a < 0.0 or a > dur:
 		return
-	var w := _flash_white(a)
-	_rect(ci, Rect2(-80, -80, VIEW.x + 160, VIEW.y + 160), Color(0.97, 0.95, 0.90, w))
+	_rect(ci, Rect2(-80, -80, VIEW.x + 160, VIEW.y + 160), Color(NIGHT, _night(a)))
 	if a > dur - 0.1:
 		return
 	var C0 := _feet_mean() + TORSO + Vector2(40, 0)
-	# 1) 見えない斬撃の跡(斬るたびに一本)
-	for j in range(FLASH_CUTS.size()):
-		var cdef: Array = FLASH_CUTS[j]
-		var u := a - float(cdef[0])
-		if u < 0.0 or u > 0.16:
-			continue
-		var path := _through(C0, float(cdef[1]), float(cdef[2]), 10.0, 520.0, 620.0)
-		_hbrush(ci, path, float(cdef[3]), smoothstep(0.0, 0.03, u), smoothstep(0.05, 0.16, u), 720.0 + j)
-		# 斬った所に小さな墨の飛沫
-		for m in range(8):
-			var f := 0.3 + 0.4 * _h(float(m) + j * 11.0, 725.0)
-			var dv := Vector2.from_angle(_h(float(m) + j * 5.0, 726.0) * TAU)
-			_drop(ci, _path_at(path, f) + dv * 60.0 * u * 6.0, dv * 200.0, 3.0 * (1.0 - u / 0.16))
-	# 2) 速さの線(右から左へ流れる)
-	for m in range(36):
-		var st := 0.02 + (dur - 0.3) * _h(float(m), 721.0)
+	# 1) 暗い細い線(右から左へ流れる)
+	for m in range(30):
+		var st := 0.03 + (dur - 0.3) * _h(float(m), 721.0)
 		var u := (a - st) / 0.09
 		if u < 0.0 or u > 1.4:
 			continue
@@ -1861,13 +1865,22 @@ func _draw_flash(ci: CanvasItem) -> void:
 		var Lm := 180.0 + 420.0 * _h(float(m), 723.0)
 		var head := lerpf(home.x + 140.0, -160.0, clampf(u, 0.0, 1.0))
 		var tail := minf(head + Lm, home.x + 200.0)
-		var fade := 1.0 - smoothstep(1.0, 1.4, u)
-		var th := (1.2 + 3.2 * _h(float(m), 724.0)) * fade
-		if th > 0.4 and tail > head:
-			_line(ci, Vector2(head, y), Vector2(tail, y), INK, th)
-			_line(ci, Vector2(head, y), Vector2(head + 12.0, y), INK, th + 1.5)
+		if u < 1.2 and tail > head:
+			_line(ci, Vector2(head, y), Vector2(tail, y), Color(0.17, 0.17, 0.21), 2.0)
+	# 2) 斬線(斬るたびに一本)と、斬った所の小さな白い飛沫
+	for j in range(FLASH_CUTS.size()):
+		var cdef: Array = FLASH_CUTS[j]
+		var u := a - float(cdef[0])
+		if u < 0.0 or u > 0.17:
+			continue
+		var path := _through(C0, float(cdef[1]), float(cdef[2]), 10.0, 520.0, 620.0)
+		_glint(ci, path, float(cdef[3]), smoothstep(0.0, 0.03, u), smoothstep(0.06, 0.17, u), 720.0 + j)
+		for m in range(8):
+			var f := 0.3 + 0.4 * _h(float(m) + j * 11.0, 725.0)
+			var dv := Vector2.from_angle(_h(float(m) + j * 5.0, 726.0) * TAU)
+			_circle(ci, _path_at(path, f) + dv * 60.0 * u * 6.0, maxf(1.0, 2.6 * (1.0 - u / 0.17)), BONE)
 
-## 遅れて入る見えない斬撃(A_SWEEP〜着弾): 白い画面の中で斬った8回の斬撃(FLASH_CUTS)が、同じ速さ・同じ向きで味方の体に現れる。
+## 遅れて入る見えない斬撃(A_SWEEP〜着弾): 黒い画面の中で斬った8回の斬撃(FLASH_CUTS)が、同じ速さ・同じ向きで味方の体に現れる。
 ## 覚醒前の全体攻撃「千切」のように、鋭く細い墨の斬線が一人ひとりの体を斬り抜けて一瞬で走り、すぐ消える。
 ## 一回ごとに全員へ(武者に近い人から FLURRY_STAGGER 秒ずつずらして)入り、斬れた所で墨がはじける。最後の一回の後に墨の大爆発(着弾)。
 ## 絵は rbm_musha_awakened_fx.gd が描く。
@@ -2173,8 +2186,8 @@ func _draw_mid(ci: Node2D) -> void:
 			_draw_heal(ci, true)
 			_draw_support_wind(ci, true)
 
-## 最前面(技名より下): 覚醒の解放の墨 / 全体の白い画面
+## 最前面(技名より下): 覚醒の解放の墨 / 全体の墨の黒に沈む画面
 func _draw_top(ci: Node2D) -> void:
 	_draw_awakening_burst(ci, true)
 	if at >= 0.0 and kind == "all":
-		_draw_flash(ci)
+		_draw_night(ci)

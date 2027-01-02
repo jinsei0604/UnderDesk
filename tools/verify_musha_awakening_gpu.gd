@@ -7,8 +7,9 @@ extends RefCounted
 ## 外見が覚醒後へ切り替わる ②覚醒後の単体/全体が属性ごとに専用演出で再生される
 ## ③impactが確定エントリで1回だけ ④完成トラック1回のみ ⑤終了後に本体/位置が戻り
 ## 覚醒状態と持続オーラは残る ⑥シミュレーションが変化しない ⑦着弾の瞬間も、全画面の戦闘画面のUI欄は墨の
-## 前に見えたまま(UI欄の明るさが変わらない。2026-12-26 の作り直しで変更: 前はUI欄の上にも墨を重ねていた) ⑧全体攻撃の白い画面
-## (見えない速さの抜刀)の間はUI欄も白くなり、白が引いた直後にはUI欄が元の明るさへ戻る、を確認する。
+## 前に見えたまま(UI欄の明るさが変わらない。2026-12-26 の作り直しで変更: 前はUI欄の上にも墨を重ねていた) ⑧全体攻撃で画面が墨の黒に沈む間
+## (見えない速さの抜刀。2027-01-02 に白い画面から変更)はUI欄も一緒に沈み、画面のどこも白くならず、黒が引いた直後にはUI欄が元の明るさへ戻る、
+## を確認する。
 const Awakening = preload("res://src/bossmaker/visuals/rbm_musha_awakening.gd")
 const Ink = preload("res://src/bossmaker/visuals/rbm_musha_ink_director.gd")
 const Attack = preload("res://src/bossmaker/visuals/rbm_musha_awakened_presentation.gd")
@@ -150,8 +151,8 @@ func _case(mode: String, kind: String, attribute: String, counter: bool = false)
 	var impact_at: float = Ink.S_CUT if kind == "single" else Ink.A_IMPACT
 	var hud_before := -1.0
 	var hud_checked := awakening_case or counter
-	# ⑧ 全体の白い画面: 白の最中と、白が引いた直後
-	var flash_stage := 0 if kind == "aoe" and not counter else 2
+	# ⑧ 全体の、墨の黒に沈む画面: 沈んでいる最中と、黒が引いた直後
+	var dark_stage := 0 if kind == "aoe" and not counter else 2
 	if not awakening_case and hud_rects.is_empty(): _fail(tag + ": the battle HUD is not handed to the stage")
 	for frame in range(1600 if counter else 800):
 		if frame == 7 and not hud_checked: hud_before = _mean_lum(hud_rect)
@@ -170,18 +171,20 @@ func _case(mode: String, kind: String, attribute: String, counter: bool = false)
 		await _tree().process_frame
 		await RenderingServer.frame_post_draw
 		var drv = stage._skill_presentation
-		if flash_stage == 0 and is_instance_valid(drv) and float(drv.age) >= Ink.A_FLASH + 0.3:
-			flash_stage = 1
-			var hud_white := _mean_lum(hud_rect)
-			report.metrics[tag + "_hud_lum_white_screen"] = [hud_before, hud_white, float(drv.age) - Ink.A_FLASH]
-			if hud_white < 0.7: _fail(tag + ": the white screen does not cover the battle HUD (%.3f)" % hud_white)
-			if take_shots: _save(tag + "_white_screen_over_hud")
-		elif flash_stage == 1 and is_instance_valid(drv) and float(drv.age) >= Ink.A_FLASH_END + 0.2:
-			flash_stage = 2
+		if dark_stage == 0 and is_instance_valid(drv) and float(drv.age) >= Ink.A_FLASH + 0.3:
+			dark_stage = 1
+			var hud_dark := _mean_lum(hud_rect)
+			var all_dark := _mean_lum(Rect2(0, 0, 1280, 720))
+			report.metrics[tag + "_hud_lum_in_the_dark"] = [hud_before, hud_dark, all_dark, float(drv.age) - Ink.A_FLASH]
+			if hud_dark > minf(0.08, hud_before * 0.7): _fail(tag + ": the dark does not cover the battle HUD (%.3f -> %.3f)" % [hud_before, hud_dark])
+			if all_dark > 0.15: _fail(tag + ": the screen is bright in the dark scene (%.3f)" % all_dark)
+			if take_shots: _save(tag + "_dark_over_hud")
+		elif dark_stage == 1 and is_instance_valid(drv) and float(drv.age) >= Ink.A_FLASH_END + 0.2:
+			dark_stage = 2
 			var hud_back := _mean_lum(hud_rect)
-			report.metrics[tag + "_hud_lum_after_white_screen"] = [hud_before, hud_back, float(drv.age) - Ink.A_FLASH_END]
-			if (ink.hud_over[2] as Sprite2D).visible: _fail(tag + ": the ink stays over the battle HUD after the white screen")
-			if absf(hud_back - hud_before) > 0.05: _fail(tag + ": the battle HUD does not return right after the white screen (%.3f -> %.3f)" % [hud_before, hud_back])
+			report.metrics[tag + "_hud_lum_after_the_dark"] = [hud_before, hud_back, float(drv.age) - Ink.A_FLASH_END]
+			if (ink.hud_over[2] as Sprite2D).visible: _fail(tag + ": the ink stays over the battle HUD after the dark")
+			if absf(hud_back - hud_before) > 0.05: _fail(tag + ": the battle HUD does not return right after the dark (%.3f -> %.3f)" % [hud_before, hud_back])
 		if not hud_checked and is_instance_valid(drv) and float(drv.age) >= impact_at - 0.15:
 			hud_checked = true
 			# 墨が一番大きく広がる所を、実時間のコマの揺れに左右されずに測るため、演出の時計を止めて
@@ -200,7 +203,7 @@ func _case(mode: String, kind: String, attribute: String, counter: bool = false)
 		if observed and not stage.is_playing() and not view._presenter.is_playing(): break
 	if not observed: _fail(tag + ": dedicated presentation never observed")
 	if not awakening_case and not counter and not hud_checked: _fail(tag + ": the impact moment was never sampled")
-	if flash_stage != 2: _fail(tag + ": the white screen was never sampled")
+	if dark_stage != 2: _fail(tag + ": the dark scene was never sampled")
 	if ink != null:
 		for s in ink.hud_over:
 			if (s as Sprite2D).visible: _fail(tag + ": the ink stays over the battle HUD after the attack")

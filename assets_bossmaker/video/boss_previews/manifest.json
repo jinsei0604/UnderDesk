@@ -178,8 +178,8 @@
       "simulation_unchanged": true,
       "file": "musha_awakened_all.ogv",
       "seconds": 12,
-      "bytes": 2848491,
-      "sha256": "ce5be8d2d3eafbb4806c8ccd0eab7d90f5d80ca98ce0e47c1334f62883008897"
+      "bytes": 2876079,
+      "sha256": "40fdaba06c434a9dbc7ed3834d2bc1af355a73633faa4a2916582d336c81fade"
     },
     {
       "fps": 30,
@@ -804,5 +804,5 @@
     "src/bossmaker/visuals/rbm_slime_vfx.gd": "3eb861e4cd090f1a4cec808a04807012f429d618efd8d50197b47688b7311783",
     "src/bossmaker/visuals/rbm_tempo_map.gd": "958b719cb50d2617037f678590ac44a437df99efdec799f5c2c4c3e4065565b6"
   },
-  "updated": "2026-12-26: 覚醒できるボス10体の40本を撮り直し（爆発・煙・しぶきなどのエフェクトの作り直しの後）。残りの10本（スライム・狼・騎士・幽霊・ゴーレム）は 2026-12-16 のまま。撮る時は本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小。2026-12-27: dragon_awakened_all だけ撮り直し（黒い雲の右端のまっすぐな切れ目を直した後）"
+  "updated": "2026-12-26: 覚醒できるボス10体の40本を撮り直し（爆発・煙・しぶきなどのエフェクトの作り直しの後）。残りの10本（スライム・狼・騎士・幽霊・ゴーレム）は 2026-12-16 のまま。撮る時は本番と同じ背景の続き（rbm_battlefield_bleed.gd）を付け、書き出しで端を少し切ってから縮小。2026-12-27: dragon_awakened_all だけ撮り直し（黒い雲の右端のまっすぐな切れ目を直した後）。2027-01-02: musha_awakened_all だけ撮り直し（白い画面を、墨の黒に沈む場面へ変えた後）"
 }

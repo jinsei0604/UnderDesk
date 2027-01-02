@@ -1475,6 +1475,29 @@ static func fit_log_window(window: Dictionary, scroll: ScrollContainer) -> void:
 	(window["close_button"] as Button).custom_minimum_size = Vector2(112, 44)
 	(window["content"] as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# 窓の中で選べる物は「閉じる」だけなので、キーはこのボタンに届く（2027-01-02。前はマウスのホイールでしか読み返せなかった）
+	(window["close_button"] as Button).gui_input.connect(_scroll_log_by_key.bind(window["close_button"], scroll))
+
+## 戦闘ログを、矢印の上下（ホイール1目盛り分）・PageUp／PageDown（1枚分。続きが分かるように少し重ねる）・Home／End で動かす。
+static func _scroll_log_by_key(event: InputEvent, close_button: Button, scroll: ScrollContainer) -> void:
+	var bar := scroll.get_v_scroll_bar()
+	var to := bar.value
+	if event.is_action_pressed("ui_up", true):
+		to -= bar.page / 8.0
+	elif event.is_action_pressed("ui_down", true):
+		to += bar.page / 8.0
+	elif event.is_action_pressed("ui_page_up", true):
+		to -= bar.page * 0.9
+	elif event.is_action_pressed("ui_page_down", true):
+		to += bar.page * 0.9
+	elif event.is_action_pressed("ui_home"):
+		to = bar.min_value
+	elif event.is_action_pressed("ui_end"):
+		to = bar.max_value
+	else:
+		return
+	bar.value = to
+	close_button.accept_event()
 
 ## §4/§5/§6: 詳細ウィンドウ（味方/ボス共通の枠組み）を1つ生成する。
 ## overlay: 全画面を覆う半透明の背景（mouse_filter=STOP、背後の通常攻撃/

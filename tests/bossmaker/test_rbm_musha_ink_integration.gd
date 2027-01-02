@@ -9,6 +9,7 @@ const AwakenedFrames = preload("res://src/bossmaker/visuals/rbm_musha_awakened_f
 const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
 const Pixel = preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
+const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 ## 演出の契約は、事前読み込みが素材を読み終えた状態で検証する(QA-06。読み終えていない時の待ちは
 ## test_rbm_presentation_warmup.gd が検証する)。
 var _ready_assets: Array = []
@@ -176,12 +177,12 @@ func test_awakened_all_presentation_and_ink_layer_share_one_timeline() -> void:
 	assert_almost_eq(AwakenedFrames.FLURRY_AT, Ink.A_SWEEP, 0.001, "the delayed cuts appear with the ink cuts")
 	assert_almost_eq(AwakenedFrames.NOTO_CLICK_AT, Ink.A_CLICK2, 0.001, "the tsuba clicks when the blade is fully sheathed")
 	for j in range(Ink.FLASH_CUTS.size()):
-		assert_almost_eq(float(AwakenedFrames.FLASH_CUT_SOUNDS[j][0]), Ink.A_FLASH + float(Ink.FLASH_CUTS[j][0]), 0.001, "cut sound %d matches cut %d on the white screen" % [j, j])
+		assert_almost_eq(float(AwakenedFrames.FLASH_CUT_SOUNDS[j][0]), Ink.A_FLASH + float(Ink.FLASH_CUTS[j][0]), 0.001, "cut sound %d matches cut %d in the dark" % [j, j])
 		assert_almost_eq(float(AwakenedFrames.FLURRY_DT[j]), float(Ink.FLASH_CUTS[j][0]), 0.001, "the delayed cut %d keeps the same rhythm" % j)
 	stage.cancel()
 
 ## 墨の層と UI 欄(2026-09-27 着弾の瞬間は UI 欄の上にも墨を重ねた → 2026-12-26 エフェクトの作り直しで変更、動画で承認):
-## 着弾の墨は UI 欄の後ろで、HP とコマンドがずっと読める。UI 欄の上に重ねるのは、全体攻撃の白い画面(見えない速さの抜刀)の間だけ。
+## 着弾の墨は UI 欄の後ろで、HP とコマンドがずっと読める。UI 欄の上に重ねるのは、全体攻撃で画面が墨の黒に沈む間(見えない速さの抜刀)だけ。
 
 func _fake_hud(stage: Control) -> Control:
 	var hud := Control.new()
@@ -247,8 +248,8 @@ func test_the_single_impact_leaves_the_battle_hud_in_front() -> void:
 	stage.cancel()
 
 ## 挑戦のドット絵の窓: 濃い線は欄の外へ1ドット出る。「TURN n」の札はボスの欄の上へはみ出し、強化の札はボスの欄の下に付く。
-## 白い画面は、その全部を覆う(2027-01-02: 線と「TURN n」の札の上半分が、白い画面に残っていた)。
-func test_the_white_screen_covers_the_frames_and_the_badges_of_the_pixel_windows() -> void:
+## 全体攻撃で画面が沈む墨の黒は、その全部を覆う(2027-01-02: 線と「TURN n」の札の上半分が、覆われずに残っていた)。
+func test_the_dark_of_the_all_attack_covers_the_frames_and_the_badges_of_the_pixel_windows() -> void:
 	var view := RBMChallengeBattleView.new()
 	add_child_autofree(view)
 	view.size = Vector2(1280, 720)
@@ -271,8 +272,34 @@ func test_the_white_screen_covers_the_frames_and_the_badges_of_the_pixel_windows
 		for part in Pixel.window_parts(c.get_global_rect()):
 			var r: Rect2 = inv * (part[0] as Rect2)
 			if not rects.any(func(o: Rect2) -> bool: return o.encloses(r)):
-				fail_test("a line of %s stays on the white screen: %s" % [c.name, r])
+				fail_test("a line of %s stays in the dark: %s" % [c.name, r])
 				break
+
+## テストバトル・クリアチェックの欄も同じ。角の印は線の太さの半分だけ、発光は 6px、欄の外へ出る(2027-01-02: 角の印だけが黒い画面に残っていた)。
+func test_the_dark_of_the_all_attack_covers_the_corners_of_the_maker_panels() -> void:
+	for view: Control in [RBMCreatorTestBattleView.new(), RBMCreatorClearCheckView.new()]:
+		add_child_autofree(view)
+		view.size = Vector2(1280, 720)
+		view.setup(null)
+		view.set_boss_appearance("appearance_musha")
+		await get_tree().process_frame
+		if view is RBMCreatorTestBattleView:
+			view.start(_draft("aoe").to_definition(), 5)
+		else:
+			view.start_battle(_draft("aoe").to_definition(), 5)
+		for i in range(4):
+			await get_tree().process_frame
+		var stage: RBMBattleStage = view._battlefield_ally_row.get_meta("visual_stage")
+		var panels: Array = (stage.get_meta("battle_hud") as Control).find_children("*", "Panel", true, false).filter(func(c: Control) -> bool: return c is HudStyle.CPanel and c.is_visible_in_tree())
+		assert_gt(panels.size(), 2, "sanity: the panels of the maker look")
+		var inv := stage.get_global_transform().affine_inverse()
+		for glowing: bool in [false, true]:
+			for c in panels:
+				c.accent = glowing
+			var rects: Array = stage.musha_ink_director()._collect_hud_rects()
+			for c: Control in panels:
+				var drawn: Rect2 = inv * c.get_global_rect().grow(6.0 if glowing else 1.0)
+				assert_true(rects.any(func(o: Rect2) -> bool: return o.encloses(drawn)), "%s (glowing %s): the corners stay in the dark %s" % [c.name, glowing, drawn])
 
 func _draws_a_window(c: Control) -> bool:
 	if c is Pixel.WindowPanel:
@@ -282,7 +309,16 @@ func _draws_a_window(c: Control) -> bool:
 			return true
 	return false
 
-func test_only_the_white_screen_of_the_all_attack_covers_the_battle_hud() -> void:
+## 2027-01-02: 前は画面全体が一瞬で紙の白になり、目に強かった。ユーザーが選んだ案A「墨の闇」では、画面が墨の黒に沈み、明るい所は斬線だけ。
+func test_the_all_attack_sinks_the_screen_into_the_dark_and_never_turns_it_white() -> void:
+	assert_lt(Ink.NIGHT.get_luminance(), 0.05, "the whole screen is filled with the black of the ink")
+	var ink = (_fixture("aoe", true).stage as RBMBattleStage).musha_ink_director()
+	var dur: float = Ink.A_FLASH_END - Ink.A_FLASH
+	assert_eq([ink._night(-0.01), ink._night(0.0), ink._night(0.05), ink._night(dur * 0.5), ink._night(dur), ink._night(dur + 0.01)], [0.0, 0.0, 1.0, 1.0, 0.0, 0.0], "fills at once, stays and fades")
+	for cut in Ink.FLASH_CUTS:
+		assert_lte(float(cut[3]), 26.0, "only thin lines are bright")
+
+func test_only_the_dark_of_the_all_attack_covers_the_battle_hud() -> void:
 	var f := _fixture("aoe", true)
 	var stage: RBMBattleStage = f.stage
 	_fake_hud(stage)
@@ -295,17 +331,17 @@ func test_only_the_white_screen_of_the_all_attack_covers_the_battle_hud() -> voi
 	assert_false(ink.hud_over[2].visible, "the stance before the draw: the HUD is in front")
 	_go(stage, elapsed, Ink.A_FLASH + 0.3)
 	for s in ink.hud_over:
-		assert_true((s as Sprite2D).visible, "the white screen covers the HUD as well")
+		assert_true((s as Sprite2D).visible, "the dark covers the HUD as well")
 	assert_eq(ink._hud_rects.size(), 2, "the visible panel and button only (not the card inside, the closed dialog or the text)")
 	assert_true(ink._hud_rects.has(Rect2(24, 558, 900, 134)))
 	assert_true(ink._hud_rects.has(Rect2(944, 240, 90, 44)))
 	assert_eq(int(ink.hud_over_mat.get_shader_parameter("count")), 2)
-	assert_almost_eq(float(ink.hud_over_mat.get_shader_parameter("amount")), 1.0, 0.001, "as white as the rest of the screen")
+	assert_almost_eq(float(ink.hud_over_mat.get_shader_parameter("amount")), 1.0, 0.001, "as dark as the rest of the screen")
 	_go(stage, elapsed, Ink.A_FLASH_END - 0.05)
 	assert_true(ink.hud_over[2].visible)
-	assert_between(float(ink.hud_over_mat.get_shader_parameter("amount")), 0.05, 0.9, "fading together with the white screen")
+	assert_between(float(ink.hud_over_mat.get_shader_parameter("amount")), 0.05, 0.9, "fading together with the dark")
 	_go(stage, elapsed, Ink.A_FLASH_END + 0.05)
-	assert_false(ink.hud_over[2].visible, "right after the white screen the HUD is back in front")
+	assert_false(ink.hud_over[2].visible, "right after the dark the HUD is back in front")
 	for at in [Ink.A_CLICK2 + 0.05, Ink.A_IMPACT + 0.02, Ink.A_IMPACT + 0.1, Ink.A_IMPACT + 0.6, Ink.A_END - 0.2]:
 		_go(stage, elapsed, float(at))
 		for s in ink.hud_over:
@@ -320,7 +356,7 @@ func test_without_a_battle_hud_nothing_is_shown_over_it() -> void:
 	var ink = stage.musha_ink_director()
 	stage.play_entry(f.entry, f.skill)
 	_go(stage, [0.0], Ink.A_FLASH + 0.3)
-	assert_gt(ink._hud_peak(), 0.9, "the white screen of the all attack is at its peak")
+	assert_gt(ink._hud_peak(), 0.9, "the dark of the all attack is at its peak")
 	for s in ink.hud_over:
 		assert_false((s as Sprite2D).visible, "no HUD (home monitor etc.): nothing extra")
 	stage.cancel()
@@ -377,7 +413,7 @@ func test_the_awakened_ink_is_laid_over_the_screen_only_where_something_is_drawn
 	assert_true(ink._on_screen[ink.back.drawer], "the ink pool behind the body")
 	assert_false(ink._on_screen[ink.top.drawer], "the ink of the impact has its own layers (rbm_musha_awakened_fx.gd): nothing here in front")
 	stage.cancel()
-	# 全体攻撃の白い画面は、いちばん手前の層に描く
+	# 全体攻撃の墨の黒に沈む画面は、いちばん手前の層に描く
 	var g := _fixture("aoe", true)
 	var stage_all: RBMBattleStage = g.stage
 	var ink_all = stage_all.musha_ink_director()
@@ -388,7 +424,7 @@ func test_the_awakened_ink_is_laid_over_the_screen_only_where_something_is_drawn
 	_go(stage_all, [0.0], Ink.A_FLASH + 0.3)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	assert_true(ink_all._on_screen[ink_all.top.drawer], "the white screen is laid over the screen")
+	assert_true(ink_all._on_screen[ink_all.top.drawer], "the dark is laid over the screen")
 	(ink_all.top.disp as Sprite2D).hide()
 	await get_tree().process_frame
 	await get_tree().process_frame

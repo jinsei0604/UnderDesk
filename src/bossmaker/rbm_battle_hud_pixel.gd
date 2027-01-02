@@ -350,7 +350,7 @@ static func _margins(box: StyleBox, m: Vector4) -> void:
 ## （rbm_musha_ink_director.gd の _collect_hud_rects）。Panel とボタンでない札にも付ける（付けないと、覆われずに残る）。
 const EDGE_META := "hud_edge"
 
-## 窓の Panel（ボスの欄・行動順・味方の欄・コマンドの欄・メニューの欄）。朽ちた機械武者の全体攻撃の白い画面が Panel とボタンから
+## 窓の Panel（ボスの欄・行動順・味方の欄・コマンドの欄・メニューの欄）。朽ちた機械武者の全体攻撃の墨の黒に沈む画面が Panel とボタンから
 ## UI欄の範囲を集めるので Panel にしてある（rbm_musha_ink_director.gd の _collect_hud_rects）。accent はコマンドを選べる時。
 class WindowPanel extends Panel:
 	var accent := false:

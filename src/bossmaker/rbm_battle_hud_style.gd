@@ -32,16 +32,19 @@ static func number_font() -> Font:
 		_font = load("res://assets_bossmaker/fonts/Oxanium-SemiBold.ttf")
 	return _font
 
-## 案Cの枠（紺の地・水色の細い線・角の印。accent は発光つき）。Panel にしてあるのは、朽ちた機械武者の着弾の墨が
-## UI欄の上に重なる範囲を Panel とボタンから集めるため（rbm_musha_ink_director.gd の _collect_hud_rects）。
+## 案Cの枠（紺の地・水色の細い線・角の印。accent は発光つき）。Panel にしてあるのは、朽ちた機械武者の全体攻撃で画面が沈む墨の黒が
+## UI欄の上に重なる範囲を Panel とボタンから集めるため（rbm_musha_ink_director.gd の _collect_hud_rects）。角の印は線（太さ2）の
+## 半分の 1px、発光は 6px、欄の外へ出るので、その幅の印も付ける（2027-01-02: 角の印だけが黒い画面に残っていた）。
 class CPanel extends Panel:
 	var accent := false:
 		set(value):
 			if accent != value:
 				accent = value
+				set_meta(RBMBattleHudPixel.EDGE_META, 6.0 if accent else 1.0)
 				queue_redraw()
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_meta(RBMBattleHudPixel.EDGE_META, 1.0)
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)

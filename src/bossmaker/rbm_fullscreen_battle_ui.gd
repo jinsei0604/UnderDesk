@@ -231,7 +231,7 @@ func build() -> void:
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.z_index = Z_HUD
-	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の全体攻撃の白い画面を、その間だけUI欄の上にも重ねる)
+	# 表示専用: ステージの演出がUI欄の位置を知るため(朽ちた機械武者の全体攻撃で画面が沈む墨の黒を、その間だけUI欄の上にも重ねる)
 	stage.set_meta("battle_hud", hud)
 	# 左上: ボス（「BOSS」・覚醒の札・名前・HP の数値とバー）
 	_panel(hud,BOSS_PANEL,"BossPanel")

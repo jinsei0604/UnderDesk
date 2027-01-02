@@ -281,6 +281,11 @@ func _run(boss: String, route: String, with_retry: bool, with_cancel: bool) -> v
 		_check(tag + " 始めるボタンがある", false)
 		await _shutdown()
 		return
+	# 2027-01-02: クリアチェックの「開始する」は、現れるまで（約1.6秒）押せない
+	var until_shown := 0.0
+	while button.mouse_filter == Control.MOUSE_FILTER_IGNORE and until_shown < 4.0:
+		await tree.process_frame
+		until_shown += tree.root.get_process_delta_time()
 	var click_ms := Time.get_ticks_msec()
 	_click_now(button.get_global_rect().get_center())
 	await _frames(2)

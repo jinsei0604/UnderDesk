@@ -235,12 +235,21 @@ func _present_confirm() -> void:
 		_confirm_buttons[i].position = Vector2(880 + 42, 320 + 12 + 42 * i)
 		_confirm_tweens.append(ResultKit.enter(_confirm_buttons[i], 1.6, 0.25, Vector2(0, 12)))
 	_confirm_tweens.append(ResultKit.enter(_confirm_menu, 1.6, 0.25, Vector2(0, 12)))
-	# メニューが出てから、最初のフォーカスを「開始する」に置く（出る前に Enter で押されないように）
+	# メニューが出るまでは押せない（2027-01-02。見えないまま、マウスで押せていた）。出てから、最初のフォーカスを「開始する」に置く
 	var generation := _confirm_generation
+	_set_confirm_pressable(false)
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if generation == _confirm_generation:
+			_set_confirm_pressable(true))
 	var start_button: Button = _confirm_buttons[0]
 	get_tree().create_timer(1.85).timeout.connect(func():
 		if generation == _confirm_generation and is_instance_valid(start_button) and start_button.is_visible_in_tree():
 			start_button.grab_focus())
+
+func _set_confirm_pressable(on: bool) -> void:
+	for b in _confirm_buttons:
+		b.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
 
 ## §4/§5: called by RBMCreatorMain.press_clear_check() — shows the
 ## confirmation screen only. No Definition is generated/validated yet (that

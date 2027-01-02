@@ -5,6 +5,7 @@ extends GutTest
 
 const Pixel := preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
 const BossHpBar := preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
+const ArrowKeys := preload("res://src/bossmaker/rbm_arrow_keys.gd")
 const ALLIES := ["hero", "butler", "healer", "samurai", "tank"]
 const FONTS := [
 	"res://assets_bossmaker/fonts/PixelMplus12-Bold.ttf",
@@ -137,6 +138,47 @@ func test_the_battle_windows_keep_the_keys_to_themselves() -> void:
 		view._outcome_area.visible = false
 		await wait_process_frames(2)
 		assert_eq(attack.get_focus_mode_with_override(), Control.FOCUS_ALL, "%s: 元に戻る" % mode)
+
+## 戦闘ログは、開いたまま矢印の上下・PageUp／PageDown・Home／End で読み返せる（2027-01-02。前はマウスのホイールだけだった）。
+func test_the_battle_log_can_be_read_back_with_the_keys() -> void:
+	add_child_autofree(ArrowKeys.new())  # 本物の画面と同じ、矢印の行き先を決める部品もいる
+	for mode in ["challenge", "test", "clear_check"]:
+		var view := await _open(mode)
+		view.act_attack(int(view.session.pending_ally_id()))
+		var history: Array[Dictionary] = view._battle_log_history
+		for i in 60:
+			history.append(history[0].duplicate(true))
+		view.open_log_window()
+		await wait_process_frames(4)
+		var bar := (view.find_child("LogWindowScroll", true, false) as ScrollContainer).get_v_scroll_bar()
+		var end := bar.max_value - bar.page
+		assert_gt(end, bar.page * 2.0, "%s sanity: 何枚ぶんもある" % mode)
+		assert_almost_eq(bar.value, end, 1.0, "%s: 一番新しい行から" % mode)
+		await _key(KEY_UP)
+		assert_between(bar.value, end - bar.page * 0.5, end - 20.0, "%s: ↑ で少し前へ" % mode)
+		await _key(KEY_DOWN)
+		assert_almost_eq(bar.value, end, 1.0, "%s: ↓ で戻る" % mode)
+		await _key(KEY_PAGEUP)
+		assert_between(bar.value, end - bar.page, end - bar.page * 0.5, "%s: PageUp で1枚ぶん（続きが分かるように少し重なる）" % mode)
+		await _key(KEY_HOME)
+		assert_eq(bar.value, 0.0, "%s: Home で最初" % mode)
+		await _key(KEY_PAGEDOWN)
+		assert_between(bar.value, bar.page * 0.5, bar.page, "%s: PageDown" % mode)
+		await _key(KEY_END)
+		assert_almost_eq(bar.value, end, 1.0, "%s: End で最後" % mode)
+		var close := view._log_window_overlay["close_button"] as Button
+		assert_true(close.has_focus(), "%s: 選ばれているのは「閉じる」のまま" % mode)
+		await _key(KEY_ENTER)
+		assert_false((view._log_window_overlay["overlay"] as Control).visible, "%s: Enter で閉じる" % mode)
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = pressed
+		get_viewport().push_input(e)
+		await wait_process_frames(1)
 
 func test_the_test_battle_and_the_clear_check_keep_the_maker_look() -> void:
 	for mode in ["test", "clear_check"]:

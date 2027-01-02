@@ -272,6 +272,48 @@ func test_the_result_buttons_cannot_be_pressed_before_they_appear() -> void:
 		await _enter_key()
 		assert_signal_emitted(first, "pressed", "%s: 出た後の Enter で進む" % tag)
 
+## クリアチェックの始まりの「開始する」「戻る」も、出るまでは押せない（2027-01-02。見えないまま、マウスで押せていた）。
+## 出る前に開き直したら、そこから数え直す。
+func test_the_clear_check_start_buttons_cannot_be_pressed_before_they_appear() -> void:
+	var screen := SubViewport.new()  # 本物のマウスで押すため、GUT の画面と重ならない所に出す
+	screen.size = Vector2i(1280, 720)
+	add_child_autoqfree(screen)
+	var main := RBMCreatorMain.new()
+	screen.add_child(main)
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await _frames()
+	_fill(main, false)
+	main.press_clear_check()
+	await _frames()
+	var view := main._clear_check_view
+	var buttons: Array[Button] = [_btn(view, "ConfirmStartButton"), _btn(view, "ConfirmBackButton")]
+	for b in buttons:
+		watch_signals(b)
+		await _click(b)
+		assert_signal_not_emitted(b, "pressed", "%s: まだ見えない（明るさ %.1f）" % [b.text, b.modulate.a])
+		assert_eq(b.get_focus_mode_with_override(), Control.FOCUS_NONE, "%s: キーでも選べない" % b.text)
+	await get_tree().create_timer(1.0).timeout
+	main.press_clear_check()
+	await get_tree().create_timer(1.0).timeout
+	for b in buttons:
+		await _click(b)
+		assert_signal_not_emitted(b, "pressed", "%s: 開き直したので、まだ見えない" % b.text)
+	await get_tree().create_timer(1.1).timeout
+	assert_true(buttons[0].has_focus(), "出たら「開始する」が選ばれている")
+	assert_eq(buttons[0].modulate.a, 1.0)
+	await _click(buttons[1])
+	assert_signal_emitted(buttons[1], "pressed", "出た後は押せる")
+
+func _click(b: Control) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = pressed
+		ev.position = b.get_global_rect().get_center()
+		ev.global_position = ev.position
+		b.get_viewport().push_input(ev, true)
+	await _frames(1)
+
 ## ボタンが出る前に窓の × を押し、出た後で「戻る」を選んでも、キーボードで続けられる。
 func test_the_exit_window_over_the_result_gives_the_keys_back() -> void:
 	var view := await _finished(false)
