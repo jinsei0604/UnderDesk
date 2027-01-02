@@ -1347,7 +1347,7 @@ class GroundShadows extends Control:
 			var foot := Vector2.ZERO
 			if visual.has_method("foot_position"):
 				foot = visual.call("foot_position")
-			out.append([Vector2((visual.position+foot).x,(Vector2(stage._homes[key])+foot).y-2).round(),a])
+			out.append([Vector2((visual.position+foot).x,(Vector2(stage._homes[key])+foot).y+float(stage.ground_shift.get(key,0.0))-2).round(),a])
 		return out
 	func _draw() -> void:
 		for shadow in _shown:

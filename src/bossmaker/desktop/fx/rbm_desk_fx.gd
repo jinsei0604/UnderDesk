@@ -27,6 +27,7 @@ const LEAD := {
 	"desk_shelf_up": 4, "desk_slot_in": 1, "desk_window_open": 1, "desk_record_out": 3,
 	"desk_env_fly": 1, "desk_env_stop": 2, "desk_wax_fall": -16, "desk_flap": 1, "desk_slide_letter": 2, "desk_turn_page": 2, "desk_look_down": 2, "desk_latch_gold": 2,
 	"desk_lid_up": 2, "desk_stamp_seal": -3, "desk_title_card_up": 4, "desk_press_down": 2, "desk_press_hit": 1, "desk_card_move": -2, "desk_plate_set": 2,
+	"desk_key_come": 21.6, "desk_key_in1": 6.24, "desk_key_in2": 4.92, "desk_key_try": 5.1, "desk_key_turn": 13.92, "desk_key_pop": 0.24, "desk_key_open": 60,
 }
 
 ## 出すかどうか: "" = 画面のある環境だけ、"on"・"off" = テストや検証の道具が決める

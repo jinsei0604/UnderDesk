@@ -147,7 +147,8 @@ func test_the_back_box_is_locked_until_all_fifteen_are_beaten() -> void:
 	assert_eq(view.shown_box(), "silver")
 	assert_true(view.letter.visible)
 
-func test_beating_the_last_front_letter_gives_the_silver_title_and_opens_the_back() -> void:
+## 表を全部倒しても、裏の箱は勝手には開かない。「裏の箱」のボタンを押した時に開く（2027-01-02 ユーザーの決定）
+func test_beating_the_last_front_letter_gives_the_silver_title_and_the_back_opens_with_its_button() -> void:
 	_record(FRONT.slice(0, 14))
 	var entry := _entry()
 	_button(entry.view(), "AuthorChallengeButton").pressed.emit()
@@ -162,12 +163,158 @@ func test_beating_the_last_front_letter_gives_the_silver_title_and_opens_the_bac
 	await wait_process_frames(2)
 	assert_null(entry.fx())
 	var view := entry.view()
+	var side := _button(view, "AuthorBox_fleece")
+	assert_eq(view.shown_box(), "silver", "勝手には開かない")
+	assert_eq(view.selected, "front_dragon")
+	assert_eq(entry.record().unlock_waiting(), "fleece", "鍵は届いている")
+	assert_not_null(side.icon, "開けるまでは錠前の印")
+	var later := _entry()
+	assert_eq(later.view().shown_box(), "silver", "閉じて開き直しても、ボタンを押すまでは表の箱")
+	assert_eq(later.view().selected, "front_dragon")
+	assert_null(later.fx())
+	side.pressed.emit()
 	assert_eq(view.shown_box(), "fleece", "裏の箱が出てくる")
 	assert_eq(view.selected, "slime")
 	assert_true(view.letter.visible)
+	assert_false(view.locked_paper.visible)
+	assert_null(side.icon, "開いたら錠前の印は無い")
 	assert_false(_button(view, "AuthorChallengeButton").disabled)
 	assert_eq(entry.record().unlock_waiting(), "", "1回だけ")
-	assert_eq(_entry().view().shown_box(), "fleece", "次に開いた時も、まだの挑戦状がある裏の箱")
+	assert_eq(_entry().view().shown_box(), "fleece", "次に開いた時は、まだの挑戦状がある裏の箱")
+
+# --- 鍵を開ける演出（rbm_box_unlock_fx.gd）-------------------------------------
+
+const BoxUnlock := preload("res://src/bossmaker/author/fx/rbm_box_unlock_fx.gd")
+const AudioNode := preload("res://src/bossmaker/rbm_audio.gd")
+
+## 表を全部倒した人が、「裏の箱」のボタンを押した所。演出が始まっている
+func _unlocking_entry() -> RBMAuthorChallengeEntry:
+	RBMDeskFx.mode = "on"
+	_record(FRONT, ["silver"])
+	var entry := _entry()
+	assert_null(entry.fx(), "画面を開いただけでは始まらない")
+	assert_eq(entry.view().shown_box(), "silver")
+	_button(entry.view(), "AuthorBox_fleece").pressed.emit()
+	return entry
+
+func test_the_key_opens_the_back_box_and_hands_the_screen_back() -> void:
+	var entry := _unlocking_entry()
+	var view := entry.view()
+	var fx := entry.fx() as BoxUnlock
+	assert_not_null(fx, "ボタンを押すと、鍵が来る所から始まる")
+	_button(view, "AuthorBox_fleece").pressed.emit()
+	assert_eq(entry.fx(), fx, "途中でもう一度押しても、始め直さない")
+	assert_eq(view.shown_box(), "fleece")
+	assert_eq(entry.record().unlock_waiting(), "", "途中でゲームを閉じても、次は開いた箱から")
+	for i in 2:
+		assert_false(view._tabs[i].visible, "手紙・名簿の札は、手紙が置かれてから")
+	assert_eq(view._slots["slime"].z_index, 0, "閉まったふたより手前に出ない")
+	fx.jump(BoxUnlock.CLOSE_UP + 10.0)
+	assert_true(fx._close.visible, "錠前の場面")
+	assert_eq(fx._close.at, 10)
+	fx.jump(BoxUnlock.CLOSE_UP + fx._reel.count())
+	assert_false(fx._close.visible, "光が消えて、上から見た箱にもどる")
+	fx.jump(BoxUnlock.DONE)
+	await wait_process_frames(2)
+	assert_null(entry.fx())
+	for i in 2:
+		assert_true(view._tabs[i].visible)
+	assert_eq(view._slots["slime"].z_index, 1)
+	assert_true(view.letter.visible)
+	assert_eq(view.letter.modulate, Color.WHITE)
+	assert_eq(view.selected, "slime")
+	assert_false(view._cases["silver"].visible)
+	assert_true(view._cases["fleece"].visible)
+	assert_eq(view._cases["fleece"].offset_transform_position, Vector2.ZERO)
+	RBMDeskFx.mode = "off"
+	_button(view, "AuthorBox_silver").pressed.emit()
+	assert_eq(view.shown_box(), "silver")
+	RBMDeskFx.mode = "on"
+	_button(view, "AuthorBox_fleece").pressed.emit()
+	assert_null(entry.fx(), "演出は1回だけ。次からは、ふつうに箱が入れ替わる")
+	assert_eq(view.shown_box(), "fleece")
+	RBMDeskFx.mode = "off"
+	assert_eq(_entry().view().shown_box(), "fleece", "開き直しても開いたまま")
+
+func test_skipping_the_key_at_any_moment_leaves_the_same_open_box() -> void:
+	for at: float in [20.0, 45.0, 120.0, 330.0, 380.0, 430.0]:
+		RBMLocalStageRepository.set_stages_dir_for_testing("user://test_letter_sides_%d/stages" % Time.get_ticks_usec())
+		var entry := _unlocking_entry()
+		var view := entry.view()
+		entry.fx().jump(at)
+		entry.fx().skip()
+		await wait_process_frames(2)
+		assert_null(entry.fx(), "%d" % at)
+		assert_eq(view.shown_box(), "fleece")
+		assert_true(view._cases["fleece"].visible and not view._cases["silver"].visible)
+		assert_true(view._tabs[0].visible and view._tabs[1].visible)
+		assert_eq(view.letter.modulate, Color.WHITE)
+		assert_eq(view._cases["fleece"].offset_transform_position, Vector2.ZERO)
+		entry.queue_free()
+		await wait_process_frames(1)
+
+## 銀の称号を「あとで」にした後は、表の箱のまま。そこで「裏の箱」を押し、演出の間に表のカセットへフォーカスがもどっても、裏の箱のまま
+## （2027-01-02。もどした先のカセットが選び直されて、演出の後に表の箱が出ていた）
+func test_the_back_box_stays_when_the_focus_goes_back_to_the_front() -> void:
+	_record(FRONT.slice(0, 14))
+	var entry := _entry()
+	var view := entry.view()
+	assert_eq(view.selected, "front_dragon")
+	entry.record().mark_cleared("front_dragon", 9)
+	entry.record().mark_box_seen("silver")
+	entry._show_view() # 戦闘から戻った時と同じ
+	RBMDeskFx.mode = "on"
+	entry._give_title("silver", true)
+	var award := entry.fx() as RBMTitleAwardFx
+	award.jump(RBMTitleAwardFx.ASK + 1.0)
+	_button(award, "AwardLaterButton").pressed.emit()
+	award.jump(award.length)
+	await wait_process_frames(4)
+	assert_null(entry.fx(), "称号の後に、勝手には始まらない")
+	assert_eq(view.shown_box(), "silver")
+	assert_eq(get_viewport().gui_get_focus_owner(), view.slot("front_dragon"))
+	_button(view, "AuthorBox_fleece").pressed.emit()
+	var fx := entry.fx() as BoxUnlock
+	assert_not_null(fx)
+	assert_eq(view.selected, "slime")
+	assert_eq(view.shown_box(), "fleece")
+	view._slots["front_dragon"].focus_entered.emit()
+	assert_eq(view.selected, "slime", "演出の間は選び直さない")
+	fx.jump(BoxUnlock.DONE)
+	await wait_process_frames(3)
+	assert_eq(view.shown_box(), "fleece", "終わっても裏の箱")
+	assert_true(view._cases["fleece"].visible and not view._cases["silver"].visible)
+	assert_eq(get_viewport().gui_get_focus_owner(), view.slot("slime"), "裏の1本目から選べる")
+
+func test_the_baked_key_scene_matches_the_animation() -> void:
+	var reel: BoxUnlock.Reel = load(BoxUnlock.KEY)
+	assert_eq(reel.size, Vector2i(640, 360))
+	assert_eq(reel.marks.size(), reel.count())
+	assert_gt(reel.count(), int(BoxUnlock.T.end), "光の中で上から見た箱に替わるまで続く")
+	assert_eq(BoxUnlock.CLOSE_UP + float(BoxUnlock.T.end), BoxUnlock.LID.x)
+	assert_gt(reel.colors.size(), 8)
+	for i in [0, 84, 160, 220, 312, reel.count() - 1]:
+		var dots := reel.pixels(i)
+		assert_eq(dots.size(), 640 * 360, "%dコマ目" % i)
+		var top := 0
+		for v in dots: top = maxi(top, v)
+		assert_lt(top, reel.colors.size(), "色の番号が表の中にある")
+
+func test_every_sound_of_the_key_exists_and_the_music_starts_with_the_light() -> void:
+	var entry := _unlocking_entry()
+	var fx := entry.fx() as BoxUnlock
+	for cue in fx.cues:
+		assert_true(AudioNode.Catalog.FILES.has(cue[1]), cue[1])
+		assert_true(ResourceLoader.exists(AudioNode.Catalog.FILES.get(cue[1], "")), cue[1])
+		assert_true(RBMDeskFx.LEAD.has(cue[1]) or cue[1] in ["desk_set_down", "desk_lid_rest"], cue[1])
+	var music: AudioStream = load(AudioNode.Catalog.FILES["desk_key_open"])
+	assert_gt(music.get_length(), (BoxUnlock.HUSH - BoxUnlock.OPEN + float(RBMDeskFx.LEAD["desk_key_open"])) / 60.0)
+	assert_eq(fx.ringing(), 0.0, "ふたが上がる前に飛ばしたら、音楽は鳴らない")
+	fx.jump(200.0)
+	assert_eq(fx.ringing(), 0.0)
+	fx.jump(400.0)
+	assert_almost_eq(fx.ringing(), (BoxUnlock.HUSH - 400.0) / 60.0, 0.05)
+	fx.skip()
 
 func test_the_front_and_back_have_their_own_steam_achievements() -> void:
 	var steam := FakeSteam.new()

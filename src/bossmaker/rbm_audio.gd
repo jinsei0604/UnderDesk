@@ -50,6 +50,24 @@ func play_sound(key: String, gain_db: float = 0.0) -> void:
 	player.volume_db = -9.0 + gain_db
 	player.play()
 
+## 長い音（箱が開いた時の音楽など）: 後から短い音が続いても途中で切れないよう、MAX_VOICES とは別の再生役で鳴らす。stop_all() で一緒に止まる。
+func play_long(key: String, gain_db: float = 0.0) -> void:
+	if not Catalog.FILES.has(key):
+		return
+	history.append(key)
+	if history.size() > 64: history.pop_front()
+	if muted or not is_inside_tree(): return
+	if not _cache.has(key): _cache[key] = load(Catalog.FILES[key])
+	var player := AudioStreamPlayer.new()
+	player.stream = _cache[key]
+	player.volume_db = -9.0 + gain_db
+	add_child(player)
+	player.finished.connect(func():
+		_jumped.erase(player)
+		player.queue_free())
+	_jumped.append(player)
+	player.play()
+
 func stop_all() -> void:
 	for player in _players: player.stop()
 	for player in _jumped:
@@ -59,6 +77,7 @@ func stop_all() -> void:
 ## 通しの音（key）を、演出の時刻を飛ばした先（position 秒）から鳴らし直す（戦闘テンポ 2026-10-16、rbm_tempo_map.gd）。
 ## 今鳴っている声はそのまま fade 秒で消し、同じ音を飛ばした先から別の再生役で fade 秒かけて鳴らし始める。
 ## 鳴っていなければ何もしない。stop_all() で一緒に止まる。
+## _jumped = MAX_VOICES とは別の再生役（play_long と、ここで鳴らし直した音）
 var _jumped: Array[AudioStreamPlayer] = []
 func jump(key: String, position: float, fade: float = 0.04) -> void:
 	if not _cache.has(key):

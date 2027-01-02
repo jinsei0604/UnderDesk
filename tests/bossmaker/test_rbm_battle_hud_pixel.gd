@@ -92,6 +92,27 @@ func test_the_pixel_fonts_are_never_smoothed() -> void:
 	var license := FileAccess.get_file_as_string("res://licenses/LICENSES.txt")
 	assert_true(license.contains("PixelMplus"), "the font is listed with the other licences")
 
+## 太字の英字 N・W・m・w は、元の字体だとすき間がつぶれて四角に見えた（「Welcome」が「Nelcome」、「Home」が「Ho■e」）。
+## 同じ幅のまま描き直した形になっているかを、塗ったドットの数で見る（2027-01-02）。
+func test_the_bold_english_letters_keep_their_gaps() -> void:
+	var ts := TextServerManager.get_primary_interface()
+	for path in ["res://assets_bossmaker/fonts/PixelMplus12-Bold.ttf", "res://assets_bossmaker/fonts/MCPixel12zh-Bold.ttf"]:
+		var font: FontFile = load(path)
+		for spec in [["N", 33], ["W", 31], ["m", 21], ["w", 21], ["H", 37]]: # H は直していない字（数え方の確かめ）
+			var rid := font.get_rids()[0]
+			var shape := ts.font_get_glyph_contours(rid, 120, ts.font_get_glyph_index(rid, 120, (spec[0] as String).unicode_at(0), 0))
+			var points: PackedVector3Array = shape.points
+			var area := 0.0
+			var from := 0
+			for to: int in shape.contours:
+				for i in range(from, to + 1):
+					var a := points[i]
+					var b := points[from if i == to else i + 1]
+					area += a.x * b.y - b.x * a.y
+				from = to + 1
+			assert_almost_eq(absf(area) / 2.0 / 100.0, float(spec[1]), 0.6, "%s の %s: 塗ったドットの数" % [path.get_file(), spec[0]])
+			assert_eq(font.get_char_size((spec[0] as String).unicode_at(0), 24).x, 12.0, "字の幅はそのまま")
+
 func test_the_command_buttons_use_the_pixel_font() -> void:
 	var view := await _open("challenge")
 	for name in ["AttackButton", "OpenSkillListButton", "DefendButton"]:

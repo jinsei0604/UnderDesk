@@ -28,6 +28,8 @@ const SamuraiWind = preload("res://src/bossmaker/visuals/rbm_samurai_wind_finish
 const SamuraiWindBlock = preload("res://src/bossmaker/visuals/rbm_samurai_wind_block.gd")
 const TankHammer = preload("res://src/bossmaker/visuals/rbm_tank_hammer_finish.gd")
 const TankHammerImpactFrame = preload("res://src/bossmaker/visuals/rbm_tank_hammer_impact_frame.gd")
+const TankHammerMotion = preload("res://src/bossmaker/visuals/rbm_tank_hammer_motion.gd")
+const BattlefieldCamera = preload("res://src/bossmaker/visuals/rbm_battlefield_camera.gd")
 const AwakeningTransform = preload("res://src/bossmaker/visuals/rbm_boss_awakening_transform.gd")
 const GentlemanAwakening = preload("res://src/bossmaker/visuals/rbm_gentleman_awakening.gd")
 const GentlemanAura = preload("res://src/bossmaker/visuals/rbm_gentleman_aura.gd")
@@ -154,9 +156,22 @@ var _tank_impact_frame: Node2D
 var _tank_finish := false
 var _tank_elapsed := -1.0
 var _tank_shake := Vector2.ZERO
-## 白黒ヒットストップの実時間(着弾の瞬間、TankHammer.age=IMPACT_MOMENTの
-## まま静止する長さ)。tank専用の分岐でのみ使う——他の必殺技には影響しない。
+## 当たった瞬間に止める長さ(秒)。この間 TankHammer.age は IMPACT_MOMENT のまま。tank専用の分岐でのみ使う——他の必殺技には影響しない。
 const TANK_HITSTOP_DURATION := 0.12
+## 止まっている間に、割れ目の出だしがのびきるまで
+const TANK_OPENING := 0.05
+## 当たった時に戦場ごと沈んで戻る動き（最初のずれ px と、おさまるまでの秒）と、爆発の揺れの強さ（px）
+const TANK_JOLT := 10.0
+const TANK_JOLT_TIME := 0.30
+const TANK_TREMBLE := 6.0
+var _tank_camera: RefCounted
+## ハンマーが地面に当たった後か・止めた長さ
+var _tank_struck := false
+var _tank_held := 0.0
+## 止まっている間の、ボスの小さな震え
+var _tank_rattle := Vector2.ZERO
+## ほかの列の地面へ歩いて行った味方の、地面の縦のずれ（足元の影が、元の列に残らないように。跳んだ高さは入れない）
+var ground_shift := {}
 
 ## 覚醒(Awakening)の再生専用状態。演出内容そのものはボス固有(コード設計方針参照)。
 ## 覚醒対応の4体(竜・朽ちた機械武者・宇宙飛行士・異形紳士)は _play_awakening_entry() で
@@ -237,7 +252,8 @@ func _ready() -> void:
 	_tank_hammer.visible = false
 	add_child(_tank_hammer)
 	_tank_impact_frame = TankHammerImpactFrame.new()
-	_tank_impact_frame.z_index = 85
+	# 床の土ぼこりなので、キャラの手前・HUD の後ろ
+	_tank_impact_frame.z_index = 12
 	_tank_impact_frame.visible = false
 	add_child(_tank_impact_frame)
 	_awakening_transform = AwakeningTransform.new()
@@ -531,6 +547,9 @@ func play_entry(entry: Dictionary, skill: Dictionary = {}) -> void:
 		var target_foot := _foot(target_key) + Vector2(_guard_offsets.get(target_key, Vector2.ZERO))
 		var range_offset := Vector2(_engagement_distance(), 0) if _actor == "boss" else Vector2(-_engagement_distance(), 0)
 		_motion_offset = target_foot + range_offset - _foot(_actor)
+	if _tank_finish:
+		_motion_offset = TankHammerMotion.landing(_foot("boss")) - _foot(_actor)
+		_visuals[_actor].z_index = 4
 	for key in _counters:
 		_counter_offsets[key] = _foot("boss") + (_motion_offset if _actor == "boss" else Vector2.ZERO) - Vector2(maxf(95, _engagement_distance() - 20), 0) - _foot(key)
 		_visuals[key].z_index = 4
@@ -564,6 +583,19 @@ func play_entry(entry: Dictionary, skill: Dictionary = {}) -> void:
 		_tween.tween_method(_butler_finish_progress, 0.0, 2.4, 2.4)
 		_tween.tween_callback(_finish)
 		return
+	if _tank_finish:
+		# Keep the presenter on this entry until every finish layer has ended.
+		# The leap and the swing end together at the contact (_tank_hitstop_begin:
+		# the damage number, the boss' hit pose and the sounds all belong to it);
+		# then everything holds still for a moment except the blow itself, and the
+		# explosion runs to the end.
+		_tween.tween_method(_tank_finish_progress, 0.0, TankHammer.IMPACT_MOMENT, TankHammer.IMPACT_MOMENT)
+		_tween.tween_callback(_tank_hitstop_begin)
+		_tween.tween_method(_tank_hitstop_progress, 0.0, TANK_HITSTOP_DURATION, TANK_HITSTOP_DURATION)
+		_tween.tween_callback(_tank_hitstop_end)
+		_tween.tween_method(_tank_finish_progress, TankHammer.IMPACT_MOMENT, TankHammer.TOTAL_DURATION, TankHammer.TOTAL_DURATION - TankHammer.IMPACT_MOMENT)
+		_tween.tween_callback(_finish)
+		return
 	_tween.tween_callback(_strike)
 	if _hero_finish:
 		# Keep the presenter on this entry until every finish layer has ended.
@@ -579,19 +611,6 @@ func play_entry(entry: Dictionary, skill: Dictionary = {}) -> void:
 		# Keep the presenter on this entry until every finish layer has ended.
 		var samurai_total: float = SAMURAI_WIND_START_DELAY + SamuraiWind.AFTERMATH_START + SamuraiWind.AFTERMATH_DURATION + 0.05
 		_tween.tween_method(_samurai_finish_progress, 0.0, samurai_total, samurai_total)
-		_tween.tween_callback(_finish)
-		return
-	if _tank_finish:
-		# Keep the presenter on this entry until every finish layer has ended.
-		# The swing-down and the post-impact explosion are two tween_method
-		# segments with a tween_interval() hitstop in between (the same Tween
-		# primitives the counter sequence below already uses) so the white/
-		# black impact frame gets a real paused moment on screen.
-		_tween.tween_method(_tank_finish_progress, 0.0, TankHammer.IMPACT_MOMENT, TankHammer.IMPACT_MOMENT)
-		_tween.tween_callback(_tank_hitstop_begin)
-		_tween.tween_interval(TANK_HITSTOP_DURATION)
-		_tween.tween_callback(_tank_hitstop_end)
-		_tween.tween_method(_tank_finish_progress, TankHammer.IMPACT_MOMENT, TankHammer.TOTAL_DURATION, TankHammer.TOTAL_DURATION - TankHammer.IMPACT_MOMENT)
 		_tween.tween_callback(_finish)
 		return
 	_tween.tween_interval(0.10)
@@ -810,13 +829,17 @@ func _release() -> void:
 	if not _guards.is_empty(): _sound.play_sound("cover_move", -5)
 	_phase = "travel"
 	_progress = 0.0
-	_pose(_actor, int(_profile["impact_pose"]))
+	# 渾身の一撃は、振りかぶったまま跳んで、当たる時に振り下ろす（_tank_move が姿勢を決める）
+	if not _tank_finish:
+		_pose(_actor, int(_profile["impact_pose"]))
 	for key in _guards:
 		_pose(key, Motions.Pose.GUARD)
 
 func _travel_progress(value: float) -> void:
 	_progress = value
-	if _visuals.has(_actor):
+	if _tank_finish:
+		_tank_move(value * TankHammerMotion.TRAVEL)
+	elif _visuals.has(_actor):
 		var visual: Control = _visuals[_actor]
 		visual.position = (Vector2(_homes[_actor]) + _motion_offset * value).round()
 	for key in _guards:
@@ -1159,65 +1182,96 @@ func _clear_samurai_finish() -> void:
 		_samurai_wind_block.visible = false
 		_samurai_wind_block.age = -1.0
 
+## 渾身の一撃の体の動き（rbm_tank_hammer_motion.gd）。t = 放してからの秒
+func _tank_move(t: float) -> void:
+	if not _visuals.has(_actor):
+		return
+	var visual: Control = _visuals[_actor]
+	var stand: Vector2 = visual.call("foot_position") if visual.has_method("foot_position") else Vector2.ZERO
+	var home := Vector2(_homes[_actor]) + stand
+	var land := home + _motion_offset
+	visual.position = (TankHammerMotion.foot(t, home, land) - stand).round()
+	ground_shift[_actor] = TankHammerMotion.ground(t, home, land).y - home.y
+	_pose(_actor, TankHammerMotion.pose(t))
+	_tank_hammer.trail = TankHammerMotion.trail(t + maxf(_tank_held, 0.0), home, land)
+	_queue_visual_redraw()
+
 ## Drives rbm_tank_hammer_finish.gd's own age across two tween_method
 ## segments (before and after the hitstop interval in play_entry()); both
 ## segments share this one callback since age only ever increases.
 func _tank_finish_progress(age: float) -> void:
-	_clear_tank_shake()
 	_tank_hammer.visible = true
 	_tank_hammer.age = age
-	var dir_x := signf(_foot("boss").x - _foot(_actor).x)
-	_tank_hammer.origin = _foot(_actor) + Vector2(dir_x * 14.0, -150.0)
 	_tank_hammer.impact_point = _foot("boss")
 	_tank_hammer.canvas_size = size
 	_phase = "tank_finish"
-	if age < TankHammer.AFTERMATH_START + 0.3 or bool(_unit_state("boss").get("is_downed", false)):
-		_pose("boss", Motions.Pose.HIT)
-	else:
-		_pose("boss", Motions.Pose.IDLE)
+	var it := age - TankHammer.IMPACT_MOMENT
+	_tank_move(TankHammerMotion.CONTACT + it)
+	if it >= 0.0:
+		var hurt := age < TankHammer.AFTERMATH_START + 0.3 or bool(_unit_state("boss").get("is_downed", false))
+		_pose("boss", Motions.Pose.HIT if hurt else Motions.Pose.IDLE)
 	if is_instance_valid(_sound):
-		# hammer_swing plays almost fully underneath the generic
-		# neutral_blunt_swing/neutral_impact_heavy cues that every tank attack
-		# already triggers (see _play_se()) -- gain -5 keeps it audible as
-		# texture without stacking another full-strength layer on top of them.
 		if _tank_elapsed < 0.02 and age >= 0.02: _sound.play_sound("hammer_swing", -5)
 		var second_cue: float = TankHammer.IMPACT_MOMENT + TankHammer.SECOND_IMPACT_DELAY
 		if _tank_elapsed < second_cue and age >= second_cue: _sound.play_sound("hammer_burst_second", -6)
 	_tank_elapsed = age
-	var it := age - TankHammer.IMPACT_MOMENT
-	var shake_force := 0.0
-	if it >= 0.0 and it < 0.26:
-		shake_force = 20.0 * (1.0 - it / 0.26)
-	var it2 := it - TankHammer.SECOND_IMPACT_DELAY
-	if it2 >= 0.0 and it2 < 0.16:
-		var s2 := 10.0 * (1.0 - it2 / 0.16)
-		if s2 > shake_force: shake_force = s2
-	if shake_force > 0.05:
-		_tank_shake = (Vector2(sin(age * 144), cos(age * 186)) * shake_force).snapped(Vector2(2, 2))
-		for visual in _visuals.values(): visual.position += _tank_shake
-		_tank_hammer.position = _tank_shake
+	if it < 0.0 or not _tank_struck:
+		if _tank_camera == null:
+			_tank_camera = BattlefieldCamera.new()
+			_tank_camera.attach(self)
+	else:
+		_tank_blow(TANK_HITSTOP_DURATION + it)
 	_tank_hammer.queue_redraw()
 
-## Fires the instant the hammer reaches the ground: shows the white/black
-## impact frame (which the following tween_interval() in play_entry() keeps
-## on screen for TANK_HITSTOP_DURATION) and plays the contact sound.
+## ハンマーが地面に当たった瞬間: 数字・ボスののけぞりと光・音・割れる床が、ここでそろって始まる
 func _tank_hitstop_begin() -> void:
+	_tank_struck = true
+	_tank_move(TankHammerMotion.CONTACT)
+	_play_se("impact")
 	if is_instance_valid(_sound): _sound.play_sound("hammer_impact", 0)
-	_tank_impact_frame.visible = true
-	_tank_impact_frame.canvas_size = size
-	_tank_impact_frame.contact_point = _foot("boss")
-	_tank_impact_frame.ground_y = minf(_foot(_actor).y, _foot("boss").y) - 6.0
-	_tank_impact_frame.hammer_facing = signf(_foot("boss").x - _foot(_actor).x)
-	_tank_impact_frame.tank_rect = _char_rect(_visuals.get(_actor))
-	_tank_impact_frame.boss_rect = _char_rect(_visuals.get("boss"))
-	_tank_impact_frame.queue_redraw()
+	_tank_impact_frame.begin(self, _foot("boss"))
+	_tank_blow(0.0)
+	_finish_strike()
+	_phase = "tank_finish"
 
-## Fires the instant color returns: hides the impact frame and starts the
-## explosion beat (the following tween_method resumes TankHammer.age here).
+## 止まっている間: 割れ目の出だしがのび、床がめくれ上がり、ボスだけが小さく震える
+func _tank_hitstop_progress(held: float) -> void:
+	_clear_tank_rattle()
+	_tank_hammer.opening = clampf(held / TANK_OPENING, 0.0, 1.0)
+	# ハンマーが通った跡だけは、止まっている間も後ろが追いついて消える
+	_tank_held = held
+	_tank_move(TankHammerMotion.CONTACT)
+	_tank_hammer.queue_redraw()
+	_tank_rattle = Vector2((4.0 if int(held * 30.0) % 2 == 0 else -4.0) * _shake_strength(), 0)
+	_visuals["boss"].position += _tank_rattle
+	_tank_blow(held)
+
+## 当たってから held 秒の、割れた床と、戦場ごとの沈み込み・揺れ（HUD は揺らさない。COMBAT_PRESENTATION §4.2）
+func _tank_blow(held: float) -> void:
+	var blast := held - TANK_HITSTOP_DURATION
+	var second := blast - TankHammer.SECOND_IMPACT_DELAY
+	var force := 0.0
+	if blast >= 0.0: force = maxf(0.0, 1.0 - blast / 0.28)
+	if second >= 0.0: force = maxf(force, 0.6 * maxf(0.0, 1.0 - second / 0.20))
+	_tank_impact_frame.show_at(held, 0.34 * force)
+	# 戦場は1回だけ沈んで戻る。大きく何度も往復させると、明るい背景では画面がちらついて見える（ACCESSIBILITY §5 の数え方で確かめた）
+	var u := clampf(held / TANK_JOLT_TIME, 0.0, 1.0)
+	var sink := cos(PI * 1.5 * u) * (1.0 - u) * (1.0 - u) * TANK_JOLT
+	var pattern: Vector2 = BattlefieldCamera.PATTERN[int(maxf(blast, 0.0) * 30.0) % BattlefieldCamera.PATTERN.size()]
+	_tank_shake = ((Vector2(0, sink) + pattern * TANK_TREMBLE * force * force) * _shake_strength()).snapped(Vector2(2, 2))
+	if _tank_camera != null:
+		_tank_camera._offset = _tank_shake
+		_tank_camera.apply()
+
+func _shake_strength() -> float:
+	return clampf(float(get_meta("presentation_shake_strength", 1.0)), 0.0, 1.0)
+
+## Fires when the hold is over: starts the explosion beat (the following
+## tween_method resumes TankHammer.age here).
 func _tank_hitstop_end() -> void:
-	_tank_impact_frame.visible = false
-	_pose("boss", Motions.Pose.HIT)
-	_flash("boss")
+	_clear_tank_rattle()
+	_tank_held = TANK_HITSTOP_DURATION
+	_tank_hammer.opening = 1.0
 	# hammer_burst starts 120ms after hammer_impact while hammer_impact.wav is
 	# still ~140ms from finishing (both were mastered like every other cue --
 	# see the measurement in the completion report), so the two waveforms
@@ -1227,30 +1281,29 @@ func _tank_hitstop_end() -> void:
 	# what the other finishes ever reach.
 	if is_instance_valid(_sound): _sound.play_sound("hammer_burst", -1)
 
-func _clear_tank_shake() -> void:
-	if _tank_shake != Vector2.ZERO:
-		for visual in _visuals.values():
-			if is_instance_valid(visual): visual.position -= _tank_shake
-	_tank_shake = Vector2.ZERO
-	if is_instance_valid(_tank_hammer): _tank_hammer.position = Vector2.ZERO
+func _clear_tank_rattle() -> void:
+	if _tank_rattle != Vector2.ZERO and is_instance_valid(_visuals.get("boss")):
+		_visuals["boss"].position -= _tank_rattle
+	_tank_rattle = Vector2.ZERO
 
 func _clear_tank_finish() -> void:
-	_clear_tank_shake()
+	_clear_tank_rattle()
 	_tank_finish = false
+	_tank_struck = false
+	_tank_held = 0.0
 	_tank_elapsed = -1.0
+	_tank_shake = Vector2.ZERO
+	ground_shift.clear()
 	if is_instance_valid(_tank_hammer):
 		_tank_hammer.visible = false
 		_tank_hammer.age = -1.0
+		_tank_hammer.opening = 1.0
+		_tank_hammer.trail.clear()
 	if is_instance_valid(_tank_impact_frame):
-		_tank_impact_frame.visible = false
-
-## Screen-space bounding rect of a character visual, for the impact frame's
-## blocky silhouettes (visible_rect() is in the visual's own local space).
-func _char_rect(visual: Variant) -> Rect2:
-	if not is_instance_valid(visual) or not visual.has_method("visible_rect"):
-		return Rect2()
-	var vr: Rect2 = visual.call("visible_rect")
-	return Rect2(visual.position + vr.position, vr.size)
+		_tank_impact_frame.stop()
+	if _tank_camera != null:
+		_tank_camera.reset()
+	_tank_camera = null
 
 ## 覚醒(Awakening)専用の再生経路——windup/travel/strikeの汎用チェーンを
 ## 一切経由しない、独立したTween(_play_awakening_entry()自身が新しい

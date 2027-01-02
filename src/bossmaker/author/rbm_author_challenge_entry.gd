@@ -10,6 +10,8 @@ extends Control
 ## - 演出を出さない環境（自動テスト）でも、進み方と結果は同じ。
 
 signal exit_requested
+## 裏の箱の鍵を開ける演出が始まった（終わるまで曲を止めておくため。RBMGameRoot）
+signal unlocking(started: RBMDeskFx)
 
 const View := preload("res://src/bossmaker/author/rbm_author_challenge_view.gd")
 const TvEntry := preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_view.title_requested.connect(_on_title_requested)
 	_view.close_requested.connect(leave)
 	_view.selection_changed.connect(func(_id: String): _prepare_soon())
+	_view.unlock_requested.connect(_unlock_box)
 	_view.ledger_source = func(ids: Array) -> Dictionary: return _social().letter_board(ids) if _social() != null else {"state": "failed"}
 	_view.total_source = func(id: String) -> int: return _social().letter_total(id) if _social() != null else -1
 	add_child(_view)
@@ -111,8 +114,9 @@ func enter(shot: RBMScreenShot = null) -> void:
 func _warm_up() -> void:
 	_ensure_battle_view()
 	TvEntry.warm(self)
-	RBMDeskFx.warm_shaders(self, AuthorTv.shaders() + RBMLetterBurnFx.shaders() + RBMTitleAwardFx.shaders())
+	RBMDeskFx.warm_shaders(self, AuthorTv.shaders() + RBMLetterBurnFx.shaders() + RBMTitleAwardFx.shaders() + [View.BoxUnlock.SHADER])
 	RBMTitleAwardFx.warm()
+	_warm_unlock()
 	_prepare_soon()
 
 func _opened() -> void:
@@ -136,7 +140,7 @@ func set_title_language(language: String) -> void:
 
 func _refresh_view() -> void:
 	var r := record()
-	_view.show_state(r.entries(), r.cleared_ids(), r.worn_title())
+	_view.show_state(r.entries(), r.cleared_ids(), r.worn_title(), r.unlock_waiting())
 
 func _show_view() -> void:
 	if _battle_view != null:
@@ -154,24 +158,34 @@ func _run(started: RBMDeskFx, then: Callable) -> void:
 		then.call()
 
 ## まだ見せていない知らせを1つずつ: 全部倒した時の最後の手紙と特別な称号 → 裏ボス。
+## 次の箱（裏）の錠前は、ここでは開けない（その箱のボタンを押した時に _unlock_box）。
 func _next_news() -> void:
 	var box := record().box_waiting()
 	if not box.is_empty():
 		_show_last_letter(box)
-		return
-	var opened := record().unlock_waiting()
-	if not opened.is_empty():
-		_unlock_box(opened)
 	else:
 		_reveal_secret()
 
-## 前の箱を全部倒して、次の箱（裏）が初めて開く時: その箱がすべって出てくる。
-## 鍵を開ける専用の演出は、ユーザーが動画を見て決めてから入れる（2027-01-02。ここから始める）。
+## 前の箱を全部倒した後で、次の箱（裏）のボタンを初めて押した時（1回だけ）: 鍵が来て、錠前が開く（rbm_box_unlock_fx.gd）。その間は曲を流さない。
 func _unlock_box(box: String) -> void:
+	if fx() != null or not _playing.is_empty() or record().unlock_waiting() != box:
+		return
 	_record.mark_box_opened(box)
 	_refresh_view()
-	_view.open_box(box)
-	_view.focus_selected()
+	var started := _view.unlock_box(box)
+	if started == null:
+		_view.focus_selected()
+		return
+	_prepare_timer.stop() # 次のボスの素材は、演出が終わってから読む
+	unlocking.emit(started)
+	_run(started, func():
+		_view.focus_selected()
+		_prepare_soon())
+
+## 鍵が届いている時だけ、錠前を開ける演出の絵を裏で読んでおく（裏の箱のボタンを押した時に、すぐ始まるように）。
+func _warm_unlock() -> void:
+	if RBMDeskFx.enabled() and not record().unlock_waiting().is_empty():
+		View.BoxUnlock.warm()
 
 ## 裏ボスが初めてあらわれる時に、1回だけ（最後の手紙の後。後から裏ボスが入った時は、次に画面を開いた時）。
 ## 今は、そのカセットを選んで見せるだけ。専用の演出を作ったら、ここから始める。
@@ -249,6 +263,7 @@ func _on_won() -> void:
 	var turns := _battle_view.session.battle.current_turn if _battle_view.session != null else 0
 	if record().mark_cleared(_playing, turns):
 		_won = _playing
+		_warm_unlock()
 	_sync_achievements()
 	_sync_ledger()
 

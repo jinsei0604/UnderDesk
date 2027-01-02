@@ -111,6 +111,7 @@
 - 日本語の画面に英語を混ぜない（例:「Creatorに戻る」）。固有名詞として残す場合は全画面で統一する。
 - CSVを変えたら `.translation` を作り直す（Godotで取り込む）。
 - 中国語（2027-01-02〜）: `localization/ui_strings.csv` の `zh` の列。字は専用のドットの字（`MCPixel12zh`・`MCPixel10zh`）で、`RBMDesktop.font_regular()` などが今の言語の字を返す。ゲーム中に言語を変えた時は `RBMDesktop.refresh_fonts()` が画面の字を入れ替える（自分の字を持ち続ける物には `own_font` の印）。字の足りない文字・長さ・行の高さは `test_rbm_chinese_2027_01_02.gd` が見る。
+- 太字の英字 N・W・m・w（`PixelMplus12-Bold.ttf`・`MCPixel12zh-Bold.ttf`）は、元の字体だとすき間がつぶれて読めない（Welcome が Nelcome、Home が Ho■e に見える）ので、同じ幅のまま描き直してある（2027-01-02）。字体を入れ替えたり作り直したりした時に元へ戻っていないかは `test_rbm_battle_hud_pixel.gd` が見る。英語の字を足したら、等倍の画面で読めるか確かめる。
 
 ---
 

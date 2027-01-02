@@ -4,9 +4,9 @@ extends Control
 ## 左 = 金のカセットが15本入った黒い箱、右 = 選んだ1本に添えられた手紙（RBMAuthorLetter）。
 ## 倒すと、カセットに「撃破」の判子が押され、手紙のリボンが金になり、「この称号をつける」が出る。
 ## 寸法は案の絵（640×360 のドット）の2倍。机と箱・手紙の紙・リボン・封蝋は、先に描いておいた絵（assets_bossmaker/ui/author/）。
-## 箱が2つ以上ある時（RBMAuthorChallenges.BOXES）は、上の帯に「つぎの箱」「まえの箱」が出る。
+## 上の帯の「表の箱」「裏の箱」で箱を入れ替える。鍵がかかっている箱のボタンには錠前の印がつく。
 ##
-## 使うのは下の4つの合図と、show_state()・select()・selected・cassette()・letter・celebrate() だけ。戦闘・記録・称号の処理はここには無い。
+## 使うのは下の5つの合図と、show_state()・select()・selected・cassette()・letter・celebrate() だけ。戦闘・記録・称号の処理はここには無い。
 
 ## 「このカセットで挑戦する」を押した
 signal challenge_requested(id: String)
@@ -16,6 +16,8 @@ signal title_requested(id: String)
 signal close_requested
 ## 選んでいるカセットが変わった
 signal selection_changed(id: String)
+## 鍵が届いている箱のボタンを押した（ここで初めて錠前を開ける。勝手には開けない・2027-01-02 ユーザーの決定）
+signal unlock_requested(box_id: String)
 
 const M := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
 const Letter := preload("res://src/bossmaker/author/rbm_author_letter.gd")
@@ -23,6 +25,7 @@ const Ledger := preload("res://src/bossmaker/author/rbm_letter_ledger.gd")
 const LockedPaper := preload("res://src/bossmaker/author/rbm_letter_locked.gd")
 const PaperTurn := preload("res://src/bossmaker/author/fx/rbm_paper_turn_fx.gd")
 const BoxSlide := preload("res://src/bossmaker/author/fx/rbm_box_slide_fx.gd")
+const BoxUnlock := preload("res://src/bossmaker/author/fx/rbm_box_unlock_fx.gd")
 const K := RBMDesktop.K
 const ART := "res://assets_bossmaker/ui/author/"
 ## 箱の中の1本目の場所と間（ドット）
@@ -62,8 +65,12 @@ var total_source: Callable
 var _tabs: Array[PaperTab] = []
 var _cases: Dictionary = {}
 var _sides: Dictionary = {}
+## 鍵が届いていて、まだ開けていない箱の id（無ければ空）
+var waiting := ""
 ## 鍵のかかった箱を見ている時の、その箱の id
 var _locked := ""
+## 鍵を開ける演出の間（手紙・名簿の見出しの札は、終わってから出す）
+var _unlocking := false
 var _slots: Dictionary = {}
 var _close: Button
 ## 「箱の底」と「箱」を行き来するボタン（裏ボスに挑戦できる人にだけ出る）
@@ -80,11 +87,13 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 
-## 出す物を渡す。p_entries: RBMAuthorRecord.entries()、p_cleared: 倒した id、p_worn: つけている称号の id（空＝なし）。
-func show_state(p_entries: Array[Dictionary], p_cleared: Array[String], p_worn: String) -> void:
+## 出す物を渡す。p_entries: RBMAuthorRecord.entries()、p_cleared: 倒した id、p_worn: つけている称号の id（空＝なし）、
+## p_waiting: 鍵が届いていて、まだ開けていない箱の id（空＝なし）。
+func show_state(p_entries: Array[Dictionary], p_cleared: Array[String], p_worn: String, p_waiting := "") -> void:
 	entries = p_entries
 	cleared = p_cleared
 	worn = p_worn
+	waiting = p_waiting
 	for e in entries:
 		var slot: Slot = _slots.get(e.id)
 		if slot == null:
@@ -94,7 +103,7 @@ func show_state(p_entries: Array[Dictionary], p_cleared: Array[String], p_worn: 
 		_case(b.id)
 	if not _locked.is_empty() and RBMAuthorChallenges.box_open(_locked, cleared):
 		_locked = ""
-	if _entry(selected).is_empty() and not entries.is_empty():
+	if not entries.is_empty() and (_entry(selected).is_empty() or _shut(str(_entry(selected).box))):
 		selected = str(_first_unbeaten().id)
 	_refresh_selection()
 
@@ -139,11 +148,15 @@ func _entry(id: String) -> Dictionary:
 func _is_secret(id: String) -> bool:
 	return bool(_entry(id).get("secret", false))
 
-## 箱の中の、まだ倒していない最初の1本（全部倒していれば最後の1本）。box が空なら全部の箱から。裏ボスは入れない。
+## その箱に、まだ鍵がかかっているか（鍵が届いていても、開けるまでは）。
+func _shut(box_id: String) -> bool:
+	return not RBMAuthorChallenges.box_open(box_id, cleared) or (not waiting.is_empty() and box_id == waiting)
+
+## 箱の中の、まだ倒していない最初の1本（全部倒していれば最後の1本）。box が空なら、開いている全部の箱から。裏ボスは入れない。
 func _first_unbeaten(box := "") -> Dictionary:
 	var last := {}
 	for e in entries:
-		if e.secret or (not box.is_empty() and e.box != box):
+		if e.secret or (_shut(str(e.box)) if box.is_empty() else e.box != box):
 			continue
 		last = e
 		if not cleared.has(e.id):
@@ -166,6 +179,13 @@ func shown_box() -> String:
 	var box := str(_entry(selected).get("box", ""))
 	return box if not box.is_empty() else str(RBMAuthorChallenges.boxes()[-1].id)
 
+## 「表の箱」「裏の箱」のボタン。鍵が届いている箱なら、錠前を開ける所から（RBMAuthorChallengeEntry が unlock_box を呼ぶ）。
+func _on_side(box_id: String) -> void:
+	if not waiting.is_empty() and box_id == waiting:
+		unlock_requested.emit(box_id)
+	else:
+		open_box(box_id)
+
 ## 箱を入れ替える。鍵がかかっている箱は、ふたが閉まったまま見える。
 func open_box(box_id: String) -> void:
 	var before := shown_box()
@@ -181,6 +201,25 @@ func open_box(box_id: String) -> void:
 	_refresh_selection()
 	if RBMDeskFx.enabled() and is_visible_in_tree():
 		BoxSlide.play(self, _cases[before], _cases[box_id], letter if _locked.is_empty() else locked_paper, 1.0 if RBMAuthorChallenges.side(box_id) == "back" else -1.0)
+
+## 鍵のかかっていた箱が初めて開く演出を始める（演出を出さない環境では、箱を替えるだけで null）。終わると、いつもの画面にもどる。
+func unlock_box(box_id: String) -> RBMDeskFx:
+	if not RBMDeskFx.enabled() or not is_visible_in_tree():
+		open_box(box_id)
+		return null
+	_show_ledger(false)
+	_locked = ""
+	select(str(_first_unbeaten(box_id).id))
+	_set_unlocking(true)
+	var fx := BoxUnlock.play(self, _cases[str(RBMAuthorChallenges.box(box_id).needs)], _cases[box_id], letter)
+	fx.finished.connect(_set_unlocking.bind(false))
+	return fx
+
+func _set_unlocking(on: bool) -> void:
+	_unlocking = on
+	for s: Slot in _slots.values():
+		s.raised = not on
+	_refresh_selection()
 
 # ---------------------------------------------------------------------------
 # 作る
@@ -200,7 +239,7 @@ func _build() -> void:
 	add_child(bar)
 	_close = _menu("AuthorCloseButton", tr("とじる"), close_requested.emit)
 	for b in RBMAuthorChallenges.boxes():
-		var side := _menu("AuthorBox_%s" % b.id, tr("表の箱") if b.side == "front" else tr("裏の箱"), open_box.bind(b.id))
+		var side := _menu("AuthorBox_%s" % b.id, tr("表の箱") if b.side == "front" else tr("裏の箱"), _on_side.bind(b.id))
 		_sides[b.id] = side
 	_under = _menu("AuthorUnderButton", tr("箱の底を見る"), func(): select(str(_first_unbeaten().id) if _is_secret(selected) else RBMAuthorChallenges.SECRET))
 	for i in 2:
@@ -311,7 +350,7 @@ func _refresh_tabs() -> void:
 	var total: int = total_source.call(selected) if total_source.is_valid() and not selected.is_empty() else -1
 	var x := LETTER_AT.x + 10.0
 	for i in 2:
-		_tabs[i].visible = _locked.is_empty()
+		_tabs[i].visible = _locked.is_empty() and not _unlocking
 		_tabs[i].setup(tr("手紙", "ledger") if i == 0 else (tr("名簿 %s人") % str(total) if total >= 0 else tr("名簿")), (i == 1) == ledger.visible, front)
 		_tabs[i].position = Vector2(x, 19) * K
 		x += _tabs[i].size.x / K + 3.0
@@ -322,7 +361,7 @@ func _refresh_sides() -> void:
 		var here := id == shown_box()
 		b.add_theme_font_override("font", RBMDesktop.font_bold() if here else RBMDesktop.font_regular())
 		b.add_theme_color_override("font_color", RBMDesktop.BLUE if here else RBMDesktop.PX)
-		b.icon = null if RBMAuthorChallenges.box_open(id, cleared) else RBMDesktop.icon_texture("lock", RBMDesktop.PX)
+		b.icon = RBMDesktop.icon_texture("lock", RBMDesktop.PX) if _shut(id) else null
 
 func _add_slot(e: Dictionary) -> Slot:
 	var i: int = SECRET_SLOT if e.secret else (RBMAuthorChallenges.box(e.box).ids as Array).find(e.id)
@@ -333,7 +372,9 @@ func _add_slot(e: Dictionary) -> Slot:
 	inside.add_child(added)
 	inside.move_child(added, inside.get_node("CaseLid").get_index())
 	_slots[e.id] = added
-	added.focus_entered.connect(select.bind(e.id))
+	added.focus_entered.connect(func():
+		if not _unlocking: # 演出の間に、前の箱のカセットへフォーカスがもどることがある。選ぶのは開けた箱のまま
+			select(e.id))
 	added.pressed.connect(func():
 		select(e.id)
 		# キーボードの決定なら、そのまま「挑戦する」へ進める（マウスは選ぶだけ）
@@ -401,8 +442,13 @@ class Slot:
 	var chosen := false:
 		set(v):
 			chosen = v
-			z_index = 1 if v else 0  # となりのカセットより手前
+			z_index = 1 if v and raised else 0  # となりのカセットより手前
 			_place()
+	## 選んだ1本を手前に出すか（閉まったふたを演出が描く間は出さない。ふたより手前に見えてしまうため）
+	var raised := true:
+		set(v):
+			raised = v
+			z_index = 1 if v and chosen else 0
 	var cart: RBMCassette
 	var stamp: RBMAuthorLetter.Stamp
 	## 今の操作がキーボード・パッドの決定か（押された合図の前に、もとの入力を見ておく）

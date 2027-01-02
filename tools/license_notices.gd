@@ -66,6 +66,7 @@ const OTHER_FONT_NOTICES := {
 		"lines": [
 			"PixelMplus10 / PixelMplus12, based on the M+ bitmap fonts",
 			"http://itouhiro.hatenablog.com/entry/20130602/font",
+			"The letters N, W, m and w of PixelMplus12-Bold were redrawn for this game.",
 			"",
 			"M+ FONTS                                Copyright (C) 2002-2013 M+ FONTS PROJECT",
 			"",

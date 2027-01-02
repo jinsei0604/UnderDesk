@@ -207,6 +207,7 @@ class ShadowStage:
 	var _party_keys: Array = ["0", "1"]
 	var _visuals := {}
 	var _homes := {}
+	var ground_shift := {}
 
 ## 足元の影: 止まっている間は描き直さない。動いた時・隠れた時だけ描き直す
 func test_the_ground_shadows_are_drawn_again_only_when_they_change() -> void:
@@ -234,6 +235,10 @@ func test_the_ground_shadows_are_drawn_again_only_when_they_change() -> void:
 	await wait_physics_frames(4)
 	assert_gt(draws[0], before, "動いたら描き直す")
 	assert_eq(shadows._shown[1][0], Vector2(220, 298), "跳んでも影は地面に残る")
+	stage.ground_shift["1"] = 72.0
+	await wait_physics_frames(4)
+	assert_eq(shadows._shown[1][0], Vector2(220, 370), "手前の列の地面へ歩いて行った時は、影もその地面へ移る")
+	stage.ground_shift.erase("1")
 	stage._visuals["0"].visible = false
 	await wait_seconds(0.3)
 	assert_eq(shadows._shown.size(), 1, "隠れた味方の影は消える")

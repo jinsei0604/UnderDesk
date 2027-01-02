@@ -13,6 +13,7 @@ extends RefCounted
 ##   [--locale=ja|en]（既定 ja） [--size=1920x1080]（既定 1280x720） [--part=…] [--side=front|back] [--boss=front_dragon]（play・perf で挑戦する1本）
 
 const SLOW := 0.3
+const BoxUnlock := preload("res://src/bossmaker/author/fx/rbm_box_unlock_fx.gd")
 
 var _gpu_verification_completed := false
 var tree: SceneTree
@@ -448,10 +449,20 @@ func _last_letter() -> void:
 	await _key(KEY_ESCAPE)
 	await _wait(0.4)
 	if side == "front":
-		await _until(func(): return entry.fx() == null and entry.view().shown_box() == "fleece", 8.0)
+		# 勝手には開かない。「裏の箱」のボタンを押すと、鍵が来て錠前が開く（曲は止まり、箱が開いた時の音楽が鳴り終わってから戻る）
+		await _wait(0.5)
+		_check("ボタンを押すまでは表の箱のまま", entry.fx() == null and entry.view().shown_box() == "silver" and (_find("AuthorBox_fleece") as Button).icon != null)
+		await _shot("46_key_waiting")
+		await _click(_find("AuthorBox_fleece"))
+		await _until(func(): return entry.fx() is BoxUnlock, 2.0)
+		_check("「裏の箱」を押すと鍵が来る", entry.fx() is BoxUnlock)
+		_check("鍵の演出の間は曲なし", game._menu_bgm.is_held())
+		await _film("47_unlock", _fx_frame, [30, 60, 110, 160, 200, 214, 240, 272, 300, 330, 360, 380, 410, 440])
+		await _until(func(): return entry.fx() == null, 12.0)
+		await _wait(0.3)
 		_check("裏の箱が開く", entry.view().shown_box() == "fleece" and not entry.view().locked_paper.visible, entry.view().shown_box())
 	_check("箱の画面へ戻る（もう知らせは無い）", entry.view().is_visible_in_tree() and entry.fx() == null)
-	await _shot("46_box_done")
+	await _shot("48_box_done")
 
 func _can_attack(battle: RBMChallengeBattleView) -> bool:
 	return battle.is_visible_in_tree() and battle.session != null and battle.session.is_waiting_for_ally_action() and _attack_button(battle) != null

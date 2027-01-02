@@ -511,6 +511,10 @@ func _build_author_entry() -> void:
 	author_entry.steam_online = func() -> bool: return is_instance_valid(challenge_entry) and challenge_entry.steam_logged_on()
 	author_entry.account_page_source = _new_account_page
 	author_entry.social_source = func() -> Node: return challenge_entry.social() if is_instance_valid(challenge_entry) else null
+	# 裏の箱の鍵を開ける演出の間は、曲を流さない（2027-01-02 ユーザーの決定）。箱が開いた時の音楽が鳴り終わったら続きから流す
+	author_entry.unlocking.connect(func(started: RBMAuthorChallengeEntry.View.BoxUnlock):
+		_menu_bgm.hold(0.25)
+		started.finished.connect(func(): _menu_bgm.release_after(started.ringing())))
 	author_entry.exit_requested.connect(func():
 		_show_menu()
 		_author_button.grab_focus(true))

@@ -10,24 +10,22 @@ extends Node2D
 ## もの。プロトタイプにあった以下の要素は、本番の既存基盤へ統合する際に
 ## 意図的に簡略化している(他の必殺技と同じ既存の仕組みを再利用し、
 ## 新しい共通基盤を増やさないため):
-##   ・キャラクターが敵まで歩く演出(足音ダスト・一歩ずつの重量歩行)は、
-##     他の近接攻撃(tank_smash等)と同じ既存の汎用windup/travelスライド
-##     移動をそのまま利用する(rbm_battle_stage.gdのplay_entry()を参照、
-##     このファイルはage=0=着弾直前の振り下ろし開始から始まる)。
-##   ・白黒ヒットストップの複数フレームぶんの成長アニメーションは、
-##     rbm_tank_hammer_impact_frame.gd側で1枚の完成形として簡略化し、
-##     実時間の確保はrbm_battle_stage.gd側のTween.tween_interval()に
-##     任せている(詳細はそちらのコメント参照)。
+##   ・キャラクターが敵まで行く動きは rbm_tank_hammer_motion.gd が持つ
+##     (このファイルはage=0=着弾直前の振り下ろし開始から始まる)。
+##   ・当たった瞬間のヒットストップの絵は rbm_tank_hammer_impact_frame.gd、
+##     止めている時間はrbm_battle_stage.gd側のTweenが持つ。その間、この
+##     ファイルはage=IMPACT_MOMENTのまま、割れ目の出だし(opening)だけが伸びる。
 ##
 ## 段階構成(ageはrbm_battle_stage.gdが着弾直前から駆動を開始する。
 ## IMPACT_MOMENT以降がヒットストップ明け=色復帰の瞬間):
-##   ①振り下ろし(0〜IMPACT_MOMENT): 重い塊がoriginからimpact_pointへ
-##     向かって加速しながら落下する(ease-in——重力で"落ちる"感覚)。
-##     着弾直前だけハンマースメア(縦方向へ引き伸ばした残像)を重ねる。
+##   ①振り下ろし(0〜IMPACT_MOMENT): 体は振りかぶったまま跳んで来て
+##     (rbm_tank_hammer_motion.gd)、ハンマーの頭が通った跡(trail)を、
+##     鈍い石の色の太い帯で描く(細く光る弧にすると、剣の斬撃に見える)。
+##     足とハンマーは同時に地面へ着く。
 ##   ②着弾(IMPACT_MOMENT〜): 放射状の衝撃線+土煙の爆発的な膨らみ。
 ##   ③衝撃波: 地面に沿って這う、荒く不揃いな輪。
 ##   ④地面破壊: 放射状の亀裂+画面下方向へ大きく伸びるメイン亀裂
-##     (白黒フレーム側から同じ角度・同じ形で継ぎ目なく伸び続ける)+
+##     (ヒットストップの間に出た所から、同じ角度・同じ形で伸び続ける)+
 ##     大小の岩片が重力付きの放物線で四方八方へ飛び散る。
 ##   ⑤遅れての二段目の衝撃(IMPACT_MOMENT+SECOND_IMPACT_DELAY〜): 追加の
 ##     衝撃波・岩片・亀裂の伸長。メイン亀裂の途中から追加の枝亀裂を
@@ -36,7 +34,10 @@ extends Node2D
 ##     亀裂は最後にだけアルファを落として消える。
 
 var age := -1.0
-var origin := Vector2.ZERO        ## ハンマーを振りかぶった開始位置(頭上)
+## 割れ目の出だしの伸び具合（ヒットストップの間に 0 → 1。ほかは 1）
+var opening := 1.0
+## ハンマーの頭が通った跡（新しい順。rbm_tank_hammer_motion.gd の trail()）
+var trail: Array[Vector2] = []
 var impact_point := Vector2.ZERO  ## ハンマーが地面へ着弾する位置
 var canvas_size := Vector2(1280, 720)
 
@@ -57,7 +58,8 @@ func poly(points: Array, c: Color) -> void:
 	for p in points:
 		lo = minf(lo, p.y)
 		hi = maxf(hi, p.y)
-	for y in range(mini(0, int(lo / 4) * 4), maxi(int(canvas_size.y), int(hi) + 4), 4):
+	# 形のある高さだけを見る（画面の上から下まで全部の行を調べると、1コマ20ミリ秒を超えていた）
+	for y in range(floori(lo / 4) * 4, int(hi) + 4, 4):
 		var xs: Array[float] = []
 		for i in range(points.size()):
 			var a: Vector2 = points[i]
@@ -121,6 +123,8 @@ const ROCKS := [ROCK_A, ROCK_B, ROCK_C]
 
 const DUST_A = [0, -7, 4, -2, 2, 5, -3, 3]
 const DUST_B = [0, -5, 3, -1, 1, 4, -2, 2]
+## 着弾の所にこもる土煙の、でこぼこした輪郭（四角にすると、四角い膜が見える）
+const PLUME = [-0.52, 0.10, -0.50, -0.10, -0.36, -0.20, -0.30, -0.38, -0.12, -0.50, 0.06, -0.44, 0.16, -0.30, 0.34, -0.32, 0.46, -0.18, 0.52, 0.06, 0.30, 0.14, -0.30, 0.14]
 
 const CRACKS = [
 	{"angle": -2.7, "length": 150.0, "width": 8.0, "delay": 0.00},
@@ -135,13 +139,14 @@ const CRACKS = [
 const SWING_DURATION := 0.16
 const IMPACT_MOMENT := SWING_DURATION
 
-const HAMMER_SMEAR_WINDOW := 0.05
-const HAMMER_SMEAR_STRETCH := 2.2
+## 通った跡の色（外側から）と、頭の側の太さ
+const TRAIL_LAYERS := [[1.0, Color('#2b2621')], [0.78, Color('#58514a')], [0.40, Color('#857d72')]]
+const TRAIL_WIDTH := 27.0
 
-## 白黒フレーム側の亀裂スタブとの継ぎ目をなくすためのreachの下駄。
+## ヒットストップの間(opening)に伸びている分。明けた後はここから先へ伸びる。
 const CRACK_HEAD_START := 0.15
 
-## 画面下方向へ大きく伸びるメイン亀裂(白黒フレーム側と同じ角度・形)。
+## 画面下方向へ大きく伸びるメイン亀裂。
 const MAIN_CRACK_ANGLE := 1.52
 const MAIN_CRACK_LENGTH := 620.0
 const MAIN_CRACK_SEGMENTS := 10
@@ -175,42 +180,24 @@ const AFTERMATH_START := IMPACT_MOMENT + SECOND_IMPACT_DELAY + 0.35
 const AFTERMATH_DURATION := 1.10
 const TOTAL_DURATION := AFTERMATH_START + AFTERMATH_DURATION
 
+## ハンマーの頭が通った跡: 太いまま続いて、後ろの端だけ細くなる帯
+func _draw_trail() -> void:
+	if trail.size() < 3:
+		return
+	for layer: Array in TRAIL_LAYERS:
+		for i in trail.size() - 1:
+			var a := trail[i]
+			var b := trail[i + 1]
+			var near := sqrt(1.0 - float(i) / (trail.size() - 1))
+			var far := sqrt(1.0 - float(i + 1) / (trail.size() - 1))
+			var n := (a - b).normalized().orthogonal() * TRAIL_WIDTH * 0.5 * float(layer[0])
+			poly([a + n * near, b + n * far, b - n * far, a - n * near], layer[1])
+
 func _draw() -> void:
 	if age < 0 or age > TOTAL_DURATION:
 		return
 
-	# =====================================================================
-	# ①振り下ろし(0〜IMPACT_MOMENT): 重い塊がoriginからimpact_pointへ
-	# 向かって加速しながら落下する(ease-in)。
-	# =====================================================================
-	if age < IMPACT_MOMENT:
-		var fall_t: float = clampf(age / SWING_DURATION, 0, 1)
-		var fall_eased: float = fall_t * fall_t
-		var head: Vector2 = origin.lerp(impact_point, fall_eased)
-		var trail_u: float = maxf(0.0, fall_eased - 0.22)
-		var tail: Vector2 = origin.lerp(impact_point, trail_u)
-		var dir := (head - tail)
-		if dir.length() > 2.0:
-			var n := dir.normalized().orthogonal()
-			var w0 := 30.0
-			var w1 := 12.0
-			poly([tail + n * w1 * 0.5, head + n * w0 * 0.5, head - n * w0 * 0.5, tail - n * w1 * 0.5], ROCK_DARK * Color(1, 1, 1, 0.85))
-			poly([tail + n * w1 * 0.3, head + n * w0 * 0.3, head - n * w0 * 0.3, tail - n * w1 * 0.3], ROCK_MID * Color(1, 1, 1, 0.9))
-		px(head - Vector2(9, 9), Vector2(18, 18), CORE_WHITE * Color(1, 1, 1, 0.6))
-		if age >= IMPACT_MOMENT - HAMMER_SMEAR_WINDOW:
-			var smear_t: float = clampf((age - (IMPACT_MOMENT - HAMMER_SMEAR_WINDOW)) / HAMMER_SMEAR_WINDOW, 0, 1)
-			var smear_len: float = 26.0 * HAMMER_SMEAR_STRETCH * smear_t
-			var smear_tail: Vector2 = head - dir.normalized() * smear_len
-			var sn := dir.normalized().orthogonal()
-			poly([smear_tail + sn * 8.0, head + sn * 16.0, head - sn * 16.0, smear_tail - sn * 8.0], ROCK_DARK * Color(1, 1, 1, 0.7 * smear_t))
-			poly([smear_tail + sn * 4.0, head + sn * 9.0, head - sn * 9.0, smear_tail - sn * 4.0], DUST_MID * Color(1, 1, 1, 0.55 * smear_t))
-		for i in range(3):
-			var seed_f := float(i) * 2.1 + 2.0
-			var drop_u: float = clampf(fall_t - float(i) * 0.12, 0, 1)
-			if drop_u <= 0:
-				continue
-			var p := origin.lerp(impact_point, drop_u * 0.4) + Vector2(sin(seed_f * 3.0) * 14.0, 0)
-			poly(_scaled(DUST_A, p, 0.5, seed_f), DUST_LIGHT * Color(1, 1, 1, (1.0 - drop_u) * 0.5))
+	_draw_trail()
 
 	# =====================================================================
 	# ②以降(IMPACT_MOMENT〜): 着弾。放射状の衝撃線+土煙+衝撃波+地面破壊+
@@ -249,7 +236,7 @@ func _draw() -> void:
 					var shape_p := DUST_A if i % 2 == 0 else DUST_B
 					var col_p: Color = DUST_LIGHT if i % 2 == 0 else DUST_MID
 					poly(_scaled(shape_p, p, (1.8 + fmod(seed_p, 1.1)) * plume_grow, ang_p + PI * 0.5), col_p * Color(1, 1, 1, plume_fade * 0.55))
-				px(impact_point - Vector2(1, 1) * (EXPLOSION_PLUME_SIZE * 0.5) * plume_grow, Vector2(EXPLOSION_PLUME_SIZE, EXPLOSION_PLUME_SIZE * 0.6) * plume_grow, DUST_MID * Color(1, 1, 1, plume_fade * 0.28))
+				poly(_scaled(PLUME, impact_point, EXPLOSION_PLUME_SIZE * plume_grow), DUST_MID * Color(1, 1, 1, plume_fade * 0.28))
 
 		var shock_t: float = it - 0.05
 		if shock_t >= 0.0:
@@ -291,11 +278,11 @@ func _draw() -> void:
 			var c_t: float = it - c_delay
 			if c_t < 0:
 				continue
-			var c_reach: float = clampf(CRACK_HEAD_START + c_t / 0.30, 0, 1)
+			var c_reach: float = clampf(CRACK_HEAD_START * opening + c_t / 0.30, 0, 1)
 			var seed_c: float = float(crack["angle"]) * 3.0
 			_crack(impact_point, float(crack["angle"]), float(crack["length"]), c_reach, seed_c, float(crack["width"]), CRACK_COLOR * Color(1, 1, 1, _crack_alpha(age)))
 
-		var main_reach: float = clampf(MAIN_CRACK_HEAD_START + it / MAIN_CRACK_GROW_DURATION, 0, 1)
+		var main_reach: float = clampf(MAIN_CRACK_HEAD_START * opening + it / MAIN_CRACK_GROW_DURATION, 0, 1)
 		_main_crack(main_reach, _crack_alpha(age))
 
 		for i in range(ROCK_COUNT):
@@ -350,10 +337,8 @@ func _draw() -> void:
 				_crack(branch_pt, MAIN_CRACK_ANGLE + 1.0, 95.0, branch_reach2, 77.0, 7.0, CRACK_COLOR * Color(1, 1, 1, _crack_alpha(age)))
 				_crack(branch_pt, MAIN_CRACK_ANGLE - 1.1, 75.0, branch_reach2, 82.0, 6.0, CRACK_COLOR * Color(1, 1, 1, _crack_alpha(age)))
 
-## 画面下方向(MAIN_CRACK_ANGLE)へ大きく伸びるメイン亀裂。白黒フレーム側
-## (rbm_tank_hammer_impact_frame.gd)と同じ角度・同じジグザグ式・同じ
-## 枝分かれの考え方をそのまま踏襲し、色が戻ったあとも同じ亀裂が伸び続けて
-## 見えるようにしている(MAIN_CRACK_HEAD_STARTで継ぎ目を近似的に解消)。
+## 画面下方向(MAIN_CRACK_ANGLE)へ大きく伸びるメイン亀裂。ヒットストップの間に
+## MAIN_CRACK_HEAD_START まで伸び、明けた後も同じ亀裂が続けて伸びる。
 func _main_crack(reach: float, alpha: float) -> void:
 	var segments := MAIN_CRACK_SEGMENTS
 	var grown := clampf(reach, 0, 1) * float(segments)

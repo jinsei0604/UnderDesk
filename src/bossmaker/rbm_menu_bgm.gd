@@ -34,6 +34,9 @@ var _track := ""
 var _held := false
 var _hold_fade := 0.0
 var _fade_in := FADE_IN
+## release_after で待っている残りの秒（0 以下 = 待っていない）と、待ち始めた時の画面の曲
+var _release_in := 0.0
+var _release_track := ""
 ## 0〜1。曲の音量の倍率（消す・大きくするのに使う）。
 var _gain := 0.0
 var _base_db := 0.0
@@ -66,12 +69,21 @@ func is_audible() -> bool:
 func hold(fade_seconds: float) -> void:
 	_held = true
 	_hold_fade = fade_seconds
+	_release_in = 0.0
 
 ## 次の曲を fade_in 秒で大きくしながら始めてよい。
 func release(fade_in: float = FADE_IN) -> void:
+	_release_in = 0.0
 	if _held:
 		_held = false
 		_fade_in = fade_in
+
+## seconds 秒たったら release() する（鳴っている音楽が終わるのを待つ）。その前に別の曲の画面へ移ったら、すぐ release() する。
+func release_after(seconds: float) -> void:
+	_release_in = seconds
+	_release_track = wanted_track()
+	if seconds <= 0.0:
+		release()
 
 func is_held() -> bool:
 	return _held
@@ -83,6 +95,10 @@ func resume_position(id: String) -> float:
 func _process(delta: float) -> void:
 	if player == null:
 		return
+	if _release_in > 0.0:
+		_release_in -= delta
+		if _release_in <= 0.0 or wanted_track() != _release_track:
+			release()
 	var wanted := "" if _held else wanted_track()
 	if player.playing:
 		if wanted != _track:

@@ -61,3 +61,23 @@ func test_a_removed_audio_part_does_not_ask_its_missing_screen() -> void:
 	assert_push_error_count(0)
 	assert_engine_error_count(0)
 	assert_ne(load("res://src/bossmaker/rbm_audio.gd").for_owner(screen), audio, "次に鳴らす時は新しい部品")
+
+## 長い音（箱が開いた時の音楽）は、後から短い音がいくつ鳴っても途中で切れず、画面を離れたら一緒に止まる（2027-01-02）
+func test_a_long_sound_is_not_cut_by_the_short_ones_after_it() -> void:
+	var host := Control.new()
+	add_child_autofree(host)
+	var audio := Sound.for_owner(host)
+	audio.play_long("desk_key_open")
+	assert_eq(audio._jumped.size(), 1)
+	var long: AudioStreamPlayer = audio._jumped[0]
+	assert_true(long.playing)
+	for i in Sound.MAX_VOICES * 2:
+		audio.play_sound("ui_cursor")
+	assert_true(long.playing, "短い音は、8つの声の中だけで入れ替わる")
+	assert_false(audio._players.has(long))
+	host.visible = false
+	assert_eq(audio._jumped.size(), 0, "画面を離れたら止まる")
+	await get_tree().process_frame
+	assert_false(is_instance_valid(long))
+	audio.play_long("no_such_sound")
+	assert_eq(audio._jumped.size(), 0)

@@ -377,6 +377,62 @@ func test_each_screen_has_its_menu_track() -> void:
 	root._on_challenge_exit_requested()
 	assert_eq(root.menu_bgm_track(), "home")
 
+## 裏の箱が開いた後の音楽が鳴り終わるまで待つ（2027-01-02）
+func test_release_after_waits_and_gives_up_when_the_screen_changes() -> void:
+	var bgm := RBMMenuBgm.new()
+	var shown := ["challenge"]
+	bgm.track_source = func() -> String: return shown[0]
+	add_child_autofree(bgm)
+	bgm.set_process(false)
+	bgm.hold(0.25)
+	bgm.release_after(1.0)
+	bgm._process(0.6)
+	assert_true(bgm.is_held(), "まだ響いている")
+	bgm._process(0.5)
+	assert_false(bgm.is_held(), "鳴り終わったら続きから流す")
+	bgm.hold(0.25)
+	bgm.release_after(5.0)
+	shown[0] = "home"
+	bgm._process(0.1)
+	assert_false(bgm.is_held(), "ほかの画面へ移ったら待たない")
+	bgm.hold(0.25)
+	bgm.release_after(0.5)
+	bgm.hold(0.25)
+	bgm._process(0.6)
+	assert_true(bgm.is_held(), "次の演出が止めたら、前の待ちは取り消す")
+	bgm.release_after(0.0)
+	assert_false(bgm.is_held(), "鳴っていなければ、すぐ流す")
+
+## 裏の箱の鍵を開ける演出の間と、箱が開いた時の音楽が響いている間は、曲を流さない（2027-01-02 ユーザー「BGMはいれないように」）
+func test_no_menu_music_while_the_key_opens_the_back_box() -> void:
+	var box := preload("res://src/bossmaker/author/fx/rbm_box_unlock_fx.gd")
+	for at: float in [100.0, 400.0]:
+		RBMLocalStageRepository.set_stages_dir_for_testing("user://test_key_bgm_%d/stages" % Time.get_ticks_usec())
+		RBMDeskFx.mode = "off"
+		var root := await _root()
+		await _pass_title(root)
+		var entry := root.author_entry
+		var ids: Array = RBMAuthorChallenges.box("silver").ids
+		for id in ids: entry.record().mark_cleared(id, 9)
+		entry.record().mark_box_seen("silver")
+		RBMDeskFx.mode = "on"
+		entry.enter(null)
+		root._show_only(entry)
+		assert_false(root._menu_bgm.is_held(), "画面を開いただけでは、演出も始まらず曲も止まらない")
+		(entry.view().find_child("AuthorBox_fleece", true, false) as Button).pressed.emit()
+		assert_true(root._menu_bgm.is_held(), "鍵の演出の間は曲なし")
+		entry.fx().jump(at)
+		entry.fx().skip()
+		if at < box.OPEN - 60.0:
+			assert_false(root._menu_bgm.is_held(), "音楽が鳴る前に飛ばしたら、すぐ曲が戻る")
+		else:
+			assert_true(root._menu_bgm.is_held(), "音楽が響いている間は、まだ戻さない")
+			assert_almost_eq(root._menu_bgm._release_in, (box.HUSH - at) / 60.0, 0.1)
+		root.queue_free()
+		await get_tree().process_frame
+	RBMDeskFx.mode = ""
+	RBMLocalStageRepository.set_stages_dir_for_testing("")
+
 func test_the_home_plays_its_track_after_the_title() -> void:
 	var root := await _root()
 	for i in range(2):

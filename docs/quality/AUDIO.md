@@ -13,7 +13,7 @@
 - どの曲も「前奏4小節 → 本体」で、最後まで行くと5小節目の頭へ戻る（`loop_offset`）。タイトル画面の曲だけは曲の終わりで自然に消える作りで、音の出だし（0.67秒）へ戻る。音量は曲全体の大きさを `REFERENCE_LUFS`（-24）にそろえ、`ALL_DB`（-3dB）を足す（ボスの曲もメニューの曲も同じ）。曲・音量・差し替えの手順は `assets_bossmaker/audio/bgm/README.md`。
 - オーディオバスは `default_bus_layout.tres`（Godot が起動時に読む）で決める: Master と、BGM 用の Music（Master へ送る）。SFX バスは無く、SEは Master へ直接。音量の設定画面はまだない。
 - **ゲーム全体の音量（2026-10-17、ユーザーが B 案に決定）:** Master の最後のリミッター（`AudioEffectHardLimiter`）の入口で +3dB、出口の上限 -1dB。Godot ではバスの音量はエフェクトの後にかかるので、+3dB はリミッターの入口でかける（Master の音量は 0dB のまま。今後の音量の設定はここを 0dB 以下で動かす）。BGM と SE のつり合いは変えていない。測り方と結果は `prototypes/volume_balance_2026-10-17/`。
-- SEは `RBMAudio`（`rbm_audio.gd`）が鳴らす。同時8音、基準の音量 −9dB（`play_sound(key, gain_db)` は −9 + gain）。読み込んだ音は保持して使い回す。
+- SEは `RBMAudio`（`rbm_audio.gd`）が鳴らす。同時8音、基準の音量 −9dB（`play_sound(key, gain_db)` は −9 + gain）。読み込んだ音は保持して使い回す。数秒続く1本の音楽（裏の箱が開いた時の `desk_key_open`）は `play_long(key, gain_db)` で鳴らす: 8つの声とは別に鳴るので、後の短い音に途中で切られない（画面を離れたら一緒に止まる）。
 - 通常の技は属性ごとの共通SE（`fire_swing`／`ice_impact_heavy` など、`event_key()` が選ぶ）。ボスの大きな演出（武者・竜・宇宙飛行士・紳士）は、専用の長いトラック（最長14秒）を演出スクリプトが自分で鳴らす。
 - ボタンのホバー・クリック音は `RBMAudio.bind_ui` が全ボタンへ自動で付ける。
 - 同じSEは毎回同じ高さ・同じ音量で鳴る（ピッチの揺らぎなし）。
