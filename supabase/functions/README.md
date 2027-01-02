@@ -51,12 +51,12 @@
   - `letter_clears`（HAMALからの挑戦状 × 人。一番少ないターン数）と列 `boss_challenge_records.best_clear_turns`
 - `social`（POST だけ、本文の `action` で分ける）: `like`・`report`・`boss_records`・`letter_sync`・`letter_totals`・`letter_records`・`my_likes`・`profile`。本文と応答の形は `social/index.ts` の頭に書いてある。本人の根拠は Steam の ticket だけ。読むだけの `boss_records`・`letter_records`・`letter_totals` は ticket が無くても答える（自分の行 `mine` だけが無い）。
 - `list-liked-bosses`（GET）: いいねの多い順。0件のボスは出さない。
-- 決まり: 自分のボスには付けられない・通報できない（403 `own`）。1日に付けられるいいねは300、通報は30まで（429 `limit`）。のせないを選んだ人は一覧に出ず、自分だけに自分の行が見える（`mine.hidden`）。人数（`total`）には数える。
+- 決まり: 自分のボスには付けられない・通報できない（403 `own`）。1日に付けられるいいねは300、通報は30まで（429 `limit`）。のせないを選んだ人は一覧に出ず、自分だけに自分の行が見える（`mine.hidden`）。人数（`total`）には数える。名前をまだ届けていない人（この機能より前の版で倒した人・挑戦者の数のために作った行）も、ボスの記録では人数だけ数えて並べない（migration `20270102010000`。本人には自分の行が見える。新しい版で一度倒すと、前に倒した分もその日付で並ぶ）。
 - 変わった関数: 一覧・検索・ランダムの6つの行に `likes` が増えた。`submit-battle-result` は結果ごとの `turns` と `profile` を、`set-author-avatar` は `show_records` を受け取れる（どちらも無くてよい。旧版のゲームはそのまま動く）。新しいゲームは、行に `likes` が無ければ（旧版のサーバー）いいね・通報・記録を出さない。
 - 通報を見る: `node supabase/tools/moderate_bosses.mjs reports`（`reports all` で対応済みも）→ `show <公開ID>` → 止めるなら `hide <公開ID>`、問題なければ `handled <公開ID>`。SteamID は出ない。
-- 適用の順序: migration（`bash supabase/tools/dry_run_migration.sh` で空実行してから）→ 関数のデプロイ（新しい `social`・`list-liked-bosses`、変えた `submit-battle-result`・`set-author-avatar`・`list-bosses`・`search-bosses`・`random-boss`・`list-unchallenged-bosses`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。**関数を先に出すと、列 `like_count` が無くて一覧が全部失敗する。**
-- 反映の記録（2027-01-02）: 空実行に合格 → migration を適用（前からある行はそのまま。ボス17・挑戦の記録740）→ 関数10個をデプロイ。`check_deployed_functions.mjs` の45項目で前後の違いは、新しい2つの関数と、新しい表への直接の読み取り（404 → 401）だけ。公開中の版と同じ通信の部分で、一覧と各ボスの読み込みも確かめた。
-- 確かめ: `supabase/tools/verify_social_checks.sql`（境界・権限。取り消し付き）、`supabase/tools/local_pg/social_end_to_end.ts`（手元の DB と本物の関数をつないだ一通り）。戻し方: 関数を前の版へ戻してから `supabase/rollback/20270102000000_drop_social_features.sql`（いいね・通報・記録は消える）。
+- 適用の順序: migration 2つ（`bash supabase/tools/dry_run_migration.sh` で空実行してから）→ 関数のデプロイ（新しい `social`・`list-liked-bosses`、変えた `submit-battle-result`・`set-author-avatar`・`list-bosses`・`search-bosses`・`random-boss`・`list-unchallenged-bosses`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。**関数を先に出すと、列 `like_count` が無くて一覧が全部失敗する。**
+- 反映の記録（2027-01-02）: 空実行に合格 → migration を適用（前からある行はそのまま。ボス17・挑戦の記録740）→ 関数10個をデプロイ。`check_deployed_functions.mjs` の45項目で前後の違いは、新しい2つの関数と、新しい表への直接の読み取り（404 → 401）だけ。公開中の版と同じ通信の部分で、一覧と各ボスの読み込みも確かめた。同じ日に、記録の並べ方の直し（`20270102010000`）も空実行 → 適用（倒した人が一番多いボスで、名前の無い50行 → 0行、人数54はそのまま）。
+- 確かめ: `supabase/tools/verify_social_checks.sql`（境界・権限。取り消し付き）、`supabase/tools/local_pg/social_end_to_end.ts`（手元の DB と本物の関数をつないだ一通り）。戻し方: 関数を前の版へ戻してから `supabase/rollback/20270102000000_drop_social_features.sql`（いいね・通報・記録は消える）。記録の並べ方だけを戻すなら `supabase/rollback/20270102010000_list_everyone_in_boss_records.sql`。
 
 ## 読み取りの関数と公開範囲
 

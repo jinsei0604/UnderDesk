@@ -67,7 +67,7 @@ class LocalPg implements SupabaseRestClient {
   }
 }
 
-const OWNER = "76561190000004100", A = "76561190000004101", B = "76561190000004102";
+const OWNER = "76561190000004100", A = "76561190000004101", B = "76561190000004102", C = "76561190000004103";
 const db = new LocalPg();
 const as = (steamid: string) => new SteamTicketVerifier({
   client: { authenticateUserTicket: () => Promise.resolve({ status: 200, body: JSON.stringify({ response: { params: { result: "OK", steamid } } }) }) },
@@ -115,6 +115,12 @@ try {
   records = await social("", { action: "boss_records", boss_id: boss });
   check("records without B", [records.total, records.first.length, records.mine], [2, 1, null]);
   check("B sees the own row only", (await social(B, { action: "boss_records", boss_id: boss })).mine.hidden, true);
+  // 名前を送らない前の版の人: 人数だけ数えて並べない。本人には自分の行が見える
+  check("result of an old version", (await fight(C, 5, {})).results[0].status, "counted");
+  records = await social(A, { action: "boss_records", boss_id: boss });
+  check("old versions are only counted", [records.total, records.first.map((r: Json) => r.name), records.fast.map((r: Json) => r.name)], [3, ["エー"], ["エー"]]);
+  records = await social(C, { action: "boss_records", boss_id: boss });
+  check("the own row of an old version", [records.total, records.first.length, records.mine.rank, records.mine.hidden], [3, 2, 2, undefined]);
 
   // 挑戦状
   const sync = await social(A, { action: "letter_sync", letters: [{ id: "zz_a", turns: 10 }, { id: "zz_b", turns: 14 }], profile: { name: "エー" } });
@@ -125,5 +131,5 @@ try {
   check("totals", (await social("", { action: "letter_totals" })).totals.zz_a, 2);
   console.log(`social end to end: 合格 ${checks}件`);
 } finally {
-  await sql(`delete from public.bosses where owner_steam_id = '${OWNER}'; delete from public.letter_clears where letter_id like 'zz_%'; delete from public.player_profiles where steam_id in ('${A}', '${B}', '${OWNER}')`);
+  await sql(`delete from public.bosses where owner_steam_id = '${OWNER}'; delete from public.letter_clears where letter_id like 'zz_%'; delete from public.player_profiles where steam_id in ('${A}', '${B}', '${C}', '${OWNER}')`);
 }

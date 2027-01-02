@@ -75,6 +75,12 @@ begin
     update public.boss_challenge_records set first_cleared_at = now() - interval '1 day' where boss_id = v_boss and challenger_steam_id = b;
     perform public.save_player_profile(a, 'エー', 'musha', true);
     perform public.save_player_profile(a, null, 'dragon', null);
+    -- 名前を届けていない b（この機能より前の版で倒した人と同じ）: 人数だけ数えて並べない。b 自身には自分の行が見える
+    j := public.boss_record_board(v_boss, a, 50);
+    if (j ->> 'total')::int <> 2 or jsonb_array_length(j -> 'first') <> 1 or jsonb_array_length(j -> 'fast') <> 1 or (j #>> '{mine,rank}')::int <> 1 then raise exception 'CHECK_FAIL unnamed player is listed %', j; end if;
+    j := public.boss_record_board(v_boss, b, 50);
+    if jsonb_array_length(j -> 'first') <> 2 or (j #>> '{mine,rank}')::int <> 1 or (j -> 'mine') ? 'hidden' then raise exception 'CHECK_FAIL unnamed mine %', j; end if;
+    perform public.save_player_profile(b, 'ビー', '', true);
     j := public.boss_record_board(v_boss, a, 50);
     if (j ->> 'total')::int <> 2 or jsonb_array_length(j -> 'first') <> 2 or j #>> '{first,1,name}' <> 'エー' or j #>> '{first,1,avatar}' <> 'dragon' or (j #>> '{first,1,turns}')::int <> 7
        or (j #>> '{first,0,me}')::boolean or not (j #>> '{first,1,me}')::boolean or (j #>> '{fast,0,turns}')::int <> 7 or (j #>> '{mine,rank}')::int <> 2 or (j #>> '{mine,rank_turns}')::int <> 1 then
