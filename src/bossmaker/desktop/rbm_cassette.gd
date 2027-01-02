@@ -191,7 +191,7 @@ func _blit(t: Texture2D, x: float, y: float, k: float, clip: Rect2) -> void:
 	draw_texture_rect_region(t, Rect2(inter.position * RBMDesktop.K, inter.size * RBMDesktop.K), src)
 
 ## ラベルの窓 view の中に、ボスの絵を k 倍で置く時の左上（ドット）。
-## 横: 体が窓に入るなら体の真ん中（細い体は頭に寄せる）、入らないなら頭を真ん中より少し前に。頭は窓の外へ出さない。
+## 横: 体が窓に入るなら体の真ん中（細い体は頭に寄せる。しっぽや翼は窓の外へ出さない）、入らないなら頭を真ん中より少し前に。頭は窓の外へ出さない。
 ## 縦: 全身が入るなら地面に立たせ、入らないなら頭を上にそろえる（小さい窓は頭を真ん中に）。足もとに隙間は作らない。
 func _place(view: Rect2, t: Texture2D, k: float) -> Vector2:
 	var key := boss_id + "_aw" if awakened and HEADS.has(boss_id + "_aw") else boss_id
@@ -215,6 +215,11 @@ func _place(view: Rect2, t: Texture2D, k: float) -> Vector2:
 		anchor = (face * 2.0 + middle) / 3.0
 	var gap := minf(8.0, maxf(0.0, (view.size.x - (right - left)) / 2.0))
 	anchor = clampf(anchor, right + gap - view.size.x / 2.0, left - gap + view.size.x / 2.0) if right - left <= view.size.x else face
+	# 体が窓に入る時は、頭に寄せても反対側のしっぽ・翼が切れないよう、窓の端から少し離す
+	var room := view.size.x - wide
+	if room >= 4.0:
+		var side := clampf(room * 0.25, 2.0, 6.0)
+		anchor = clampf(anchor, float(body[1]) * k + side - view.size.x / 2.0, float(body[0]) * k - side + view.size.x / 2.0)
 	# 縦
 	var y := view.end.y - 2.0 - art.y
 	if art.y > view.size.y - 3.0:
