@@ -477,7 +477,7 @@ func test_continue_is_ignored_while_a_window_is_opening() -> void:
 # ---------------------------------------------------------------------------
 
 func test_long_names_do_not_push_the_date_out_of_the_create_card() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		_open_view()
 		var top := RBMCreatorTopChoice.new()

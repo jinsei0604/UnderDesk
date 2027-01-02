@@ -8,6 +8,7 @@ const FramePresentation = preload("res://src/bossmaker/visuals/rbm_musha_frame_p
 const AwakenedFrames = preload("res://src/bossmaker/visuals/rbm_musha_awakened_frame_presentation.gd")
 const AssetsReady = preload("res://tests/bossmaker/presentation_assets_ready.gd")
 const TempoMap = preload("res://src/bossmaker/visuals/rbm_tempo_map.gd")
+const Pixel = preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
 ## 演出の契約は、事前読み込みが素材を読み終えた状態で検証する(QA-06。読み終えていない時の待ちは
 ## test_rbm_presentation_warmup.gd が検証する)。
 var _ready_assets: Array = []
@@ -244,6 +245,42 @@ func test_the_single_impact_leaves_the_battle_hud_in_front() -> void:
 		for s in ink.hud_over:
 			assert_false((s as Sprite2D).visible, "%.2f: HP and the commands can be read during the whole attack" % at)
 	stage.cancel()
+
+## 挑戦のドット絵の窓: 濃い線は欄の外へ1ドット出る。「TURN n」の札はボスの欄の上へはみ出し、強化の札はボスの欄の下に付く。
+## 白い画面は、その全部を覆う(2027-01-02: 線と「TURN n」の札の上半分が、白い画面に残っていた)。
+func test_the_white_screen_covers_the_frames_and_the_badges_of_the_pixel_windows() -> void:
+	var view := RBMChallengeBattleView.new()
+	add_child_autofree(view)
+	view.size = Vector2(1280, 720)
+	await get_tree().process_frame
+	view.start_battle(_draft("aoe").to_definition(), RBMBattleUiKit.ALL_VISIBLE, "appearance_musha")
+	for i in range(4):
+		await get_tree().process_frame
+	var stage: RBMBattleStage = view._battlefield_ally_row.get_meta("visual_stage")
+	var hud: Control = stage.get_meta("battle_hud")
+	var badge: Control = hud.find_child("BossBoostBadge", true, false)
+	badge.size = Vector2(240, 34)
+	badge.visible = true
+	var rects: Array = stage.musha_ink_director()._collect_hud_rects()
+	assert_lte(rects.size(), Ink.HUD_OVER_MAX_RECTS, "the shader has room for all of them")
+	var inv := stage.get_global_transform().affine_inverse()
+	var windows: Array = hud.find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.is_visible_in_tree() and (c == badge or _draws_a_window(c)))
+	for wanted in ["BossPanel", "PartyPanel", "CommandBackdrop", "BossTurnChip", "BossBoostBadge"]:
+		assert_true(windows.any(func(c: Control) -> bool: return String(c.name) == wanted), "%s is one of the windows" % wanted)
+	for c: Control in windows:
+		for part in Pixel.window_parts(c.get_global_rect()):
+			var r: Rect2 = inv * (part[0] as Rect2)
+			if not rects.any(func(o: Rect2) -> bool: return o.encloses(r)):
+				fail_test("a line of %s stays on the white screen: %s" % [c.name, r])
+				break
+
+func _draws_a_window(c: Control) -> bool:
+	if c is Pixel.WindowPanel:
+		return true
+	for box in ["normal", "panel"]:
+		if c.has_theme_stylebox_override(box) and c.get_theme_stylebox(box) is Pixel.WindowBox:
+			return true
+	return false
 
 func test_only_the_white_screen_of_the_all_attack_covers_the_battle_hud() -> void:
 	var f := _fixture("aoe", true)

@@ -197,7 +197,7 @@ func test_the_letter_changes_with_the_language() -> void:
 	assert_true(root._home_notice.has_unread_letter())
 	assert_eq(root._desktop_home.news_text, "", "the usual line does not come back over the letter")
 	var room := RBMDesktopHome.NEWS_WINDOW.size.x - 48.0 - 18.0
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var words := root.tr("HAMALから手紙が届きました")
 		assert_lte(RBMDesktop.font_at(24, true).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x / 2.0, room, "%s: fits beside the envelope" % locale)

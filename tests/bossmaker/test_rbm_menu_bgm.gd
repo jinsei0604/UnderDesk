@@ -236,7 +236,7 @@ func test_every_title_fits_the_now_playing_panel() -> void:
 	await _wait_rows(room)
 	var title := room.find_child("NowPlayingTitle", true, false) as Label
 	var meaning := room.find_child("NowPlayingMeaning", true, false) as Label
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		room.refresh_locale()
 		title = room.find_child("NowPlayingTitle", true, false) as Label

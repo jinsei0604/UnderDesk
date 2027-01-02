@@ -47,6 +47,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# 金への再配色・枠の差し替え（RBMWorldUi.walk）を受けない（この画面は自分で見た目を持つ）
 	set_meta("world_skip", true)
+	focus_entered.connect(_pass_focus)
 
 func _ready() -> void:
 	set_process(false)
@@ -193,6 +194,7 @@ func _present() -> void:
 	var ctx: Dictionary = context_fn.call() if context_fn.is_valid() else {}
 	if style == STYLE_TV:
 		_present_tv(ctx)
+		_take_focus()
 		modulate.a = 1.0
 		return
 	_deco = Control.new()
@@ -205,6 +207,7 @@ func _present() -> void:
 		_present_rpg(ctx)
 	else:
 		_present_cinematic(ctx)
+	_take_focus()
 	modulate.a = 1.0
 
 func _title_label() -> Label:
@@ -226,14 +229,34 @@ func _later(delay: float, fn: Callable) -> void:
 		if generation == _generation and _shown and is_instance_valid(_deco):
 			fn.call())
 
-## ボタンが出てから、最初のフォーカスを主の操作に置く（出る前に Enter で押されないように、出た後で）。
-func _focus_when_shown(buttons: Array[Button], delay: float) -> void:
-	if buttons.is_empty() or not is_inside_tree():
-		return
-	var generation := _generation
-	get_tree().create_timer(delay).timeout.connect(func():
-		if generation == _generation and is_visible_in_tree() and is_instance_valid(buttons[0]) and buttons[0].is_visible_in_tree():
-			buttons[0].grab_focus())
+## ボタンは、現れ始める（shown_at 秒後）まで押せない。最初のフォーカスは、出た後（focus_at 秒後）に主の操作へ置く。
+## 見えないボタンを連打のクリックや Enter で押して、結果を見ないまま進まないように（テレビのエンディングと同じ。2027-01-02）。
+func _open_buttons(buttons: Array[Button], shown_at: float, focus_at: float) -> void:
+	_set_pressable(buttons, false)
+	_later(shown_at, _set_pressable.bind(buttons, true))
+	_later(focus_at, _pass_focus)
+
+func _set_pressable(buttons: Array[Button], on: bool) -> void:
+	for b in buttons:
+		if is_instance_valid(b):
+			b.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+			b.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
+
+## ボタンが出るまで、キー操作はこの画面が受け取る（消えている戦闘のボタンや、まだ見えないボタンへ行かないように）。
+func _take_focus() -> void:
+	focus_mode = Control.FOCUS_ALL
+	for side in ["focus_neighbor_top", "focus_neighbor_bottom", "focus_neighbor_left", "focus_neighbor_right", "focus_next", "focus_previous"]:
+		set(side, NodePath("."))
+	if is_visible_in_tree():
+		grab_focus()
+
+## もう押せるボタンがあれば、主の操作（先頭）へフォーカスを渡す。この画面が後から受け取った時も同じ
+## （ボタンが出る前に開いた「終了しますか」の窓を、出た後で閉じた時など）。
+func _pass_focus() -> void:
+	for b in visible_buttons():
+		if b.is_visible_in_tree() and b.get_focus_mode_with_override() == Control.FOCUS_ALL:
+			b.grab_focus.call_deferred()
+			return
 
 # ---------------------------------------------------------------------------
 # テレビのエンディング（挑戦）
@@ -243,12 +266,6 @@ func _present_tv(ctx: Dictionary) -> void:
 	var title := _title_label()
 	if title != null:
 		title.visible = false
-	# メニューが出るまで、キー操作が消えている戦闘のボタンへ行かないように、この画面が受け取る
-	focus_mode = Control.FOCUS_ALL
-	for side in ["focus_neighbor_top", "focus_neighbor_bottom", "focus_neighbor_left", "focus_neighbor_right", "focus_next", "focus_previous"]:
-		set(side, NodePath("."))
-	if is_visible_in_tree():
-		grab_focus()
 	_tv_ending().start(ctx, visible_buttons())
 
 # ---------------------------------------------------------------------------
@@ -341,7 +358,7 @@ func _bar_buttons(delay: float) -> void:
 		b.size = Vector2(w, 52)
 		_tweens.append(Kit.enter(b, delay + 0.12 * i, 0.5))
 		x -= 16.0
-	_focus_when_shown(shown, delay + 0.5)
+	_open_buttons(shown, delay, delay + 0.5)
 
 # ---------------------------------------------------------------------------
 # 案A 王道RPG（クリアチェック）
@@ -398,4 +415,4 @@ func _menu(rect: Rect2, delay: float) -> void:
 	for b in shown:
 		_tweens.append(Kit.enter(b, delay, 0.25, Vector2(0, 12)))
 	Kit.enter(w, delay, 0.25, Vector2(0, 12), 1.0, true)
-	_focus_when_shown(shown, delay + 0.25)
+	_open_buttons(shown, delay, delay + 0.25)

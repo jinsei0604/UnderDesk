@@ -346,7 +346,11 @@ static func _margins(box: StyleBox, m: Vector4) -> void:
 	box.content_margin_right = m.z
 	box.content_margin_bottom = m.w
 
-## 窓の Panel（ボスの欄・行動順・味方の欄・コマンドの欄・メニューの欄）。朽ちた機械武者の着弾の墨が Panel とボタンから
+## 窓の部品に付ける印: 窓の濃い線は欄の外へ1ドット出る（window_parts）。画面全体を覆う演出が、線まで一緒に隠すために読む
+## （rbm_musha_ink_director.gd の _collect_hud_rects）。Panel とボタンでない札にも付ける（付けないと、覆われずに残る）。
+const EDGE_META := "hud_edge"
+
+## 窓の Panel（ボスの欄・行動順・味方の欄・コマンドの欄・メニューの欄）。朽ちた機械武者の全体攻撃の白い画面が Panel とボタンから
 ## UI欄の範囲を集めるので Panel にしてある（rbm_musha_ink_director.gd の _collect_hud_rects）。accent はコマンドを選べる時。
 class WindowPanel extends Panel:
 	var accent := false:
@@ -356,6 +360,7 @@ class WindowPanel extends Panel:
 				queue_redraw()
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_meta(EDGE_META, U)
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	func _draw() -> void:
 		RBMBattleHudPixel.draw_window(get_canvas_item(), Rect2(Vector2.ZERO, size))
@@ -390,6 +395,7 @@ static func button(b: Button, kind: String, font: Font, font_size: int, margin: 
 	b.set_meta("px_kind", kind)
 	b.begin_bulk_theme_override()
 	if kind == "window":
+		b.set_meta(EDGE_META, U)
 		var win := window_box(margin)
 		b.add_theme_stylebox_override("normal", win)
 		b.add_theme_stylebox_override("disabled", win)

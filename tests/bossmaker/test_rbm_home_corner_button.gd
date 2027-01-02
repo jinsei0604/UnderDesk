@@ -24,7 +24,7 @@ func _root() -> RBMGameRoot:
 	return root
 
 func test_the_four_tiles_have_the_same_size_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var root := await _root()
 		await get_tree().process_frame

@@ -74,6 +74,7 @@ func _init() -> void:
 	blocker.size = SCREEN
 	blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	blocker.focus_mode = Control.FOCUS_ALL
+	blocker.set_meta(RBMDesktop.FOCUS_BLOCKER, true)
 	canvas.add_child(blocker)
 
 func _ready() -> void:

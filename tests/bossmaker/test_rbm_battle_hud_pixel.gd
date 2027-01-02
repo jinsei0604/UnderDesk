@@ -69,6 +69,75 @@ func test_the_challenge_enters_the_pixel_window() -> void:
 	assert_not_null(view.find_child("BossFace", true, false), "it shows the boss's face in its panel")
 	assert_true(_font_path(view._boss_label).contains("PixelMplus12"), "it writes the boss name in PixelMplus")
 
+## 作る場所の戦闘画面（ドット絵の窓でない方）: 倒れた仲間の名前に「（戦闘不能）」が付いた瞬間に、字をカードの幅に合わせ直す
+## （2027-01-02。次の行動が始まるまで「…」で切れていた）。
+func test_a_fallen_allys_name_fits_its_card_at_the_moment_of_the_hit() -> void:
+	for locale in ["ja", "en", "zh"]:
+		TranslationServer.set_locale(locale)
+		var view := await _open("test", ["tank", "hero", "healer", "samurai"])
+		var ui = view._world_battle
+		assert_false(ui.pixel, "sanity")
+		var state: Dictionary = view.session.battle.presentation_state().duplicate(true)
+		for id in state["party"]:
+			state["party"][id]["hp"] = 0
+		view._presenter.entry_impact.emit({"actor": "boss", "action": "none", "visual_state": state})
+		var shrunk := 0
+		for card in view._party_rows.get_children():
+			var label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")), true, false) as Label
+			assert_true(label.text.ends_with(tr("（戦闘不能）")), "%s: %s" % [locale, label.text])
+			var font_size := label.get_theme_font_size("font_size")
+			var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			assert_true(wide <= ui._name_width() or font_size == 12, "%s: 「%s」%d が %d に入る（字 %d）" % [locale, label.text, wide, ui._name_width(), font_size])
+			shrunk += int(font_size < ui.NAME_SIZE)
+		assert_gt(shrunk, 0, "%s: 長い名前は小さくなる" % locale)
+		view.queue_free()
+		await get_tree().process_frame
+
+## 戦闘の上に開く窓（詳細・ログ・メニュー・確認・結果）が開いている間は、後ろのボタンをキーボードで選べない（2027-01-02。ボスの詳細を
+## 開いたままスペースキーを押すと、後ろで攻撃やメニューが動いていた）。閉じたら、前に選んでいたボタンへ戻る。
+func test_the_battle_windows_keep_the_keys_to_themselves() -> void:
+	for mode in ["challenge", "test", "clear_check"]:
+		var view := await _open(mode)
+		var ui = view._world_battle
+		var attack := view.find_child("AttackButton", true, false) as Button
+		assert_true(attack != null and attack.is_visible_in_tree(), "%s: 味方の番" % mode)
+		var unit: int = view._party_rows.get_child(0).get_meta("unit_id")
+		var windows := {"ボスの詳細": [view._boss_detail_overlay["overlay"], view.open_boss_detail], "味方の詳細": [view._ally_detail_overlay["overlay"], view.open_ally_detail.bind(unit)],
+			"ログ": [view._log_window_overlay["overlay"], view.open_log_window], "メニュー": [ui._menu, ui.toggle_menu]}
+		if view.has_method("_on_restart_pressed"):
+			windows["やり直しの確認"] = [view._restart_confirm.get_parent(), view._on_restart_pressed]
+		if view.has_method("_on_quit_pressed"):
+			windows["やめる確認"] = [view._quit_confirm.get_parent(), view._on_quit_pressed]
+		for key: String in windows:
+			var tag := "%s %s" % [mode, key]
+			var front: Control = windows[key][0]
+			attack.grab_focus()
+			(windows[key][1] as Callable).call()
+			await wait_process_frames(2)
+			assert_true(front.is_visible_in_tree(), tag)
+			var reachable: Array[String] = []
+			for b: BaseButton in view.find_children("*", "BaseButton", true, false):
+				if b.is_visible_in_tree() and not front.is_ancestor_of(b) and b.get_focus_mode_with_override() != Control.FOCUS_NONE:
+					reachable.append(String(b.name))
+			assert_eq(reachable, ["BattleMenuButton"] as Array[String] if key == "メニュー" else [] as Array[String], "%s: 後ろのボタン" % tag)
+			var owner := get_viewport().gui_get_focus_owner()
+			assert_true(owner is BaseButton and front.is_ancestor_of(owner), "%s: 窓の中のボタンが選ばれている" % tag)
+			if front == ui._menu:
+				ui.close_menu()
+			elif front.find_child("*CloseButton", true, false) != null:
+				(front.find_child("*CloseButton", true, false) as Button).pressed.emit()
+			else:
+				(front.find_child("*CancelButton", true, false) as Button).pressed.emit()
+			await wait_process_frames(2)
+			assert_false(front.is_visible_in_tree(), "%s: 閉じた" % tag)
+			assert_eq(get_viewport().gui_get_focus_owner(), attack, "%s: 元のボタンへ戻る" % tag)
+		view._outcome_area.visible = true
+		await wait_process_frames(2)
+		assert_eq(attack.get_focus_mode_with_override(), Control.FOCUS_NONE, "%s: 結果の後ろ" % mode)
+		view._outcome_area.visible = false
+		await wait_process_frames(2)
+		assert_eq(attack.get_focus_mode_with_override(), Control.FOCUS_ALL, "%s: 元に戻る" % mode)
+
 func test_the_test_battle_and_the_clear_check_keep_the_maker_look() -> void:
 	for mode in ["test", "clear_check"]:
 		var view := await _open(mode)
@@ -279,7 +348,7 @@ func test_window_layers_never_overlap_so_fading_stays_blue() -> void:
 ## 長い説明は折り返し、その分だけ高くなっても「戻る」は窓の中に残る。作る場所の戦闘画面（テストバトル）も同じ部品を使うので一緒に見る。
 ## 英語の時は、説明に日本語が残らない（対象の「味方全体」「味方単体（自分含む）」に英語が無かった）。
 func test_every_skill_detail_stays_inside_the_command_window() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for mode in ["challenge", "test"]:
 			for party in [["hero", "butler", "healer", "samurai"], ["tank"]]:

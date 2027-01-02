@@ -156,7 +156,7 @@ func test_hardcore_sheets_answer_the_mouse() -> void:
 ## 控えの札: まだ1人も入れていない5枚でも、全部が紙の中に収まり、名前が札からはみ出さない
 func test_bench_cards_fit_in_both_languages() -> void:
 	var before := TranslationServer.get_locale()
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for count in [0, 1, 2]:
 			var main := await _open_step3("simple")

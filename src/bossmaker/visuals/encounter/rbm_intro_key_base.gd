@@ -125,8 +125,10 @@ func _layer(layer_name: String, z: int) -> Node2D:
 func _cleanup() -> void:
 	if _only_moved(p):
 		# 戦闘画面の配置の移動でステージごと木から外れただけ（登場は続いている）。次に外れる時にもう一度確かめる。
-		var player: Node = p
+		# player を直接つかむと、つなぐ前に消えた時（登場の途中で窓を閉じた時など）に「Lambda capture was freed」が出るので、弱い参照で持つ。
+		var player_ref: WeakRef = weakref(p)
 		(func():
+			var player: Node = player_ref.get_ref() as Node
 			if is_instance_valid(player) and not player.tree_exiting.is_connected(_cleanup):
 				player.tree_exiting.connect(_cleanup, CONNECT_ONE_SHOT)).call_deferred()
 		return

@@ -229,7 +229,7 @@ func test_the_log_window_lays_out_every_row_and_starts_at_the_newest() -> void:
 ## 2026-12-26: 名前の列が決まった幅（170）で、ドット絵の窓では「無属性・ハンマー使い」「Neutral Hammer Titan」が「…」で切れていた。
 func test_the_log_window_shows_every_ally_name_in_full() -> void:
 	var names := []
-	for locale: String in ["ja", "en"]:
+	for locale: String in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for id in ["hero", "butler", "healer", "tank", "samurai"]:
 			names.append(TranslationServer.translate(str(RBMDataLoader.load_dict("res://data_bossmaker/allies/%s.json" % id)["display_name"])))

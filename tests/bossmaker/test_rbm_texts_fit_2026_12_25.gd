@@ -44,7 +44,7 @@ func test_a_date_is_shortened_from_the_day_when_the_card_is_too_narrow() -> void
 
 func test_the_card_date_is_never_cut_and_never_touches_the_state() -> void:
 	var now := int(Time.get_unix_time_from_system())
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for status in ["draft", "playable", "clear_checked"]:
 			for updated in [now, now - 100 * DAY, now - 800 * DAY]:
@@ -59,7 +59,7 @@ func test_the_card_date_is_never_cut_and_never_touches_the_state() -> void:
 				assert_lte(date.position.x + _text_width(date) + 4.0, state_left, note + ": 右の状態の字に届かない")
 
 func test_the_number_of_saved_bosses_fits_beside_the_search_fields() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var entry := RBMCreatorEntry.new()
 		entry.size = Vector2(1280, 720)
@@ -107,7 +107,7 @@ func test_the_preview_of_a_new_action_shows_its_power_and_the_bench_note_keeps_i
 ## 選んだ人の札の「名前・属性・役割」。狭い欄（控えが並んでいる時）で「魔法攻撃役」が「魔法攻…」と切れていた。
 func test_the_role_of_the_chosen_ally_is_never_cut() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var root := RBMGameRoot.new()
 		add_child_autoqfree(root)
@@ -137,7 +137,7 @@ func test_the_role_of_the_chosen_ally_is_never_cut() -> void:
 func test_the_name_and_role_of_the_last_ally_on_the_bench_are_never_cut() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
 	const ALL := ["hero", "butler", "healer", "samurai", "tank"]
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var root := RBMGameRoot.new()
 		add_child_autoqfree(root)

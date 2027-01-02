@@ -714,6 +714,8 @@ static func _draw_icon_beside_text(b: Button) -> void:
 # =============================================================================
 
 static var _guard_clock := 0
+## 演出の間だけ選択を預かっている部品の印（rbm_encounter_overlay.gd の板）。
+const FOCUS_BLOCKER := "focus_blocker"
 
 ## 上に窓・紙（front）を重ねて出している間、その後ろ（top の中の、front でない部品）をキーボードで選べなくする。
 ## 何もしないと、Tab や矢印で後ろに隠れたボタン（「終了」など）へ移り、見えないまま押せてしまう。
@@ -811,7 +813,12 @@ static func _can_focus(b: BaseButton) -> bool:
 
 static func _settle_focus(id: int, open: bool, back: WeakRef) -> void:
 	var front := instance_from_id(id) as Control
-	if front == null or not front.is_inside_tree() or front.get_viewport().gui_get_focus_owner() != null:
+	if front == null or not front.is_inside_tree():
+		return
+	var owner := front.get_viewport().gui_get_focus_owner()
+	# 登場・勝利の演出の「入力を止める板」は、誰かが選んだ物ではない。演出の途中で窓の × を押すと、確認の窓を矢印や Esc で
+	# 動かせなかったので、開いた窓が受け取る（閉じたら板へ戻る。2027-01-02）
+	if owner != null and not (open and owner.has_meta(FOCUS_BLOCKER)):
 		return  # 開いた画面・閉じた画面が、自分で選んだ物がある
 	var target: Control = null
 	if open and front.has_meta("focus_guard"):

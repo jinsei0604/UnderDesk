@@ -140,7 +140,7 @@ func _short_of_sp_list(who: String) -> RBMChallengeBattleView:
 
 ## 2026-12-26: ドット絵の字は幅が広く、「（SP不足）」まで名前の後ろに書くと2〜3行に折れて、説明と「戻る」が窓の外へ出ていた。
 func test_the_skill_list_stays_inside_the_window_while_sp_is_short() -> void:
-	for locale: String in ["ja", "en"]:
+	for locale: String in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for who: String in ["hero", "butler", "healer", "tank", "samurai"]:
 			var view := await _short_of_sp_list(who)
@@ -171,7 +171,7 @@ func test_the_skill_list_stays_inside_the_window_while_sp_is_short() -> void:
 				var note_end := row.size.x + note.offset_right
 				var note_start := note_end - note.get_theme_font("font").get_string_size(note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, note.get_theme_font_size("font_size")).x
 				var sp_start := row.size.x + sp.offset_right - sp.get_theme_font("font").get_string_size(sp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sp.get_theme_font_size("font_size")).x
-				assert_eq(note.text, "不足" if locale == "ja" else "Low", tag)
+				assert_eq(note.text, "Low" if locale == "en" else "不足", tag)
 				assert_gte(note_start, name_end + 6.0, "%s: 名前と注意書きが離れている" % tag)
 				assert_gte(sp_start, note_end + 6.0, "%s: 注意書きと SP の数が離れている" % tag)
 				for skill in view.session.battle.party[0].skills:

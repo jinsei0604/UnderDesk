@@ -71,7 +71,7 @@ func test_picker_root_expands_to_fill_available_vertical_space() -> void:
 func test_boss_name_labels_are_present_and_readable() -> void:
 	var picker := _new_picker()
 	var font := RBMDesktop.font_small()
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for entry in RBMCreatorAppearanceCatalog.all():
 			var seal := _seal(picker, str(entry["id"]))
@@ -287,7 +287,7 @@ func test_card_contents_do_not_block_the_card_click() -> void:
 
 ## 2026-12-21 試作 04: 右の紙の字は、どのボス・どちらの言語でも決まった行に収まる（下の物に重ならない）。
 func test_every_text_on_the_right_paper_fits_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var picker := _new_picker()
 		var small := RBMDesktop.font_small()

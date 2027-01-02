@@ -190,6 +190,8 @@ func _show_failure() -> void:
 	RBMDesktop.style_button(_close_button, "sub")
 	_close_button.position = Vector2(WIN.end.x - 100, WIN.end.y - 34) * RBMDesktop.K
 	_close_button.size = Vector2(84, 24) * RBMDesktop.K
+	# 中国語の小さな字は行が高いので、行が多い時は「閉じる」に重ならない所まで上げる（2027-01-02）
+	_message_label.position.y = minf(_message_label.position.y, _close_button.position.y - _message_label.get_line_count() * _message_label.get_line_height())
 	_close_button.pressed.connect(_close)
 	# 窓が出ている間、Tab・矢印で後ろの画面のボタンへ動かない
 	for side in ["focus_neighbor_left", "focus_neighbor_right", "focus_neighbor_top", "focus_neighbor_bottom", "focus_next", "focus_previous"]:

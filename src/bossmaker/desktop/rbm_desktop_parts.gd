@@ -209,7 +209,7 @@ class StepTabs:
 			var label := "%d %s" % [i + 1, str(_names[i])]
 			var on := i + 1 == _current
 			var done := i + 1 < _current
-			var w := RBMDesktop.text_width(label) + (26.0 if done else 14.0)
+			var w := RBMDesktop.text_width(label, on) + (26.0 if done else 14.0) # 今の工程は太字（中国語の太字は、ふつうの字より幅が広い）
 			b.text = label
 			b.position = Vector2(x * RBMDesktop.K, (0.0 if on else 2.0) * RBMDesktop.K)
 			var fill: Color = colors[i] if on else (Color("e4dac2") if done else Color("b9b29d"))

@@ -207,6 +207,25 @@ func test_step_tabs_do_not_overlap_after_going_back() -> void:
 		_view.queue_free()
 		await _frames(2)
 
+## 今の工程の札だけは太字。中国語の太字はふつうの字より1文字ごとに1ドット広い（2027-01-02: 細い字の幅で測っていて、次の札に重なっていた）。
+func test_step_tabs_fit_in_every_language() -> void:
+	var was := TranslationServer.get_locale()
+	for locale in RBMLocale.SUPPORTED_LOCALES:
+		TranslationServer.set_locale(locale)
+		for mode in ["simple", "advanced"]:
+			var main := await _open_creator(mode)
+			var tabs := main._header.get_meta("desktop_tabs") as RBMDesktopParts.StepTabs
+			for step in range(1, main.step_count() + 1):
+				main.go_to_step(step)
+				await _frames(2)
+				var rects := _tab_rects(tabs)
+				for i in range(rects.size() - 1):
+					assert_lte((rects[i] as Rect2).end.x, (rects[i + 1] as Rect2).position.x, "%s %s STEP%d: 札%dが次の札に重ならない" % [locale, mode, step, i + 1])
+				assert_lte((rects[-1] as Rect2).end.x, 1280.0, "%s %s STEP%d: 最後の札も画面の中" % [locale, mode, step])
+			_view.queue_free()
+			await _frames(2)
+	TranslationServer.set_locale(was)
+
 func _tab_rects(tabs: RBMDesktopParts.StepTabs) -> Array:
 	var out := []
 	for b in tabs.buttons():
@@ -298,6 +317,24 @@ func test_exit_window_keeps_the_keyboard_inside() -> void:
 	await _press(main, "ExitConfirmCancelButton")
 	await _frames(2)
 	assert_eq(_view.gui_get_focus_owner(), main._exit_button, "閉じたら「作成を終了」に戻る")
+
+## 登場の演出の途中で窓の × を押した時も、確認の窓をキーボードで動かせる（2027-01-02。演出の「入力を止める板」が選択を持ったままで、
+## 演出が終わるまで矢印も Esc も効かなかった）。やめたら板へ戻るので、演出の間のキーは戦闘画面へ届かない。
+func test_exit_window_takes_the_keyboard_during_an_entrance() -> void:
+	var main := await _open_creator("simple")
+	main.press_test_battle()
+	await _frames(4)
+	var overlay := preload("res://src/bossmaker/visuals/encounter/rbm_encounter_overlay.gd").new()
+	main._test_battle_view.add_child(overlay)
+	await _frames(2)
+	assert_eq(_view.gui_get_focus_owner(), overlay.blocker, "演出の間は、板が選択を預かる")
+	assert_true(main.request_window_close(), "未保存なので確認が出る")
+	await _frames(3)
+	var owner := _view.gui_get_focus_owner()
+	assert_true(owner is Button and _exit_window(main).is_ancestor_of(owner), "確認の窓のボタンが選ばれている")
+	await _esc()
+	assert_false(main._exit_confirm_panel.visible, "Esc で閉じる")
+	assert_eq(_view.gui_get_focus_owner(), overlay.blocker, "演出が続いていれば、板へ戻る")
 
 # ---------------------------------------------------------------------------
 # 戦闘のメニュー・確認の窓は、大技の演出（z_index 80〜96）とダメージの数字（120）より手前

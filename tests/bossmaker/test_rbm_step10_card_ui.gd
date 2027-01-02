@@ -166,7 +166,7 @@ func test_step1_appearance_card_reflects_the_current_selection() -> void:
 ## 画面の右に収まり、名前の入力中もカードが広がらない。
 func test_step1_cards_keep_clear_of_the_boss_profile_in_both_languages() -> void:
 	var rects := {}
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var main := await _new_creator_main()
 		var step1: RBMCreatorStep1Basic = main._step_views[0]

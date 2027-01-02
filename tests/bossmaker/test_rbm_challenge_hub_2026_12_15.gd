@@ -440,7 +440,7 @@ func test_the_hub_does_not_show_the_defeat_record() -> void:
 		assert_null(entry._hub_view.find_child(n, true, false), n)
 
 func test_the_trial_shows_one_wide_simple_card_and_english_fits() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for demo in [true, false]:
 			RBMEdition.set_demo_for_testing(demo)

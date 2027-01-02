@@ -82,12 +82,12 @@ func _close_guide(main: RBMCreatorMain) -> void:
 # --- ボタン ---------------------------------------------------------------------
 
 func test_every_step_has_a_guide_button_in_the_top_bar_labeled_guide_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var main := await _start()
 		var b := _guide_button(main)
 		assert_not_null(b)
-		assert_eq(b.text, "Guide" if locale == "en" else "ガイド", "plain text, no mark (user decision)")
+		assert_eq(b.text, {"ja": "ガイド", "en": "Guide", "zh": "指南"}[locale], "plain text, no mark (user decision)")
 		assert_true(main._header.is_ancestor_of(b), "the button is in the top bar")
 		for step in range(1, main.step_count() + 1):
 			main.go_to_step(step)

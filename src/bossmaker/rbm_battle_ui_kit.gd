@@ -743,6 +743,10 @@ static func fit_skill_detail(target) -> void:
 		return
 	# それでも収まらなければ、一番上の技の名前の行を省く（選んでいるボタンと同じ文字。英語の長い説明の時）
 	_layout_skill_detail(label, skill, details, true, false)
+	# まだ収まらなければ、消費SPの行も省く（同じ数字が技のボタンの右にある。中国語の小さな字は日本語より大きく、行も高い。2027-01-02）
+	if panel.get_combined_minimum_size().y > scroll.size.y and skill.has("sp_cost") and details.size() > 1:
+		details.remove_at(0)
+		_layout_skill_detail(label, skill, details, true, false)
 
 const SKILL_DETAIL_TABLE := "SkillDetailTable"
 const _DETAIL_KEY_SIZE := 13
@@ -791,7 +795,8 @@ static func _layout_skill_detail(label: Label, skill: Dictionary, details: Array
 	var value_size := RBMBattleHudPixel.SMALL_SIZE if px else _DETAIL_VALUE_SIZE
 	# 同じ技・同じ項目・同じ形・同じ幅と余白・同じ文字の大きさなら作り直さない（出した直後の「収まるか」の確認で、同じ表を
 	# もう1回作っていた。文字の部品を作るたびに日本語の文字の組み立てがかかる。2026-12-11）
-	var layout_key := [str(skill.get("id", "")), details, pack, show_name, width, left, top, bottom, label.get_theme_font_size("font_size"), font, px]
+	# 項目は写しを覚える（同じ配列のままだと、後で項目を省いた時に「前と同じ」と見なされて作り直されない。2027-01-02）
+	var layout_key := [str(skill.get("id", "")), details.duplicate(), pack, show_name, width, left, top, bottom, label.get_theme_font_size("font_size"), font, px]
 	if table != null and table.get_meta("layout_key", []) == layout_key:
 		return
 	if table == null:
@@ -1542,6 +1547,9 @@ static func build_detail_overlay(parent: Control, window_name: String) -> Dictio
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			overlay.visible = false
 	)
+	# 開いている間は、後ろのボタンをキーボードで押せない（2027-01-02。詳細やログを開いたままスペースキーを押すと、
+	# 後ろで攻撃やメニューが動いていた）。閉じたら、前に選んでいたボタンへ戻る。
+	RBMDesktop.guard_focus(overlay, parent)
 
 	return {"overlay": overlay, "panel": panel, "title_label": title_label, "close_button": close_button, "content": content}
 

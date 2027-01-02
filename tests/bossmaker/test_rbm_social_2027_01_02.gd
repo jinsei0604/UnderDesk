@@ -253,6 +253,28 @@ func test_records_that_cannot_be_read_say_so() -> void:
 	api.social_down = true
 	assert_eq((await _client(api).boss_records("b1")).state, "failed")
 
+## 記録の欄（はこのうら 316・名簿 220）の文が、どの状態でも3つの言語で収まる（2027-01-02。英語の「つながっていない時」だけ、
+## 名簿で「…」に切れていた）。
+func test_the_words_of_the_record_board_fit_in_every_language() -> void:
+	var before := TranslationServer.get_locale()
+	var mine := _line("塩むすび", 9)
+	mine.me = true
+	var full := {"state": "ok", "total": 128, "first": [_line("塩むすび", 12)], "fast": [_line("塩むすび", 9)], "mine": mine}
+	var states := [{"state": "loading"}, {"state": "failed"}, {"state": "ok", "total": 0}, {"state": "ok", "total": 3, "first": [], "fast": [], "mine": null}, full]
+	for locale in ["ja", "en", "zh"]:
+		TranslationServer.set_locale(locale)
+		for width in [220.0, 316.0]:
+			for i in states.size():
+				for own in ["", tr("あなたの記録は まだ届いていません"), tr("すべて倒すと ここにあなたの記録がのります")]:
+					var board: Board = Board.new()
+					add_child_autofree(board)
+					board.no_mine_text = own
+					board.setup(states[i], width, 4, true)
+					for l: Label in board.find_children("*", "Label", true, false):
+						var need := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+						assert_lte(need, l.size.x, "%s %d %d「%s」" % [locale, width, i, l.text])
+	TranslationServer.set_locale(before)
+
 func test_the_ledger_shows_loading_first_then_the_names() -> void:
 	var api := _api()
 	api.configure_social_response("letter_records", {"ok": true, "total": 1, "first": [_line("塩むすび", 9)], "fast": [_line("塩むすび", 9)], "mine": null})

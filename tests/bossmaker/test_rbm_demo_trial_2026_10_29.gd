@@ -242,7 +242,7 @@ func _spread(guide: RBMDemoGuide) -> RBMGuideBook.Spread:
 func test_switching_the_language_relabels_the_guide_button_and_the_guide_both_ways() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
-		for boot in ["ja", "en"]:
+		for boot in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(boot)
 			var root := RBMGameRoot.new()
 			add_child_autofree(root)
@@ -266,7 +266,7 @@ func test_switching_the_language_relabels_the_guide_button_and_the_guide_both_wa
 
 ## 2026-11-05: 製品版の「体験版から引き継ぐ」と確認の「引き継ぐ／あとで」も、言語を切り替えると今の言語になる。
 func test_switching_the_language_relabels_the_carry_over_button_and_confirmation() -> void:
-	for boot in ["ja", "en"]:
+	for boot in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(boot)
 		var root := RBMGameRoot.new()
 		add_child_autofree(root)
@@ -313,7 +313,7 @@ func test_hardcore_is_announced_as_a_full_version_mode_on_the_mode_choice_only_i
 ## 2027-01-01: 英語の札は文字が枠いっぱいで、紙の端まで届いていた。文字の左右に余白があり、右の端は下のボタンとそろう。
 func test_the_full_version_tag_has_room_for_its_words_in_both_languages() -> void:
 	RBMEdition.set_demo_for_testing(true)
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var entry := RBMCreatorEntry.new()
 		entry.size = Vector2(1280, 720)
@@ -338,7 +338,7 @@ func test_every_guide_spread_has_real_pictures_and_fits_on_its_pages_in_both_edi
 		RBMEdition.set_demo_for_testing(demo)
 		var count := RBMDemoGuide.pages().size()
 		assert_eq(count, 22 if demo else 26)
-		for locale in ["ja", "en"]:
+		for locale in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(locale)
 			var guide := RBMDemoGuide.new()
 			guide.size = Vector2(1280, 720)
@@ -402,7 +402,7 @@ func test_guide_text_breaks_between_words_and_not_inside_them() -> void:
 func test_every_row_of_the_contents_jumps_to_its_page() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
-		for locale in ["ja", "en"]:
+		for locale in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(locale)
 			var guide := RBMDemoGuide.new()
 			guide.size = Vector2(1280, 720)
@@ -440,7 +440,7 @@ func test_every_row_of_the_contents_jumps_to_its_page() -> void:
 func test_the_section_buttons_jump_to_each_part_and_mark_the_current_one() -> void:
 	for demo in [true, false]:
 		RBMEdition.set_demo_for_testing(demo)
-		for locale in ["ja", "en"]:
+		for locale in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(locale)
 			var guide := RBMDemoGuide.new()
 			guide.size = Vector2(1280, 720)
@@ -585,7 +585,7 @@ func test_the_guide_explains_the_trial_limits_that_exist() -> void:
 # ---------------------------------------------------------------------------
 
 func test_the_trial_hub_shows_only_simple_and_the_full_version_keeps_both() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for demo in [true, false]:
 			RBMEdition.set_demo_for_testing(demo)
@@ -613,7 +613,7 @@ func test_the_trial_hub_shows_only_simple_and_the_full_version_keeps_both() -> v
 			assert_eq((bar as Button).text, str(TranslationServer.translate("SIMPLE に戻る") if demo else TranslationServer.translate("SIMPLE／HARDCORE に戻る")), label)
 
 func test_the_trial_online_list_has_no_hardcore_switch_and_the_full_version_keeps_it() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for demo in [true, false]:
 			RBMEdition.set_demo_for_testing(demo)
@@ -642,5 +642,5 @@ func test_the_trials_guide_shows_the_trials_own_sticker_sheet() -> void:
 				for block in page["right"]:
 					pictures.append_array(block.get("p", []))
 		assert_has(pictures, pair[1])
-	for lang in ["ja", "en"]:
+	for lang in ["ja", "en", "zh"]:
 		assert_true(ResourceLoader.exists("res://assets_bossmaker/ui/guide_book/step1_b_demo_%s.png" % lang))

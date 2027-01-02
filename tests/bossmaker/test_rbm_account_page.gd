@@ -591,7 +591,7 @@ func test_changing_the_name() -> void:
 
 ## 長い名前でも「画像を変える」「名前を変える」に重ならない。記録の行もボタンに重ならない（日本語・英語）。
 func test_a_long_name_and_the_record_line_stay_clear_of_the_buttons() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var v := _values()
 		v["name"] = "あ".repeat(RBMAccountStats.MAX_NAME_LENGTH)

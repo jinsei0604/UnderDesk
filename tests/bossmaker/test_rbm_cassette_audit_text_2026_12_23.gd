@@ -192,7 +192,7 @@ func test_messages_break_at_the_end_of_a_sentence() -> void:
 func test_every_publish_failure_reason_fits_in_its_window() -> void:
 	var summary: RBMCreatorStep7Summary = autofree(RBMCreatorStep7Summary.new())
 	_open_view()
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for kind in ["clear_check_not_valid", "steam_unavailable", "steam_not_logged_on", "steam_ticket_failed", "not_configured", "forbidden", "demo_publish_limit",
 				"demo_not_allowed", "inappropriate_text", "boss_blocked", "owner_blocked", "not_found", "network_error", "invalid_payload", "something_else"]:
@@ -208,7 +208,7 @@ func test_every_publish_failure_reason_fits_in_its_window() -> void:
 
 ## 公開できた窓の「公開ID」と番号。英語の「Public ID」は長いので、番号と重なっていた（2026-12-24）。
 func test_published_window_keeps_the_id_clear_of_its_label() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var label := tr("公開ID")
 		var right := RBMPublishTransferFx.ID_LABEL_X + RBMDesktop.font_small().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x / RBMDesktop.K
@@ -248,7 +248,7 @@ func _check_shown_in_full(l: Label, where: String) -> void:
 			assert_lte(w, l.size.x + 0.5, "%s: 「%s」が右で切れない" % [where, line.left(24)])
 
 func test_every_picture_name_is_shown_in_full() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var root := await _open_desktop()
 		var page := root._account_page
@@ -271,7 +271,7 @@ func test_saved_boss_details_show_every_value_in_full() -> void:
 	draft.set_online_boss_id("5f7a2103-0000-4000-8000-000000000003")
 	draft.set_online_published(true)
 	RBMLocalStageRepository.save_new(draft)
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var root := await _open_desktop()
 		root._show_only(root.creator_entry)
@@ -331,7 +331,7 @@ func test_window_notes_are_not_hidden_by_the_buttons() -> void:
 func test_failing_to_load_the_next_shelf_page_is_readable() -> void:
 	var api := RBMFakeBossApiAdapter.new()
 	api.configure_list_pages({"": {"ok": true, "bosses": _rows(20, LONG_JA), "has_more": true, "next_cursor": "c2"}, "c2": {"ok": false, "error_kind": "network_error", "message": "x"}})
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var view := await _open_shelf(api, RBMOnlineBossListView.CATEGORY_ONLINE)
 		var note := view._more_error_label
@@ -395,7 +395,7 @@ func test_home_news_and_continue_shorten_the_name_not_the_number() -> void:
 	var news: RBMHomeNews = autofree(RBMHomeNews.new())
 	var home: RBMDesktopHome = autofree(RBMDesktopHome.new())
 	var room := (RBMDesktopHome.NEWS_WINDOW.size.x - 24.0) * RBMDesktop.K
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		for boss_name in [LONG_JA, WIDE]:
 			news.message = {"kind": "new", "name": boss_name, "count": 12345}
@@ -621,7 +621,7 @@ func _check_numbers(root: Node, where: String) -> void:
 
 func test_every_creator_page_in_both_languages() -> void:
 	for mode in ["simple", "advanced"]:
-		for locale in ["ja", "en"]:
+		for locale in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(locale)
 			var main := await _open_creator(mode)
 			_fill(main.draft, LONG_JA if locale == "ja" else LONG_EN)
@@ -638,7 +638,7 @@ func test_every_creator_page_in_both_languages() -> void:
 			await _frames(2)
 
 func test_home_and_shelf_pages_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var root := await _open_home()
 		_check_fonts(root, "home " + locale)
@@ -719,7 +719,7 @@ func test_the_action_board_cuts_its_list_at_its_own_bottom_edge() -> void:
 ## HARDCORE の一覧の条件の札は、選べる条件の全部・仲間の全員・2つ以上の条件が、「…」にならずに全部読める。
 ## 札の幅は一覧の中で同じ（▶ がそろう）で、右の行動が板の外へはみ出さない。
 func test_every_condition_on_the_hardcore_board_is_shown_in_full() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var main := await _open_creator("advanced")
 		_fill(main.draft, LONG_JA)
@@ -775,7 +775,7 @@ func test_long_conditions_break_between_words() -> void:
 
 ## SIMPLE の指定行動の白い札の2行（何ターン目・いつ使うか）が重ならない。3つの使い方とも、下の行が切れない。
 func test_the_two_lines_of_the_scripted_tag_do_not_overlap() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var main := await _open_creator("simple")
 		_fill(main.draft, LONG_JA)

@@ -144,6 +144,8 @@ void fragment(){
 ## UI欄の上に重ねる表示の z(全画面の戦闘画面のUI欄 z 20 より前、確認ダイアログ z 60 より後ろ)
 const HUD_OVER_Z := 30
 const HUD_OVER_MAX_RECTS := 12
+## 窓の線が欄の外へ出る幅の印(rbm_battle_hud_pixel.gd の EDGE_META と同じ名前)
+const HUD_EDGE_META := "hud_edge"
 
 ## 空間(単体の斬線): 本体・VFXより下の画面を読み、斬線の両側を線に沿って逆向きへずらし、線から押し広げて墨の隙間を開く。
 ## s_mis は斬線が残っている間の小さな食い違い(空間に線が入った気配)。w_* は覚醒の解放の波。
@@ -627,6 +629,8 @@ func _update_hud_over() -> void:
 
 ## 全画面の戦闘画面のUI欄(rbm_fullscreen_battle_ui.gd がステージの meta "battle_hud" に渡す)の、見えている欄とボタンの矩形
 ## (ステージの座標)。ほかの矩形に含まれるものは除き、大きい順に HUD_OVER_MAX_RECTS 個まで。UI欄が無い(ホーム画面のモニター等)なら空。
+## ドット絵の窓は、濃い線が欄の外へ1ドット出るので、印(HUD_EDGE_META)の幅だけ広げる。Panel でもボタンでもない札(ターン数など)も、
+## 印があれば入れる(2027-01-02: 線と「TURN n」の札の上半分が、白い画面に残っていた)。
 func _collect_hud_rects() -> Array:
 	if not is_instance_valid(stage) or not stage.has_meta("battle_hud"):
 		return []
@@ -652,8 +656,8 @@ func _collect_hud_node(n: Node, inv: Transform2D, found: Array) -> void:
 	for c in n.get_children():
 		if not (c is Control) or not (c as Control).is_visible_in_tree():
 			continue
-		if c is Panel or c is BaseButton:
-			var r: Rect2 = inv * (c as Control).get_global_rect()
+		if c is Panel or c is BaseButton or c.has_meta(HUD_EDGE_META):
+			var r: Rect2 = inv * (c as Control).get_global_rect().grow(float(c.get_meta(HUD_EDGE_META, 0.0)))
 			if r.size.x >= 1.0 and r.size.y >= 1.0:
 				found.append(r)
 		else:

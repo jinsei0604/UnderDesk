@@ -172,6 +172,7 @@ func modal(content: Control, hud: Control, rect: Rect2, node_name: String) -> vo
 				child.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.visibility_changed.connect(func(): overlay.visible = content.visible)
 	overlay.visible = content.visible
+	RBMDesktop.guard_focus(overlay,view) # 開いている間は、後ろのボタンをキーボードで押せない（2027-01-02）
 
 ## 結果の画面（rbm_battle_result_panel.gd、画面全体）を戦闘画面の一番上に重ねる。名前（OutcomeDialog）は勝利演出が探して
 ## 薄くから出すのに使う。見た目は結果の画面が自分で持つ（金への再配色を受けない）。
@@ -187,6 +188,7 @@ func result_screen(content: Control, hud: Control) -> void:
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.visibility_changed.connect(func(): overlay.visible = content.visible)
 	overlay.visible = content.visible
+	RBMDesktop.guard_focus(overlay,view)
 
 func build() -> void:
 	built = true
@@ -271,6 +273,7 @@ func build() -> void:
 		# 小さな窓に黄色のドットの字。ボスの欄の上の縁にかかる（見本どおり）。字の幅に合わせて右端をそろえる。
 		Pixel.label(_turn_chip,Pixel.digits(),Pixel.DIGIT_SIZE,Pixel.YELLOW)
 		_turn_chip.add_theme_stylebox_override("normal",Pixel.window_box(Vector4(8,4,6,2)))
+		_turn_chip.set_meta(Pixel.EDGE_META,Pixel.U)
 		hud.add_child(_turn_chip)
 		_turn_chip.minimum_size_changed.connect(_place_turn_chip)
 		_turn_chip.set_meta("refit",_place_turn_chip)
@@ -461,7 +464,10 @@ func _watch_presenter() -> void:
 	var presenter = view.get("_presenter")
 	if is_instance_valid(presenter) and not presenter.entry_started.is_connected(_on_entry_started):
 		presenter.entry_started.connect(_on_entry_started)
-		presenter.entry_impact.connect(func(_entry: Dictionary): banner.on_impact())
+		presenter.entry_impact.connect(func(_entry: Dictionary):
+			banner.on_impact()
+			_fit_names())
+		presenter.entry_hits_landed.connect(func(_entry: Dictionary, _state: Dictionary): _fit_names())
 		presenter.finished.connect(banner.leave)
 	# 登場の演出が終わって操作できるようになった時（味方が先に動く戦闘では、ここで画面の更新が起きない）
 	var encounter = view.get("_encounter")
@@ -528,14 +534,9 @@ func _apply_active() -> void:
 	if pixel:
 		_apply_pixel_active()
 		return
-	var count := maxi(1,view._party_rows.get_child_count())
-	var name_width := (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0-4.0-NAME_MARK_SIZE-NAME_MARK_GAP
+	_fit_names()
 	for card in view._party_rows.get_children():
 		if not card.has_meta("hud_c"): continue
-		var name_label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label
-		# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
-		# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
-		if name_label != null: _fit_text(name_label,name_width,NAME_SIZE,12)
 		var active := int(card.get_meta("unit_id")) == _active_unit
 		if card.has_meta("hud_active") and bool(card.get_meta("hud_active")) == active: continue
 		card.set_meta("hud_active",active)
@@ -544,6 +545,23 @@ func _apply_active() -> void:
 		(card.get_meta("face_frame") as Control).add_theme_stylebox_override("panel",HudStyle.face_frame(Color(HudStyle.CYAN,0.6 if active else 0.25)))
 		card.queue_redraw()
 	_apply_command_state()
+
+## 名前の字の大きさをカードの幅に合わせる。命中の瞬間に「（戦闘不能）」が付いた時も、次の行動を待たずに合わせ直す
+## （2027-01-02。それまで次の行動が始まるまで「…」で切れていた）。ドット絵の窓は名前を自分で描くので要らない。
+func _fit_names() -> void:
+	if pixel: return
+	var name_width := _name_width()
+	for card in view._party_rows.get_children():
+		if not card.has_meta("hud_c"): continue
+		var name_label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label
+		# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
+		# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
+		if name_label != null: _fit_text(name_label,name_width,NAME_SIZE,12)
+
+## カードの中で名前に使える幅（カードの幅から、余白・顔・属性の印を引く）。
+func _name_width() -> float:
+	var count := maxi(1,view._party_rows.get_child_count())
+	return (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0-4.0-NAME_MARK_SIZE-NAME_MARK_GAP
 
 ## 行動中の味方の名前（コマンドの欄）・コマンドの欄を光らせるか・頭の上の印（どちらの見た目でも同じ）。
 func _apply_command_state() -> void:
@@ -1232,6 +1250,7 @@ func _build_menu(hud: Control) -> void:
 				RBMChallengeListStyle.style_scrollbar((rewind_scroll as ScrollContainer).get_v_scroll_bar())
 		place(rewind_scroll,_menu_panel,Rect2(MENU_PAD,MENU_PAD,180,MENU_REWIND_ROW))
 	place(view._quit_button,_menu_panel,Rect2(MENU_PAD,MENU_PAD,180,MENU_BUTTON_H))
+	RBMDesktop.guard_focus(_menu,view,[_menu_button]) # メニューのボタンは、もう一度押すと閉じるので選べるまま
 
 ## メニューの中のボタン（上から順）。
 func _menu_buttons() -> Array[Button]:

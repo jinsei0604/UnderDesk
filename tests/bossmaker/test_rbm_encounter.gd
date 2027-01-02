@@ -280,6 +280,23 @@ func test_every_closing_layer_answers_what_the_intro_asks() -> void:
 			if m.name in ["release", "holds_intro", "intro_wait"]:
 				assert_eq((m.args as Array).size() - (m.default_args as Array).size(), 0, "%s の %s は引数なしで呼ばれる" % [path.get_file(), m.name])
 
+## 登場の途中で窓を閉じた時など、ステージごと木から外れて、つなぎ直す前に消えても、消えた物をつかんだままの関数が残らない
+## （2027-01-02: 「Lambda capture at index 0 was freed」がログに出ていた）。配置の移動だけなら、今までどおりつなぎ直す。
+func test_an_intro_that_disappears_right_after_leaving_the_tree_leaves_no_error() -> void:
+	for pair in [["rbm_intro_key_base.gd", "_cleanup"], ["rbm_intro_stage_base.gd", "_on_player_exiting"]]:
+		for gone in [true, false]:
+			var choreo: Object = (load("res://src/bossmaker/visuals/encounter/" + pair[0]) as GDScript).new()
+			var player: Node2D = IntroPlayer.new()
+			choreo.p = player
+			Callable(choreo, pair[1]).call()
+			if gone:
+				player.free()
+			await get_tree().process_frame
+			assert_engine_error_count(0, "%s: 消えた後の片付けでエラーが出ない" % pair[0])
+			if not gone:
+				assert_true(player.tree_exiting.is_connected(Callable(choreo, pair[1])), "%s: 移動だけなら、次に外れる時にもう一度確かめる" % pair[0])
+				player.free()
+
 ## 閉じる音は事前読み込みの宣言に入っている（再生中に初めて読まない）。登場は閉じ終わった所から始まる。
 func test_the_screen_close_plays_its_declared_sound_and_the_intro_starts_where_it_ends() -> void:
 	var source := (ScreenClose as GDScript).source_code

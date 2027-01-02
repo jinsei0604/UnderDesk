@@ -208,7 +208,7 @@ func test_reset_everyone_keeps_skill_changes_and_cancel_restores_everything() ->
 # --- 置き方 ----------------------------------------------------------------
 
 func test_nothing_overlaps_in_either_language() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var step := await _open(["tank", "butler", "healer", "samurai"])
 		var sheet := (step.find_child("StatusEditSheet", true, false) as Control).get_global_rect()

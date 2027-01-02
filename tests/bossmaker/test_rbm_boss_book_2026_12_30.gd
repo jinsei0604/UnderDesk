@@ -189,7 +189,7 @@ func test_every_boss_has_a_face_a_name_that_fits_and_its_features() -> void:
 	for id in RBMBossBookRecord.bosses():
 		assert_true(RBMBossBookArt.FACE_ORDER.has(RBMVisualAssets.boss_asset(id)), "%s の顔" % id)
 		assert_true(RBMCreatorAppearancePicker.FEATURES.has(id), "%s の特徴" % id)
-		for locale in ["ja", "en"]:
+		for locale in ["ja", "en", "zh"]:
 			RBMLocale.set_locale(locale)
 			var words := RBMBossBookArt.sticker_name(id)
 			var w := RBMDesktop.font_small().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x
@@ -210,7 +210,7 @@ func test_the_slots_are_inside_the_pages_and_do_not_overlap() -> void:
 func test_the_words_of_every_page_fit_on_the_note() -> void:
 	_give(_all_ids())
 	var root := await _home()
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		root._boss_book.open()
 		for id in RBMBossBookRecord.bosses():

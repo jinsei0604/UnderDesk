@@ -95,8 +95,10 @@ func _apply_allies() -> void:
 
 func _on_player_exiting() -> void:
 	if _moved_only(p):
-		var player: Node = p
+		# 弱い参照で持つ理由は rbm_intro_key_base.gd の _cleanup と同じ（登場の途中で窓を閉じた時の「Lambda capture was freed」）
+		var player_ref: WeakRef = weakref(p)
 		(func():
+			var player: Node = player_ref.get_ref() as Node
 			if is_instance_valid(player) and not player.tree_exiting.is_connected(_on_player_exiting):
 				player.tree_exiting.connect(_on_player_exiting, CONNECT_ONE_SHOT)).call_deferred()
 		return

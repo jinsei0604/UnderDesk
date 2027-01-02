@@ -222,6 +222,71 @@ func test_clear_check_start_screen_is_rpg_dialog_with_start_first() -> void:
 	assert_true(start.has_focus(), "最初のフォーカスは「開始する」（メニューが出た後）")
 
 # =============================================================================
+# ボタンが現れるまで（TEST BATTLE・クリアチェック。挑戦は test_rbm_tv_ending.gd）
+# =============================================================================
+
+func _finished(clear_check: bool) -> Control:
+	var main := await _new_main()
+	_fill(main, false)
+	if clear_check:
+		main.press_clear_check()
+		assert_true(bool(main.press_clear_check_start().get("ok", false)), "sanity")
+	else:
+		assert_true(bool(main.press_test_battle().get("ok", false)), "sanity")
+	await _frames()
+	var view: Control = main._clear_check_view if clear_check else main._test_battle_view
+	_fight_until_over(view)
+	await _frames()
+	assert_true(view._outcome_area.is_visible_in_tree(), "sanity: 結果の画面")
+	return view
+
+func _enter_key() -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ENTER
+		key.pressed = pressed
+		get_viewport().push_input(key)
+		await _frames(1)
+
+## 見えないボタンは、キーでもマウスでも押せない（2027-01-02。結果が出た瞬間から選ばれていて、Enter の連打で結果を見ないまま進んだ）。
+func test_the_result_buttons_cannot_be_pressed_before_they_appear() -> void:
+	for clear_check in [false, true]:
+		var tag := "クリアチェック" if clear_check else "テストバトル"
+		var view := await _finished(clear_check)
+		var panel: Control = view._outcome_area
+		var first: Button = panel.visible_buttons()[0]
+		watch_signals(first)
+		assert_true(panel.has_focus(), "%s: ボタンが出るまで、キーは結果の画面が受け取る" % tag)
+		for b: Button in panel.visible_buttons():
+			assert_eq(b.modulate.a, 0.0, "%s sanity: まだ見えない" % tag)
+			assert_eq(b.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s: マウスで押せない" % tag)
+			assert_eq(b.focus_mode, Control.FOCUS_NONE, "%s: キーで選べない" % tag)
+		await _enter_key()
+		assert_signal_not_emitted(first, "pressed", "%s: 出る前の Enter では進まない" % tag)
+		await get_tree().create_timer(2.9).timeout
+		assert_true(first.has_focus(), "%s: 出たら、主の操作が選ばれている" % tag)
+		for b: Button in panel.visible_buttons():
+			assert_eq(b.modulate.a, 1.0, tag)
+			assert_eq(b.mouse_filter, Control.MOUSE_FILTER_STOP, tag)
+			assert_eq(b.focus_mode, Control.FOCUS_ALL, tag)
+		await _enter_key()
+		assert_signal_emitted(first, "pressed", "%s: 出た後の Enter で進む" % tag)
+
+## ボタンが出る前に窓の × を押し、出た後で「戻る」を選んでも、キーボードで続けられる。
+func test_the_exit_window_over_the_result_gives_the_keys_back() -> void:
+	var view := await _finished(false)
+	var main: RBMCreatorMain = view.main
+	assert_true(main.request_window_close(), "未保存なので確認が出る")
+	await _frames()
+	var owner := get_viewport().gui_get_focus_owner()
+	assert_true(owner is Button and main._exit_confirm_panel.is_ancestor_of(owner), "確認の窓のボタンが選ばれている")
+	await get_tree().create_timer(2.9).timeout
+	assert_eq(get_viewport().gui_get_focus_owner(), owner, "ボタンが出ても、窓から選択を取らない")
+	main._exit_confirm_panel.visible = false
+	await _frames()
+	assert_true((view._outcome_area.visible_buttons()[0] as Button).has_focus(), "閉じたら、結果の主の操作へ")
+
+# =============================================================================
 # 保存（案A）
 # =============================================================================
 

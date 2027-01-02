@@ -15,6 +15,7 @@ func _init() -> void:
 	name = "BossBoostBadge"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	set_meta(P.EDGE_META, P.U)
 	visible = false
 	set_process(false)
 

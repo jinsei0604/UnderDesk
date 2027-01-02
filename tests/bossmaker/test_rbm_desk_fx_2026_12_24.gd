@@ -483,7 +483,7 @@ func test_the_clear_mark_shows_only_while_the_clear_check_is_valid() -> void:
 ## 跡は、公開する情報のチェックの字にかからない（英語・Steam なしで余白が一番狭い時も）。
 func test_the_clear_mark_does_not_cover_the_public_info() -> void:
 	RBMDeskFx.mode = "off"
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var main := await _open_creator("SIMPLE")
 		_fill(main.draft, "はんこのボス")

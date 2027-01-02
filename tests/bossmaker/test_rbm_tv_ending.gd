@@ -186,7 +186,7 @@ func test_the_ending_plays_its_own_sounds_and_not_the_old_jingles() -> void:
 			assert_false(audio.history.has("victory") or audio.history.has("defeat"))
 
 func test_long_names_stay_inside_the_window_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		for name in ["あ".repeat(RBMCreatorDraft.MAX_BOSS_NAME_LENGTH), "W".repeat(RBMCreatorDraft.MAX_BOSS_NAME_LENGTH), "Queen of the Garden"]:
 			for survived in [false, true]:

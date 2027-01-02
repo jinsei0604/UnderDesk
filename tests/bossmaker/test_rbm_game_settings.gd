@@ -120,7 +120,7 @@ func test_the_home_button_opens_the_panel_and_sliders_save() -> void:
 	assert_false(panel.visible)
 
 func test_the_panel_follows_the_language_both_ways() -> void:
-	for boot in ["ja", "en"]:
+	for boot in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(boot)
 		var root := await _root()
 		var other := "en" if boot == "ja" else "ja"
@@ -179,7 +179,7 @@ func test_when_mail_cannot_open_the_panel_says_to_copy() -> void:
 	assert_eq((panel.find_child("SupportFeedbackLabel", true, false) as Label).text, "メールを開けませんでした。\nアドレスをコピーしてください", "1行では右が切れるので、文の終わりで2行にする")
 
 func test_the_support_row_fits_in_the_window_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		RBMLocale.set_locale(locale)
 		var panel := _support_panel()
 		panel.refresh_locale()
@@ -193,4 +193,4 @@ func test_the_support_row_fits_in_the_window_in_both_languages() -> void:
 			assert_lt(b.position.x + b.size.x, win.size.x - 30.0)
 		var label := panel.find_child("SupportLabel", true, false) as Label
 		assert_true(label.get_combined_minimum_size().x <= label.size.x + 0.5, "%s caption fits" % locale)
-		assert_eq(label.text, "お問い合わせ" if locale == "ja" else "Contact")
+		assert_eq(label.text, {"ja": "お問い合わせ", "en": "Contact", "zh": "联系我们"}[locale])

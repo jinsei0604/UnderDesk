@@ -335,7 +335,7 @@ func test_card_press_shows_detail_and_edit_opens_the_creator() -> void:
 ## 2026-12-21（試作 18）: 右の紙は決まった大きさで、作者メッセージは出さない（編集で開いて読む）。
 ## 長い名前・4人のパーティ・公開のボタンがある時も、全部が紙の中に収まり、重ならない。
 func test_the_saved_detail_fits_its_paper_even_with_everything_shown() -> void:
-	for locale in ["ja", "en"]:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var panel := RBMSavedBossDetailPanel.new()
 		panel.size = RBMCreatorEntry.DETAIL_RECT.size
