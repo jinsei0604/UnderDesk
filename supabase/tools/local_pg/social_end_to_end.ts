@@ -9,6 +9,7 @@ import { handleSubmitBattleResult } from "../../functions/submit-battle-result/i
 import { handleSetAuthorAvatar } from "../../functions/set-author-avatar/index.ts";
 import { SteamTicketVerifier } from "../../functions/steam-auth/steam_ticket_verifier.ts";
 import { RestResult, SupabaseRestClient } from "../../functions/_shared/supabase_rest_client.ts";
+import { sendReportNotice } from "../../functions/_shared/report_notice.ts";
 
 const PSQL = (Deno.env.get("PG_BIN") ?? "C:/src/tools/postgresql/17.6/pgsql/bin") + "/psql.exe";
 const PORT = Deno.env.get("PG_PORT") ?? "55432";
@@ -53,7 +54,8 @@ class LocalPg implements SupabaseRestClient {
     const q = decodeURIComponent(query);
     const limit = Number(q.match(/limit=(\d+)/)?.[1] ?? 1000);
     const order = q.match(/order=([^&]+)/)?.[1].replaceAll(".desc", " desc").replaceAll(".asc", "") ?? "id";
-    const where = q.includes("like_count.gt.0") ? "is_published and like_count > 0" : "is_published";
+    const id = q.match(/^id=eq\.([0-9a-f-]{36})&/)?.[1];
+    const where = (q.includes("like_count.gt.0") ? "is_published and like_count > 0" : "is_published") + (id ? ` and id = ${lit(id)}` : "");
     const text = await sql(`set role service_role; select coalesce(json_agg(x), '[]') from (select id, boss_name, author_name, author_avatar, like_count, published_at, revision, 'simple' as creator_mode, 'appearance_slime' as appearance_id from public.bosses where ${where} order by ${order} limit ${limit}) x`);
     return { ok: true, rows: JSON.parse(text) as T[], status: 200 };
   }
@@ -81,8 +83,13 @@ function check(label: string, actual: unknown, expected: unknown): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`NG ${label}\n  actual   ${JSON.stringify(actual)}\n  expected ${JSON.stringify(expected)}`);
 }
 const post = (name: string, body: unknown) => new Request(`http://localhost/${name}`, { method: "POST", body: JSON.stringify(body) });
+// 通報の知らせ: 行き先は架空で、送る代わりに中身をためる（Discord へは出ない）
+const notices: Json[] = [];
+let noticeWork: Promise<unknown> = Promise.resolve();
 async function social(who: string, body: Record<string, unknown>): Promise<Json> {
-  const text = await (await handleSocial(post("social", { ticket: who === "" ? undefined : "aabb", ...body }), as(who === "" ? "0" : who), db, 480)).text();
+  const text = await (await handleSocial(post("social", { ticket: who === "" ? undefined : "aabb", ...body }), as(who === "" ? "0" : who), db, 480, (report) => {
+    noticeWork = sendReportNotice("https://discord.com/api/webhooks/1/e2e", db, report, (_url, notice) => Promise.resolve(notices.push(notice) && 204));
+  })).text();
   if (/7656119/.test(text)) throw new Error("NG SteamID in the answer");
   return JSON.parse(text);
 }
@@ -97,6 +104,8 @@ try {
   const shelf: Json = await (await handleListLikedBosses(new Request("http://localhost/list-liked-bosses?limit=5"), db)).json();
   check("liked shelf", [shelf.ok, shelf.bosses[0].id, shelf.bosses[0].likes], [true, boss, 2]);
   check("report", [(await social(A, { action: "report", boss_id: boss, reason: "words" })).status, (await social(A, { action: "report", boss_id: boss, reason: "other" })).status], ["received", "already"]);
+  await noticeWork;
+  check("report notice", notices.map((n) => n.content), [`通報が届きました\nボス：\`e2e\` 公開ID ${boss.slice(0, 8)}\n理由：不快な名前や言葉`]);
 
   // 本当の流れ: 戦闘チケット → 結果（turns・profile つき）→ 記録
   const fight = async (who: string, turns: number, profile: Record<string, unknown>) => {

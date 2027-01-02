@@ -13,6 +13,7 @@
 // - 本人の根拠は Steam のチケットで確かめた SteamID だけ（本文の SteamID は使わない）。応答に SteamID は入れない。
 // - 読むだけの boss_records・letter_records は、チケットが無い・確かめられない時も一覧は返す（mine だけが null）。
 // - DB の失敗の文は返さず、関数のログにだけ残す。
+// - 新しい通報が記録された時だけ、Discord へ知らせる（_shared/report_notice.ts。Secret DISCORD_REPORT_WEBHOOK_URL が無ければ何もしない）。
 
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { RealSteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
@@ -20,6 +21,7 @@ import { WEB_API_IDENTITY } from "../steam-auth/index.ts";
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { isUuid } from "../_shared/battle_tickets.ts";
 import { parseProfile, saveProfile } from "../_shared/player_profile.ts";
+import { NewReport, sendReportNotice } from "../_shared/report_notice.ts";
 
 export const REPORT_REASONS = ["words", "personal", "copied", "other"];
 export const MAX_LETTERS = 60;
@@ -58,7 +60,8 @@ function board(raw: unknown): Body {
   return { ok: true, total: Number(b.total ?? 0), first: Array.isArray(b.first) ? b.first : [], fast: Array.isArray(b.fast) ? b.fast : [], mine: b.mine ?? null };
 }
 
-export async function handleSocial(req: Request, verifier: SteamTicketVerifier, db: SupabaseRestClient, expectedAppId: number): Promise<Response> {
+/** onNewReport は、新しい通報が記録された時に1回だけ呼ばれる（答えを待たせない・失敗しても答えを変えない）。 */
+export async function handleSocial(req: Request, verifier: SteamTicketVerifier, db: SupabaseRestClient, expectedAppId: number, onNewReport: (report: NewReport) => void = () => {}): Promise<Response> {
   if (req.method !== "POST") return json({ ok: false, error_kind: "invalid_method", message: "POST only" }, 405);
   const raw = await req.text();
   if (raw.length > 16384) return json({ ok: false, error_kind: "payload_too_large", message: "Request body is too large" }, 413);
@@ -117,6 +120,13 @@ export async function handleSocial(req: Request, verifier: SteamTicketVerifier, 
       if (!r.ok || r.rows.length === 0) return dbError(action, r.errorMessage);
       const status = String(r.rows[0].status);
       const ok = status === "received" || status === "already";
+      if (status === "received") {
+        try {
+          onNewReport({ bossId: String(body.boss_id), reason: String(body.reason) });
+        } catch {
+          console.error("social report: notice could not be started");
+        }
+      }
       return json({ ok, status, ...(ok ? {} : { error_kind: status }) }, ok ? 200 : status === "not_found" ? 404 : status === "limit" ? 429 : 403);
     }
     case "boss_records": {
@@ -147,6 +157,11 @@ export async function handleSocial(req: Request, verifier: SteamTicketVerifier, 
   }
 }
 
+/** 答えを返した後も、仕事が終わるまで関数を生かしておく（Supabase の EdgeRuntime.waitUntil）。 */
+function afterResponse(work: Promise<unknown>): void {
+  (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work);
+}
+
 if (import.meta.main) {
   Deno.serve(async (req: Request) => {
     const verifier = new SteamTicketVerifier({
@@ -154,6 +169,6 @@ if (import.meta.main) {
       publisherWebApiKey: Deno.env.get("STEAM_PUBLISHER_WEB_API_KEY"),
     });
     const db = new RealSupabaseRestClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-    return await handleSocial(req, verifier, db, Number(Deno.env.get("STEAM_APP_ID") ?? "0"));
+    return await handleSocial(req, verifier, db, Number(Deno.env.get("STEAM_APP_ID") ?? "0"), (report) => afterResponse(sendReportNotice(Deno.env.get("DISCORD_REPORT_WEBHOOK_URL"), db, report)));
   });
 }

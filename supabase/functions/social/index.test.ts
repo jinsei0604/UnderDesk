@@ -2,6 +2,7 @@
 // DB の関数の中身は supabase/tools/verify_social_checks.sql と supabase/tools/local_pg/social_end_to_end.ts で確かめる。
 import { assertEquals } from "jsr:@std/assert";
 import { handleSocial, RECORD_LIMIT } from "./index.ts";
+import { NewReport } from "../_shared/report_notice.ts";
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { AuthenticateUserTicketParams, RawHttpResult, SteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
 import { FakeSupabaseRestClient } from "../_shared/fake_supabase_rest_client.ts";
@@ -58,6 +59,17 @@ Deno.test("report: only the four reasons, and a second report is still fine for 
   const s = steam();
   assertEquals((await call(db, { action: "report", ticket: "4af2", boss_id: BOSS, reason: "I hate it" }, s)).status, 400);
   assertEquals(s.client.calls, 0, "形が違えば Steam へも出ない");
+});
+
+Deno.test("report: only a newly recorded report is announced, and the player's answer never depends on it", async () => {
+  const send = async (status: string, notify: (r: NewReport) => void) =>
+    await (await handleSocial(new Request("http://localhost/social", { method: "POST", body: JSON.stringify({ action: "report", ticket: "4af2", boss_id: BOSS, reason: "copied" }) }), steam().verifier, replies({ report_boss: [{ status }] }), 480, notify)).json();
+  const told: NewReport[] = [];
+  assertEquals(await send("received", (r) => told.push(r)), { ok: true, status: "received" });
+  assertEquals(told, [{ bossId: BOSS, reason: "copied" }], "通報した人は渡さない");
+  for (const status of ["already", "own", "not_found", "limit"]) await send(status, (r) => told.push(r));
+  assertEquals(told.length, 1, "新しく記録された時だけ");
+  assertEquals(await send("received", () => { throw new Error("down"); }), { ok: true, status: "received" });
 });
 
 Deno.test("records: readable without a ticket; the own row needs one", async () => {
