@@ -6,6 +6,7 @@ extends GutTest
 const Pixel := preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
 const BossHpBar := preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
 const ArrowKeys := preload("res://src/bossmaker/rbm_arrow_keys.gd")
+const FullscreenUi := preload("res://src/bossmaker/rbm_fullscreen_battle_ui.gd")
 const ALLIES := ["hero", "butler", "healer", "samurai", "tank"]
 const FONTS := [
 	"res://assets_bossmaker/fonts/PixelMplus12-Bold.ttf",
@@ -71,26 +72,41 @@ func test_the_challenge_enters_the_pixel_window() -> void:
 	assert_true(_font_path(view._boss_label).contains("PixelMplus12"), "it writes the boss name in PixelMplus")
 
 ## 作る場所の戦闘画面（ドット絵の窓でない方）: 倒れた仲間の名前に「（戦闘不能）」が付いた瞬間に、字をカードの幅に合わせ直す
-## （2027-01-02。次の行動が始まるまで「…」で切れていた）。
+## （2027-01-02。次の行動が始まるまで「…」で切れていた）。一番小さい字でも入らない「ハンマー使い（戦闘不能）」は2行になり、
+## カードの高さは変わらない。何回も当たる攻撃の途中（entry_partial）で名前を入れ直しても同じ。
 func test_a_fallen_allys_name_fits_its_card_at_the_moment_of_the_hit() -> void:
 	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var view := await _open("test", ["tank", "hero", "healer", "samurai"])
 		var ui = view._world_battle
 		assert_false(ui.pixel, "sanity")
+		view._presenter.entry_started.emit({"actor": "boss", "action": "none"})  # ボスの番（行動中の仲間はいない）
+		await wait_process_frames(2)
+		var heights: Array = view._party_rows.get_children().map(func(c: Control): return c.get_child(0).get_combined_minimum_size().y)
 		var state: Dictionary = view.session.battle.presentation_state().duplicate(true)
 		for id in state["party"]:
 			state["party"][id]["hp"] = 0
-		view._presenter.entry_impact.emit({"actor": "boss", "action": "none", "visual_state": state})
-		var shrunk := 0
-		for card in view._party_rows.get_children():
-			var label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")), true, false) as Label
-			assert_true(label.text.ends_with(tr("（戦闘不能）")), "%s: %s" % [locale, label.text])
-			var font_size := label.get_theme_font_size("font_size")
-			var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-			assert_true(wide <= ui._name_width() or font_size == 12, "%s: 「%s」%d が %d に入る（字 %d）" % [locale, label.text, wide, ui._name_width(), font_size])
-			shrunk += int(font_size < ui.NAME_SIZE)
-		assert_gt(shrunk, 0, "%s: 長い名前は小さくなる" % locale)
+		for moment in ["impact", "partial", "hits_landed"]:
+			match moment:
+				"impact": view._presenter.entry_impact.emit({"actor": "boss", "action": "none", "visual_state": state})
+				"partial": view._presenter.entry_partial.emit(state)
+				"hits_landed": view._presenter.entry_hits_landed.emit({"actor": "boss", "action": "none"}, state)
+			var shrunk := 0
+			for card in view._party_rows.get_children():
+				var unit: Dictionary = state["party"][str(card.get_meta("unit_id"))]
+				var label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")), true, false) as Label
+				var what := "%s %s: 「%s」" % [locale, moment, label.text.replace("\n", "/")]
+				assert_eq(label.text.replace("\n", ""), RBMBattleUiKit.party_card_name(unit["character_id"], unit["display_name"], true).replace(" (", "(" if label.text.contains("\n") else " ("), what)
+				assert_true(label.text.ends_with(tr("（戦闘不能）").strip_edges()), what)
+				var font_size := label.get_theme_font_size("font_size")
+				for line in label.text.split("\n"):
+					var wide := label.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+					assert_lte(wide, ui._name_width(), "%s の「%s」が切れずに入る（字 %d）" % [what, line, font_size])
+				assert_gte(font_size, 12, what)
+				shrunk += int(font_size < ui.NAME_SIZE)
+			assert_gt(shrunk, 0, "%s: 長い名前は小さくなる" % locale)
+			await wait_process_frames(2)
+			assert_eq(view._party_rows.get_children().map(func(c: Control): return c.get_child(0).get_combined_minimum_size().y), heights, "%s %s: カードの中の高さは変わらない" % [locale, moment])
 		view.queue_free()
 		await get_tree().process_frame
 
@@ -301,6 +317,78 @@ func test_the_turn_chip_grows_with_the_turn_and_stays_at_the_right() -> void:
 	assert_eq(chip.text, "TURN 999")
 	assert_gte(chip.size.x, chip.get_minimum_size().x, "three digits fit in the same frame")
 	assert_eq(chip.position.x + chip.size.x, right, "the right edge does not move")
+
+## 作る場所の戦闘画面: 行動中の仲間が覚醒している時も、4枚のカードは同じ幅のまま（2027-01-02。英語では2つの札でそのカードが広がり、
+## 狭くなったほかのカードの「Samurai (Down)」が切れていた）。入らない時は ACTIVE を省く。挑戦の画面と同じ決まり。
+func test_an_awakened_active_ally_does_not_squeeze_the_other_cards() -> void:
+	for locale in ["ja", "en", "zh"]:
+		for party in [["tank", "hero", "healer", "samurai"], ["tank", "hero"]]:
+			TranslationServer.set_locale(locale)
+			var view := await _open("test", party)
+			var battle: RBMBattle = view.session.battle
+			var acting := int(view.session.pending_ally_id())
+			for unit: RBMUnit in battle.party:
+				if unit.id == acting:
+					unit.awaken(2.0, 2)
+				else:
+					unit.hp = 0
+			view.refresh()
+			await wait_process_frames(3)
+			var what := "%s %d人" % [locale, party.size()]
+			var widths: Array = view._party_rows.get_children().map(func(c: Control): return roundi(c.size.x))
+			assert_lte(widths.max() - widths.min(), 1, "%s: 同じ幅（208.5 の端数だけ） %s" % [what, widths])
+			var active := view._party_rows.find_child("PartyRowActive_%d" % acting, true, false) as Control
+			assert_true((view._party_rows.find_child("PartyRowAwakening_%d" % acting, true, false) as Control).visible, what)
+			assert_eq(active.visible, not (locale == "en" and party.size() == 4), "%s: 入る時は ACTIVE も出す" % what)
+			for unit: RBMUnit in battle.party:
+				var label := view._party_rows.find_child("PartyRowName_%d" % unit.id, true, false) as Label
+				var font_size := label.get_theme_font_size("font_size")
+				for line in label.text.split("\n"):
+					assert_lte(label.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x, label.size.x + 0.5, "%s: 「%s」が切れない" % [what, line])
+			battle.party.filter(func(u: RBMUnit): return u.id == acting)[0].end_awakening()
+			view.refresh()
+			await wait_process_frames(2)
+			assert_true((view._party_rows.find_child("PartyRowActive_%d" % acting, true, false) as Control).visible, "%s: 覚醒が解けたら ACTIVE が戻る" % what)
+			view.queue_free()
+			await get_tree().process_frame
+
+func test_the_fallen_word_has_no_brackets_in_any_language() -> void:
+	var words := {"ja": "戦闘不能", "en": "Down", "zh": "已倒下"}
+	for locale: String in words:
+		TranslationServer.set_locale(locale)
+		assert_eq(FullscreenUi.fallen_word(tr("（戦闘不能）")), words[locale])
+
+## 覚醒中の仲間が倒れたら、札は「戦闘不能」だけ（2027-01-02。挑戦の画面では「覚醒 残り2」と同じ場所に重なって、どちらも読めなかった）。
+## 戦場のオーラと同じで、倒れている間は出さない。REWIND で立っている所へ戻れば、また出る。
+func test_a_fallen_awakened_ally_shows_only_the_fallen_word() -> void:
+	for mode in ["challenge", "test", "clear_check"]:
+		var view := await _open(mode)
+		var battle: RBMBattle = view.session.battle
+		for unit: RBMUnit in battle.party:
+			unit.awaken(2.0, 2)
+		view.refresh()
+		await wait_process_frames(2)
+		var fallen: RBMUnit = battle.party[1]
+		var tag := func(unit: RBMUnit) -> Control: return view._party_rows.find_child("PartyRowAwakening_%d" % unit.id, true, false)
+		for unit: RBMUnit in battle.party:
+			assert_true(tag.call(unit).visible, "%s: 覚醒中の札" % mode)
+		var standing: Dictionary = battle.presentation_state().duplicate(true)
+		var state := standing.duplicate(true)
+		state["party"][str(fallen.id)]["hp"] = 0
+		view._presenter.entry_impact.emit({"actor": "boss", "action": "none", "visual_state": state})
+		for unit: RBMUnit in battle.party:
+			assert_eq(tag.call(unit).visible, unit != fallen, "%s: 命中の瞬間 %s" % [mode, unit.character_id])
+		var was := fallen.hp
+		fallen.hp = 0
+		view.refresh()
+		await wait_process_frames(2)
+		for unit: RBMUnit in battle.party:
+			assert_eq(tag.call(unit).visible, unit != fallen, "%s: 画面の更新の後 %s" % [mode, unit.character_id])
+		fallen.hp = was
+		RBMBattlePresenter.apply_status_snapshot(view, standing)
+		assert_true(tag.call(fallen).visible, "%s: 立っている所へ戻れば、また出る" % mode)
+		view.queue_free()
+		await get_tree().process_frame
 
 func test_the_active_and_awakening_line_stays_inside_its_card_in_english() -> void:
 	TranslationServer.set_locale("en")

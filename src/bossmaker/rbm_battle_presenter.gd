@@ -238,6 +238,8 @@ static func apply_status_snapshot(view: Control, state: Dictionary, animate := f
 		var name_label := view.find_child("PartyRowName_%d" % unit_id, true, false) as Label
 		if name_label != null:
 			name_label.text = RBMBattleUiKit.party_card_name(str(unit.get("character_id", "")), str(unit.get("display_name", "")), hp <= 0)
+			if name_label.has_meta("refit"):  # 字をカードの幅に合わせる画面は、同じコマですぐ合わせ直す
+				(name_label.get_meta("refit") as Callable).call()
 		var hp_label := view.find_child("PartyRowHP_%d" % unit_id, true, false) as Label
 		if hp_label != null:
 			hp_label.text = "HP %d / %d" % [hp, max_hp]
@@ -253,7 +255,7 @@ static func apply_status_snapshot(view: Control, state: Dictionary, animate := f
 		var card := view.find_child("PartyRow_%d" % unit_id, true, false) as Control
 		if card != null:
 			card.modulate = Color(1.0, 1.0, 1.0, 0.55 if hp <= 0 else 1.0)
-			apply_awakening_chip(card, unit_id, bool(unit.get("awakened", false)), int(unit.get("awakening_turns_left", 0)))
+			apply_awakening_chip(card, unit_id, bool(unit.get("awakened", false)) and hp > 0, int(unit.get("awakening_turns_left", 0)))
 	var boss_label := view.find_child("BossLabel", true, false) as Label
 	if boss_label != null:
 		var boss: Dictionary = state.get("boss", {})
@@ -272,7 +274,8 @@ static func apply_turn_chip(view: Control, turn: int) -> void:
 			(chip.get_meta("refit") as Callable).call()
 
 ## 味方のカードの「覚醒 残りN」の札（rbm_fullscreen_battle_ui.gd が作る。無いカードでは何もしない）。
-## 残りは「あと何回の自分の行動で解けるか」（発動した行動の間は設定した回数のまま）。
+## 残りは「あと何回の自分の行動で解けるか」（発動した行動の間は設定した回数のまま）。倒れた仲間はもう行動しないので出さない
+## （オーラと同じ。ドット絵の窓では同じ場所に「戦闘不能」を描くので、2つの字が重なって読めなかった。2027-01-02）。
 static func apply_awakening_chip(card: Control, unit_id: int, awakened: bool, turns_left: int) -> void:
 	var chip := card.find_child("PartyRowAwakening_%d" % unit_id, true, false) as Control
 	if chip == null:

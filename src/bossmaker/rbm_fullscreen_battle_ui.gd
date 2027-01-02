@@ -70,6 +70,7 @@ const PARTY_PANEL := Rect2(16, 560, 888, 146)
 const PARTY_ROWS := Rect2(28, 572, 864, 122)
 ## 味方のカードの名前の大きさと、前に付ける属性の色の印。
 const NAME_SIZE := 16
+const NAME_TWO_LINES_SIZE := 13  # 2行にしても、顔の高さ（カードの上の段）に入る大きさ
 const NAME_MARK_SIZE := 10
 const NAME_MARK_GAP := 6
 const COMMAND_X := 916.0
@@ -464,10 +465,7 @@ func _watch_presenter() -> void:
 	var presenter = view.get("_presenter")
 	if is_instance_valid(presenter) and not presenter.entry_started.is_connected(_on_entry_started):
 		presenter.entry_started.connect(_on_entry_started)
-		presenter.entry_impact.connect(func(_entry: Dictionary):
-			banner.on_impact()
-			_fit_names())
-		presenter.entry_hits_landed.connect(func(_entry: Dictionary, _state: Dictionary): _fit_names())
+		presenter.entry_impact.connect(func(_entry: Dictionary): banner.on_impact())
 		presenter.finished.connect(banner.leave)
 	# 登場の演出が終わって操作できるようになった時（味方が先に動く戦闘では、ここで画面の更新が起きない）
 	var encounter = view.get("_encounter")
@@ -541,27 +539,53 @@ func _apply_active() -> void:
 		if card.has_meta("hud_active") and bool(card.get_meta("hud_active")) == active: continue
 		card.set_meta("hud_active",active)
 		card.add_theme_stylebox_override("panel",HudStyle.card(active))
-		(card.get_meta("active_chip") as Control).visible = active
+		_fit_active_chip(card)
 		(card.get_meta("face_frame") as Control).add_theme_stylebox_override("panel",HudStyle.face_frame(Color(HudStyle.CYAN,0.6 if active else 0.25)))
 		card.queue_redraw()
 	_apply_command_state()
 
-## 名前の字の大きさをカードの幅に合わせる。命中の瞬間に「（戦闘不能）」が付いた時も、次の行動を待たずに合わせ直す
-## （2027-01-02。それまで次の行動が始まるまで「…」で切れていた）。ドット絵の窓は名前を自分で描くので要らない。
 func _fit_names() -> void:
 	if pixel: return
-	var name_width := _name_width()
 	for card in view._party_rows.get_children():
-		if not card.has_meta("hud_c"): continue
-		var name_label := card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label
-		# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
-		# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
-		if name_label != null: _fit_text(name_label,name_width,NAME_SIZE,12)
+		if card.has_meta("hud_c"):
+			_fit_name(card.find_child("PartyRowName_%d" % int(card.get_meta("unit_id")),true,false) as Label)
+
+## 名前の字の大きさをカードの幅に合わせる。文字を入れ直した時（命中の瞬間に「（戦闘不能）」が付く時など）は
+## RBMBattlePresenter.apply_status_snapshot() が同じコマで呼ぶ（2027-01-02。それまで次の行動が始まるまで「…」で切れていた）。
+## ドット絵の窓は名前を自分で描くので使わない。
+## 一番小さい字でも1行に入らない時（4人の時の「ハンマー使い（戦闘不能）」）は、「（戦闘不能）」を下の行へ送って全部見せる。
+func _fit_name(l: Label) -> void:
+	if l == null: return
+	# 幅はカードの幅からの計算だけで決める（2026-12-11）。前は今のラベルの幅との小さい方で、並べ直しの途中の狭い幅で
+	# 一度縮むと戻らず、行動の後だけ名前が約13pxになっていた（技の一覧を開くと15pxに戻る）。
+	var width := _name_width()
+	var down := tr("（戦闘不能）")
+	var too_long := l.get_theme_font("font").get_string_size(l.text,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x > width
+	if too_long and l.text.ends_with(down) and not l.text.contains("\n"):
+		l.text = l.text.trim_suffix(down)+"\n"+down.strip_edges()
+	var two_lines := l.text.contains("\n")
+	_fit_text(l,width,NAME_TWO_LINES_SIZE if two_lines else NAME_SIZE,12)
+	var mark := l.get_parent().get_child(0) as Control  # 属性の印は、2行の時も1行目の横
+	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if two_lines else Control.SIZE_FILL
+	mark.custom_minimum_size.y = l.get_theme_font("font").get_height(l.get_theme_font_size("font_size")) if two_lines else float(NAME_MARK_SIZE)
 
 ## カードの中で名前に使える幅（カードの幅から、余白・顔・属性の印を引く）。
 func _name_width() -> float:
+	return _beside_face_width()-4.0-NAME_MARK_SIZE-NAME_MARK_GAP
+
+## カードの中で、顔の横に使える幅（カードは全部同じ幅。余白16・顔46・間8を引く）。
+func _beside_face_width() -> float:
 	var count := maxi(1,view._party_rows.get_child_count())
-	return (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0-4.0-NAME_MARK_SIZE-NAME_MARK_GAP
+	return (PARTY_ROWS.size.x-10.0*(count-1))/count-16.0-46.0-8.0
+
+## 行動中の仲間が覚醒もしていて、2つの札が顔の横に入らない時（英語の「Awakened 2 left」・味方4人）は、ACTIVE を省く（行動中は
+## カードの光・頭の上の印・COMMAND の名前でも分かる。挑戦の画面の _fit_card_chips と同じ）。入らないまま出すとそのカードだけ
+## 広がり、ほかのカードが狭くなって「Samurai (Down)」が切れていた（2027-01-02）。
+func _fit_active_chip(card: Control) -> void:
+	var chip := card.get_meta("active_chip") as Control
+	var awakening := card.find_child("PartyRowAwakening_%d" % int(card.get_meta("unit_id")),true,false) as Control
+	var both := chip.get_combined_minimum_size().x+4.0+awakening.get_combined_minimum_size().x
+	chip.visible = bool(card.get_meta("hud_active",false)) and not (awakening.visible and both > _beside_face_width())
 
 ## 行動中の味方の名前（コマンドの欄）・コマンドの欄を光らせるか・頭の上の印（どちらの見た目でも同じ）。
 func _apply_command_state() -> void:
@@ -579,10 +603,16 @@ func _apply_command_state() -> void:
 func _fit_text(l: Label, width: float, largest: int, smallest: int) -> void:
 	var font := l.get_theme_font("font")
 	var font_size := largest
-	while font_size > smallest and font.get_string_size(l.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x > width:
+	while font_size > smallest and _widest_line(font,l.text,font_size) > width:
 		font_size -= 1
 	if l.get_theme_font_size("font_size") != font_size:
 		l.add_theme_font_size_override("font_size",font_size)
+
+static func _widest_line(font: Font, text: String, font_size: int) -> float:
+	var widest := 0.0
+	for line in text.split("\n"):
+		widest = maxf(widest,font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
+	return widest
 
 func _place_marker(show: bool) -> void:
 	var key := str(_active_unit)
@@ -659,6 +689,7 @@ func _build_card(card: PanelContainer) -> void:
 	HudStyle.label(name_label,NAME_SIZE,HudStyle.TEXT)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.set_meta("refit",_fit_name.bind(name_label))
 	var chip := PanelContainer.new()
 	chip.name = "PartyRowActive_%d" % uid
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -691,9 +722,11 @@ func _build_card(card: PanelContainer) -> void:
 	if view.session != null and view.session.battle != null:
 		unit = RBMBattleUiKit.unit_by_id(view.session.battle,uid)
 	if unit != null: mark.texture = RBMBattleUiKit.skill_attribute_mark(str(RBMConstants.Attribute.find_key(unit.attribute)))
-	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened,unit.awakening_turns_left if unit != null else 0)
+	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened and unit.hp > 0,unit.awakening_turns_left if unit != null else 0)
 	card.set_meta("active_chip",chip)
 	card.set_meta("face_frame",frame)
+	awakening.visibility_changed.connect(_fit_active_chip.bind(card))
+	awakening_text.minimum_size_changed.connect(_fit_active_chip.bind(card))
 	for key in ["PartyRowHP_%d","PartyRowSP_%d"]:
 		var stat := body.find_child(key % uid,true,false) as Label
 		if stat == null: continue
@@ -1053,7 +1086,7 @@ func _build_card_pixel(card: PanelContainer) -> void:
 	awakening_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	awakening.add_child(awakening_text)
 	chips.add_child(awakening)
-	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened,unit.awakening_turns_left if unit != null else 0)
+	RBMBattlePresenter.apply_awakening_chip(card,uid,unit != null and unit.awakened and unit.hp > 0,unit.awakening_turns_left if unit != null else 0)
 	card.set_meta("active_chip",chip)
 	card.set_meta("face_frame",frame)
 	card.draw.connect(_draw_card_pixel.bind(card))
@@ -1080,6 +1113,10 @@ func _draw_card_pixel(card: Control) -> void:
 	if card.get_index() == 0: return
 	Pixel.draw_vdots(card,Vector2(-PX_CARD_GAP*0.5,0),card.size.y,Color(Pixel.LIGHT,0.8))
 
+## 名前の後ろに付ける「（戦闘不能）」から、かっこを取った字（英語は前に空白がある " (Down)"。2027-01-02 まで "(DOWN" と出ていた）。
+static func fallen_word(suffix: String) -> String:
+	return suffix.strip_edges().trim_prefix("（").trim_suffix("）").trim_prefix("(").trim_suffix(")").strip_edges()
+
 ## 名前: 24px（PixelMplus12）で入らなければ 20px（PixelMplus10）、それでも入らなければ「…」。すぐ後ろに属性の印。
 ## 「（戦闘不能）」は名前の後ろに付けず、下の行（ACTIVE の場所。戦闘不能の味方は行動しない）に札として出す（名前を切らない）。
 ## 部品の幅（l.size）は、持っている文字（「（戦闘不能）」も入る）の長さまで勝手に広がるので、列の幅で測る（2026-12-26）。
@@ -1105,7 +1142,7 @@ func _draw_name_pixel(l: Label, mark: Texture2D, column_w: float) -> void:
 	l.draw_texture(mark,Vector2(w+2.0,10.0))
 	if downed:
 		# 下の行の位置（カードの中の座標から、名前の位置を引く）に「戦闘不能」の札
-		var word := down_suffix.trim_prefix("（").trim_suffix("）").trim_prefix("(").trim_suffix(")").strip_edges()
+		var word := fallen_word(down_suffix)
 		var at := Vector2(6.0-PX_CARD_COLUMN_X,PX_CARD_CHIPS_Y-PX_CARD_NAME_Y)
 		if Pixel.can_digits(word.to_upper()):
 			Pixel.draw_text(l,Pixel.digits(),at+Vector2(0,18),word.to_upper(),Pixel.DIGIT_SIZE,Pixel.HP_HI)
