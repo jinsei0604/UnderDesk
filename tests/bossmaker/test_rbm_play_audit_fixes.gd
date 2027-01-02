@@ -182,6 +182,37 @@ func test_simple_all_zero_normal_actions_block_next_with_a_reason() -> void:
 	assert_true(simple.validation_message().contains("0%"), simple.validation_message())
 	assert_not_null(simple.find_child("NormalActionZeroNote_%s" % id, true, false), "カードに「使われません」と出る")
 
+## 2027-01-02: 英語・中国語の「0%の行動は使われません」が、行動のチップの中で途中から「…」になっていた（書き出したゲームの検査で見つけた）。
+## 一覧が長くてスクロールバーが出ている時の本物の幅で、行動の画面の1行の文がどれも切れないことを見る（名前は短い物だけを入れる）
+func test_lines_on_the_action_page_are_not_cut_in_any_language() -> void:
+	for locale in ["ja", "en", "zh"]:
+		RBMLocale.set_locale(locale)
+		var screen := SubViewport.new()  # 本物の画面と同じ大きさ（GUT の画面は小さい）
+		screen.size = Vector2i(1280, 720)
+		add_child_autofree(screen)
+		var main := RBMCreatorMain.new()
+		main.set_anchors_preset(Control.PRESET_FULL_RECT)
+		screen.add_child(main)
+		await get_tree().process_frame
+		var simple := _simple(main)
+		for n in 7:
+			_add_normal_via_ui(simple, "ABCDEFG"[n])
+		for id in main.draft.normal_action_percentages.keys():
+			simple.set_percentage(str(id), 0.0)
+		for i in 3:
+			await get_tree().process_frame
+		assert_true(simple.is_visible_in_tree(), "sanity: 行動の画面が出ている")
+		var bars := simple.find_children("*", "ScrollContainer", true, false).filter(func(s): return (s as ScrollContainer).is_visible_in_tree() and (s as ScrollContainer).get_v_scroll_bar().visible)
+		assert_gt(bars.size(), 0, "sanity: 一覧が長くてスクロールバーが出ている（%s）" % locale)
+		var notes := 0
+		for l: Label in simple.find_children("*", "Label", true, false):
+			if not l.is_visible_in_tree() or not l.clip_text or l.text.is_empty():
+				continue
+			notes += 1 if str(l.name).begins_with("NormalActionZeroNote_") else 0
+			var need := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			assert_lte(need, l.size.x + 0.5, "%s %s「%s」が切れずに入る" % [locale, l.name, l.text])
+		assert_eq(notes, 7, "sanity: 7枚とも「使われません」を出している（%s）" % locale)
+
 func test_simple_scripted_action_can_reuse_an_existing_action() -> void:
 	var main := await _new_main()
 	var simple := _simple(main)

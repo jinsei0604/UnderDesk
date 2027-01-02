@@ -10,6 +10,7 @@ const Escape := preload("res://src/bossmaker/rbm_escape.gd")
 const AT := Rect2(184, 74, 272, 218)
 const REASONS := [["words", "不快な名前や言葉"], ["personal", "個人の情報"], ["copied", "ほかの人の物の無断使用"], ["other", "そのほか"]]
 const STAMP := Color("d6372b")
+const MORE := 12.0  # 届かなかった理由が1行に入らない時に、紙を伸ばす分
 
 var boss_name := ""
 var choice := ""
@@ -18,6 +19,8 @@ var _send: Button
 var _stamp := -1.0
 var _sending := false
 var _notice: Label
+var _cancel: Button
+var _more := 0.0
 var _mark: Control
 var _slide := 0.0
 
@@ -76,9 +79,10 @@ func _ready() -> void:
 	_notice = _label("", Rect2(12, 168, 248, 14), RBMDesktop.RED, false, true)
 	_notice.name = "ReportNotice"
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var cancel := _button(tr("やめる"), Rect2(14, 184, 118, 22), "sub")
-	cancel.name = "ReportCancel"
-	cancel.pressed.connect(_close)
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_cancel = _button(tr("やめる"), Rect2(14, 184, 118, 22), "sub")
+	_cancel.name = "ReportCancel"
+	_cancel.pressed.connect(_close)
 	_mark = Control.new()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mark.draw.connect(_draw_stamp)
@@ -111,6 +115,19 @@ func refuse(reason: String) -> void:
 	_send.disabled = false
 	_notice.text = reason
 	_notice.tooltip_text = reason
+	if RBMDesktop.font_small().get_string_size(reason, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x > _notice.size.x:
+		_make_room()
+
+## 理由を2行で全部読めるように、紙を下へ伸ばしてボタンを下げる（1度だけ）。
+func _make_room() -> void:
+	if _more > 0.0:
+		return
+	_more = MORE
+	_paper.size.y += _more * K
+	_notice.size.y += _more * K
+	for b: Button in [_send, _cancel]:
+		b.position.y += _more * K
+	_paper.queue_redraw()
 
 func _close() -> void:
 	visible = false  # 後ろの画面を選べる状態に戻してから、終わりを知らせる
@@ -127,11 +144,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_slide = minf(1.0, _slide + delta / 0.16)
 	var k := 1.0 - pow(1.0 - _slide, 3.0)
-	_paper.position = Vector2(AT.position.x, roundf(lerpf(372.0, AT.position.y, k))) * K
+	var top := AT.position.y - _more / 2.0
+	_paper.position = Vector2(AT.position.x, roundf(lerpf(372.0, top, k))) * K
 	if _stamp >= 0.0:
 		_stamp += delta
 		if _stamp > 1.5:
-			_paper.position.y = roundf(lerpf(AT.position.y, 372.0, pow(clampf((_stamp - 1.5) / 0.22, 0.0, 1.0), 2.0))) * K
+			_paper.position.y = roundf(lerpf(top, 372.0, pow(clampf((_stamp - 1.5) / 0.22, 0.0, 1.0), 2.0))) * K
 		if _stamp > 1.75:
 			set_process(false)
 			_close()
@@ -144,7 +162,7 @@ func _draw() -> void:
 
 func _draw_paper() -> void:
 	var w := AT.size.x
-	var h := AT.size.y
+	var h := AT.size.y + _more
 	RBMDesktop.round_rect(_paper, 5, 6, w, h, Color(0, 0, 0, 0.4), 2)
 	RBMDesktop.round_rect(_paper, 0, 0, w, h, RBMDesktop.PAPER, 2)
 	RBMDesktop.rect(_paper, 2, 2, w - 4, 20, Color("8e3b2f"))

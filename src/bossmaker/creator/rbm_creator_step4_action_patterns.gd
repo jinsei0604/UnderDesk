@@ -760,9 +760,11 @@ func _clear(container: Node) -> void:
 		container.remove_child(child)
 		child.queue_free()
 
+## 条件で仲間を選ぶ欄に出す名前（勇者・ハンマー使い など、戦闘画面と同じ短い名前）。
+## 「無属性・ハンマー使い」は欄の幅に入らず「無属性・ハ」で切れていた（2027-01-02）。
 func _character_display_name(character_id: String) -> String:
 	var master := RBMDataLoader.load_dict(str(RBMDefinitionLoader.KNOWN_ALLY_PATHS[character_id]))
-	return tr(str(master.get("display_name", character_id)))
+	return RBMPartyRosterKit.card_name(character_id, str(master.get("display_name", character_id)))
 
 func _skill_name(skill_id: String) -> String:
 	var skill := draft.find_skill(skill_id)

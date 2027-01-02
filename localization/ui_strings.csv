@@ -644,7 +644,7 @@ to continue or revise it.","选择已保存的首领战，
 決まったターンに使う行動です。,Actions the boss uses on a specific turn.,在指定回合使用的行动。,
 ＋ 通常行動を追加する,+ Add Normal Action,＋ 添加普通行动,
 ＋ 指定行動を追加する,+ Add Scripted Action,＋ 添加指定行动,
-使用率が0%の行動は使われません,Actions with a 0% usage rate are never used,使用率为0%的行动不会被使用,
+使用率が0%の行動は使われません,Actions at 0% are never used,0%的行动不会被使用,
 いつ：ターン%d・%s,When: Turn %d - %s,何时：第%d回合・%s,
 通常行動の代わりに使う,Instead of normal action,代替普通行动使用,
 ターン開始時に追加で使う,Added at turn start,回合开始时额外使用,

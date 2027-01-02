@@ -224,4 +224,4 @@ static func character_display_name(character_id: String, draft: RBMCreatorDraft)
 	return TranslationServer.translate(str(master.get("display_name", character_id))) if not master.is_empty() else character_id
 
 static func attribute_label(attribute_id: String) -> String:
-	return str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id))
+	return TranslationServer.translate(str(RBMDefinitionLoader.ATTRIBUTE_LABELS.get(attribute_id, attribute_id)))

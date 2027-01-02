@@ -31,6 +31,49 @@ func test_every_word_has_chinese_with_the_same_marks() -> void:
 		if _marks(r[0]) != _marks(r[2]):
 			assert_eq(_marks(r[2]), _marks(r[0]), r[0])
 
+## 覚醒・HARDCORE の条件の文（「前回受けた攻撃の属性が雷」など）に、訳していない日本語が残らないこと。めったに使わない条件まで総当たりで見る
+## （2027-01-02: 属性の名前だけが訳されず、英語で「the 雷 attribute」、中国語で「属性是氷」になっていた）
+func test_every_condition_sentence_is_translated() -> void:
+	var chinese := {}
+	for r: PackedStringArray in _rows():
+		for ch in r[2]:
+			chinese[ch] = true
+	var japanese_only := {}  # 日本語の列にだけ出てくる字（かな・氷・風・無など）
+	for r: PackedStringArray in _rows():
+		for ch in r[0]:
+			if not chinese.has(ch) and ch.unicode_at(0) >= 0x3041 and ch.unicode_at(0) <= 0x9FFF:
+				japanese_only[ch] = true
+	assert_true(japanese_only.has("氷") and japanese_only.has("の"), "sanity")
+	var draft := RBMCreatorDraft.new()
+	var own := draft.add_skill({"name": "A", "type": "attack", "target": "single", "attribute": "FIRE", "atk_multiplier": 1.0})
+	for locale in ["en", "zh"]:
+		TranslationServer.set_locale(locale)
+		var lines: Array = []
+		for type: String in RBMActionPatternRules.CONDITION_TYPE_LABELS:
+			var condition := {"type": type, "percent": 50, "percent_min": 1, "percent_max": 99, "turn": 3, "turn_min": 1, "turn_max": 9, "n": 2, "count": 2, "skill_id": own}
+			match type:
+				"last_received_attribute":
+					for attribute: String in RBMDefinitionLoader.ATTRIBUTE_LABELS:
+						var said := RBMActionPatternSummary.condition_line(condition.merged({"attribute": attribute}), draft)
+						lines.append(said)
+						assert_string_contains(said, str(TranslationServer.translate(RBMDefinitionLoader.ATTRIBUTE_LABELS[attribute])))
+				"character_alive", "character_downed":
+					for id: String in RBMDefinitionLoader.KNOWN_ALLY_PATHS:
+						lines.append(RBMActionPatternSummary.condition_line(condition.merged({"character_id": id}), draft))
+				"last_received_skill":
+					for id: String in RBMActionPatternSummary.all_known_ally_skill_ids():
+						lines.append(RBMActionPatternSummary.condition_line(condition.merged({"skill_id": id}, true), draft))
+				_:
+					lines.append(RBMActionPatternSummary.condition_line(condition, draft))
+		assert_gt(lines.size(), 30, "sanity: 総当たりしている")
+		for line: String in lines:
+			var left := ""
+			for ch in line:
+				var code := ch.unicode_at(0)
+				if japanese_only.has(ch) or locale == "en" and code >= 0x3041 and code <= 0x9FFF:
+					left += ch
+			assert_eq(left, "", "%s に日本語が残らない:「%s」" % [locale, line])
+
 ## 中国語の文に使う字が、全部その字体（予備の PixelMplus をふくむ）にある。無い字は PC の字体で出てしまう。
 ## 「✓」だけはどのドットの字体にも無い（日本語の画面でも、前から PC の字体で出ている）。
 func test_the_chinese_fonts_have_every_letter() -> void:

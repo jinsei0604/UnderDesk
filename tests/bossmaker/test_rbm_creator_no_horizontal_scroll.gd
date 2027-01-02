@@ -241,6 +241,33 @@ func test_advanced_step3_every_condition_type_fits_including_long_names() -> voi
 	await _press(adv, "EntryConfirmButton")
 	await _assert_fits(root, "conditional turn with long rows")
 
+## 2027-01-02: 条件の「仲間の状態」で選んだ名前が「無属性・ハ」で切れていた。5人とも、3つの言語で全部読めること
+func test_ally_names_are_readable_in_the_condition_row_in_every_language() -> void:
+	var saved := RBMLocale.current_locale()
+	for locale in ["ja", "en", "zh"]:
+		RBMLocale.set_locale(locale)
+		var root := await _make_root("advanced")
+		root.creator_entry.main.draft.appearance_id = "appearance_dragon"
+		root.creator_entry.main.go_to_step(3)
+		await _frames()
+		var adv := _advanced(root.creator_entry.main)
+		adv.refresh()
+		await _press(adv, "AddAwakeningButton")
+		await _press(adv, "AddConditionButton")
+		adv._select_condition_type("character_downed")
+		await _frames()
+		var option := adv._condition_character_option
+		assert_true(option.is_visible_in_tree(), "sanity: 仲間を選ぶ欄が出ている（%s）" % locale)
+		assert_eq(option.item_count, 5)
+		var box := option.get_theme_stylebox("normal")
+		var room := option.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT)
+		for i in option.item_count:
+			var need := option.get_theme_font("font").get_string_size(option.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, option.get_theme_font_size("font_size")).x
+			assert_lte(need, room, "%s「%s」が切れずに入る" % [locale, option.get_item_text(i)])
+		await _press(adv, "EntryCancelButton")
+		root.visible = false
+	RBMLocale.set_locale(saved)
+
 func test_advanced_step3_awakening_conditions_and_edit_screens_fit() -> void:
 	var root := await _make_root("advanced")
 	var main: RBMCreatorMain = root.creator_entry.main

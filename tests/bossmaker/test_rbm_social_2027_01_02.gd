@@ -433,6 +433,36 @@ func test_a_report_gets_its_stamp_only_after_it_arrived() -> void:
 	assert_true(s.entry.social().is_reported("b1"))
 	assert_true(bool(s.view._summaries["b1"].reported))
 
+## 届かなかった理由の文は1行に入らない（日本語で最大800、欄は496）。2行で全部出て、ボタンに重ならないこと（2027-01-02）
+func test_a_report_shows_the_whole_reason_when_it_did_not_arrive() -> void:
+	var saved := RBMLocale.current_locale()
+	for locale in ["ja", "en", "zh"]:
+		RBMLocale.set_locale(locale)
+		for kind in ["network_error", "steam_unavailable", "steam_ticket_failed", "http_5xx", "not_found", "other"]:
+			var screen := SubViewport.new()
+			screen.size = Vector2i(1280, 720)
+			add_child_autofree(screen)
+			var host := Control.new()
+			host.size = Vector2(1280, 720)
+			screen.add_child(host)
+			var card: ReportCard = ReportCard.open(host, "b1")
+			await wait_process_frames(1)
+			var before := card._send.position.y
+			card.choose("words")
+			card.refuse(RBMOnlineErrorText.describe({"error_kind": kind, "message": ""}))
+			await wait_process_frames(1)
+			var n := card._notice
+			var what := "%s %s「%s」" % [locale, kind, n.text]
+			assert_eq(n.get_visible_line_count(), n.get_line_count(), "全部の行が見える " + what)
+			assert_lte(n.get_line_count(), 2, what)
+			assert_lte(n.get_line_count() * (n.get_line_height() + n.get_theme_constant("line_spacing")), n.size.y + n.get_theme_constant("line_spacing"), "欄の高さに入る " + what)
+			assert_lte(n.position.y + n.size.y, card._send.position.y + 0.5, "ボタンに重ならない " + what)
+			assert_lte(card._send.position.y + card._send.size.y, card._paper.size.y - 8.0, "ボタンは紙の中 " + what)
+			var moved := card._send.position.y - before
+			card.refuse(n.text)
+			assert_eq(card._send.position.y - before, moved, "もう一度だめでも、さらには伸びない")
+	RBMLocale.set_locale(saved)
+
 # --- 戦闘の後 ----------------------------------------------------------------
 
 func _start(s: Dictionary, boss_id: String) -> void:
