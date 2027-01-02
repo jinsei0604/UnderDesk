@@ -42,7 +42,7 @@
   - ゲーム: アカウントページで選び（`RBMAvatar`・`RBMAccountStats`）、公開の時に一緒に送る。選び直したら `set-author-avatar` を呼び、届かなければ次にアカウントページを開いた時に送り直す。
   - 適用の順序: migration → 関数のデプロイ（`set-author-avatar`・`publish-boss`・`get-boss`・`list-bosses`・`list-unchallenged-bosses`・`search-bosses`・`random-boss`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。戻し方: 関数を前の版へ戻してから `supabase/rollback/20261208000000_drop_author_avatar_from_bosses.sql`。
 
-## いいね・通報・倒した人の記録・挑戦状の名簿（2027-01-02、手元の DB で確認済み・**本番には未適用**）
+## いいね・通報・倒した人の記録・挑戦状の名簿（2027-01-02、本番に適用・デプロイ済み）
 
 - 表（migration `20270102000000_social_features`。どれも RLS あり・直接の権限なし・DB の関数だけが読み書きする）:
   - `boss_likes`（ボス × 人）と列 `bosses.like_count`（一覧が読む数。`set_boss_like()` が足し引きする）
@@ -55,6 +55,7 @@
 - 変わった関数: 一覧・検索・ランダムの6つの行に `likes` が増えた。`submit-battle-result` は結果ごとの `turns` と `profile` を、`set-author-avatar` は `show_records` を受け取れる（どちらも無くてよい。旧版のゲームはそのまま動く）。新しいゲームは、行に `likes` が無ければ（旧版のサーバー）いいね・通報・記録を出さない。
 - 通報を見る: `node supabase/tools/moderate_bosses.mjs reports`（`reports all` で対応済みも）→ `show <公開ID>` → 止めるなら `hide <公開ID>`、問題なければ `handled <公開ID>`。SteamID は出ない。
 - 適用の順序: migration（`bash supabase/tools/dry_run_migration.sh` で空実行してから）→ 関数のデプロイ（新しい `social`・`list-liked-bosses`、変えた `submit-battle-result`・`set-author-avatar`・`list-bosses`・`search-bosses`・`random-boss`・`list-unchallenged-bosses`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。**関数を先に出すと、列 `like_count` が無くて一覧が全部失敗する。**
+- 反映の記録（2027-01-02）: 空実行に合格 → migration を適用（前からある行はそのまま。ボス17・挑戦の記録740）→ 関数10個をデプロイ。`check_deployed_functions.mjs` の45項目で前後の違いは、新しい2つの関数と、新しい表への直接の読み取り（404 → 401）だけ。公開中の版と同じ通信の部分で、一覧と各ボスの読み込みも確かめた。
 - 確かめ: `supabase/tools/verify_social_checks.sql`（境界・権限。取り消し付き）、`supabase/tools/local_pg/social_end_to_end.ts`（手元の DB と本物の関数をつないだ一通り）。戻し方: 関数を前の版へ戻してから `supabase/rollback/20270102000000_drop_social_features.sql`（いいね・通報・記録は消える）。
 
 ## 読み取りの関数と公開範囲
