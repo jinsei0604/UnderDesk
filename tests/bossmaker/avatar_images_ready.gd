@@ -22,6 +22,17 @@ static func hold(except: Array = []) -> Array:
 			held.append(load(path))
 	return held
 
+## 手紙の演出（RBMLetterStage.warm・RBMWelcomeLetterFx.warm）が裏で読み始める絵も、同じ理由で先に本体のスレッドで読み、参照を返す
+## （2027-01-02。称号をもらう演出の絵が3枚から6枚に増え、24回中3回 "Parameter "t" is null" が出た）。フォルダの絵を全部読むので、
+## 演出が読む絵が増えてもここは直さなくてよい。
+static func hold_letters() -> Array:
+	var held: Array = []
+	for dir in ["res://assets_bossmaker/ui/author/", "res://assets_bossmaker/ui/welcome/"]:
+		for file_name in DirAccess.get_files_at(dir):
+			if file_name.ends_with(".png"):
+				held.append(load(dir + file_name))
+	return held
+
 ## 裏で読み始めた画像（RBMAvatar._requested）が全部読み終わるまで待つ。フレームを進めない（待つ間、本体のスレッドは
 ## テクスチャを作らない）。読み終われば true、timeout_msec を過ぎても読み終わらなければ false。
 static func wait_for_background_loads(timeout_msec: int = 10000) -> bool:

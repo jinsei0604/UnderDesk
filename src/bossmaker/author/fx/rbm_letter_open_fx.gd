@@ -268,8 +268,8 @@ func _draw_box(c: CanvasItem, y: float, j: float) -> void:
 		var w := roundf(maxf(1.0, 252.0 * absf(side)))
 		var m := lerpf(1.0, 0.72, sin(PI * q))
 		var up := sin(PI * q)
-		Stage.box(c, 502.0 - w / 2.0 + 5, y + 34 - 10.0 * up, w, 318, Color(0, 0, 0, 0.42))
-		c.draw_texture_rect(Stage.art("letter_half"), Rect2(roundf(502.0 - w / 2.0), roundf(y + 28 - 8.0 * up), w, 318), false, Color(m, m, m))
+		Stage.box(c, 502.0 - w / 2.0 + 5, y + 38 - 10.0 * up, w, 318, Color(0, 0, 0, 0.42))
+		c.draw_texture_rect(Stage.art("letter_half"), Rect2(roundf(502.0 - w / 2.0), roundf(y + 32 - 8.0 * up), w, 318), false, Color(m, m, m))
 	if open < 1.0:
 		var pop := ou(p(j, 43, 47))
 		var th := open * PI * 0.5
@@ -281,7 +281,7 @@ func _draw_box(c: CanvasItem, y: float, j: float) -> void:
 ## たたまれていく手紙: q = 左半分が右へ閉じる、g = 机の右へ動く
 func _draw_folding(c: CanvasItem, q: float, g: float) -> void:
 	var x := lerpf(320.0, 376.0, g)
-	var y := lerpf(14.0, 28.0, g) - 9.0 * sin(PI * g)
+	var y := lerpf(14.0, 32.0, g) - 9.0 * sin(PI * g)
 	var w := lerpf(284.0, 252.0, g)
 	var h := lerpf(312.0, 318.0, g)
 	var k := cos(PI * q)

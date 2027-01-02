@@ -291,3 +291,36 @@ Deno.test("responses never carry a SteamID or a ticket row's internal columns", 
     }
   }
 });
+
+// ---- 倒した人の記録（2026-10-23 の決まりはそのまま。2027-01-02 に足した turns・profile） ----
+
+Deno.test("a clear keeps its turns and the player's record name; a loss, the author and a missing value keep nothing", async () => {
+  const fake = db();
+  fake.rpcReplies.set("record_clear_turns", () => [true]);
+  fake.rpcReplies.set("save_player_profile", () => []);
+  const named = (name: string) => fake.rpcCalls.filter((c) => c.name === name);
+  const profile = { name: "勇者", avatar: "musha", show_records: true };
+  const t1 = await ticketFor(fake, ME);
+  const item = { boss_id: BOSS, battle_ticket: t1, result_id: crypto.randomUUID(), outcome: "clear", turns: 9 };
+  assertEquals((await submit(fake, ME, [item], { profile })).body.results![0].status, "counted");
+  assertEquals(named("record_clear_turns").map((c) => c.params), [{ p_ticket_id: t1, p_steam_id: ME, p_turns: 9 }]);
+  assertEquals(named("save_player_profile").map((c) => c.params), [{ p_steam_id: ME, p_name: "勇者", p_avatar: "musha", p_show: true }]);
+  // 送り直し（duplicate）でも残す: 1回目の応答の前に落ちていても、次で記録が付く
+  await submit(fake, ME, [item], { profile });
+  assertEquals(named("record_clear_turns").length, 2);
+  // 負け・turns の無い結果・形の違う turns・作者本人では残さない
+  await submit(fake, ME, [{ boss_id: BOSS, battle_ticket: await ticketFor(fake, ME), result_id: crypto.randomUUID(), outcome: "loss", turns: 4 } as Item], { profile });
+  for (const turns of [undefined, 0, 2.5, "7", 10000]) {
+    await submit(fake, ME, [{ boss_id: BOSS, battle_ticket: await ticketFor(fake, ME), result_id: crypto.randomUUID(), outcome: "clear", turns } as Item]);
+  }
+  await submit(fake, AUTHOR, [{ boss_id: BOSS, battle_ticket: await ticketFor(fake, AUTHOR), result_id: crypto.randomUUID(), outcome: "clear", turns: 2 } as Item], { profile });
+  assertEquals([named("record_clear_turns").length, named("save_player_profile").length], [2, 2]);
+});
+
+Deno.test("a failure while keeping the turns or the profile never changes the result", async () => {
+  const fake = db();
+  fake.failRpcCall("record_clear_turns", 1);
+  fake.failRpcCall("save_player_profile", 1);
+  const r = await submit(fake, ME, [{ boss_id: BOSS, battle_ticket: await ticketFor(fake, ME), result_id: crypto.randomUUID(), outcome: "clear", turns: 9 } as Item], { profile: { name: "勇者" } });
+  assertEquals([r.status, r.body.results![0].status, r.text.includes("fake failure")], [200, "counted", false]);
+});

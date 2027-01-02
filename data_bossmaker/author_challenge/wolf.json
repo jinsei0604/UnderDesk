@@ -4,9 +4,9 @@
 	"boss": "wolf",
 	"title": "銀狼狩り",
 	"title_en": "Silver Wolf Hunter",
-	"after": "遠吠えがやんだ。銀の狼は月の下でようやく群れに追いついた。",
+	"after": "遠吠えがやみました。銀の狼は月の下でようやく群れに追いつきました。",
 	"draft": {
-		"boss_name": "銀狼",
+		"boss_name": "裏・銀狼",
 		"appearance_id": "appearance_wolf",
 		"battle_background": "night",
 		"hp": 99000,
@@ -517,7 +517,7 @@
 				}
 			}
 		},
-		"author_notes": "群れはもういない。それでも月に吠えれば影だけが帰ってくる。",
+		"author_notes": "群れはもういません。それでも月に吠えれば影だけが帰ってきます。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,

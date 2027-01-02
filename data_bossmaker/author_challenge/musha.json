@@ -4,13 +4,13 @@
 	"boss": "musha",
 	"title": "不朽の残心",
 	"title_en": "Undying Zanshin",
-	"after": "ようやく刀を置けた。残ったのはあの人を想う心だけだ。",
+	"after": "ようやく刀を置けました。残ったのはあの人を想う心だけです。",
 	"draft": {
-		"boss_name": "墨染めの剣豪",
+		"boss_name": "裏・墨染めの剣豪",
 		"appearance_id": "appearance_musha",
 		"battle_background": "night",
 		"hp": 99999,
-		"atk": 5880,
+		"atk": 4240,
 		"spd": 85,
 		"weak_attributes": [],
 		"resist_attributes": [],
@@ -18,9 +18,9 @@
 			{
 				"type": "attack",
 				"name": "落葉",
-				"target": "all",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 1.2,
+				"atk_multiplier": 2.0,
 				"skill_id": "boss_skill_1"
 			},
 			{
@@ -45,9 +45,40 @@
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 3.8,
 				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "無境の太刀",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "無界の太刀",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.8,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "刀を抜き放つ",
+				"buff_multiplier": 1.8,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_7"
+			},
+			{
+				"type": "attack",
+				"name": "無界・黄泉渡り",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 4.0,
+				"skill_id": "boss_skill_8"
 			}
 		],
-		"next_skill_ordinal": 5,
+		"next_skill_ordinal": 9,
 		"normal_actions_enabled": false,
 		"normal_action_percentages": {},
 		"scripted_actions": [],
@@ -82,7 +113,7 @@
 				}
 			}
 		},
-		"author_notes": "墨の力を得て刀を極めた。それでも守りたかった人は帰らない。",
+		"author_notes": "墨の力を得て刀を極めました。それでも守りたかった人は帰りません。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -144,54 +175,6 @@
 						"skill_id": "boss_skill_2"
 					}
 				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_1"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_3"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_4"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_2"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_3"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_4"
-					}
-				]
 			}
 		],
 		"victory_condition": {
@@ -216,6 +199,60 @@
 		"published": false,
 		"published_at_unix_time": 0,
 		"online_boss_id": "",
-		"online_published": false
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_5"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_7"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_8"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_6"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_7"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_8"
+						}
+					]
+				}
+			]
+		}
 	}
 }

@@ -182,7 +182,7 @@ func _show_failure() -> void:
 	_message_label.size = Vector2(room, 46 * RBMDesktop.K)  # 下は「閉じる」の上まで
 	_message_label.add_theme_font_override("font", RBMDesktop.font_small())
 	_message_label.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
-	_message_label.add_theme_color_override("font_color", RBMDesktop.RED)
+	_message_label.add_theme_color_override("font_color", Color("9a2b1e"))  # 灰色の窓の上で読める濃さの赤
 	add_child(_message_label)
 	_close_button = Button.new()
 	_close_button.name = "PublishFailureCloseButton"
@@ -355,7 +355,7 @@ func _draw() -> void:
 		var done_text := tr("公開しました！")
 		RBMDesktop.draw_text(self, 140, 220, done_text, 12, Color("3c7a34"), true)
 		if f >= _done_frame + 10:
-			RBMDesktop.draw_text(self, 140 + RBMDesktop.text_width(done_text) + 12, 222, tr("世界中の人が挑戦できます"), 10, Color("6b6355"))
+			RBMDesktop.draw_text(self, 140 + RBMDesktop.text_width(done_text, true) + 12, 222, tr("世界中の人が挑戦できます"), 10, Color("6b6355"))
 			if _public_id != "":
 				RBMDesktop.draw_text(self, ID_LABEL_X, 266, tr("公開ID"), 10, Color("6b6355"))
 				RBMDesktop.draw_text(self, id_value_x(tr("公開ID")), 264, _public_id, 12, RBMDesktop.PX, true)

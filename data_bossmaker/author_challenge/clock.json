@@ -4,12 +4,12 @@
 	"boss": "clock",
 	"title": "時止め",
 	"title_en": "Time Stopper",
-	"after": "時を操る者の時が止まった。もう誰の帰りも待たなくていい。",
+	"after": "時を操る者の時が止まりました。もう誰の帰りも待つ必要はありません。",
 	"draft": {
-		"boss_name": "時間を操る者",
+		"boss_name": "裏・時間を操る者",
 		"appearance_id": "appearance_clock",
 		"battle_background": "night",
-		"hp": 96500,
+		"hp": 99200,
 		"atk": 4880,
 		"spd": 115,
 		"weak_attributes": [],
@@ -17,19 +17,27 @@
 		"skills": [
 			{
 				"type": "attack",
-				"name": "銀盆の一礼",
-				"target": "all",
+				"name": "止まった一秒",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 0.8,
+				"atk_multiplier": 1.8,
 				"skill_id": "boss_skill_1"
 			},
 			{
 				"type": "attack",
-				"name": "秒針",
+				"name": "回る長針",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.8,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "回る秒針",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 0.6,
-				"skill_id": "boss_skill_2"
+				"skill_id": "boss_skill_3"
 			},
 			{
 				"type": "attack",
@@ -37,21 +45,61 @@
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 2.6,
-				"skill_id": "boss_skill_3"
+				"skill_id": "boss_skill_4"
 			},
 			{
 				"type": "self_heal",
 				"name": "ねじを巻く",
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 6700,
+				"heal_fixed_amount": 7400,
 				"heal_percent": 0.0,
-				"skill_id": "boss_skill_4"
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "裁きの振り子",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.1,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "attack",
+				"name": "ひび割れた文字盤",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.9,
+				"skill_id": "boss_skill_7"
+			},
+			{
+				"type": "attack",
+				"name": "文字盤のかけら",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.7,
+				"skill_id": "boss_skill_8"
+			},
+			{
+				"type": "attack",
+				"name": "零時の鐘",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.8,
+				"skill_id": "boss_skill_9"
+			},
+			{
+				"type": "self_heal",
+				"name": "ねじを巻ききる",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 8400,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_10"
 			}
 		],
-		"next_skill_ordinal": 5,
+		"next_skill_ordinal": 11,
 		"normal_actions_enabled": true,
 		"normal_action_percentages": {
-			"boss_skill_1": 100.0
+			"boss_skill_2": 100.0
 		},
 		"scripted_actions": [
 			{
@@ -61,27 +109,27 @@
 			},
 			{
 				"turn": 2,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 2,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 3,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 4,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 4,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -91,27 +139,27 @@
 			},
 			{
 				"turn": 6,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 6,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 7,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 8,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 8,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -121,27 +169,27 @@
 			},
 			{
 				"turn": 10,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 10,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 11,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 12,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 12,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -151,27 +199,27 @@
 			},
 			{
 				"turn": 14,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 14,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 15,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 16,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 16,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -181,27 +229,27 @@
 			},
 			{
 				"turn": 18,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 18,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 19,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 20,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 20,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -211,27 +259,27 @@
 			},
 			{
 				"turn": 22,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 22,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 23,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 24,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 24,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -241,27 +289,27 @@
 			},
 			{
 				"turn": 26,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 26,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 27,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 28,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 28,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -271,27 +319,27 @@
 			},
 			{
 				"turn": 30,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 30,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 31,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 32,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 32,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -301,27 +349,27 @@
 			},
 			{
 				"turn": 34,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 34,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 35,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 36,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 36,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -331,27 +379,27 @@
 			},
 			{
 				"turn": 38,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 38,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 39,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 40,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 40,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -361,27 +409,27 @@
 			},
 			{
 				"turn": 42,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 42,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 43,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 44,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 44,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -391,27 +439,27 @@
 			},
 			{
 				"turn": 46,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 46,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 47,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 48,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 48,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -421,27 +469,27 @@
 			},
 			{
 				"turn": 50,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 50,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 51,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 52,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 52,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -451,27 +499,27 @@
 			},
 			{
 				"turn": 54,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 54,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 55,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 56,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 56,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
@@ -481,27 +529,27 @@
 			},
 			{
 				"turn": 58,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			},
 			{
 				"turn": 58,
-				"skill_id": "boss_skill_2",
+				"skill_id": "boss_skill_3",
 				"timing": "turn_end_interrupt"
 			},
 			{
 				"turn": 59,
-				"skill_id": "boss_skill_4",
+				"skill_id": "boss_skill_5",
 				"timing": "replace"
 			},
 			{
 				"turn": 60,
-				"skill_id": "boss_skill_3",
+				"skill_id": "boss_skill_4",
 				"timing": "turn_start_interrupt"
 			},
 			{
 				"turn": 60,
-				"skill_id": "boss_skill_1",
+				"skill_id": "boss_skill_2",
 				"timing": "replace"
 			}
 		],
@@ -545,19 +593,19 @@
 			"hero": {
 				"stats": {
 					"hp": 26000,
-					"atk": 2280
+					"atk": 2520
 				}
 			},
 			"butler": {
 				"stats": {
 					"hp": 18000,
-					"atk": 2090
+					"atk": 2310
 				}
 			},
 			"healer": {
 				"stats": {
 					"hp": 32000,
-					"atk": 1330
+					"atk": 1470
 				},
 				"skills": {
 					"healer_heal_single": {
@@ -571,11 +619,11 @@
 			"samurai": {
 				"stats": {
 					"hp": 28000,
-					"atk": 2660
+					"atk": 2940
 				}
 			}
 		},
-		"author_notes": "主人が席を立った夜から時計を進めていない。料理は今も温かいままだ。",
+		"author_notes": "主人が席を立った夜から時計を進めていません。料理は今も温かいままです。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -605,7 +653,7 @@
 			},
 			"heal": {
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 19000,
+				"heal_fixed_amount": 21000,
 				"heal_percent": 0.0
 			}
 		},
@@ -613,6 +661,464 @@
 		"published": false,
 		"published_at_unix_time": 0,
 		"online_boss_id": "",
-		"online_published": false
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {
+				"boss_skill_7": 100.0
+			},
+			"scripted_actions": [
+				{
+					"turn": 1,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 2,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 2,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 3,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 4,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 4,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 5,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 6,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 6,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 7,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 8,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 8,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 9,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 10,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 10,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 11,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 12,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 12,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 13,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 14,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 14,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 15,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 16,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 16,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 17,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 18,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 18,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 19,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 20,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 20,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 21,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 22,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 22,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 23,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 24,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 24,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 25,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 26,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 26,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 27,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 28,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 28,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 29,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 30,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 30,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 31,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 32,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 32,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 33,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 34,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 34,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 35,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 36,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 36,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 37,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 38,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 38,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 39,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 40,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 40,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 41,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 42,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 42,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 43,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 44,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 44,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 45,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 46,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 46,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 47,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 48,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 48,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 49,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 50,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 50,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 51,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 52,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 52,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 53,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 54,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 54,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 55,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 56,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 56,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 57,
+					"skill_id": "boss_skill_6",
+					"timing": "replace"
+				},
+				{
+					"turn": 58,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				},
+				{
+					"turn": 58,
+					"skill_id": "boss_skill_8",
+					"timing": "turn_end_interrupt"
+				},
+				{
+					"turn": 59,
+					"skill_id": "boss_skill_10",
+					"timing": "replace"
+				},
+				{
+					"turn": 60,
+					"skill_id": "boss_skill_9",
+					"timing": "turn_start_interrupt"
+				},
+				{
+					"turn": 60,
+					"skill_id": "boss_skill_7",
+					"timing": "replace"
+				}
+			],
+			"turn_actions": []
+		}
 	}
 }

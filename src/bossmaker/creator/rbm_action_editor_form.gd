@@ -233,7 +233,7 @@ func _apply_desktop_layout(column: VBoxContainer) -> void:
 	_mirror_with(_attack_target_option, RBMDesktopControls.OptionSegments.new(_attack_target_option, RBMDesktop.RED), "AttackTargetSegments")
 	_mirror_with(_attack_attribute_option, RBMDesktopControls.OptionSeals.new(_attack_attribute_option, RBMDefinitionLoader.VALID_ATTRIBUTES), "AttackAttributeSeals")
 	_mirror_with(_self_heal_mode_option, RBMDesktopControls.OptionSegments.new(_self_heal_mode_option, RBMDesktop.RED), "SelfHealModeSegments")
-	_mirror_with(_awakening_heal_mode_option, RBMDesktopControls.OptionSegments.new(_awakening_heal_mode_option, RBMDesktopControls.SEG_PURPLE, RBMDesktop.SIZE if TranslationServer.get_locale().begins_with("ja") else RBMDesktop.SIZE_SMALL, 14.0, {tr("最大HP割合"): tr("最大HPの割合"), tr("固定値"): tr("決まった量")}, [1, 0]), "AwakeningHealModeSegments")
+	_mirror_with(_awakening_heal_mode_option, RBMDesktopControls.OptionSegments.new(_awakening_heal_mode_option, RBMDesktopControls.SEG_PURPLE, RBMDesktop.SIZE if RBMDesktop.wide_script() else RBMDesktop.SIZE_SMALL, 14.0, {tr("最大HP割合"): tr("最大HPの割合"), tr("固定値"): tr("決まった量")}, [1, 0]), "AwakeningHealModeSegments")
 	# ATK倍率は％の数字（1.0＝100%）、右に基準ダメージ
 	var percent := RBMDesktopControls.percent_mirror(_attack_multiplier_spin, "AttackMultiplierPercentSpin")
 	RBMCreatorStep2Stats.style_dot_spin(percent)

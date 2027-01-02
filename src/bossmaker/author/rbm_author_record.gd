@@ -12,8 +12,8 @@ var account_id := RBMDefeatRecord.LOCAL_ACCOUNT
 ## {format, version, account,
 ##  tries: {id: 挑んだ回数},
 ##  cleared: {id: {at: 初めて倒した時刻, turns: 一番短いターン, tries: 何回目で初めて倒したか}}（at・tries の 0 = わからない）,
-##  title: つけている称号の id（空＝なし）, title_language: 称号の言語（"ja"・"en"・空＝画面の言語と同じ）,
-##  boxes_seen: 全部倒した時の手紙を見せた箱の id, secret_seen: 裏ボスがあらわれる場面を見た}
+##  title: つけている称号の id（空＝なし）, title_language: 称号の言語（"ja"・"en"・"zh"・空＝画面の言語と同じ）,
+##  boxes_seen: 全部倒した時の手紙を見せた箱の id, boxes_opened: 錠が外れる所を見せた箱の id, secret_seen: 裏ボスがあらわれる場面を見た}
 var data: Dictionary = {}
 
 func _init(account: String = RBMDefeatRecord.LOCAL_ACCOUNT) -> void:
@@ -28,7 +28,7 @@ func path() -> String:
 
 func empty() -> Dictionary:
 	return {"format": FORMAT, "version": VERSION, "account": account_id, "tries": {}, "cleared": {}, "title": "", "title_language": "",
-		"boxes_seen": [], "secret_seen": false}
+		"boxes_seen": [], "boxes_opened": [], "secret_seen": false}
 
 ## 読む（ファイルが無ければ空。壊れたファイルは脇へ避ける）。
 func load_record() -> RBMAuthorRecord:
@@ -53,12 +53,13 @@ func load_record() -> RBMAuthorRecord:
 	var worn: Variant = json.data.get("title", "")
 	data["title"] = worn if worn is String and owned_titles().has(worn) else ""
 	var language: Variant = json.data.get("title_language", "")
-	data["title_language"] = language if language is String and language in ["ja", "en"] else ""
-	var seen: Variant = json.data.get("boxes_seen", [])
-	if seen is Array:
-		for b in seen:
-			if b is String and not RBMAuthorChallenges.box(b).is_empty() and not data["boxes_seen"].has(b):
-				data["boxes_seen"].append(b)
+	data["title_language"] = language if language is String and language in RBMLocale.SUPPORTED_LOCALES else ""
+	for key: String in ["boxes_seen", "boxes_opened"]:
+		var seen: Variant = json.data.get(key, [])
+		if seen is Array:
+			for b in seen:
+				if b is String and not RBMAuthorChallenges.box(b).is_empty() and not data[key].has(b):
+					data[key].append(b)
 	var secret: Variant = json.data.get("secret_seen", false)
 	data["secret_seen"] = secret is bool and secret
 	return self
@@ -145,13 +146,13 @@ func wear_title(id: String) -> bool:
 	data["title"] = id
 	return _save()
 
-## 称号の言語（"ja"・"en"・空＝画面の言語と同じ）。
+## 称号の言語（"ja"・"en"・"zh"・空＝画面の言語と同じ）。
 func title_language() -> String:
 	return str(data.get("title_language", ""))
 
 func set_title_language(language: String) -> void:
 	load_record()
-	data["title_language"] = language if language in ["ja", "en"] else ""
+	data["title_language"] = language if language in RBMLocale.SUPPORTED_LOCALES else ""
 	_save()
 
 ## 全部倒したのに、まだ手紙と特別な称号を見せていない箱の id（無ければ空）。
@@ -166,6 +167,20 @@ func mark_box_seen(box_id: String) -> void:
 	load_record()
 	if not RBMAuthorChallenges.box(box_id).is_empty() and not (data["boxes_seen"] as Array).has(box_id):
 		data["boxes_seen"].append(box_id)
+		_save()
+
+## 前の箱を全部倒して開けられるのに、まだ錠が外れる所を見せていない箱の id（無ければ空）。
+func unlock_waiting() -> String:
+	var cleared := cleared_ids()
+	for b in RBMAuthorChallenges.boxes():
+		if not str(b.get("needs", "")).is_empty() and RBMAuthorChallenges.box_open(b.id, cleared) and not (data["boxes_opened"] as Array).has(b.id):
+			return b.id
+	return ""
+
+func mark_box_opened(box_id: String) -> void:
+	load_record()
+	if not RBMAuthorChallenges.box(box_id).is_empty() and not (data["boxes_opened"] as Array).has(box_id):
+		data["boxes_opened"].append(box_id)
 		_save()
 
 ## 裏ボスがあらわれる場面を見せる時か（挑戦できるようになって、まだ見せていない）。

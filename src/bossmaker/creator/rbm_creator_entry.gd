@@ -30,6 +30,11 @@ extends Control
 signal exit_requested
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
+const SampleStrip := preload("res://src/bossmaker/creator/samples/rbm_sample_strip.gd")
+const SamplePicker := preload("res://src/bossmaker/creator/samples/rbm_sample_picker.gd")
+const SampleBosses := preload("res://src/bossmaker/creator/samples/rbm_sample_bosses.gd")
+## 入口の下の「見本から作る」の帯（2027-01-01）。左下の「戻る」の右。
+const SAMPLE_STRIP_RECT := Rect2(212, 650, 1028, 60)
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
 
 ## RBMCreatorGuideCharacterの表示scale/position（案内役の部品は残してあり、今の画面では使っていない）。
@@ -201,6 +206,41 @@ func _build_top_panel() -> void:
 	_top_panel.add_child(_top_choice)
 	_top_choice.new_card.pressed.connect(_on_new_pressed)
 	_top_choice.edit_card.pressed.connect(_on_edit_saved_pressed)
+	var strip := SampleStrip.new()
+	strip.position = SAMPLE_STRIP_RECT.position
+	strip.size = SAMPLE_STRIP_RECT.size
+	strip.pressed.connect(open_samples)
+	_top_panel.add_child(strip)
+
+var _sample_panel: Control
+
+## 「見本から作る」: 見本の棚を開く（初めて開く時に作る）。
+func open_samples() -> void:
+	if _sample_panel == null:
+		_sample_panel = _desktop_layer("SamplePanel", "SampleBackground", "SampleTitleBar")
+		_ground_title(_sample_panel, "SampleTitleLabel", tr("見本をえらぶ"))
+		var note := Label.new()
+		note.name = "SampleNoteLabel"
+		note.text = tr("写した後は 名前も数字も技も自由に変えられます")
+		note.add_theme_font_override("font", RBMDesktop.font_regular())
+		note.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
+		note.add_theme_color_override("font_color", RBMDesktop.ON_GROUND)
+		note.position = Vector2(40 + RBMDesktop.text_size(_sample_panel.get_node("SampleTitleLabel")).x + 24, 72)
+		_sample_panel.add_child(note)
+		var picker := SamplePicker.new()
+		picker.name = "SamplePicker"
+		picker.chosen.connect(_on_sample_chosen)
+		_sample_panel.add_child(picker)
+		_bottom_back_button("SampleBackButton", _sample_panel).pressed.connect(_show_top)
+	_top_panel.visible = false
+	_sample_panel.visible = true
+
+func _on_sample_chosen(id: String) -> void:
+	_sample_panel.visible = false
+	main.start_new()
+	main.draft.restore_from_saved_dict(SampleBosses.draft(id).full_authoring_snapshot())
+	main.visible = true
+	main.go_to_step(1)
 
 ## 表示が切り替わる最中（NOTIFICATION_VISIBILITY_CHANGED）は子の is_visible_in_tree() がまだ古いため、
 ## 自分が見えていることと、入口の層そのものの visible で判断する。
@@ -299,9 +339,9 @@ func _ensure_mode_choice_content_built() -> void:
 	_mode_choice_panel.add_child(hint)
 
 	# 2026-12-21 ユーザー決定の試作 02 の説明文（改行の位置も試作のまま）。
-	_mode_card(0, "SIMPLE", tr("かんたん"), tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\nはじめての人向け。"), tr("SIMPLE で作る"), "ChooseSimpleModeButton",
+	_mode_card(0, "SIMPLE", tr("かんたん"), tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\n入門に向いています。"), tr("SIMPLE で作る"), "ChooseSimpleModeButton",
 		_on_choose_simple_mode_pressed)
-	_mode_card(1, "HARDCORE", tr("作り込む"), tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n特殊な勝利条件も。"), tr("HARDCORE で作る"), "ChooseAdvancedModeButton",
+	_mode_card(1, "HARDCORE", tr("作り込む"), tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n勝利条件も選べます。"), tr("HARDCORE で作る"), "ChooseAdvancedModeButton",
 		_on_choose_advanced_mode_pressed)
 
 ## SIMPLE／HARDCORE の札（紙の板の全体が押せる Button）。左にそのモードのカセット（ラベルにモードの名前）、右に説明、下にボタンの面。
@@ -1003,6 +1043,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _mode_choice_panel.visible:
 		Escape.consume(self)
 		_on_mode_choice_back_pressed()
+	elif _sample_panel != null and _sample_panel.visible:
+		Escape.consume(self)
+		_show_top()
 	elif _top_panel.visible:
 		Escape.consume(self)
 		_on_back_to_root_pressed()
@@ -1049,6 +1092,8 @@ func play_workbench(shot: RBMScreenShot) -> RBMDeskFx:
 # ---------------------------------------------------------------------------
 
 func _show_top() -> void:
+	if _sample_panel != null:
+		_sample_panel.visible = false
 	_top_panel.visible = true
 	_mode_choice_panel.visible = false
 	_list_panel.visible = false

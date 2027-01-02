@@ -404,7 +404,7 @@ func _mirror_option(option: OptionButton, node_name: String, short_labels: Dicti
 ## 条件（試作 09・11）: 種類の札 → 「ボスHPが [50%] [以下|以上] なら」の1行。右の端の「×」で外す。
 ## ほかの条件は上に1行ずつ（「直す」でその条件を開く）。条件が1つでもある時、足すのは見出しの右の青い字。
 func _arrange_condition_editor(heading: Label) -> void:
-	var ja := TranslationServer.get_locale().begins_with("ja")
+	var ja := RBMDesktop.wide_script()
 	_condition_block.add_theme_constant_override("separation", 6)
 	_condition_editor.add_theme_constant_override("separation", 8)
 	var head := HBoxContainer.new()
@@ -529,7 +529,7 @@ func _arrange_entry_rows() -> void:
 		RBMDesktopControls.row_caption((row as HBoxContainer).get_child(0) as Label)
 	RBMCreatorStep2Stats.style_dot_spin(_extra_turn_spin)
 	_extra_turn_spin.custom_minimum_size = Vector2(150, 44)
-	_mirror_option(_extra_timing_option, "ExtraTimingSegments", {}, RBMDesktop.SIZE if TranslationServer.get_locale().begins_with("ja") else RBMDesktop.SIZE_SMALL)
+	_mirror_option(_extra_timing_option, "ExtraTimingSegments", {}, RBMDesktop.SIZE if RBMDesktop.wide_script() else RBMDesktop.SIZE_SMALL)
 	(_extra_block.find_child("ExtraTimingSegments", true, false) as RBMDesktopControls.OptionSegments).set_color(RBMDesktop.RED)
 	for node in [_performance_summary_row, _weight_block, _extra_block]:
 		RBMDesktopControls.mark(node)
@@ -1379,7 +1379,7 @@ func _rebuild_awakening_card() -> void:
 	_awakening_container.add_child(chip)
 	# 条件の1行の下に、自己強化と HP回復（SIMPLE のカードと同じ並び。横に並べると、条件が「条件：」しか読めない幅になる）
 	var line := VBoxContainer.new()
-	line.add_theme_constant_override("separation", -2)
+	line.add_theme_constant_override("separation", RBMDesktop.tight(-2))
 	chip.add_child(line)
 	var when := Label.new()
 	when.name = "AwakeningWhen"

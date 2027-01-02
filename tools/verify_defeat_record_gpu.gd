@@ -38,7 +38,7 @@ class Recorder:
 		return {"ok": true, "error_kind": "", "message": "", "challenge_count": attempts.size(), "by_owner": false, "battle_ticket": _ticket()}
 	func issue_battle_ticket(_boss_id: String) -> Dictionary:
 		return {"ok": true, "error_kind": "", "message": "", "battle_ticket": _ticket(), "expires_at": ""}
-	func submit_battle_results(results: Array, next_ticket_boss_id: String = "") -> Dictionary:
+	func submit_battle_results(results: Array, next_ticket_boss_id: String = "", _profile: Dictionary = {}) -> Dictionary:
 		var out: Array = []
 		for r in results:
 			var won: bool = str(r.outcome) == "clear"
@@ -181,8 +181,9 @@ func _boot(root: String, account: String) -> void:
 	api.configure_list_response({"ok": true, "bosses": rows})
 	var online: Control = challenge.get("_online_list_view")
 	online.call("set_api_adapter_for_testing", api)
+	RBMDeskFx.mode = "off"
 	(game.find_child("ChallengeModeButton", true, false) as Button).pressed.emit()
-	await _frames(6)
+	await _seconds(0.6)
 
 ## 今のアカウントの討伐記録（2026-12-15 から挑戦トップには出さない。アカウントページが読むのと同じ記録）。
 func _shown() -> Dictionary:
@@ -193,15 +194,19 @@ func _challenge_and_win(index: int) -> void:
 	var d: RBMCreatorDraft = b.draft
 	api.configure_get_response({"ok": true, "boss": {"id": b.id, "boss_name": d.boss_name, "author_name": d.author_name, "revision": 1,
 		"payload": RBMOnlineBossPayload.build_for_publish(d)["payload"]}})
-	await _open_online_list()
+	await _open_shelf(d.creator_mode)
 	var online: Control = challenge.get("_online_list_view")
 	var rows: Control = online.get("_rows_container")
+	var row_name := "OnlineBossRow_" + str(b.id)
 	for i in range(240):
 		await tree.process_frame
-		if rows.get_child_count() > index and rows.get_child(index).get_global_rect().size.y > 0:
+		if rows.has_node(row_name) and (rows.get_node(row_name) as Control).get_global_rect().size.y > 0:
 			break
 	await _pace(0.5)
-	await _click(rows.get_child(index).get_global_rect().get_center())
+	await _shot("row_%d_%d" % [recorder.attempts.size(), index])
+	await _click((rows.get_node(row_name) as Control).get_global_rect().get_center())
+	await _seconds(0.4)
+	await _shot("row_%d_%d_clicked" % [recorder.attempts.size(), index])
 	var start: Button = null
 	for i in range(240):
 		await tree.process_frame
@@ -218,12 +223,14 @@ func _challenge_and_win(index: int) -> void:
 			break
 	await _pace(0.4)
 	await _click(_first_command(view).get_global_rect().get_center())
-	# 勝利演出の後、結果パネルの「一覧へ戻る」が出るまで待つ
+	# 勝利演出とテレビの終わりの画面の後、メニュー（もう一度挑戦・挑戦一覧へ）が選べるようになるまで待つ
 	var back: Button = view.get("_return_button")
-	for i in range(1200):
+	var retry: Button = view.get("_retry_button")
+	for i in range(2400):
 		await tree.process_frame
-		if back != null and back.is_visible_in_tree() and not bool(view.call("_is_busy")):
+		if retry != null and retry.has_focus():
 			break
+	await _seconds(0.5)
 	await _pace(1.2)
 	await _click(back.get_global_rect().get_center())
 	await _frames(6)
@@ -235,31 +242,24 @@ func _first_command(view: Control) -> Button:
 			return btn
 	return null
 
+## 戦闘が終わってカセットの棚へ戻るのを待つ（2026-12-23 から挑戦の入口は棚。挑戦トップは無い）。
 func _back_to_hub() -> void:
-	# オンライン一覧の「挑戦ハブ」で挑戦トップへ
-	var online: Control = challenge.get("_online_list_view")
-	var back := online.find_child("OnlineListBackButton", true, false) as Button
-	for i in range(60):
-		if back != null and back.is_visible_in_tree():
+	var online: RBMOnlineBossListView = challenge.get("_online_list_view")
+	for i in range(600):
+		if online.is_visible_in_tree():
 			break
 		await tree.process_frame
-	await _pace(0.5)
-	await _click(back.get_global_rect().get_center())
-	await _frames(6)
+	await _seconds(0.6)
+	online.close_detail()
+	await _seconds(0.4)
 
-## 挑戦トップから「オンライン」の一覧を開く（2026-12-15: 帯で下のページへ → 「オンライン」→「一覧を見る」）。
-func _open_online_list() -> void:
-	var hub: RBMChallengeHubView = challenge.get("_hub_view")
-	if not hub.is_lower_page():
-		await _click_named("PageBarButton")
-		await _frames(24)
-	await _click_named("FeaturedCategoryButton")
-	await _frames(4)
-	await _click_named("OpenListButton")
-
-func _click_named(node_name: String) -> void:
-	var b := game.find_child(node_name, true, false) as Button
-	await _click(b.get_global_rect().get_center())
+## そのボスのモード（SIMPLE／HARDCORE）の棚にする。
+func _open_shelf(mode: String) -> void:
+	var online: RBMOnlineBossListView = challenge.get("_online_list_view")
+	online._on_tab_pressed(RBMOnlineBossListView.CATEGORY_ONLINE)
+	await _seconds(0.3)
+	online._on_mode_segment_pressed(mode)
+	await _seconds(0.4)
 
 func _shot(tag: String) -> void:
 	if _arg("shots", "") != "1":

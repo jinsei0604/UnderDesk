@@ -4,12 +4,12 @@
 	"boss": "ghost",
 	"title": "魂を継ぐ者",
 	"title_en": "Heir of Souls",
-	"after": "もう待たなくていいと教えてくれてありがとう。この灯りは君が持っていて。",
+	"after": "もう待たなくてよいと教えていただきありがとうございます。この灯りはあなたに預けます。",
 	"draft": {
-		"boss_name": "置き去りの魂",
+		"boss_name": "裏・置き去りの魂",
 		"appearance_id": "appearance_ghost",
 		"battle_background": "night",
-		"hp": 99600,
+		"hp": 96000,
 		"atk": 4000,
 		"spd": 60,
 		"weak_attributes": [],
@@ -18,14 +18,14 @@
 			{
 				"type": "attack",
 				"name": "冷たい手",
-				"target": "all",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 0.7,
+				"atk_multiplier": 1.9,
 				"skill_id": "boss_skill_1"
 			},
 			{
 				"type": "attack",
-				"name": "すすり泣き",
+				"name": "すすり泣くどくろ",
 				"target": "all",
 				"attribute": "ICE",
 				"atk_multiplier": 1.0,
@@ -33,7 +33,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "暗がりの抱擁",
+				"name": "むらがるどくろ",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.6,
@@ -43,7 +43,7 @@
 				"type": "self_heal",
 				"name": "命の灯",
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 5900,
+				"heal_fixed_amount": 5400,
 				"heal_percent": 0.0,
 				"skill_id": "boss_skill_4"
 			},
@@ -98,29 +98,29 @@
 			"hero": {
 				"stats": {
 					"hp": 26000,
-					"atk": 1560
+					"atk": 1440
 				}
 			},
 			"butler": {
 				"stats": {
 					"hp": 18000,
-					"atk": 1430
+					"atk": 1320
 				}
 			},
 			"healer": {
 				"stats": {
 					"hp": 32000,
-					"atk": 910
+					"atk": 840
 				}
 			},
 			"samurai": {
 				"stats": {
 					"hp": 28000,
-					"atk": 1820
+					"atk": 1680
 				}
 			}
 		},
-		"author_notes": "すぐ戻ると言った人を待っている。灯りを消すと見つけてもらえないから。",
+		"author_notes": "すぐ戻ると言った人を待っています。見つけてもらえるように灯りを消さずにいます。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,

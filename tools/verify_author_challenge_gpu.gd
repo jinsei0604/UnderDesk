@@ -6,10 +6,11 @@ extends RefCounted
 ##   --part=cards:        黒と金の会員証（全部の称号・長い名前・大きい数）と会員証の箱（0個・途中・全部、日本語と英語の称号）
 ##   --part=last:         15本目を倒した時の、最後の手紙と特別な称号
 ##   --part=perf:         撮らずに、演出ごとの1コマの時間を測る（play と同じ道のり）
+## --side=front（既定。表の15通・銀の称号・ヒント）か back（表を全部倒した後の、裏の15通・金の称号・物語）。2027-01-02 から箱が2つ
 ## 演出は時間をゆっくりにして（Engine.time_scale）、決まった時刻の絵を撮る。戦闘は早く終わらせるため、始まった後にボスのHPを1にする（この道具の中だけ）。
 ## 保存先は出力フォルダの中だけ。通信・Steam には触れない。
 ## 起動: Godot --path . res://tools/gpu_runner.tscn -- --tool=res://tools/verify_author_challenge_gpu.gd --output=<dir>
-##   [--locale=ja|en]（既定 ja） [--size=1920x1080]（既定 1280x720） [--part=…] [--boss=dragon]（play・perf で挑戦する1本）
+##   [--locale=ja|en]（既定 ja） [--size=1920x1080]（既定 1280x720） [--part=…] [--side=front|back] [--boss=front_dragon]（play・perf で挑戦する1本）
 
 const SLOW := 0.3
 
@@ -18,7 +19,8 @@ var tree: SceneTree
 var out := ""
 var locale := "ja"
 var part := "play"
-var boss := "slime"
+var side := "front"
+var boss := ""
 var checks: Array = []
 var game: RBMGameRoot
 var entry: RBMAuthorChallengeEntry
@@ -135,9 +137,14 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 			part = a.trim_prefix("--part=")
 		elif a.begins_with("--boss="):
 			boss = a.trim_prefix("--boss=")
+		elif a.begins_with("--side="):
+			side = a.trim_prefix("--side=")
 		elif a.begins_with("--size="):
 			var p := a.trim_prefix("--size=").split("x")
 			size = Vector2i(int(p[0]), int(p[1]))
+	if boss.is_empty():
+		boss = _ids()[0]
+	side = "front" if boss.begins_with("front_") else "back"
 	DirAccess.make_dir_recursive_absolute(out)
 	tree.root.mode = Window.MODE_WINDOWED
 	tree.root.borderless = true
@@ -160,6 +167,11 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	await _until(func(): return not is_instance_valid(launcher) or not launcher.is_visible_in_tree(), 12.0)
 	await _wait(0.6)
 	entry = game.author_entry
+	if side == "back":
+		for id in RBMAuthorChallenges.FRONT_ORDER:
+			entry.record().mark_cleared(id, 9)
+		entry.record().mark_box_seen("silver")
+		entry.record().mark_box_opened("fleece")
 	tree.process_frame.connect(_measure)
 	match part:
 		"pages": await _pages()
@@ -182,6 +194,10 @@ func run_gpu_verification(scene_tree: SceneTree, directory: String) -> int:
 	print("AUTHOR_GPU_DONE %s %s checks=%d failed=%d" % [locale, part, checks.size(), bad])
 	_gpu_verification_completed = true
 	return 0 if bad == 0 else 1
+
+## この回で見る箱の15通
+func _ids() -> Array[String]:
+	return RBMAuthorChallenges.FRONT_ORDER if side == "front" else RBMAuthorChallenges.ORDER
 
 ## 封筒 → 手紙 → 箱の画面。
 func _open_box() -> void:
@@ -211,11 +227,11 @@ func _pages() -> void:
 	var fits := true
 	for after in [false, true]:
 		if after:
-			for id in RBMAuthorChallenges.ORDER:
+			for id in _ids():
 				entry.record().mark_cleared(id, 9)
-			entry.record().mark_box_seen(RBMAuthorChallenges.boxes()[0].id)
-			entry.wear_title("wolf")
-		for id in RBMAuthorChallenges.ORDER:
+			entry.record().mark_box_seen("silver" if side == "front" else "fleece")
+			entry.wear_title(_ids()[1])
+		for id in _ids():
 			await _click(entry.view().slot(id))
 			_check("押したカセットが選ばれる %s" % id, entry.view().selected == id)
 			fits = _letter_fits(id) and fits
@@ -260,9 +276,10 @@ func _cards() -> void:
 	await _shot("35_worn_shine")
 	_check("つけると称号がつく", r.worn_title() == "astronaut", r.worn_title())
 	await _key(KEY_ESCAPE)
-	for id in RBMAuthorChallenges.ORDER:
+	for id in RBMAuthorChallenges.ids():
 		r.mark_cleared(id, 9)
-	r.mark_box_seen(RBMAuthorChallenges.boxes()[0].id)
+	for b in RBMAuthorChallenges.boxes():
+		r.mark_box_seen(b.id)
 	var values := game.account_values()
 	values.merge({"challenges": 128, "wins": 57, "counts": {"simple": 41, "hardcore": 16, "hard": 3}, "avatar": "samurai"}, true)
 	for language in ["ja", "en"]:
@@ -294,12 +311,12 @@ func _card_picture(tag: String, values: Dictionary, id: String, language: String
 func _play() -> void:
 	await _open_box()
 	var view := entry.view()
-	_check("15本ある", view.find_children("AuthorSlot_*", "Button", true, false).size() == 15)
-	_check("まだ倒していない最初の1本が選ばれている", view.selected == "slime", view.selected)
+	_check("15本ある", _ids().size() == 15 and _ids().all(func(id): return view.slot(id) != null and view.slot(id).is_visible_in_tree()))
+	_check("まだ倒していない最初の1本が選ばれている", view.selected == _ids()[0], view.selected)
 	# 矢印で動く → 決定で「挑戦する」へ
 	await _key(KEY_RIGHT)
 	await _key(KEY_DOWN)
-	_check("矢印で選べる", view.selected == "astronaut", view.selected)
+	_check("矢印で選べる", view.selected == _ids()[6], view.selected)
 	await _shot("03_keyboard")
 	await _key(KEY_ENTER)
 	await _frames(2)
@@ -387,22 +404,24 @@ func _play() -> void:
 	_check("アカウントの会員証も黒と金", _find("ProfileCard") is RBMBlackCard and _find("ProfileCard").is_visible_in_tree())
 	await _shot("20_account")
 
-## 14本を倒した所から、最後の1本に勝つ。
+## 14本を倒した所から、最後の1本に勝つ。表なら、そのあと裏の箱が開く。
 func _last_letter() -> void:
-	for id in RBMAuthorChallenges.ORDER:
-		if id != "dragon":
+	var last: String = _ids()[14]
+	var special := "silver" if side == "front" else "fleece"
+	for id in _ids():
+		if id != last:
 			entry.record().begin_try(id)
 			entry.record().mark_cleared(id, 9)
-	entry.wear_title("musha")
+	entry.wear_title(_ids()[13])
 	RBMDeskFx.mode = "off"
 	await _click(_find("AuthorChallengeOpenButton"))
 	await _wait(0.6)
 	RBMDeskFx.mode = ""
-	_check("まだの1本が選ばれている", entry.view().selected == "dragon", entry.view().selected)
-	entry.set("_playing", "dragon")
-	entry.record().begin_try("dragon")
-	entry.record().mark_cleared("dragon", 9)
-	entry.set("_won", "dragon")
+	_check("まだの1本が選ばれている", entry.view().selected == last, entry.view().selected)
+	entry.set("_playing", last)
+	entry.record().begin_try(last)
+	entry.record().mark_cleared(last, 9)
+	entry.set("_won", last)
 	entry._on_battle_left()
 	await _until(_waiting.bind(RBMLetterBurnFx), 8.0)
 	await _shot("40_dragon_after")
@@ -417,7 +436,7 @@ func _last_letter() -> void:
 	await _click_at(Vector2(640, 500))
 	await _until(func(): return entry.fx() is RBMTitleAwardFx, 6.0)
 	await _until(_waiting.bind(RBMTitleAwardFx), 8.0)
-	_check("特別な称号がもらえる", _waiting(RBMTitleAwardFx) and (entry.fx() as RBMTitleAwardFx).title_id == "fleece")
+	_check("特別な称号がもらえる", _waiting(RBMTitleAwardFx) and (entry.fx() as RBMTitleAwardFx).title_id == special)
 	await _shot("43_special_ask")
 	var at := entry.fx().frame
 	await _click(_find("AwardWearButton"))
@@ -425,9 +444,12 @@ func _last_letter() -> void:
 	await _until(func(): return entry.fx() == null, 8.0)
 	await _wait(0.3)
 	await _shot("45_special_page")
-	_check("特別な称号がつく", entry.record().worn_title() == "fleece", entry.record().worn_title())
+	_check("特別な称号がつく", entry.record().worn_title() == special, entry.record().worn_title())
 	await _key(KEY_ESCAPE)
 	await _wait(0.4)
+	if side == "front":
+		await _until(func(): return entry.fx() == null and entry.view().shown_box() == "fleece", 8.0)
+		_check("裏の箱が開く", entry.view().shown_box() == "fleece" and not entry.view().locked_paper.visible, entry.view().shown_box())
 	_check("箱の画面へ戻る（もう知らせは無い）", entry.view().is_visible_in_tree() and entry.fx() == null)
 	await _shot("46_box_done")
 

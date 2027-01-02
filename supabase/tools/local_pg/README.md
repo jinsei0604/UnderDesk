@@ -20,4 +20,7 @@
   エラーで止まり行を増やさない）、anon・authenticated から表・関数に触れない。`合計: 合格 34 / 不合格 0`。
 - 同時の要求は、門番の接続が持つ advisory lock の後ろに全員を並べ、全員が待っていることを確かめてから一斉に放す（`conc.sh` の `burst`）。
 
+- `deno run -A supabase/tools/local_pg/social_end_to_end.ts`（2027-01-02）: いいね・通報・記録・挑戦状の名簿を、本物の関数と手元の DB をつないで一通り
+  （Steam の確かめだけ偽物）。最後に `合格 17件`。SQL だけの確かめは `supabase/tools/verify_social_checks.sql`。
+
 終わったら `pg_ctl -D <データ> stop` で止め、データの置き場を消してよい（試験のボス・SteamID は架空の値だけ）。

@@ -12,6 +12,7 @@ import { handleListUnchallengedBosses } from "../list-unchallenged-bosses/index.
 import { handleSearchBosses } from "../search-bosses/index.ts";
 import { handleRandomBoss } from "../random-boss/index.ts";
 import { handleGetBoss } from "../get-boss/index.ts";
+import { handleListLikedBosses } from "../list-liked-bosses/index.ts";
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { AuthenticateUserTicketParams, RawHttpResult, SteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
 
@@ -38,6 +39,7 @@ function db(): FakePostgrestClient {
     idempotency_key: "secret-hash-value",
     published_at: "2026-10-01T00:00:00Z",
     revision: 3,
+    like_count: 2,
     is_published: true,
     payload: { draft_fields: { creator_mode: "simple", appearance_id: "appearance_golem", boss_name: "公開の確認のボス" } },
   }]);
@@ -62,6 +64,7 @@ const cases: { name: string; run: () => Promise<Response> }[] = [
   { name: "list-bosses", run: () => handleListBosses(get("list-bosses?limit=5"), db()) },
   { name: "list-popular-bosses", run: () => handleListPopularBosses(get("list-popular-bosses?limit=5"), db()) },
   { name: "list-hard-bosses", run: () => handleListHardBosses(get("list-hard-bosses?limit=5"), db()) },
+  { name: "list-liked-bosses", run: () => handleListLikedBosses(get("list-liked-bosses?limit=5"), db()) },
   { name: "search-bosses", run: () => handleSearchBosses(get(`search-bosses?q=${encodeURIComponent("公開")}`), db()) },
   { name: "random-boss", run: () => handleRandomBoss(get("random-boss"), db(), () => 0) },
   { name: "get-boss", run: () => handleGetBoss(get(`get-boss?id=${BOSS_ID}`), db()) },

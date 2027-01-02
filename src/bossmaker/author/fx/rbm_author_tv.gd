@@ -100,7 +100,7 @@ class Sheet:
 		for px: int in [36, 24]:
 			if words[1].body > ROOM:
 				words[1].put(words[1].text, px, INK)
-		words[2].put(tr("倒してみせよ。"), 48, INK)
+		words[2].put(tr("倒してみせてください。"), 48, INK)
 		words[3].put("HAMAL", 36, INK)
 		for i in LINES.size():
 			var w := words[i]

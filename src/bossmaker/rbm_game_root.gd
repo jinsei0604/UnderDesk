@@ -85,6 +85,7 @@ func _ready() -> void:
 	_se_audio.bind_ui(self)
 	get_tree().node_added.connect(_se_node_added)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	add_child(preload("res://src/bossmaker/rbm_arrow_keys.gd").new())
 	_start_logo_intro()
 
 ## キーボードで選んだ物が、縦にスクロールする一覧の外なら、見える所まで動かす（マウスで押した時は動かさない。
@@ -509,6 +510,7 @@ func _build_author_entry() -> void:
 	author_entry.account_source = func() -> String: return challenge_entry.account_stats().account_id if is_instance_valid(challenge_entry) else ""
 	author_entry.steam_online = func() -> bool: return is_instance_valid(challenge_entry) and challenge_entry.steam_logged_on()
 	author_entry.account_page_source = _new_account_page
+	author_entry.social_source = func() -> Node: return challenge_entry.social() if is_instance_valid(challenge_entry) else null
 	author_entry.exit_requested.connect(func():
 		_show_menu()
 		_author_button.grab_focus(true))
@@ -532,6 +534,8 @@ func _build_account_ui() -> void:
 	_account_button.pressed.connect(func(): _play_window_open("account", _account_page))
 	# 前にサーバーへ伝えられなかったアカウントの画像があれば、開いた時に送り直す（2026-12-07）
 	_account_button.pressed.connect(sync_account_avatar)
+	# 公開中のボスに付いたいいねの数（2027-01-02）。届いたら、開いているページに出す（_build_challenge_entry）
+	_account_button.pressed.connect(func(): challenge_entry.social().read_my_likes())
 	_account_page.closed.connect(func(): _account_button.grab_focus(true))
 	_build_book_ui()
 	_build_music_room_ui()
@@ -554,6 +558,7 @@ func _new_account_page() -> RBMAccountPage:
 	made.data_source = account_values
 	made.avatar_chosen.connect(_on_account_avatar_chosen)
 	made.name_chosen.connect(_on_account_name_chosen)
+	made.show_records_chosen.connect(_on_show_records_chosen)
 	made.title_chosen.connect(func(id: String): author_entry.wear_title(id))
 	made.title_language_chosen.connect(func(language: String): author_entry.set_title_language(language))
 	return made
@@ -630,6 +635,10 @@ func account_values() -> Dictionary:
 		out["avatar"] = stats.avatar()
 		# 名前は自分で決めた物だけ（2026-12-07。前は Steam の名前を出していて、個人情報がもれるので止めた）。空＝無名。
 		out["name"] = stats.player_name()
+		out["show_records"] = stats.show_records()
+		var likes: Dictionary = challenge_entry.social().my_likes()
+		for made: Dictionary in out["made"]:
+			made["likes"] = int(likes.get(str(made.get("online_boss_id", "")), 0))
 	if is_instance_valid(author_entry):
 		var author_record := author_entry.record()
 		out["title"] = author_record.worn_title()
@@ -643,6 +652,13 @@ func _on_account_name_chosen(player_name: String) -> void:
 	if not is_instance_valid(challenge_entry):
 		return
 	challenge_entry.account_stats().set_player_name(player_name)
+	sync_account_avatar()
+
+## 倒した人の記録・挑戦状の名簿に名前と画像をのせるかを変えた時（2027-01-02）: 手元に保存して、サーバーにも伝える。
+func _on_show_records_chosen(on: bool) -> void:
+	if not is_instance_valid(challenge_entry):
+		return
+	challenge_entry.account_stats().set_show_records(on)
 	sync_account_avatar()
 
 ## アカウントの画像を選び直した時（2026-12-07）: 手元に保存して、公開したボスの作者の画像もサーバーで書き換える。
@@ -669,7 +685,7 @@ func sync_account_avatar() -> void:
 		return
 	var stats: RBMAccountStats = challenge_entry.account_stats()
 	stats.load_stats()
-	if not stats.avatar_needs_sync() and not stats.name_needs_sync():
+	if not stats.avatar_needs_sync() and not stats.name_needs_sync() and not stats.show_records_needs_sync():
 		return
 	if _avatar_publisher == null:
 		_avatar_publisher = RBMBossPublisher.new()
@@ -678,8 +694,11 @@ func sync_account_avatar() -> void:
 	_avatar_sync_busy = true
 	var id := stats.avatar()
 	var sent_name: Variant = stats.player_name() if stats.name_needs_sync() else null
-	var result: Dictionary = await _avatar_publisher.sync_author_profile(id, sent_name)
+	var sent_show: Variant = stats.show_records() if stats.show_records_needs_sync() else null
+	var result: Dictionary = await _avatar_publisher.sync_author_profile(id, sent_name, sent_show)
 	_avatar_sync_busy = false
+	if bool(result.get("records_saved", false)):
+		stats.mark_show_records_synced(bool(sent_show))
 	if sent_name != null and (bool(result.get("name_saved", false)) or not str(result.get("blocked_word", "")).is_empty()):
 		stats.mark_name_synced(str(sent_name))
 	if not bool(result.get("ok", false)):
@@ -689,7 +708,8 @@ func sync_account_avatar() -> void:
 		return
 	stats.mark_avatar_synced(id)
 	# 送っている間に選び直した物だけを続けて送る（名前に対応する前のサーバーへ同じ名前を送り続けない）
-	if stats.avatar_needs_sync() or (sent_name != null and stats.player_name() != str(sent_name)) or (sent_name == null and stats.name_needs_sync()):
+	if stats.avatar_needs_sync() or (sent_name != null and stats.player_name() != str(sent_name)) or (sent_name == null and stats.name_needs_sync()) \
+			or (sent_show != null and stats.show_records() != bool(sent_show)) or (sent_show == null and stats.show_records_needs_sync()):
 		sync_account_avatar()
 
 ## 製品版／体験版（RBMEdition、2026-10-28）。どちらも上の帯に「ガイド」（RBMDemoGuide）。
@@ -892,6 +912,8 @@ func _update_quit_text() -> void:
 ## 新しいロケールで再実行させる）。Creator/Challenge自身の仕様・ロジックは
 ## 無改修——生成コードそのものを1回多く実行させるだけ。
 func _on_locale_changed(_locale: String) -> void:
+	# 作り直さない部品の字体を先に替える（このあとの文字の付け直しで、新しい字体の幅に合わせられるように）
+	RBMDesktop.refresh_fonts(self)
 	_update_quit_text()
 	if is_instance_valid(_desktop_home):
 		_home_notice.set_news(_home_news.current_text())
@@ -970,6 +992,9 @@ func _build_challenge_entry() -> void:
 	# 挑戦トップの下のページが空の時の「ボス戦を作成」（2026-12-15）: ホームの「作成」と同じ入り方
 	challenge_entry.create_requested.connect(_on_create_pressed)
 	add_child(challenge_entry)
+	challenge_entry.social().my_likes_changed.connect(func():
+		if is_instance_valid(_account_page):
+			_account_page.refresh_values())
 
 func _on_create_pressed() -> void:
 	creator_entry.enter_create()
@@ -1011,7 +1036,7 @@ func _on_locale_button_pressed() -> void:
 
 func _update_locale_button_text() -> void:
 	# 2026-12-21 パソコンの世界のホーム: 地球の絵の下に今の言語（試作の「日本語」）。押すと切り替わる。
-	_locale_button.text = "日本語" if RBMLocale.current_locale() == "ja" else "English"
+	_locale_button.text = str({"ja": "日本語", "zh": "简体中文"}.get(RBMLocale.current_locale(), "English"))
 
 func _on_creator_exit_requested() -> void:
 	_show_menu()

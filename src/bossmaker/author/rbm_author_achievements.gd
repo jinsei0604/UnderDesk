@@ -1,13 +1,16 @@
 class_name RBMAuthorAchievements
 extends RefCounted
 ## HAMALからの挑戦状の Steam の実績（2026-12-24）。Steamworks に下の名前の実績を作ると、挑戦状を倒した時に解除される。
-##   AUTHOR_SLIME・AUTHOR_WOLF … AUTHOR_DRAGON（挑戦状1つに1つ、15個）と AUTHOR_ALL（第1弾の箱の15個全部）、裏ボスを入れたら AUTHOR_HAMAL。
+##   裏の挑戦状: AUTHOR_SLIME・AUTHOR_WOLF … AUTHOR_DRAGON（1通に1つ、15個）と AUTHOR_ALL（裏の15通全部）、裏ボスを入れたら AUTHOR_HAMAL。
+##   表の挑戦状（2027-01-02）: AUTHOR_FRONT_SLIME … AUTHOR_FRONT_DRAGON と AUTHOR_ALL_SILVER（表の15通全部）
 ##   箱を足したら、その箱を全部倒した時の実績は AUTHOR_ALL_<箱の id>
 ## Steam につながっていない・実績をまだ作っていない間は何も起きない（ゲームの称号は Steam と関係なく手元の記録でもらえる）。
 ## 前に倒した分は、次に挑戦状の画面を開いた時にまとめて解除する（実績を後から作っても間に合う）。
 
 const PREFIX := "AUTHOR_"
 const ALL := "AUTHOR_ALL"
+## AUTHOR_ALL の箱（最初に作った裏の15通。金羊毛の英雄）
+const ALL_BOX := "fleece"
 
 ## テスト用の偽の Steam。
 static var steam_for_testing: Object = null
@@ -47,7 +50,7 @@ static func sync(cleared: Array[String], online: bool) -> PackedStringArray:
 		names.append(api_name(id))
 	for b in RBMAuthorChallenges.boxes():
 		if RBMAuthorChallenges.box_cleared(b.id, cleared):
-			names.append(ALL if b.id == RBMAuthorChallenges.BOXES[0].id else "%s_%s" % [ALL, str(b.id).to_upper()])
+			names.append(ALL if b.id == ALL_BOX else "%s_%s" % [ALL, str(b.id).to_upper()])
 	for n in names:
 		# getAchievement は {ret, achieved}。ret が false = Steamworks にまだ無い実績
 		var now: Variant = steam.call("getAchievement", n)

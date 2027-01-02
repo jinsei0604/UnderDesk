@@ -49,6 +49,7 @@ var _window_button: _Radio
 var _language_label: Label
 var _japanese_button: _Radio
 var _english_button: _Radio
+var _chinese_button: _Radio
 var _close: Button
 var _preview: AudioStreamPlayer
 var _preview_left := 0.0
@@ -98,8 +99,11 @@ func _ready() -> void:
 	_window_button = _radio("WindowedButton", Rect2(RADIO_X + RADIO_STEP, display_y, RADIO_STEP - 12, 36), func(): _set_fullscreen(false))
 	var language_y := 324.0
 	_language_label = _label(_window, "LanguageLabel", Rect2(LABEL_X, language_y, RADIO_X - LABEL_X - 8, 36), true)
-	_japanese_button = _radio("JapaneseButton", Rect2(RADIO_X, language_y, RADIO_STEP - 12, 36), func(): _set_language("ja"))
-	_english_button = _radio("EnglishButton", Rect2(RADIO_X + RADIO_STEP, language_y, RADIO_STEP - 12, 36), func(): _set_language("en"))
+	_japanese_button = _radio("JapaneseButton", Rect2(RADIO_X, language_y, 128, 36), func(): _set_language("ja"))
+	_english_button = _radio("EnglishButton", Rect2(RADIO_X + 140, language_y, 140, 36), func(): _set_language("en"))
+	_chinese_button = _radio("ChineseButton", Rect2(RADIO_X + 292, language_y, 148, 36), func(): _set_language("zh"))
+	_chinese_button.add_theme_font_override("font", load(RBMDesktop.ZH_FONTS[RBMDesktop.FONT_REGULAR_PATH]))
+	_chinese_button.set_meta("own_font", true)
 	_window.rules[1] = 372.0
 	_build_support(396.0)
 	_close = _pc_button("SettingsCloseButton", Rect2(280, 528, 200, 40), close_settings, true)
@@ -247,6 +251,7 @@ func refresh_locale() -> void:
 	_language_label.text = tr("言語")
 	_japanese_button.text = "日本語"  # 各言語の自称（どちらの言語でも同じ）
 	_english_button.text = "English"
+	_chinese_button.text = "简体中文"
 	_close.text = tr("とじる")
 	_support_label.text = tr("お問い合わせ")
 	_support_copy.text = tr("写す")
@@ -287,9 +292,10 @@ func _refresh_display_buttons() -> void:
 func _refresh_language_buttons() -> void:
 	if _japanese_button == null:
 		return
-	var ja := TranslationServer.get_locale().begins_with("ja")
-	_japanese_button.on = ja
-	_english_button.on = not ja
+	var l := TranslationServer.get_locale().left(2)
+	_japanese_button.on = l == "ja"
+	_chinese_button.on = l == "zh"
+	_english_button.on = not l in ["ja", "zh"]
 
 func _set_fullscreen(on: bool) -> void:
 	settings.set_fullscreen(on)
@@ -301,7 +307,7 @@ func _set_language(locale: String) -> void:
 	if manager != null:
 		manager.set_locale(locale)
 	_refresh_language_buttons()
-	var b := _japanese_button if locale == "ja" else _english_button
+	var b: _Radio = {"ja": _japanese_button, "zh": _chinese_button}.get(locale, _english_button)
 	if is_instance_valid(b) and is_visible_in_tree():
 		b.grab_focus.call_deferred()
 
@@ -435,6 +441,8 @@ class _Radio:
 		if on:
 			RBMDesktop.disc(self, 7, cy, 3, RBMDesktop.PT)
 		var font := RBMDesktop.font_bold() if on else RBMDesktop.font_regular()
+		if has_meta("own_font"):  # 「简体中文」は、日本語・英語の画面でも中国語の字体で（日本語の字体に「简」が無い）
+			font = load(RBMDesktop.ZH_FONTS[RBMDesktop.FONT_BOLD_PATH if on else RBMDesktop.FONT_REGULAR_PATH])
 		var fs := RBMDesktop.SIZE
 		var base := (size.y - (font.get_ascent(fs) + font.get_descent(fs))) / 2.0 + font.get_ascent(fs)
 		draw_string(font, Vector2(19 * K, roundf(base)), atr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, RBMDesktop.PX)

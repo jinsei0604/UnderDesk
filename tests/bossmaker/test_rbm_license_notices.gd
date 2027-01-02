@@ -79,7 +79,7 @@ func test_the_notices_name_the_game_and_every_bundled_part() -> void:
 	var errors: Array = []
 	var fonts: Array = Notices.shipped_fonts(errors)
 	assert_eq(errors, [])
-	assert_eq(fonts.map(func(f): return f.family), ["Oxanium", "PixelMplus10", "PixelMplus12", "Rajdhani"], "今の同梱の文字")
+	assert_eq(fonts.map(func(f): return f.family), ["MC Pixel zh 12", "MC Pixel zh small", "Oxanium", "PixelMplus10", "PixelMplus12", "Rajdhani"], "今の同梱の文字")
 	for f in fonts:
 		if str(f.license) == "OFL":
 			assert_true(text.contains(str(f.family) + " (font, SIL Open Font License 1.1)"), "文字の見出し: " + str(f.family))
@@ -90,6 +90,9 @@ func test_the_notices_name_the_game_and_every_bundled_part() -> void:
 	assert_true(text.contains("PixelMplus (font, M+ FONT LICENSE)"))
 	assert_true(text.contains("Copyright (C) 2002-2013 M+ FONTS PROJECT"))
 	assert_true(text.contains("Unlimited permission is granted to use, copy, and distribute them, with\nor without modification, either commercially or noncommercially."), "M+ FONT LICENSE の本文")
+	# 中国語の文字（2027-01-01）のもとの文字の著作権表示
+	for part in ["Fusion Pixel Font 2026.11.10", "Ark Pixel Font", "Lee Minseo", "[Cubic 11]", "[BoutiqueBitmap9x9]", "[JF Dot M+H 12]"]:
+		assert_true(text.contains(part), "中国語の文字: " + part)
 	for a in Notices.ASSETS:
 		assert_true(text.contains(str(a.url)), "素材: " + str(a.title))
 

@@ -21,11 +21,11 @@ const SHORT_NAMES := {"hero": "勇者", "butler": "老執事", "healer": "少女
 const ROLE_KIND := {"hero": "attack", "butler": "magic", "healer": "heal", "samurai": "attack", "tank": "defend"}
 const ROLE_TEXT := {"attack": "攻撃役", "magic": "魔法攻撃役", "heal": "回復役", "defend": "防御役"}
 const DESCRIPTION := {
-	"hero": "炎纏いで攻撃力を上げ、炎の剣技で攻め続ける。",
-	"butler": "強力な氷魔法で大ダメージ。仲間のSPも回復するが、HPは最も低い。",
-	"healer": "味方のHPを回復し、全員のSPも回復する。攻撃力は最も低い。",
-	"samurai": "攻撃力が最も高い。居合とカウンターの一撃が重いが、最も遅い。",
-	"tank": "味方をかばい、防御を固める。HPと速さが最も高い。",
+	"hero": "炎纏いで攻撃力を上げ 炎の剣技で攻め続けます。",
+	"butler": "強力な氷魔法で戦い 仲間のSPも回復します。HPは最も低めです。",
+	"healer": "味方のHPと全員のSPを回復します。攻撃力は最も低めです。",
+	"samurai": "攻撃力が最も高く 居合とカウンターが強力です。速さは最も低めです。",
+	"tank": "味方をかばい 防御を固めます。HPと速さが最も高めです。",
 }
 const STAT_LABEL := {"hp": "HP", "atk": "ATK", "spd": "SPD", "max_sp": "SP"}
 

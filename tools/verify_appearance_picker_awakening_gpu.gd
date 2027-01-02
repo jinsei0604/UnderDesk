@@ -130,6 +130,7 @@ func _run() -> void:
 		quit(2)
 		return
 	create_timer(WATCHDOG_SECONDS).timeout.connect(_on_watchdog)
+	RBMDeskFx.mode = "off"  # 画面が開く短い演出の間は、1回目のクリックが「演出を飛ばす」になる
 	root.mode = Window.MODE_WINDOWED
 	root.size = SCREEN
 	root.content_scale_size = SCREEN

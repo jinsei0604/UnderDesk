@@ -21,6 +21,8 @@ const PREPARE_DELAY := 0.35
 ## 今のアカウント（RBMGameRoot が渡す。無ければ LOCAL_ACCOUNT）と、Steam にログインしているか
 var account_source: Callable
 var steam_online: Callable
+## 名簿と人数の窓口（RBMSocialClient）を返す関数（RBMGameRoot が渡す。無ければ名簿は「読めませんでした」）
+var social_source: Callable
 ## 称号をつけた後に開くアカウントのページを作る関数（RBMGameRoot が渡す。無ければ、称号だけのページを作る）
 var account_page_source: Callable
 
@@ -42,12 +44,27 @@ func _ready() -> void:
 	_view.title_requested.connect(_on_title_requested)
 	_view.close_requested.connect(leave)
 	_view.selection_changed.connect(func(_id: String): _prepare_soon())
+	_view.ledger_source = func(ids: Array) -> Dictionary: return _social().letter_board(ids) if _social() != null else {"state": "failed"}
+	_view.total_source = func(id: String) -> int: return _social().letter_total(id) if _social() != null else -1
 	add_child(_view)
 	_prepare_timer = Timer.new()
 	_prepare_timer.one_shot = true
 	_prepare_timer.wait_time = PREPARE_DELAY
 	_prepare_timer.timeout.connect(_prepare_battle)
 	add_child(_prepare_timer)
+
+## 名簿の窓口（無ければ null）。
+func _social() -> Node:
+	return social_source.call() if social_source.is_valid() else null
+
+## 倒した挑戦状をサーバーの名簿へ届け、人数を読む（待たない。つながらない時は、次に開いた時にもう一度）。
+func _sync_ledger() -> void:
+	var social := _social()
+	if social == null:
+		return
+	if not social.letters_changed.is_connected(_view.refresh_ledger):
+		social.letters_changed.connect(_view.refresh_ledger)
+	social.sync_letters(record().data["cleared"])
 
 ## 今のアカウントの記録（読んである物）。
 func record() -> RBMAuthorRecord:
@@ -79,6 +96,7 @@ func enter(shot: RBMScreenShot = null) -> void:
 	_playing = ""
 	_sync_achievements()
 	_show_view()
+	_sync_ledger()
 	if shot == null:
 		_warm_up()
 		_opened()
@@ -140,8 +158,20 @@ func _next_news() -> void:
 	var box := record().box_waiting()
 	if not box.is_empty():
 		_show_last_letter(box)
+		return
+	var opened := record().unlock_waiting()
+	if not opened.is_empty():
+		_unlock_box(opened)
 	else:
 		_reveal_secret()
+
+## 前の箱を全部倒して、次の箱（裏）が初めて開く時: その箱がすべって出てくる。
+## 鍵を開ける専用の演出は、ユーザーが動画を見て決めてから入れる（2027-01-02。ここから始める）。
+func _unlock_box(box: String) -> void:
+	_record.mark_box_opened(box)
+	_refresh_view()
+	_view.open_box(box)
+	_view.focus_selected()
 
 ## 裏ボスが初めてあらわれる時に、1回だけ（最後の手紙の後。後から裏ボスが入った時は、次に画面を開いた時）。
 ## 今は、そのカセットを選んで見せるだけ。専用の演出を作ったら、ここから始める。
@@ -200,7 +230,7 @@ func _on_challenge_requested(id: String) -> void:
 	var info := {"boss_name": draft.boss_name, "author": draft.author_name}
 	if _battle_view.presentation_enabled and is_visible_in_tree():
 		var cart := _view.cassette()
-		AuthorTv.open(self, _start_battle.bind(draft, definition, info), {"boss": cart.boss_id, "name": cart.boss_name, "mode": "AUTHOR", "node": cart})
+		AuthorTv.open(self, _start_battle.bind(draft, definition, info), {"boss": cart.boss_id, "name": cart.boss_name, "mode": cart.mode, "node": cart})
 	else:
 		_start_battle(draft, definition, {})
 
@@ -220,6 +250,7 @@ func _on_won() -> void:
 	if record().mark_cleared(_playing, turns):
 		_won = _playing
 	_sync_achievements()
+	_sync_ledger()
 
 func _on_battle_left() -> void:
 	_playing = ""

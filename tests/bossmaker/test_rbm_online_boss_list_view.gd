@@ -1417,9 +1417,10 @@ func test_the_detail_page_shows_every_public_item_and_comes_back() -> void:
 	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 	assert_eq(_detail_text(view, "DetailWeakValue"), TranslationServer.translate("氷"))
 	assert_eq(_detail_text(view, "DetailResistValue"), TranslationServer.translate("なし"))
-	var more := _detail_node(view, "DetailMoreButton") as Button
-	assert_eq(more.text, TranslationServer.translate("くわしく見る"))
-	more.pressed.emit()
+	# 2027-01-01: 右の紙のページは、上の札（はこのうら・技・記録）で替える
+	var moves := _detail_node(view, "DetailTabMoves") as Button
+	assert_eq(str(moves.get_meta("words")), str(TranslationServer.translate("技")))
+	moves.pressed.emit()
 	assert_eq(view._detail.current_page(), 2)
 	assert_null(_detail_node(view, "DetailMessage"), "page 1 contents are gone")
 	assert_eq(_detail_text(view, "DetailStatValue_hp"), "4,800")
@@ -1428,8 +1429,7 @@ func test_the_detail_page_shows_every_public_item_and_comes_back() -> void:
 	assert_string_contains(_skills_text(view), "斬撃")
 	assert_eq(_detail_text(view, "DetailBossName"), "ボスA", "the top of the box stays")
 	assert_not_null(_detail_node(view, "DetailChallengeButton"), "challenge stays reachable")
-	assert_eq(more.text, TranslationServer.translate("もとにもどす"))
-	more.pressed.emit()
+	(_detail_node(view, "DetailTabBack") as Button).pressed.emit()
 	assert_eq(view._detail.current_page(), 1)
 	assert_eq(_detail_text(view, "DetailBossHpValue"), "4,800")
 
@@ -1487,7 +1487,8 @@ func test_choosing_another_boss_returns_to_the_basic_page() -> void:
 	_card(view, "b").pressed.emit()
 	await get_tree().process_frame
 	assert_eq(view._detail.current_page(), 1)
-	assert_eq((_detail_node(view, "DetailMoreButton") as Button).text, TranslationServer.translate("くわしく見る"))
+	assert_not_null(_detail_node(view, "DetailTabBack"))
+	assert_eq(_detail_text(view, "DetailBossName"), "ボスB")
 
 func test_the_saved_boss_panel_has_no_detail_page() -> void:
 	var panel := RBMSavedBossDetailPanel.new()
@@ -1495,7 +1496,8 @@ func test_the_saved_boss_panel_has_no_detail_page() -> void:
 	var draft := RBMCreatorDraft.new()
 	draft.boss_name = "自分のボス"
 	panel.show_boss({"boss_name": "自分のボス"}, draft)
-	assert_null(panel.find_child("DetailMoreButton", true, false), "the owner can open the boss itself")
+	assert_null(panel.find_child("DetailTabMoves", true, false), "the owner can open the boss itself")
+	assert_null(panel.find_child("DetailLikeButton", true, false), "nothing to like on this PC")
 
 ## 2026-12-07: 作者名の横に、作者が選んだアカウントの画像（一覧の行の author_avatar）。選んでいない・前のサーバーの行は初期のアイコン。
 func test_the_detail_shows_the_author_picture() -> void:

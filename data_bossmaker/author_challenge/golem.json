@@ -4,12 +4,12 @@
 	"boss": "golem",
 	"title": "岩砕き",
 	"title_en": "Stonebreaker",
-	"after": "砕けた岩のすき間から小さな芽が出た。今度こそ静かに眠れるだろう。",
+	"after": "砕けた岩のすき間から小さな芽が出ました。今度こそ静かに眠れるでしょう。",
 	"draft": {
-		"boss_name": "眠る巨石",
+		"boss_name": "裏・眠る巨石",
 		"appearance_id": "appearance_golem",
 		"battle_background": "night",
-		"hp": 98500,
+		"hp": 99500,
 		"atk": 6720,
 		"spd": 50,
 		"weak_attributes": [],
@@ -30,7 +30,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "岩の拳",
+				"name": "地ならし",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.0,
@@ -38,18 +38,26 @@
 			},
 			{
 				"type": "attack",
-				"name": "地ならし",
+				"name": "岩山の突き上げ",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.5,
 				"skill_id": "boss_skill_3"
 			},
 			{
+				"type": "attack",
+				"name": "岩の拳",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_4"
+			},
+			{
 				"type": "atk_self_buff",
 				"name": "大地を吸い上げる",
 				"buff_multiplier": 2.0,
 				"duration_turns": 2,
-				"skill_id": "boss_skill_4"
+				"skill_id": "boss_skill_5"
 			},
 			{
 				"type": "attack",
@@ -57,10 +65,10 @@
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.6,
-				"skill_id": "boss_skill_5"
+				"skill_id": "boss_skill_6"
 			}
 		],
-		"next_skill_ordinal": 6,
+		"next_skill_ordinal": 7,
 		"normal_actions_enabled": false,
 		"normal_action_percentages": {},
 		"scripted_actions": [],
@@ -119,7 +127,7 @@
 				}
 			}
 		},
-		"author_notes": "山だと思われるほど長く眠っていた。目を覚まさせたのは戦の音だった。",
+		"author_notes": "山と思われるほど長く眠っていました。目を覚まさせたのは戦の音でした。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -192,26 +200,6 @@
 						"condition_logic": "AND"
 					}
 				],
-				"else_skill_id": "boss_skill_2"
-			},
-			{
-				"mode": "conditional",
-				"entries": [
-					{
-						"skill_id": "boss_skill_1",
-						"conditions": [
-							{
-								"type": "hp_at_least",
-								"percent": 100.0
-							},
-							{
-								"type": "turn_at_most",
-								"turn": 5
-							}
-						],
-						"condition_logic": "AND"
-					}
-				],
 				"else_skill_id": "boss_skill_4"
 			},
 			{
@@ -233,6 +221,26 @@
 					}
 				],
 				"else_skill_id": "boss_skill_5"
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1",
+						"conditions": [
+							{
+								"type": "hp_at_least",
+								"percent": 100.0
+							},
+							{
+								"type": "turn_at_most",
+								"turn": 5
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_6"
 			}
 		],
 		"victory_condition": {},

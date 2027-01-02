@@ -9,6 +9,8 @@
 //   node supabase/tools/moderate_bosses.mjs ban <公開ID> [理由]    そのボスの作者のボスを全部非公開にし、新しい公開も止める
 //   node supabase/tools/moderate_bosses.mjs unban <公開ID>         ban を取り消す（ボスは非公開のまま。作者がまた公開できるようになる）
 //   node supabase/tools/moderate_bosses.mjs blocks                 止めているボス・アカウントの一覧
+//   node supabase/tools/moderate_bosses.mjs reports [all]          通報されたボス（まだ見ていない分。all は対応済みも）
+//   node supabase/tools/moderate_bosses.mjs handled <公開ID>       そのボスの通報を「対応済み」にする（ボスはそのまま）
 // 公開ID は、ゲームのボスの詳細に出る8文字（ボスの id の先頭）。もっと長く書いてもよい。
 //
 // 決まり:
@@ -213,6 +215,41 @@ function cmdBlocks() {
   }
 }
 
+const REASON_WORDS = { words: "ことば", personal: "個人のこと", copied: "まねたもの", other: "そのほか" };
+
+/** 通報のあるボスを、通報した人の多い順に。 */
+export function sqlReports(all) {
+  return `select ${BOSS_COLUMNS}, r.people, r.reasons, r.last_jst from (
+      select boss_id, sum(n)::int as people, json_object_agg(reason, n) as reasons, max(last_jst) as last_jst from (
+        select boss_id, reason, count(*)::int as n, max(to_char(created_at at time zone 'Asia/Tokyo', 'YYYY-MM-DD HH24:MI')) as last_jst
+        from public.boss_reports where ${all ? "true" : "handled_at is null"} group by boss_id, reason) g group by boss_id) r
+    join public.bosses b on b.id = r.boss_id order by r.people desc, r.last_jst desc limit 200`;
+}
+
+/** そのボスの、まだ見ていない通報を対応済みにする。 */
+export function sqlHandled(fullId) {
+  return `with u as (update public.boss_reports set handled_at = now() where boss_id = ${lit(fullId)}::uuid and handled_at is null returning 1) select (select count(*) from u)::int as n`;
+}
+
+function cmdReports(which) {
+  const rows = query(sqlReports(which === "all"));
+  if (rows.length === 0) {
+    console.log(which === "all" ? "（通報はありません）" : "（まだ見ていない通報はありません）");
+    return;
+  }
+  for (const r of rows) {
+    const reasons = typeof r.reasons === "string" ? JSON.parse(r.reasons) : r.reasons;
+    console.log(`${r.public_id}  ${Object.entries(reasons).map(([k, n]) => `${REASON_WORDS[k] ?? k} ${n}件`).join("・")}  最後の通報 ${r.last_jst}  [${stateOf(r)}]  ${cut(r.boss_name, 24)}  作者: ${cut(r.author_name, 20)}`);
+  }
+  console.log(`（${rows.length}体。中身は show <公開ID>、止めるのは hide、問題なければ handled）`);
+}
+
+function cmdHandled(publicId) {
+  const r = oneBoss(publicId);
+  const done = query(sqlHandled(r.full_id));
+  console.log(`通報 ${done[0]?.n ?? 0}件を対応済みにしました: ${r.public_id} ${r.boss_name}（ボスは${stateOf(r)}のまま）`);
+}
+
 // 確かめの道具から import された時は何もしない
 const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 const [command, ...args] = isMain ? process.argv.slice(2) : ["--imported"];
@@ -226,7 +263,9 @@ switch (command) {
   case "ban": cmdBan(args[0], args.slice(1).join(" ")); break;
   case "unban": cmdUnban(args[0]); break;
   case "blocks": cmdBlocks(); break;
+  case "reports": cmdReports(args[0]); break;
+  case "handled": cmdHandled(args[0]); break;
   default:
-    console.log("使い方: node supabase/tools/moderate_bosses.mjs recent [日数] | find <文字> | show <公開ID> | hide <公開ID> [理由] | restore <公開ID> | ban <公開ID> [理由] | unban <公開ID> | blocks");
+    console.log("使い方: node supabase/tools/moderate_bosses.mjs recent [日数] | find <文字> | show <公開ID> | hide <公開ID> [理由] | restore <公開ID> | ban <公開ID> [理由] | unban <公開ID> | blocks | reports [all] | handled <公開ID>");
     process.exit(command ? 1 : 0);
 }

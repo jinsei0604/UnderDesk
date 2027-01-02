@@ -39,6 +39,8 @@ signal challenge_won
 signal challenge_lost
 ## 2026-10-23: 「もう一度挑戦」「最初からやり直す」で新しい戦闘を始めた時（オンラインの結果を送る戦闘チケットを用意するため）。
 signal battle_restarted
+## 2027-01-02: 終わりの画面で「いいね」を付けた・外した（meta の can_like が true の時だけ出る。送るのは RBMChallengeEntry）。
+signal like_toggled(on: bool)
 
 ## 1戦闘（start_battle〜battle_over）につき最大1回だけchallenge_wonを発火する
 ## ための一回性ガード。start_battle()/_do_restart()の両方でfalseへ戻す
@@ -154,6 +156,7 @@ func _build_ui() -> void:
 	_outcome_area.style = ResultPanel.STYLE_TV
 	_outcome_area.route = "challenge"
 	_outcome_area.context_fn = func(): return ResultPanel.context_for(self, result_mode, result_author)
+	_outcome_area.like_toggled.connect(func(on: bool): like_toggled.emit(on))
 	_outcome_area.visible = false
 	column.add_child(_outcome_area)
 	# Phase 3.5 UI統一§27: RBMCreatorTestBattleViewと同じ理由・同じ処置。

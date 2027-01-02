@@ -92,7 +92,7 @@ class Bar:
 		b.add_theme_font_size_override("font_size", RBMDesktop.SIZE)
 
 	func _layout() -> void:
-		var x := 22.0 + RBMDesktop.text_width(title) + 14.0
+		var x := 22.0 + RBMDesktop.text_width(title, true) + 14.0
 		for b in _menu:
 			if not b.visible:
 				continue
@@ -127,7 +127,7 @@ class Bar:
 		RBMDesktop.rect(self, 8, 5, 7, 5, Color("1d3f73"))
 		RBMDesktop.rect(self, 12, 5, 2, 2, Color("78b7e8"))
 		RBMDesktop.draw_text(self, 22, 3, title, 12, RBMDesktop.PX, true)
-		var x := 22.0 + RBMDesktop.text_width(title) + 14.0
+		var x := 22.0 + RBMDesktop.text_width(title, true) + 14.0
 		var first := true
 		for b in _menu:
 			if not b.visible:
@@ -145,7 +145,7 @@ class Bar:
 			RBMDesktop.rect(self, w - 62, 3, 1, 11, RBMDesktop.PD)
 			right = w - 72.0
 		if file_text != "":
-			var fw := RBMDesktop.text_width(file_text)
+			var fw := RBMDesktop.text_width(file_text, true)
 			RBMDesktop.draw_text(self, right - fw, 3, file_text, 12, RBMDesktop.PX, true)
 
 ## パソコンの窓（試作の pwin）を置くだけの Control。大きさはゲームの px（窓の線・見出しは RBMDesktop.window）。

@@ -428,7 +428,7 @@ func _fit_name() -> void:
 ## 小さい字の1行。入らない長さの文は2行にする（下の線の手前まで）。
 func _fit_small(l: Label, width: float) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_constant_override("line_spacing", -2)
+	l.add_theme_constant_override("line_spacing", RBMDesktop.tight(-2))
 	var one := RBMDesktop.font_small().get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= width
 	l.position.y = 78 if one else 66
 	l.size = Vector2(width, 24)

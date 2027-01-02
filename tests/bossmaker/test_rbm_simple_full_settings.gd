@@ -287,9 +287,9 @@ func test_mode_choice_cards_use_the_confirmed_descriptions() -> void:
 	entry._ensure_mode_choice_content_built()
 	var simple := entry.find_child("ChooseSimpleModeButton", true, false).find_child("DescriptionLabel", true, false) as Label
 	var hard := entry.find_child("ChooseAdvancedModeButton", true, false).find_child("DescriptionLabel", true, false) as Label
-	# 2026-12-21 ユーザー決定の試作 02 の説明文
-	assert_eq(simple.text, tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\nはじめての人向け。"))
-	assert_eq(hard.text, tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n特殊な勝利条件も。"))
+	# 2026-12-21 ユーザー決定の試作 02 の説明文。最後の1行は 2027-01-02 に「です・ます」へ（ユーザー「全体的にですます調で」）
+	assert_eq(simple.text, tr("使用率や指定ターンを\n決めるだけで、手軽に\n作れます。\n\n入門に向いています。"))
+	assert_eq(hard.text, tr("ターンごとの行動や、\n複雑な発動条件まで\n作り込めます。\n\n勝利条件も選べます。"))
 	for node in entry.find_children("*", "Label", true, false):
 		assert_false((node as Label).text.contains(tr("SIMPLE で設定できることすべて")), "誤解を招く古い一覧は無い")
 
@@ -309,7 +309,7 @@ func test_the_total_warning_uses_the_same_word_as_the_field() -> void:
 
 ## 札の説明は、決めた所だけで改行する（英語は幅からはみ出して、言葉の途中で折れていた。2027-01-01）。
 func test_mode_choice_descriptions_only_break_where_they_were_told_to() -> void:
-	for locale in ["en", "ja"]:
+	for locale in ["en", "zh", "ja"]:
 		RBMLocale.set_locale(locale)
 		var entry := RBMCreatorEntry.new()
 		entry.size = Vector2(1280, 720)

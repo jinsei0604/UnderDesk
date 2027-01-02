@@ -13,6 +13,9 @@ extends Control
 const Kit = preload("res://src/bossmaker/rbm_result_screen_kit.gd")
 const S = Kit.S
 
+## 終わりの画面で「いいね」を付けた・外した（2027-01-02。ほかの人の公開ボスに挑戦した時だけ出る）
+signal like_toggled(on: bool)
+
 const STYLE_CINEMATIC := "cinematic"
 const STYLE_RPG := "rpg"
 const STYLE_TV := "tv"
@@ -67,6 +70,8 @@ static func context_for(view: Control, mode: String, author: String) -> Dictiona
 	for unit in battle.party:
 		party.append(unit.character_id)
 	ctx.party = party
+	ctx.can_like = bool(view.get_meta("can_like", false))  # ほかの人の公開ボスに挑戦した時だけ（2027-01-01）
+	ctx.liked = bool(view.get_meta("liked", false))
 	# 勝利演出が測った撃破ターン・クリアタイム（勝利の帯と同じ値）
 	var encounter = view.get("_encounter")
 	if bool(ctx.won) and is_instance_valid(encounter) and bool(encounter.active) and int(encounter.final_turn) > 0:
@@ -142,6 +147,7 @@ func _process(_delta: float) -> void:
 func _tv_ending() -> Control:
 	if not is_instance_valid(_tv):
 		_tv = TvEnding.new()
+		_tv.like_toggled.connect(func(on: bool): like_toggled.emit(on))
 		add_child(_tv)
 		move_child(_tv, 0)
 	return _tv

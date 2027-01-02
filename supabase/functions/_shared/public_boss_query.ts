@@ -21,6 +21,8 @@ export const BOSS_SUMMARY_SELECT = [
   "author_name",
   // 作者が選んだアカウントの画像（ゲームの絵の id。選んでいなければ空。2026-12-07）
   "author_avatar",
+  // いいねの数（2027-01-02）
+  "like_count",
   "published_at",
   "revision",
   "creator_mode:payload->draft_fields->>creator_mode",
@@ -34,6 +36,7 @@ export interface BossSummaryDbRow {
   boss_name: string;
   author_name: string;
   author_avatar?: unknown;
+  like_count?: unknown;
   published_at: string;
   revision: number;
   creator_mode: string | null;
@@ -46,6 +49,7 @@ export interface PublicBossRow {
   boss_name: string;
   author_name: string;
   author_avatar: string;
+  likes: number;
   published_at: string;
   revision: number;
   creator_mode: string;
@@ -159,6 +163,7 @@ export function toPublicRow(row: BossSummaryDbRow, stats: ChallengeStats): Publi
     boss_name: String(row.boss_name ?? ""),
     author_name: String(row.author_name ?? ""),
     author_avatar: authorAvatarOf(row.author_avatar),
+    likes: Math.max(0, Number(row.like_count ?? 0) || 0),
     published_at: String(row.published_at ?? ""),
     revision: Number(row.revision ?? 1),
     creator_mode: row.creator_mode !== null && VALID_MODES.has(String(row.creator_mode)) ? String(row.creator_mode) : DEFAULT_CREATOR_MODE,

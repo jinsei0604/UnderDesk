@@ -30,13 +30,15 @@ const CATEGORY_NEW := "new"
 const CATEGORY_UNCHALLENGED := "unchallenged"
 const CATEGORY_POPULAR := "popular"
 const CATEGORY_HIGH_DIFFICULTY := "high_difficulty"
+## いいねが多い順（2027-01-01）
+const CATEGORY_LIKED := "liked"
 ## さがす欄（ボス名・作者名・公開ID、search-bosses）と「おまかせで1本」（random-boss、今のモードの公開ボス全体から1本）。
 ## 探すのは Enter の時だけ（文字を打つたびには通信しない）。おまかせは引いた1本の「はこのうら」をすぐ開き、
 ## 「もう一度引く」で今のボス以外から引き直す。
 const CATEGORY_SEARCH := "search"
 const CATEGORY_RANDOM := "random"
 ## 札の順（試作の CT）
-const TAB_CATEGORIES := [CATEGORY_ONLINE, CATEGORY_NEW, CATEGORY_POPULAR, CATEGORY_UNCHALLENGED, CATEGORY_HIGH_DIFFICULTY]
+const TAB_CATEGORIES := [CATEGORY_ONLINE, CATEGORY_NEW, CATEGORY_POPULAR, CATEGORY_UNCHALLENGED, CATEGORY_HIGH_DIFFICULTY, CATEGORY_LIKED]
 ## 検索語の長さの上限（search-bosses と同じ）。
 const SEARCH_MAX_LENGTH := 50
 
@@ -62,6 +64,7 @@ const STRING_COLOR := Color("6b4630")
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
 const TvEntry := preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
+const SocialClient := preload("res://src/bossmaker/social/rbm_social_client.gd")
 
 ## 一覧の通信(先頭ページ・続き・詳細)が1本終わった。次の通信は、これを待ってから行う。
 signal _list_request_finished()
@@ -134,6 +137,16 @@ func set_api_adapter_for_testing(adapter: RBMBossApiAdapter) -> void:
 func set_recorder_for_testing(recorder: RBMOnlineChallengeRecorder) -> void:
 	_recorder = recorder
 
+## いいね・通報・記録の窓口（RBMSocialClient。RBMChallengeEntry が渡す）。無ければ、いいねの数を見せるだけ。
+var _social: SocialClient
+## この PC で公開したボス（自分のボスには、いいねを付けられない）
+var _own_ids: Dictionary = {}
+
+func set_social(client: SocialClient) -> void:
+	_social = client
+	_social.like_changed.connect(_on_like_answered)
+	_social.like_refused.connect(_on_like_refused)
+
 func current_mode() -> String:
 	return _current_mode
 
@@ -160,6 +173,8 @@ static func category_title(category: String) -> String:
 			return TranslationServer.translate("人気")
 		CATEGORY_HIGH_DIFFICULTY:
 			return TranslationServer.translate("高難度")
+		CATEGORY_LIKED:
+			return TranslationServer.translate("いいね", "tab")
 		CATEGORY_SEARCH:
 			return TranslationServer.translate("検索")
 		CATEGORY_RANDOM:
@@ -178,6 +193,8 @@ func category_description(category: String) -> String:
 			return tr("挑戦した人が多い順")
 		CATEGORY_HIGH_DIFFICULTY:
 			return tr("クリア率が低い順")
+		CATEGORY_LIKED:
+			return tr("いいねが多い順")
 		CATEGORY_SEARCH:
 			return tr("「%s」でさがした結果") % _search_query if not _search_query.is_empty() else ""
 		CATEGORY_RANDOM:
@@ -251,6 +268,9 @@ func _build_ui() -> void:
 	_detail.prev_pressed.connect(func(): _step_detail(-1))
 	_detail.next_pressed.connect(func(): _step_detail(1))
 	_detail.reroll_pressed.connect(func(): reroll())
+	_detail.like_toggled.connect(func(on: bool): _send_like(_selected_id, on))
+	_detail.reported.connect(_send_report)
+	_detail.records_requested.connect(_read_records)
 	add_child(_detail)
 	RBMDesktop.guard_focus(_detail, self, [_bar])  # 上の帯は暗くしないので、選べるまま
 	move_child(_more_error_label, -1)  # 箱の「次の」で続きを読めなかった時も見えるように、箱より手前
@@ -562,6 +582,7 @@ func refresh_with(mode: String, category: String, title_text: String, select_id:
 	if RBMEdition.is_demo():
 		_current_mode = RBMCreatorDraft.CREATOR_MODE_SIMPLE
 	_current_category = category
+	_own_ids = RBMLocalStageRepository.online_boss_ids()
 	_title_label.text = title_text
 	_update_mode_buttons()
 	_clear_search()
@@ -772,6 +793,9 @@ func refresh(force: bool = false, select_id: String = "", fx: RBMDeskFx = null) 
 		CATEGORY_HIGH_DIFFICULTY:
 			response = await _api_adapter.list_hard_bosses(PAGE_SIZE, _current_mode)
 			_remember_list(cache_key, response)
+		CATEGORY_LIKED:
+			response = await _api_adapter.list_liked_bosses(PAGE_SIZE, _current_mode)
+			_remember_list(cache_key, response)
 		CATEGORY_SEARCH:
 			response = await _api_adapter.search_bosses(_search_query, PAGE_SIZE, _current_mode)
 		CATEGORY_RANDOM:
@@ -803,6 +827,8 @@ func refresh(force: bool = false, select_id: String = "", fx: RBMDeskFx = null) 
 		return
 
 	_append_rows(bosses)
+	# いいねに対応する前のサーバーの行には likes が無い。その時は「いいね」の札を出さない
+	_tab_buttons[CATEGORY_LIKED].visible = (_summaries[_order[0]] as Dictionary).has("likes") if not _order.is_empty() else true
 	if _current_category == CATEGORY_RANDOM:
 		# 引いたボスの「はこのうら」をすぐ開く（戦闘は始めない）。
 		_random_shown_id = str((bosses[0] as Dictionary).get("id", "")) if bosses[0] is Dictionary else ""
@@ -853,6 +879,8 @@ func _empty_list_text() -> String:
 			return tr("抽選できる公開ボスがありません。")
 		CATEGORY_UNCHALLENGED:
 			return tr("未挑戦のボスはありません")
+		CATEGORY_LIKED:
+			return tr("いいねの付いたボスはまだありません。")
 	return tr("公開されているボスはまだありません。")
 
 ## 棚の次のページ。読んだ分の最後のページで、続きがあれば（オンライン・検索）続きの20件を読んでから進む。
@@ -901,9 +929,12 @@ func load_more() -> void:
 ## 続き（次のページ）を読めなかった時の一言。棚では ▶ のすぐ下、箱を開いている時は「前の・次の」のすぐ上の紙に出す
 ## （以前は棚の一番下に地の無い字で出していて、カセットの札の字と重なって読めなかった——2026-12-23）。
 func _show_more_error(response: Dictionary) -> void:
+	_show_slip("%s\n%s" % [tr("続きを取得できませんでした。"), RBMOnlineErrorText.full_text(response)])
+
+func _show_slip(text: String) -> void:
 	var in_detail := is_detail_open()
 	var room := (230.0 if in_detail else 560.0) * K
-	_more_error_label.text = "%s\n%s" % [tr("続きを取得できませんでした。"), RBMDesktop.break_sentences(RBMOnlineErrorText.full_text(response), room, RBMDesktop.SIZE_SMALL)]
+	_more_error_label.text = RBMDesktop.break_sentences(text, room, RBMDesktop.SIZE_SMALL)
 	_more_error_label.visible = true
 	_more_error_label.reset_size()
 	_more_error_label.position = Vector2(34 * K, 280 * K - _more_error_label.size.y) if in_detail else Vector2(626 * K - _more_error_label.size.x, 82 * K)
@@ -931,7 +962,7 @@ func _take_paging(response: Dictionary) -> void:
 
 ## 棚の末尾へカセットを足す。既に並んでいるボスは足さない。人気/高難度はサーバーの順が順位。
 func _append_rows(bosses: Array) -> void:
-	var ranked := _current_category == CATEGORY_POPULAR or _current_category == CATEGORY_HIGH_DIFFICULTY
+	var ranked := _current_category in [CATEGORY_POPULAR, CATEGORY_HIGH_DIFFICULTY, CATEGORY_LIKED]
 	for boss_variant in bosses:
 		if not (boss_variant is Dictionary):
 			continue
@@ -942,6 +973,7 @@ func _append_rows(bosses: Array) -> void:
 		_shown_ids[boss_id] = true
 		_order.append(boss_id)
 		_summaries[boss_id] = boss
+		_add_social(boss)
 		var card := RBMOnlineBossCard.new()
 		card.name = "OnlineBossRow_%s" % boss_id
 		card.setup(boss, _current_category, _shown_ids.size() if ranked else 0)
@@ -1001,6 +1033,79 @@ func _show_list_message(title: String, message: String, retry: bool, create: boo
 	var bottom := (_retry_button.position.y + _retry_button.size.y) if retry or create else (_status_label.position.y + _status_label.size.y)
 	_status_panel.size.y = bottom + 14 * K
 	_status_panel.position.y = roundf((SHELF_Y + 110) * K - _status_panel.size.y / 2.0)
+
+# ---------------------------------------------------------------------------
+# いいね・通報・記録（2027-01-02。通信と手元の控えは RBMSocialClient、ここは見た目と行の数だけ）
+
+## 一覧の行に、自分が付けたいいね・押せるか・通報したかを足す（「はこのうら」と戦闘の後の画面が読む）。
+func _add_social(boss: Dictionary) -> void:
+	if _social == null or not boss.has("likes"):
+		return
+	var boss_id := str(boss.get("id", ""))
+	boss["liked"] = _social.is_liked(boss_id)
+	boss["reported"] = _social.is_reported(boss_id)
+	boss["can_like"] = _social.can_send() and not _own_ids.has(boss_id)
+	boss["like_tip"] = tr("自分のボスには付けられません") if _own_ids.has(boss_id) else tr("Steamにログインしている時に付けられます")
+
+## 戦闘の後の画面で付けた・外した時（行の数も変える。「はこのうら」で押した時は、行はもう変わっている）。
+func like_from_battle(boss_id: String, on: bool) -> void:
+	var row: Dictionary = _summaries.get(boss_id, {})
+	if bool(row.get("liked", false)) != on:
+		row["liked"] = on
+		row["likes"] = maxi(0, int(row.get("likes", 0)) + (1 if on else -1))
+	_send_like(boss_id, on)
+	_detail.refresh_likes()
+
+func _send_like(boss_id: String, on: bool) -> void:
+	_list_cache.clear()  # 覚えている人気・高難度・いいねの結果は、数が古くなる
+	_show_card_likes(boss_id)
+	if _social != null:
+		_social.set_like(boss_id, on)
+
+func _show_card_likes(boss_id: String) -> void:
+	var card := _rows_container.get_node_or_null("OnlineBossRow_%s" % boss_id) as RBMOnlineBossCard
+	var row: Dictionary = _summaries.get(boss_id, {})
+	if card != null and not row.is_empty():
+		card.show_likes(int(row.get("likes", 0)), bool(row.get("liked", false)))
+
+func _on_like_answered(boss_id: String, liked: bool, likes: int) -> void:
+	_set_row_likes(boss_id, liked, likes)
+
+func _on_like_refused(boss_id: String, reason: String) -> void:
+	var row: Dictionary = _summaries.get(boss_id, {})
+	if bool(row.get("liked", false)):
+		_set_row_likes(boss_id, false, maxi(0, int(row.get("likes", 0)) - 1))
+	if boss_id == _selected_id and is_detail_open():
+		_show_slip(tr("今日いいねできる数の上限です。明日また付けられます。") if reason == "limit" \
+			else tr("自分のボスには付けられません") if reason == "own" else RBMOnlineErrorText.describe({"error_kind": reason}))
+
+func _set_row_likes(boss_id: String, liked: bool, likes: int) -> void:
+	var row: Dictionary = _summaries.get(boss_id, {})
+	if not row.has("likes"):
+		return
+	row["liked"] = liked
+	row["likes"] = likes
+	_show_card_likes(boss_id)
+	if boss_id == _selected_id:
+		_detail.refresh_likes()
+
+func _send_report(reason: String, card: Control) -> void:
+	var boss_id := _selected_id
+	var response: Dictionary = await _social.report(boss_id, reason) if _social != null else {"error_kind": "network_error"}
+	if bool(response.get("ok", false)) and _summaries.has(boss_id):
+		_summaries[boss_id]["reported"] = true
+	if not is_instance_valid(card):
+		return
+	if bool(response.get("ok", false)):
+		card.accept()
+	else:
+		card.refuse(tr("自分のボスは通報できません") if str(response.get("server_error_kind", "")) == "own" else RBMOnlineErrorText.describe(response))
+
+func _read_records() -> void:
+	var boss_id := _selected_id
+	var records: Dictionary = await _social.boss_records(boss_id) if _social != null else {"state": "failed"}
+	if boss_id == _selected_id:
+		_detail.show_records(records)
 
 # ---------------------------------------------------------------------------
 # 選択と「はこのうら」

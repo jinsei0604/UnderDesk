@@ -49,6 +49,16 @@ const PALETTES := {
 	"heal": [Color("c8ffb0"), Color("49c96a")],
 	"sp": [Color("bdf0ff"), Color("48a6f2")],
 }
+## 攻撃力の強化（2027-01-01 ユーザー）: 文字は出さず、上向きの山形の印を、体のまわりに何個か、強化の演出に合わせて下から順にのぼらせる。
+## 倍率はログと、ボスの欄の下の札に残る。[横の位置（体の幅の割合）, 始まりの高さ（体の高さの割合、0 = 足もと）, 始まる秒, 1ドットの大きさ]
+const RISERS := [[-0.56, 0.10, 0.00, 4.0], [0.50, 0.04, 0.07, 3.0], [-0.30, 0.34, 0.16, 3.0], [0.62, 0.36, 0.22, 4.0], [-0.66, 0.52, 0.32, 3.0], [0.30, 0.58, 0.38, 3.0],
+	[-0.46, 0.18, 0.50, 3.0], [0.56, 0.16, 0.56, 4.0], [0.02, 0.66, 0.46, 3.0]]
+const RISE_TIME := 0.78
+## 演出（10）より手前、戦闘の窓より後ろ
+const RISE_Z := 11
+const RISE_HEIGHT := 78.0
+const UP_COLORS := [Color("fff0a8"), Color("ffb13c"), Color("ef5a2a")]
+const DOWN_COLORS := [Color("dbe8ff"), Color("86b0f4"), Color("4a6ccc")]
 ## 色だけに頼らないための小さな添え書き（戦闘の文字の欄と同じ言葉・翻訳）。HUD と同じ字体で描く。
 const TAGS := {"weak": "弱点！", "resist": "耐性！"}
 const TAG_SIZE := 18
@@ -76,11 +86,20 @@ var stage: Control
 ## 表示の速さ（ステージの set_motion_speed() と同じ値。勝利演出のとどめのスローで数字も遅くなる）。
 var time_scale := 1.0
 var _numbers: Array[Dictionary] = []
+var _risers: Array[Dictionary] = []
+## 強化の印だけを描く面。数字（120）と違い、戦闘の窓（HUD）の後ろに出して字を隠さない。
+var _rise_layer: Node2D
 var _font: Font
 
 func _ready() -> void:
 	z_index = 120
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rise_layer = Node2D.new()
+	_rise_layer.name = "BoostMarks"
+	_rise_layer.z_as_relative = false
+	_rise_layer.z_index = RISE_Z
+	_rise_layer.draw.connect(_draw_risers)
+	add_child(_rise_layer)
 	set_process(false)
 
 ## 添え書きの字体（ステージに効いているテーマの字体＝HUD の日本語・英語と同じ）。
@@ -98,9 +117,16 @@ func show_entry(entry: Dictionary, skill: Dictionary, battle: Variant, part := "
 	if bool(entry.get("failed", false)):
 		return
 	var action := str(entry.get("action", ""))
-	if not action in ["attack", "skill"]:
+	if not action in ["attack", "skill", "awakening"]:
 		return
 	var batch: Array[Dictionary] = []
+	var boost := RBMBattleUiKit.boost_of(entry, skill)
+	if not boost.is_empty() and _risers.is_empty() and is_instance_valid(stage) and stage._visuals.has(str(entry.get("actor", ""))):
+		show_boost(str(entry["actor"]), float(boost["multiplier"]) >= 1.0)
+	if action == "awakening":
+		_add(batch, "boss", int(entry.get("heal_amount", 0)), "heal")
+		_place(batch)
+		return
 	if entry.has("hits"):
 		var hits: Dictionary = entry["hits"]
 		for uid in hits:
@@ -259,7 +285,11 @@ func _process(delta: float) -> void:
 		n["lift"] = lerpf(float(n["lift"]), float(n["stack"]), minf(1.0, delta * 32.0))
 		if float(n["age"]) >= float(n["life"]):
 			_numbers.remove_at(i)
-	if _numbers.is_empty():
+	for i in range(_risers.size() - 1, -1, -1):
+		_risers[i]["age"] = float(_risers[i]["age"]) + step
+		if float(_risers[i]["age"]) >= RISE_TIME:
+			_risers.remove_at(i)
+	if _numbers.is_empty() and _risers.is_empty():
 		set_process(false)
 	queue_redraw()
 
@@ -280,6 +310,7 @@ static func hop_offset(p: float) -> float:
 	return HOP_HEIGHT * 0.32 * (1.0 - d * d)
 
 func _draw() -> void:
+	_rise_layer.queue_redraw()
 	for n in _numbers:
 		var age: float = n["age"]
 		if age < 0.0:
@@ -308,9 +339,59 @@ func _draw() -> void:
 			draw_string_outline(_tag_font(), at, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, 6, outline)
 			draw_string(_tag_font(), at, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, color)
 
+## 強化の印を出す。up=false は弱くなる時（上から下へ・青）。
+func show_boost(key: String, up: bool) -> void:
+	var body := _body(key)
+	for r: Array in RISERS:
+		var at := Vector2(body.get_center().x + float(r[0]) * body.size.x, body.end.y - float(r[1]) * body.size.y)
+		if not up:
+			at.y -= RISE_HEIGHT
+		_risers.append({"at": at, "age": -float(r[2]), "px": float(r[3]), "up": up})
+	set_process(true)
+	queue_redraw()
+
+## その人の体の見えている所（画面の座標）。
+func _body(key: String) -> Rect2:
+	var visual: Control = stage._visuals[key]
+	if visual.has_method("visible_rect"):
+		var r: Rect2 = visual.call("visible_rect")
+		if r.size.x > 4.0:
+			return Rect2(visual.position + r.position, r.size)
+	var chest: Vector2 = stage._chest(key)
+	return Rect2(chest - Vector2(80, 80), Vector2(160, 170))
+
+func _draw_risers() -> void:
+	for r in _risers:
+		var age: float = r["age"]
+		if age < 0.0:
+			continue
+		var k := age / RISE_TIME
+		var px: float = r["px"]
+		var moved := RISE_HEIGHT * (1.0 - (1.0 - k) * (1.0 - k))
+		var at: Vector2 = r["at"]
+		var pos := Vector2(at.x, at.y - moved if r["up"] else at.y + moved)
+		pos = (pos / px).round() * px
+		var alpha := clampf(k / 0.1, 0.0, 1.0) * (1.0 - smoothstep(0.72, 1.0, k))
+		var colors: Array = UP_COLORS if r["up"] else DOWN_COLORS
+		for i in 2:
+			_chevron(pos + Vector2(0, (1 - i) * 5.0 * px), px, bool(r["up"]), colors, alpha)
+
+## 山形の印（幅 11 ドット・太さ 3 ドット、上が明るい3色、まわりに暗い縁）。
+func _chevron(at: Vector2, px: float, up: bool, colors: Array, alpha: float) -> void:
+	for x in range(-6, 7):
+		var y := absi(x) if up else -absi(x)
+		var p := at + Vector2(x, y) * px
+		if absi(x) == 6:
+			_rise_layer.draw_rect(Rect2(p + Vector2(0, -px if up else px), Vector2(px, px * 3.0)), Color(OUTLINE, alpha))
+			continue
+		_rise_layer.draw_rect(Rect2(p - Vector2(0, px), Vector2(px, px * 5.0)), Color(OUTLINE, alpha))
+		for l in 3:
+			_rise_layer.draw_rect(Rect2(p + Vector2(0, l * px), Vector2(px, px)), Color(colors[l if up else 2 - l], alpha))
+
 ## 今出ている数字を消す（戦闘を出た・別の戦闘になった・画面が隠れた時）。
 func clear() -> void:
 	_numbers.clear()
+	_risers.clear()
 	time_scale = 1.0
 	set_process(false)
 	queue_redraw()

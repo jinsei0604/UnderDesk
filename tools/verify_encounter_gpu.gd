@@ -58,7 +58,7 @@ class OfflineRecorder:
 	# 受け取るだけ（本物の通信をしない）
 	func issue_battle_ticket(_boss_id: String) -> Dictionary:
 		return {"ok": false, "error_kind": "http_404", "message": ""}
-	func submit_battle_results(_results: Array, _next_ticket_boss_id: String = "") -> Dictionary:
+	func submit_battle_results(_results: Array, _next_ticket_boss_id: String = "", _profile: Dictionary = {}) -> Dictionary:
 		return {"ok": false, "error_kind": "http_404", "message": ""}
 	func list_my_hard_awards() -> Dictionary:
 		return {"ok": true, "error_kind": "", "message": "", "boss_ids": []}

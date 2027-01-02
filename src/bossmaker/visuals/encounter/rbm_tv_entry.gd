@@ -351,7 +351,7 @@ func _setup_cassette() -> void:
 	_label_view.add_child(cart)
 	_cart_view.add_child(_label_view)
 	_cart_material.set_shader_parameter("label_tex", _label_view.get_texture())
-	_cart_material.set_shader_parameter("ccol", {"HARDCORE": Insert.BLACK, "AUTHOR": Insert.GOLD}.get(mode, Insert.GRAY))
+	_cart_material.set_shader_parameter("ccol", {"HARDCORE": Insert.BLACK, "AUTHOR": Insert.GOLD, "FRONT": Insert.SILVER}.get(mode, Insert.GRAY))
 	_cart_material.set_shader_parameter("lens", Insert.LENS)
 	var glow: Color = GLOW[_night]
 	_cart_material.set_shader_parameter("glow", _rgb(glow))

@@ -4,12 +4,12 @@
 	"boss": "astronaut",
 	"title": "地球は青かった",
 	"title_en": "The Earth Was Blue",
-	"after": "宇宙の果てで知った真理はひとつだけ。帰りたい場所は青かった。",
+	"after": "宇宙の果てで知った真理はひとつだけです。帰りたい場所は青い色をしていました。",
 	"draft": {
-		"boss_name": "宇宙の真理",
+		"boss_name": "裏・宇宙の真理",
 		"appearance_id": "appearance_astronaut",
 		"battle_background": "night",
-		"hp": 97600,
+		"hp": 96800,
 		"atk": 6000,
 		"spd": 65,
 		"weak_attributes": [],
@@ -17,27 +17,75 @@
 		"skills": [
 			{
 				"type": "attack",
-				"name": "船外作業",
-				"target": "all",
+				"name": "隕石の一撃",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 0.9,
+				"atk_multiplier": 2.0,
 				"skill_id": "boss_skill_1"
 			},
 			{
 				"type": "attack",
-				"name": "流星雨",
+				"name": "大きな隕石",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.9,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "巨大隕石",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.4,
-				"skill_id": "boss_skill_2"
+				"skill_id": "boss_skill_3"
 			},
 			{
 				"type": "self_heal",
 				"name": "酸素の補給",
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 12000,
+				"heal_fixed_amount": 10800,
 				"heal_percent": 0.0,
-				"skill_id": "boss_skill_3"
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "世界を終わらせる隕石",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 99.0,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "青い星の落下",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "attack",
+				"name": "重力の渦",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.2,
+				"skill_id": "boss_skill_7"
+			},
+			{
+				"type": "attack",
+				"name": "ブラックホール",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.6,
+				"skill_id": "boss_skill_8"
+			},
+			{
+				"type": "self_heal",
+				"name": "最後の酸素",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 11700,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_9"
 			},
 			{
 				"type": "attack",
@@ -45,10 +93,10 @@
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 99.0,
-				"skill_id": "boss_skill_4"
+				"skill_id": "boss_skill_10"
 			}
 		],
-		"next_skill_ordinal": 5,
+		"next_skill_ordinal": 11,
 		"normal_actions_enabled": false,
 		"normal_action_percentages": {},
 		"scripted_actions": [],
@@ -92,19 +140,19 @@
 			"hero": {
 				"stats": {
 					"hp": 26000,
-					"atk": 2400
+					"atk": 2160
 				}
 			},
 			"butler": {
 				"stats": {
 					"hp": 18000,
-					"atk": 2200
+					"atk": 1980
 				}
 			},
 			"healer": {
 				"stats": {
 					"hp": 32000,
-					"atk": 1400
+					"atk": 1260
 				},
 				"skills": {
 					"healer_heal_single": {
@@ -118,11 +166,11 @@
 			"samurai": {
 				"stats": {
 					"hp": 28000,
-					"atk": 2800
+					"atk": 2520
 				}
 			}
 		},
-		"author_notes": "星の外に答えがあると信じて飛び立った。見つけた答えを誰にも伝えられずにいる。",
+		"author_notes": "星の外に答えがあると信じて飛び立ちました。見つけた答えを誰にも伝えられずにいます。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -141,23 +189,7 @@
 				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_1"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
 						"skill_id": "boss_skill_2"
-					}
-				]
-			},
-			{
-				"mode": "fixed",
-				"entries": [
-					{
-						"skill_id": "boss_skill_1"
 					}
 				]
 			},
@@ -173,7 +205,7 @@
 				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_2"
+						"skill_id": "boss_skill_1"
 					}
 				]
 			},
@@ -181,7 +213,15 @@
 				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_1"
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
 					}
 				]
 			},
@@ -208,6 +248,14 @@
 						"skill_id": "boss_skill_4"
 					}
 				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5"
+					}
+				]
 			}
 		],
 		"victory_condition": {},
@@ -225,7 +273,7 @@
 			},
 			"heal": {
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 15000,
+				"heal_fixed_amount": 13500,
 				"heal_percent": 0.0
 			}
 		},
@@ -233,6 +281,52 @@
 		"published": false,
 		"published_at_unix_time": 0,
 		"online_boss_id": "",
-		"online_published": false
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_6"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_7"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_9"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_8"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_10"
+						}
+					]
+				}
+			]
+		}
 	}
 }

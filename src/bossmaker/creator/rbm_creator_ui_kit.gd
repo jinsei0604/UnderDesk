@@ -735,7 +735,7 @@ class BossProfilePanel:
 		head.name = node_name.replace("Label", "Caption")
 		head.text = caption
 		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		RBMDesktop.style_label(head, TILE_COLORS[caption], false, true)
+		RBMDesktop.style_label(head, (TILE_COLORS[caption] as Color).darkened(0.28), false, true)  # 帯と同じ色だと小さい字が読みにくい
 		head.add_theme_constant_override("line_spacing", 0)
 		v.add_child(head)
 		var value := Label.new()

@@ -235,6 +235,18 @@ static func describe_entry(entry: Dictionary, battle: RBMBattle) -> Dictionary:
 			return {"actor_name": actor_name, "headline": TranslationServer.translate("行動しなかった"), "result_lines": []}
 		"awakening_end":
 			return {"actor_name": actor_name, "headline": TranslationServer.translate("覚醒が解けた"), "result_lines": []}
+		"awakening":
+			# ボスの覚醒（2027-01-01）: 強化の倍率と回復した量も残す
+			var lines: Array[String] = []
+			var tags := {}
+			var boost := boost_of(entry, {})
+			if not boost.is_empty():
+				lines.append(boost_line(boost))
+				tags[lines[-1]] = "boost"
+			if int(entry.get("heal_amount", 0)) > 0:
+				lines.append(_hp_healed_line(actor_name, int(entry["heal_amount"])))
+				tags[lines[-1]] = "heal"
+			return {"actor_name": actor_name, "headline": TranslationServer.translate("覚醒した！"), "result_lines": lines, "tags": tags}
 		"endure":
 			# HARDCORE の勝利条件「指定ターンを生き残る」のボスの HP が初めて0になった時（2026-10-29）。話し手の名前は付けない。
 			return {"actor_name": "", "headline": TranslationServer.translate("まだ%sは倒れない…！！") % battle.boss.display_name, "result_lines": []}
@@ -255,6 +267,7 @@ static func _describe_skill_entry(entry: Dictionary, actor_name: String, battle:
 	## 側は固定5キャラのdisplay_name（翻訳対象）——同じ経路を安全に通せる。
 	var headline := TranslationServer.translate(str(skill.get("display_name", skill_id)))
 	var result_lines: Array[String] = []
+	var line_tags := {}
 
 	if entry.has("hits"):
 		# ボスの全体攻撃: hits = {unit_id -> amount}。各対象ごとに弱点/耐性を
@@ -276,6 +289,12 @@ static func _describe_skill_entry(entry: Dictionary, actor_name: String, battle:
 		var recovered: Dictionary = entry["recovered"]
 		for uid in recovered.keys():
 			result_lines.append(TranslationServer.translate("%s に %d SP回復") % [actor_display_name(uid, battle), int(recovered[uid])])
+	elif str(actor) == "boss" and entry.has("amount") and str(skill.get("effect", "")) == "heal":
+		result_lines.append(_hp_healed_line(actor_name, int(entry["amount"])))
+		line_tags[result_lines[-1]] = "heal"
+	elif not boost_of(entry, skill).is_empty():
+		result_lines.append(boost_line(boost_of(entry, skill)))
+		line_tags[result_lines[-1]] = "boost"
 	elif entry.has("amount"):
 		# 比較は翻訳前の内部ラベル("ダメージ"固定値)で行い、表示直前だけ
 		# TranslationServer.translate()を適用する——言語切替がこの分岐ロジック自体に影響しない
@@ -309,7 +328,25 @@ static func _describe_skill_entry(entry: Dictionary, actor_name: String, battle:
 		if entry.has("reflected"):
 			result_lines.append(TranslationServer.translate("反撃！ %s に %d ダメージ") % [actor_display_name("boss", battle), int(entry["reflected"])])
 
-	return {"actor_name": actor_name, "headline": headline, "result_lines": result_lines}
+	return {"actor_name": actor_name, "headline": headline, "result_lines": result_lines, "tags": line_tags}
+
+## 攻撃力の強化（自己強化の技・覚醒）。強化でなければ空。{"multiplier", "turns"}
+static func boost_of(entry: Dictionary, skill: Dictionary) -> Dictionary:
+	if str(entry.get("action", "")) == "awakening" and entry.has("buff_multiplier"):
+		return {"multiplier": float(entry["buff_multiplier"]), "turns": int(entry.get("buff_duration_turns", 1))}
+	if str(entry.get("action", "")) == "skill" and str(skill.get("effect", "")) == "buff_atk_self" and not bool(entry.get("failed", false)):
+		return {"multiplier": float(skill.get("buff_multiplier", 1.0)), "turns": int(skill.get("duration_turns", 1))}
+	return {}
+
+## 「攻撃力 3倍」（2027-01-01 ユーザー「〜倍のほうがいい」）
+static func boost_text(multiplier: float) -> String:
+	return TranslationServer.translate("攻撃力 %s倍") % _format_multiplier(multiplier)
+
+static func boost_line(boost: Dictionary) -> String:
+	return RBMPlural.fix(TranslationServer.translate("%s（%dターン）") % [boost_text(float(boost["multiplier"])), int(boost["turns"])])
+
+static func _hp_healed_line(target_name: String, amount: int) -> String:
+	return TranslationServer.translate("%s のHPが %s 回復") % [target_name, preload("res://src/bossmaker/rbm_battle_hud_pixel.gd").commas(amount)]
 
 ## 「話し手：見出し」の1行。話し手が無い行（"endure" など）は見出しだけ。
 static func _headline_line(described: Dictionary) -> String:
@@ -451,8 +488,9 @@ static func log_window_rows(history: Array[Dictionary], battle: RBMBattle) -> Ar
 			rows.append({"type": "turn", "turn": turn})
 		var described := describe_entry(entry, battle)
 		rows.append({"type": "action", "actor": str(described["actor_name"]), "is_boss": str(entry.get("actor", "")) == "boss", "text": str(described["headline"])})
+		var tags: Dictionary = described.get("tags", {})
 		for line in described["result_lines"]:
-			rows.append({"type": "result", "text": str(line), "tag": "weak" if str(line) == weak else ("resist" if str(line) == resist else "")})
+			rows.append({"type": "result", "text": str(line), "tag": "weak" if str(line) == weak else ("resist" if str(line) == resist else str(tags.get(line, "")))})
 	return rows
 
 ## 戦闘ログの窓に、列をそろえて描く部品（BattleLogView）を入れる。文字だけの Label は中身の記録として残し、見せない。

@@ -811,6 +811,8 @@ func _build_manual_fixed_parts() -> void:
 		checkbox.clip_text = true
 		checkbox.add_theme_font_override("font", RBMDesktop.font_small())
 		checkbox.add_theme_font_size_override("font_size", RBMDesktop.SIZE_SMALL)
+		if key == "win_condition":  # 中国語は小さい字も12ドットなので、3等分の幅だと最後の字が切れる
+			checkbox.custom_minimum_size.x = RBMDesktop.font_small().get_string_size(checkbox.text, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x + 44.0
 		# 隠す情報（チェックなし）の字は薄くする（試作の 16）
 		for color_key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 			checkbox.add_theme_color_override(color_key, HIDDEN_INFO_COLOR if color_key in ["font_color", "font_focus_color"] else RBMDesktop.INK)
@@ -880,7 +882,7 @@ func _build_manual_fixed_parts() -> void:
 	_online_unavailable_label.set_meta("desktop_styles", true)
 	notes_row.add_child(_online_unavailable_label)
 
-## はんこの跡（絵は日本語・英語の2枚）。余白の下の端・右よりに置く。
+## はんこの跡（絵は日本語・英語・中国語の3枚）。余白の下の端・右よりに置く。
 const CLEAR_STAMP_PATH := "res://assets_bossmaker/ui/desk/stamp_ink_%s.png"
 const CLEAR_STAMP_AT := Vector2(0.61, -16.0)  # 真ん中の場所: 横 = 余白の幅に対する割合、縦 = 下の端からのドット
 const CLEAR_STAMP_TOP := 12.0  # 余白が狭い時も、上のチェックの字にかからないよう、上の端からこれより上へは行かない（下は保存のボタンの後ろに入る）
@@ -888,7 +890,7 @@ const CLEAR_STAMP_TOP := 12.0  # 余白が狭い時も、上のチェックの�
 func _build_clear_stamp() -> TextureRect:
 	var mark := TextureRect.new()
 	mark.name = "ClearStampMark"
-	mark.texture = load(CLEAR_STAMP_PATH % ("ja" if TranslationServer.get_locale().begins_with("ja") else "en"))
+	mark.texture = load(CLEAR_STAMP_PATH % str({"ja": "ja", "zh": "zh"}.get(TranslationServer.get_locale().left(2), "en")))
 	mark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_SCALE

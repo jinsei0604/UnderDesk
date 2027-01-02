@@ -4,12 +4,12 @@
 	"boss": "lava",
 	"title": "炉が冷めるまで",
 	"title_en": "Until It Cools",
-	"after": "もう燃やすものは残っていない。炉が冷めるまでそばにいてくれ。",
+	"after": "もう燃やすものは残っていません。炉が冷めるまでそばにいてください。",
 	"draft": {
-		"boss_name": "灼熱の炉心",
+		"boss_name": "裏・灼熱の炉心",
 		"appearance_id": "appearance_lava",
 		"battle_background": "night",
-		"hp": 97000,
+		"hp": 95600,
 		"atk": 5000,
 		"spd": 60,
 		"weak_attributes": [
@@ -29,15 +29,15 @@
 			},
 			{
 				"type": "attack",
-				"name": "熱風",
-				"target": "all",
+				"name": "溶けた拳",
+				"target": "single",
 				"attribute": "FIRE",
-				"atk_multiplier": 0.65,
+				"atk_multiplier": 1.5,
 				"skill_id": "boss_skill_2"
 			},
 			{
 				"type": "attack",
-				"name": "赤い息",
+				"name": "火の雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 0.8,
@@ -45,15 +45,15 @@
 			},
 			{
 				"type": "attack",
-				"name": "溶けた拳",
-				"target": "all",
+				"name": "炉の鉄槌",
+				"target": "single",
 				"attribute": "FIRE",
-				"atk_multiplier": 1.0,
+				"atk_multiplier": 2.3,
 				"skill_id": "boss_skill_4"
 			},
 			{
 				"type": "attack",
-				"name": "炉の唸り",
+				"name": "溶岩の雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 1.2,
@@ -61,7 +61,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "白熱",
+				"name": "赤熱の雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 1.45,
@@ -69,7 +69,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "溶岩の波",
+				"name": "白熱の豪雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 1.75,
@@ -77,7 +77,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "炉心の咆哮",
+				"name": "天を焦がす豪雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 2.1,
@@ -85,7 +85,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "臨界",
+				"name": "すべてを溶かす豪雨",
 				"target": "all",
 				"attribute": "FIRE",
 				"atk_multiplier": 2.6,
@@ -95,12 +95,60 @@
 				"type": "self_heal",
 				"name": "灰をかぶる",
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 11300,
+				"heal_fixed_amount": 10500,
 				"heal_percent": 0.0,
 				"skill_id": "boss_skill_10"
+			},
+			{
+				"type": "attack",
+				"name": "灼けた拳",
+				"target": "single",
+				"attribute": "FIRE",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_11"
+			},
+			{
+				"type": "attack",
+				"name": "噴き出す溶岩",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.3,
+				"skill_id": "boss_skill_12"
+			},
+			{
+				"type": "attack",
+				"name": "炉心の鉄槌",
+				"target": "single",
+				"attribute": "FIRE",
+				"atk_multiplier": 3.2,
+				"skill_id": "boss_skill_13"
+			},
+			{
+				"type": "attack",
+				"name": "溶岩の大噴火",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 1.9,
+				"skill_id": "boss_skill_14"
+			},
+			{
+				"type": "attack",
+				"name": "炉心の臨界",
+				"target": "all",
+				"attribute": "FIRE",
+				"atk_multiplier": 2.6,
+				"skill_id": "boss_skill_15"
+			},
+			{
+				"type": "self_heal",
+				"name": "灰の中の火種",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 10500,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_16"
 			}
 		],
-		"next_skill_ordinal": 11,
+		"next_skill_ordinal": 17,
 		"normal_actions_enabled": false,
 		"normal_action_percentages": {},
 		"scripted_actions": [],
@@ -145,13 +193,13 @@
 			"butler": {
 				"stats": {
 					"hp": 18000,
-					"atk": 1650
+					"atk": 1540
 				}
 			},
 			"healer": {
 				"stats": {
 					"hp": 32000,
-					"atk": 1050
+					"atk": 980
 				},
 				"skills": {
 					"healer_heal_single": {
@@ -165,17 +213,17 @@
 			"samurai": {
 				"stats": {
 					"hp": 28000,
-					"atk": 2100
+					"atk": 1960
 				}
 			},
 			"tank": {
 				"stats": {
 					"hp": 38000,
-					"atk": 1500
+					"atk": 1400
 				}
 			}
 		},
-		"author_notes": "火を落とすなと言われた。言った人がいなくなった今も火を守り続けている。",
+		"author_notes": "火を落とすなと言われました。言った人がいなくなった今も火を守り続けています。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -286,7 +334,7 @@
 			},
 			"heal": {
 				"heal_mode": "fixed",
-				"heal_fixed_amount": 15000,
+				"heal_fixed_amount": 14000,
 				"heal_percent": 0.0
 			}
 		},
@@ -294,6 +342,60 @@
 		"published": false,
 		"published_at_unix_time": 0,
 		"online_boss_id": "",
-		"online_published": false
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_11"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_12"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_13"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_14"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_15"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_16"
+						}
+					]
+				}
+			]
+		}
 	}
 }

@@ -26,6 +26,11 @@ var retitle: Button
 var _shine: ColorRect
 var _shine_material: ShaderMaterial
 var _shine_age := INF
+## 表の称号（銀）の会員証か
+var silver := false
+var _gold := GOLD
+var _light := GOLD_LIGHT
+var _tan := TAN
 
 ## values: アカウントページの値、title_id: 付けている称号、language: 称号の言語（RBMAuthorChallenges.title()）
 static func create(values: Dictionary, title_id: String, language: String) -> RBMBlackCard:
@@ -39,6 +44,10 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _build(values: Dictionary, title_id: String, language: String) -> void:
+	silver = RBMAuthorChallenges.is_silver(title_id)
+	_gold = Color("c9d2de") if silver else GOLD
+	_light = Color("f1f5fa") if silver else GOLD_LIGHT
+	_tan = Color("9aa3b5") if silver else TAN
 	var picture := ART + "card_%s.png" % title_id
 	if not ResourceLoader.exists(picture):
 		picture = ART + "card_fleece.png"
@@ -49,14 +58,15 @@ func _build(values: Dictionary, title_id: String, language: String) -> void:
 	face.size = Vector2(108, 128) * K
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(face)
-	_picture("CardFrame", Rect2(Vector2.ZERO, SIZE), load(ART + "card_frame.png"))
-	_words("CardMakers", "MAKERS & CHALLENGERS", 36, 10, GOLD, true)
+	_picture("CardFrame", Rect2(Vector2.ZERO, SIZE), load(ART + ("card_frame_front.png" if silver else "card_frame.png")))
+	_words("CardMakers", "MAKERS & CHALLENGERS", 36, 10, _gold, true)
 	var badge := tr("会員証")
-	_words("CardBadge", badge, SIZE.x - 36 - RBMDesktop.text_width(badge), 10, GOLD, true)
+	_words("CardBadge", badge, SIZE.x - 36 - RBMDesktop.text_width(badge, true), 10, _gold, true)
 	# 名前（41ドットの高さの中で、入る大きさを選ぶ）と称号
 	var player_name := RBMAccountStats.sanitize_name(str(values.get("name", "")))
 	var name_text := MetalText.new()
 	name_text.name = "PlayerNameLabel"
+	name_text.as_silver(silver)
 	var shown := player_name if not player_name.is_empty() else tr("無名")
 	if MetalText.width_of(shown, 12, 1) <= TEXT_END - LEFT:
 		name_text.setup_fit(shown, [[12, 3], [12, 2], [12, 1]], TEXT_END - LEFT)
@@ -66,6 +76,7 @@ func _build(values: Dictionary, title_id: String, language: String) -> void:
 	add_child(name_text)
 	var title_text := MetalText.new()
 	title_text.name = "CardTitle"
+	title_text.as_silver(silver)
 	title_text.setup_fit(RBMAuthorChallenges.title(title_id, language), [[12, 2], [10, 2], [12, 1], [10, 1]], TITLE_ROOM)
 	title_text.position = Vector2(LEFT + 1, 74.0 + floorf((29.0 - title_text.dots().y) / 2.0)) * K
 	add_child(title_text)
@@ -110,17 +121,17 @@ func _counts(values: Dictionary) -> void:
 			break
 	var x := 147.0
 	for l: Array in lines:
-		var cap := _words("Line%sCaption" % l[2], l[0], x, 106 if small else 104, TAN, false, small)
+		var cap := _words("Line%sCaption" % l[2], l[0], x, 106 if small else 104, _tan, false, small)
 		x += cap.size.x / K + (4.0 if small else 7.0)
-		x += _words("Line%sValue" % l[2], l[1], x, 104, GOLD_LIGHT, true).size.x / K + (8.0 if small else 14.0)
+		x += _words("Line%sValue" % l[2], l[1], x, 104, _light, true).size.x / K + (8.0 if small else 14.0)
 
 ## 討伐記録の3つの箱
 func _stats(values: Dictionary) -> void:
 	var counts: Dictionary = values.get("counts", {})
-	var japanese := TranslationServer.get_locale().begins_with("ja")
+	var japanese := RBMDesktop.wide_script()
 	var i := 0
 	for q: Array in [["StatSimple", "SIMPLE", "simple", Color("7fc0f0"), Color("2f6f9e")], ["StatHardcore", "HARDCORE", "hardcore", Color("f08070"), Color("a83a2e")],
-			["StatHard", tr("難関ボス討伐"), "hard", GOLD_LIGHT, Color("b98a2c")]]:
+			["StatHard", tr("難関ボス討伐"), "hard", _light, Color("b98a2c")]]:
 		var x := 146.0 + i * 132.0
 		var box := Panel.new()
 		box.name = q[0]

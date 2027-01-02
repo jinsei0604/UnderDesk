@@ -1,1770 +1,2087 @@
-keys,en,?context
- かつ , and 
- または , or 
-%d / %d 文字,%d / %d chars
-%d / %d人,%d / %d
-%d HP回復,Heal %d HP
-%d〜%dターン目のあいだ,Between turn %d and %d
-%dターンごと,Every %d turns
-%dターン目,Turn %d
-%dターン目まで,Up to turn %d
-%dターン目以降,From turn %d onward
-%s  [%s]  外見:%s  ID:%s,%s  [%s]  Appearance: %s  ID: %s
-%s に %d %s,%s: %d %s
-%s に %d SP回復,%s recovers %d SP
-%s に %d ダメージ,%s takes %d damage
-%s に %d 回復,%s heals %d
-%d ダメージ,%d damage
-%d 回復,Recovers %d HP
-%s にかばわれている,Protected by %s
-%s の攻撃を防いだ！,Blocked %s's attack!
-%s をかばう,Protecting %s
-%s　(作者: %s),%s (by %s)
-%s　SP %d%s,%s  SP %d%s
-%s　（ターン%d）,%s (Turn %d)
-%sが戦闘不能になっている,%s is down
-%sが生存している,%s is alive
-%s（%s、対象:%s、SP消費%s）,"%s (%s, Target: %s, SP Cost %s)"
-%s（%s）,%s (%s)
-%s（戦闘不能）,%s (Down)
-%s：%s,%s: %s
-ATK　%d,ATK  %d
-ATK　%s,ATK  %s
-ATK倍率,ATK Multiplier
-ATK強化 ×%s　残り%dターン,ATK Up ×%s  %d turns left
-ATK自己強化 / ATK×%.2f / %dターン,Self ATK Buff / ATK×%.2f / %d Turns
-ATK：%d,ATK: %d
-ATK：%s倍,ATK: ×%s
-Creatorに戻る,Back to Creator
-Creator一覧へ戻る,Back to Creator List
-HP %s / ATK %s / SPD %s,HP %s / ATK %s / SPD %s
-HP/ATK/SPDを範囲内に設定してください,Please set HP/ATK/SPD within range
-HP　%d / %d,HP  %d / %d
-HP　%s,HP  %s
-HP：%d,HP: %d
+keys,en,zh,?context
+ かつ , and , 且 ,
+ または , or , 或 ,
+%d / %d 文字,%d / %d chars,%d / %d 字,
+%d / %d人,%d / %d,%d / %d人,
+%d HP回復,Heal %d HP,恢复 %d HP,
+%d〜%dターン目のあいだ,Between turn %d and %d,第%d〜%d回合期间,
+%dターンごと,Every %d turns,每%d回合,
+%dターン目,Turn %d,第%d回合,
+%dターン目まで,Up to turn %d,第%d回合之前,
+%dターン目以降,From turn %d onward,第%d回合之后,
+%s  [%s]  外見:%s  ID:%s,%s  [%s]  Appearance: %s  ID: %s,%s  [%s]  外观:%s  ID:%s,
+%s に %d %s,%s: %d %s,对 %s：%d %s,
+%s に %d SP回復,%s recovers %d SP,%s 恢复 %d SP,
+%s に %d ダメージ,%s takes %d damage,对 %s 造成 %d 伤害,
+%s に %d 回復,%s heals %d,%s 恢复 %d,
+%d ダメージ,%d damage,%d 伤害,
+%d 回復,Recovers %d HP,恢复 %d,
+%s にかばわれている,Protected by %s,正被 %s 掩护,
+%s の攻撃を防いだ！,Blocked %s's attack!,挡下了 %s 的攻击！,
+%s をかばう,Protecting %s,掩护 %s,
+%s　(作者: %s),%s (by %s),%s　(作者: %s),
+%s　SP %d%s,%s  SP %d%s,%s　SP %d%s,
+%s　（ターン%d）,%s (Turn %d),%s　（第%d回合）,
+%sが戦闘不能になっている,%s is down,%s 已倒下,
+%sが生存している,%s is alive,%s 存活,
+%s（%s、対象:%s、SP消費%s）,"%s (%s, Target: %s, SP Cost %s)",%s（%s、目标:%s、消耗SP%s）,
+%s（%s）,%s (%s),%s（%s）,
+%s（戦闘不能）,%s (Down),%s（已倒下）,
+%s：%s,%s: %s,%s：%s,
+ATK　%d,ATK  %d,ATK　%d,
+ATK　%s,ATK  %s,ATK　%s,
+ATK倍率,ATK Multiplier,ATK倍率,
+ATK強化 ×%s　残り%dターン,ATK Up ×%s  %d turns left,ATK强化 ×%s　剩余%d回合,
+ATK自己強化 / ATK×%.2f / %dターン,Self ATK Buff / ATK×%.2f / %d Turns,ATK自我强化 / ATK×%.2f / %d回合,
+ATK：%d,ATK: %d,ATK：%d,
+ATK：%s倍,ATK: ×%s,ATK：%s倍,
+Creatorに戻る,Back to Creator,返回制作,
+Creator一覧へ戻る,Back to Creator List,返回制作列表,
+HP %s / ATK %s / SPD %s,HP %s / ATK %s / SPD %s,HP %s / ATK %s / SPD %s,
+HP/ATK/SPDを範囲内に設定してください,Please set HP/ATK/SPD within range,请将HP/ATK/SPD设置在范围内,
+HP　%d / %d,HP  %d / %d,HP　%d / %d,
+HP　%s,HP  %s,HP　%s,
+HP：%d,HP: %d,HP：%d,
 "HP：%d
 ATK：%d
 SPD：%d","HP: %d
 ATK: %d
-SPD: %d"
-JSON解析に失敗しました: %s,Failed to parse JSON: %s
-SPD　%d,SPD  %d
-SPD　%s,SPD  %s
-SPD：%d,SPD: %d
-SP　%d / %d,SP  %d / %d
-STEAM_APP_ID未設定（環境変数、または steam_dev_appid.local.txt）。,"STEAM_APP_ID not set (environment variable, or steam_dev_appid.local.txt)."
-SUPABASE_PUBLISHABLE_KEYが設定されていません。,SUPABASE_PUBLISHABLE_KEY is not set.
-SUPABASE_PUBLISHABLE_KEYが設定されていません（環境変数、または supabase_poc.local.env）。,"SUPABASE_PUBLISHABLE_KEY is not set (environment variable, or supabase_poc.local.env)."
-SUPABASE_URLが設定されていません。,SUPABASE_URL is not set.
-SUPABASE_URLが設定されていません（環境変数、または supabase_poc.local.env）。,"SUPABASE_URL is not set (environment variable, or supabase_poc.local.env)."
-Steamが利用できません。Steamを起動してログインしてください。,Steam is unavailable. Please start Steam and log in.
-Steamにログインしていません。,Not logged in to Steam.
-Steam認証チケットの取得に失敗しました。,Failed to obtain a Steam auth ticket.
-Supabaseサーバーエラー (HTTP %d),Supabase server error (HTTP %d)
-by %s,by %s
-← 戻る,← Back
-← 挑戦ハブ,← Challenge Hub
-→ %s,→ %s
-■ 使用する攻撃,■ Attacks Used
-■ 使用回数,■ Use Limit
-■ 発動条件,■ Trigger Condition
-○ターンごと,Every ○ turns
-、,", "
+SPD: %d","HP：%d
+ATK：%d
+SPD：%d",
+JSON解析に失敗しました: %s,Failed to parse JSON: %s,JSON解析失败: %s,
+SPD　%d,SPD  %d,SPD　%d,
+SPD　%s,SPD  %s,SPD　%s,
+SPD：%d,SPD: %d,SPD：%d,
+SP　%d / %d,SP  %d / %d,SP　%d / %d,
+STEAM_APP_ID未設定（環境変数、または steam_dev_appid.local.txt）。,"STEAM_APP_ID not set (environment variable, or steam_dev_appid.local.txt).",未设置STEAM_APP_ID（环境变量或 steam_dev_appid.local.txt）。,
+SUPABASE_PUBLISHABLE_KEYが設定されていません。,SUPABASE_PUBLISHABLE_KEY is not set.,未设置SUPABASE_PUBLISHABLE_KEY。,
+SUPABASE_PUBLISHABLE_KEYが設定されていません（環境変数、または supabase_poc.local.env）。,"SUPABASE_PUBLISHABLE_KEY is not set (environment variable, or supabase_poc.local.env).",未设置SUPABASE_PUBLISHABLE_KEY（环境变量或 supabase_poc.local.env）。,
+SUPABASE_URLが設定されていません。,SUPABASE_URL is not set.,未设置SUPABASE_URL。,
+SUPABASE_URLが設定されていません（環境変数、または supabase_poc.local.env）。,"SUPABASE_URL is not set (environment variable, or supabase_poc.local.env).",未设置SUPABASE_URL（环境变量或 supabase_poc.local.env）。,
+Steamが利用できません。Steamを起動してログインしてください。,Steam is unavailable. Please start Steam and log in.,无法使用Steam。请启动Steam并登录。,
+Steamにログインしていません。,Not logged in to Steam.,尚未登录Steam。,
+Steam認証チケットの取得に失敗しました。,Failed to obtain a Steam auth ticket.,获取Steam认证票据失败。,
+Supabaseサーバーエラー (HTTP %d),Supabase server error (HTTP %d),Supabase服务器错误 (HTTP %d),
+by %s,by %s,by %s,
+← 戻る,← Back,← 返回,
+← 挑戦ハブ,← Challenge Hub,← 挑战中心,
+→ %s,→ %s,→ %s,
+■ 使用する攻撃,■ Attacks Used,■ 使用的攻击,
+■ 使用回数,■ Use Limit,■ 使用次数,
+■ 発動条件,■ Trigger Condition,■ 发动条件,
+○ターンごと,Every ○ turns,每○回合,
+、,", ",、,
 "「%s」を削除しますか？
 ステージID：%s
 
 この操作は取り消せません。","Delete ""%s""?
 Stage ID: %s
 
-This action cannot be undone."
-いつ使う？,When to use?
-このスキルを標準値へ戻す,Reset This Skill to Default
-このボスにはランダム行動が設定されています。挑戦ごとに行動が変化する場合があります。,This boss has random actions. Its behavior may vary each attempt.
-このボスに挑戦,Challenge This Boss
-このボスは取得できませんでした（%s）。,This boss couldn't be fetched (%s).
-このボスは行動しません,This boss won't act
-このボス戦はクリアチェックされていません,This boss battle hasn't passed Clear Check
-このランダム攻撃を削除,Delete This Random Attack
-この投稿を更新する権限がありません。,You don't have permission to update this post.
-この攻撃を削除,Delete This Attack
-この方法で作成を始める,Start Creating This Way
-この設定で攻略可能か確認します,Check whether this boss can be cleared with these settings
-これ以上ボスの行動を追加できません,No more actions can be added
-すべてOFF,All OFF
-すべてON,All ON
-すべて公開,Show All
-すべて非公開,Hide All
-なし,None
-まだ戦闘記録がありません,No battle log yet
-まだ設定されていません,Not set yet
-もう一度テスト,Test Again
-もう一度挑戦,Try Again
-やり直す,Restart
-オンライン,Online
-オンライン公開,Publish Online
-オンライン公開に失敗しました（%s）。,Failed to publish online (%s).
-オンライン公開に成功しました。,Published online successfully.
-オンライン公開はまだ準備中です（正式Steam認証の設定待ち）。,Online publishing isn't ready yet (waiting on official Steam auth setup).
-オンライン未公開,Not published online
-カウンター待機,Counter Stance
-キャラクター,Character
-キャラクターステータスを標準値へ戻す,Reset Character Stats to Default
-キャンセル,Cancel
-クリアチェック,Clear Check
-クリアチェックを再確認してください。,Please re-run Clear Check.
-クリアチェックを開始,Start Clear Check
-クリアチェックを開始できません（設定を確認してください）,Can't start Clear Check (please check your settings)
-クリアチェック中はREWINDを使用できます,You can use REWIND during a Clear Check
-クリアチェック失敗,Clear Check Failed
-クリアチェック成功,Clear Check Success
-クリア率 %s,Clear rate %s
-クリア！,Clear!
-クリエイター一覧に戻る,Back to Creator List
-クリエイター一覧へ戻る,Back to Creator List
-シンプルで作る,Create Simply
-スキル,Skill
-ステージID: %s,Stage ID: %s
-ステージIDで検索,Search by stage ID
-ステージID：%s,Stage ID: %s
-タイミング,Timing
-ターン,Turn
-ターン,turns,unit
-倍,x,unit
-ターン%d へ REWIND,REWIND to Turn %d
-ターン%d ・ %s ・ %s,Turn %d · %s · %s
-テストを終了,Exit Test
-テストバトル,Test Battle
-テストバトルを開始できません（設定を確認してください）,Can't start a test battle (please check your settings)
-テスト戦闘を終了しますか？,Exit the test battle?
-ネットワークエラー: %s,Network error: %s
-ハードコア ステータス設定,Hardcore Stat Settings
-ハードコアで作る,Create with Hardcore
-パーセント (%),Percent (%)
-パーティの被ダメージ軽減：%d%%,Party Damage Reduction: %d%%
-被ダメージ軽減率,Damage Reduction Rate
-パーティを1人以上選んでください,Please select at least one party member
-ボス,Boss
-ボスHPが%d%%〜%d%%のあいだ,Boss HP between %d%% and %d%%
-ボスHPが%d%%以上,Boss HP at least %d%%
-ボスHPが%d%%以下,Boss HP %d%% or less,
-ボスのHPを0にする,Reduce the boss's HP to 0
-ボスを作る方法を選択,Choose How to Create Your Boss
-ボスを検索,Search Bosses
-ボスを見つける,Find a Boss
-ボスイラスト表示領域,Boss Illustration Area
-ボススキル,Boss Skills
-ボス作成 ｜ %s,Boss Creation | %s
-ボス作成,BOSS CREATOR
-ボス名,Boss Name
-ボス名で検索,Search by boss name
-ボス名は%d文字以内にしてください,Boss name must be %d characters or fewer
-ボス性能,Boss Stats
-ボス情報,Boss Info
-ボス戦を作成,Create Boss Battle
-ボス能力,Boss Stats
-モードから探す,Browse by Mode
-ランダムで挑戦,Random Challenge
-ランダム抽選,Random Pick
-ランダム攻撃,Random Attack
-ランダム攻撃の設定,Random Attack Settings
-ランダム攻撃を作る,Create a Random Attack
-ランダム攻撃を追加,Add Random Attack
-ランダム攻撃（%s）,Random Attack (%s)
-リクエストエラー (HTTP %d),Request error (HTTP %d)
-・%s,• %s
-・%s: %s,• %s: %s
-上書き保存,Overwrite Save
-上限%,Max %
-上限ターン,Max Turn
-下限%,Min %
-下限ターン,Min Turn
-人数,Count
-人気,Popular
-作成,Create
-作成を終了,Exit Creator
-作成内容,Created Content
-作成開始後はモードを変更できません,Mode can't be changed after you start creating
-作者メッセージ: %s,Author's Message: %s
-作者メッセージ（挑戦確認画面に表示されます）,Author's Message (shown on the challenge confirmation screen)
-使用可能スキル,Available Skills
-使用回数：%d回,Use Limit: %d
-使用回数：制限なし,Use Limit: Unlimited
-使用率,Usage Rate
-保存,Save
-保存,Saved,saved_at
-保存したボス戦を編集,Edit Saved Boss Battle
-保存しました,Saved
-保存する,Save
-保存せず終了,Exit Without Saving
-保存に失敗しました,Save failed
-候補となる攻撃を作る,Create a Candidate Attack
-候補なし,No candidates
-候補の性能を編集,Edit Candidate Stats
-候補の追加方法を選んでください,Choose how to add a candidate
-候補：%s,Candidates: %s
-全体,All
-全員を標準に戻す,Reset All to Default
-公開,Publish
-公開されているボスはまだありません。,No bosses have been published yet.
-公開を取り下げる,Unpublish
-公開中,Published
-公開中...,Publishing...
-制限なし,Unlimited
-削除,Delete
-削除する,Delete
-前回使った行動,Last Action Used
-前回使った行動が「%s」,"Last action used was ""%s"""
-前回受けた攻撃が弱点だった,Last hit taken was a weakness
-前回受けた攻撃の属性が%s,Last hit taken had the %s attribute
-前回受けた行動が「%s」,"Last action received was ""%s"""
-効果時間,Duration
-効果時間：%dターン,Duration: %d Turns
-効果：ATK ×%s,Effect: ATK ×%s
-効果：味方全体のダメージを継続軽減（鉄壁）,Effect: Continuously reduces party damage (Iron Wall)
-効果：味方全体の防御軽減率を強化（防御強化）,Effect: Boosts party guard reduction (Guard Up)
-効果：指定した味方への攻撃をかばう,Effect: Protects the chosen ally from attacks
-効果：次に受ける攻撃を無効化し反撃（カウンター待機）,Effect: Nullifies and counters the next attack (Counter Stance)
-効果：次の攻撃スキルのダメージを強化（居合の構え）,Effect: Boosts the next attack skill's damage (Iaijutsu Stance)
-動作確認,Test & Verify
-勝利,Victory
-勝利条件: %s,Win Condition: %s
-単体,Single Target
-反撃！ %s に %d ダメージ,Counter! %s takes %d damage
-取得できませんでした（%s）。しばらくしてから「更新」を押してください。,Couldn't fetch the list (%s). Please try Refresh again later.
-取得中...,Fetching...
+This action cannot be undone.","要删除「%s」吗？
+关卡ID：%s
+
+此操作无法撤销。",
+いつ使う？,When to use?,何时使用？,
+このスキルを標準値へ戻す,Reset This Skill to Default,将此技能恢复为标准值,
+このボスにはランダム行動が設定されています。挑戦ごとに行動が変化する場合があります。,This boss has random actions. Its behavior may vary each attempt.,此首领设有随机行动。每次挑战时行动可能不同。,
+このボスに挑戦,Challenge This Boss,挑战此首领,
+このボスは取得できませんでした（%s）。,This boss couldn't be fetched (%s).,无法获取此首领（%s）。,
+このボスは行動しません,This boss won't act,此首领不会行动,
+このボス戦はクリアチェックされていません,This boss battle hasn't passed Clear Check,此首领战尚未通过通关验证,
+このランダム攻撃を削除,Delete This Random Attack,删除此随机攻击,
+この投稿を更新する権限がありません。,You don't have permission to update this post.,你没有更新此投稿的权限。,
+この攻撃を削除,Delete This Attack,删除此攻击,
+この方法で作成を始める,Start Creating This Way,用此方式开始制作,
+この設定で攻略可能か確認します,Check whether this boss can be cleared with these settings,确认能否用此设置通关,
+これ以上ボスの行動を追加できません,No more actions can be added,无法再添加首领行动,
+すべてOFF,All OFF,全部关闭,
+すべてON,All ON,全部开启,
+すべて公開,Show All,全部公开,
+すべて非公開,Hide All,全部隐藏,
+なし,None,无,
+まだ戦闘記録がありません,No battle log yet,还没有战斗记录,
+まだ設定されていません,Not set yet,尚未设置,
+もう一度テスト,Test Again,再测试一次,
+もう一度挑戦,Try Again,再次挑战,
+やり直す,Restart,重来,
+オンライン,Online,在线,
+オンライン公開,Publish Online,在线发布,
+オンライン公開に失敗しました（%s）。,Failed to publish online (%s).,在线发布失败（%s）。,
+オンライン公開に成功しました。,Published online successfully.,在线发布成功。,
+オンライン公開はまだ準備中です（正式Steam認証の設定待ち）。,Online publishing isn't ready yet (waiting on official Steam auth setup).,在线发布尚在准备中（等待正式Steam认证设置）。,
+オンライン未公開,Not published online,未在线发布,
+カウンター待機,Counter Stance,反击待机,
+キャラクター,Character,角色,
+キャラクターステータスを標準値へ戻す,Reset Character Stats to Default,将角色属性恢复为标准值,
+キャンセル,Cancel,取消,
+クリアチェック,Clear Check,通关验证,
+クリアチェックを再確認してください。,Please re-run Clear Check.,请重新进行通关验证。,
+クリアチェックを開始,Start Clear Check,开始通关验证,
+クリアチェックを開始できません（設定を確認してください）,Can't start Clear Check (please check your settings),无法开始通关验证（请检查设置）,
+クリアチェック中はREWINDを使用できます,You can use REWIND during a Clear Check,通关验证中可以使用REWIND,
+クリアチェック失敗,Clear Check Failed,通关验证失败,
+クリアチェック成功,Clear Check Success,通关验证成功,
+クリア率 %s,Clear rate %s,通关率 %s,
+クリア！,Clear!,通关！,
+クリエイター一覧に戻る,Back to Creator List,返回制作列表,
+クリエイター一覧へ戻る,Back to Creator List,返回制作列表,
+シンプルで作る,Create Simply,用SIMPLE制作,
+スキル,Skill,技能,
+ステージID: %s,Stage ID: %s,关卡ID: %s,
+ステージIDで検索,Search by stage ID,按关卡ID搜索,
+ステージID：%s,Stage ID: %s,关卡ID：%s,
+タイミング,Timing,时机,
+ターン,Turn,回合,
+ターン,turns,回合,unit
+倍,x,倍,unit
+ターン%d へ REWIND,REWIND to Turn %d,REWIND到第%d回合,
+ターン%d ・ %s ・ %s,Turn %d · %s · %s,第%d回合 ・ %s ・ %s,
+テストを終了,Exit Test,结束测试,
+テストバトル,Test Battle,测试战斗,
+テストバトルを開始できません（設定を確認してください）,Can't start a test battle (please check your settings),无法开始测试战斗（请检查设置）,
+テスト戦闘を終了しますか？,Exit the test battle?,要结束测试战斗吗？,
+ネットワークエラー: %s,Network error: %s,网络错误: %s,
+ハードコア ステータス設定,Hardcore Stat Settings,HARDCORE 属性设置,
+ハードコアで作る,Create with Hardcore,用HARDCORE制作,
+パーセント (%),Percent (%),百分比 (%),
+パーティの被ダメージ軽減：%d%%,Party Damage Reduction: %d%%,队伍受到的伤害减免：%d%%,
+被ダメージ軽減率,Damage Reduction Rate,受到伤害减免率,
+パーティを1人以上選んでください,Please select at least one party member,请至少选择1名队伍成员,
+ボス,Boss,首领,
+ボスHPが%d%%〜%d%%のあいだ,Boss HP between %d%% and %d%%,首领HP在%d%%〜%d%%之间,
+ボスHPが%d%%以上,Boss HP at least %d%%,首领HP在%d%%以上,
+ボスHPが%d%%以下,Boss HP %d%% or less,首领HP在%d%%以下,
+ボスのHPを0にする,Reduce the boss's HP to 0,将首领HP降为0,
+ボスを作る方法を選択,Choose How to Create Your Boss,选择制作首领的方式,
+ボスを検索,Search Bosses,搜索首领,
+ボスを見つける,Find a Boss,寻找首领,
+ボスイラスト表示領域,Boss Illustration Area,首领插图显示区域,
+ボススキル,Boss Skills,首领技能,
+ボス作成 ｜ %s,Boss Creation | %s,创建首领 ｜ %s,
+ボス作成,BOSS CREATOR,创建首领,
+ボス名,Boss Name,首领名,
+ボス名で検索,Search by boss name,按首领名搜索,
+ボス名は%d文字以内にしてください,Boss name must be %d characters or fewer,首领名请控制在%d字以内,
+ボス性能,Boss Stats,首领性能,
+ボス情報,Boss Info,首领信息,
+ボス戦を作成,Create Boss Battle,创建首领战,
+ボス能力,Boss Stats,首领能力,
+モードから探す,Browse by Mode,按模式寻找,
+ランダムで挑戦,Random Challenge,随机挑战,
+ランダム抽選,Random Pick,随机抽取,
+ランダム攻撃,Random Attack,随机攻击,
+ランダム攻撃の設定,Random Attack Settings,随机攻击设置,
+ランダム攻撃を作る,Create a Random Attack,制作随机攻击,
+ランダム攻撃を追加,Add Random Attack,添加随机攻击,
+ランダム攻撃（%s）,Random Attack (%s),随机攻击（%s）,
+リクエストエラー (HTTP %d),Request error (HTTP %d),请求错误 (HTTP %d),
+・%s,• %s,・%s,
+・%s: %s,• %s: %s,・%s: %s,
+上書き保存,Overwrite Save,覆盖保存,
+上限%,Max %,上限%,
+上限ターン,Max Turn,上限回合,
+下限%,Min %,下限%,
+下限ターン,Min Turn,下限回合,
+人数,Count,人数,
+人気,Popular,人气,
+作成,Create,制作,
+作成を終了,Exit Creator,结束制作,
+作成内容,Created Content,制作内容,
+作成開始後はモードを変更できません,Mode can't be changed after you start creating,开始制作后无法更改模式,
+作者メッセージ: %s,Author's Message: %s,作者留言: %s,
+作者メッセージ（挑戦確認画面に表示されます）,Author's Message (shown on the challenge confirmation screen),作者留言（显示在挑战确认画面）,
+使用可能スキル,Available Skills,可用技能,
+使用回数：%d回,Use Limit: %d,使用次数：%d次,
+使用回数：制限なし,Use Limit: Unlimited,使用次数：无限制,
+使用率,Usage Rate,使用率,
+保存,Save,保存,
+保存,Saved,保存,saved_at
+保存したボス戦を編集,Edit Saved Boss Battle,编辑已保存的首领战,
+保存しました,Saved,已保存,
+保存する,Save,保存,
+保存せず終了,Exit Without Saving,不保存并退出,
+保存に失敗しました,Save failed,保存失败,
+候補となる攻撃を作る,Create a Candidate Attack,制作候选攻击,
+候補なし,No candidates,没有候选,
+候補の性能を編集,Edit Candidate Stats,编辑候选性能,
+候補の追加方法を選んでください,Choose how to add a candidate,请选择候选的添加方式,
+候補：%s,Candidates: %s,候选：%s,
+全体,All,全体,
+全員を標準に戻す,Reset All to Default,全员恢复标准,
+公開,Publish,公开,
+公開されているボスはまだありません。,No bosses have been published yet.,还没有已发布的首领。,
+公開を取り下げる,Unpublish,取消发布,
+公開中,Published,发布中,
+公開中...,Publishing...,正在发布...,
+制限なし,Unlimited,无限制,
+削除,Delete,删除,
+削除する,Delete,删除,
+前回使った行動,Last Action Used,上次使用的行动,
+前回使った行動が「%s」,"Last action used was ""%s""",上次使用的行动是「%s」,
+前回受けた攻撃が弱点だった,Last hit taken was a weakness,上次受到的攻击命中弱点,
+前回受けた攻撃の属性が%s,Last hit taken had the %s attribute,上次受到的攻击属性是%s,
+前回受けた行動が「%s」,"Last action received was ""%s""",上次受到的行动是「%s」,
+効果時間,Duration,持续时间,
+効果時間：%dターン,Duration: %d Turns,持续时间：%d回合,
+効果：ATK ×%s,Effect: ATK ×%s,效果：ATK ×%s,
+効果：味方全体のダメージを継続軽減（鉄壁）,Effect: Continuously reduces party damage (Iron Wall),效果：持续减免我方全体受到的伤害（铁壁）,
+効果：味方全体の防御軽減率を強化（防御強化）,Effect: Boosts party guard reduction (Guard Up),效果：提高我方全体的防御减免率（防御强化）,
+効果：指定した味方への攻撃をかばう,Effect: Protects the chosen ally from attacks,效果：掩护指定的同伴,
+効果：次に受ける攻撃を無効化し反撃（カウンター待機）,Effect: Nullifies and counters the next attack (Counter Stance),效果：使下一次受到的攻击无效并反击（反击待机）,
+効果：次の攻撃スキルのダメージを強化（居合の構え）,Effect: Boosts the next attack skill's damage (Iaijutsu Stance),效果：强化下一个攻击技能的伤害（居合架势）,
+動作確認,Test & Verify,动作确认,
+勝利,Victory,胜利,
+勝利条件: %s,Win Condition: %s,胜利条件: %s,
+単体,Single Target,单体,
+反撃！ %s に %d ダメージ,Counter! %s takes %d damage,反击！ 对 %s 造成 %d 伤害,
+取得できませんでした（%s）。しばらくしてから「更新」を押してください。,Couldn't fetch the list (%s). Please try Refresh again later.,获取失败（%s）。请稍后再按「刷新」。,
+取得中...,Fetching...,获取中...,
 "同じ名前のボス戦がすでに保存されています。
 それでも保存しますか？","You already saved a boss with this name.
-Save anyway?"
-名前を決める,Set Name
-味方,Ally
-味方の行動,Ally Action
-味方単体への攻撃をかばう,Protects a single ally from attacks
-回復 / HP %d回復,Heal / %d HP
-回復 / 最大HPの%.1f%%（HP %d回復相当）,Heal / %.1f%% of Max HP (≈%d HP)
-回復SP：%d,SP Recovery: %d
-回復割合(%),Heal Percent (%)
-回復方式,Heal Mode
-回復量,Heal Amount
-回復量：%d,Heal Amount: %d
-回数を指定,Set a Count
-固定値,Fixed Value
-固定回復量,Fixed Heal Amount
-均等にする,Equalize
-基本回復量：%d,Base Heal Amount: %d
+Save anyway?","已经保存了同名的首领战。
+仍要保存吗？",
+名前を決める,Set Name,取名,
+味方,Ally,我方,
+味方の行動,Ally Action,我方的行动,
+味方単体への攻撃をかばう,Protects a single ally from attacks,掩护单体同伴受到的攻击,
+回復 / HP %d回復,Heal / %d HP,恢复 / 恢复%d HP,
+回復 / 最大HPの%.1f%%（HP %d回復相当）,Heal / %.1f%% of Max HP (≈%d HP),恢复 / 最大HP的%.1f%%（约恢复%d HP）,
+回復SP：%d,SP Recovery: %d,恢复SP：%d,
+回復割合(%),Heal Percent (%),恢复比例(%),
+回復方式,Heal Mode,恢复方式,
+回復量,Heal Amount,恢复量,
+回復量：%d,Heal Amount: %d,恢复量：%d,
+回数を指定,Set a Count,指定次数,
+固定値,Fixed Value,固定值,
+固定回復量,Fixed Heal Amount,固定恢复量,
+均等にする,Equalize,均分,
+基本回復量：%d,Base Heal Amount: %d,基础恢复量：%d,
 "基本的な設定だけで
 すぐにボス戦を作成できます。","Create a boss battle quickly
-with just the basic settings."
-基準ダメージ: %d,Base Damage: %d
-基礎ダメージ：%d,Base Damage: %d
+with just the basic settings.","只需基本设置
+就能马上制作首领战。",
+基準ダメージ: %d,Base Damage: %d,基准伤害: %d,
+基礎ダメージ：%d,Base Damage: %d,基础伤害：%d,
 "変更内容が保存されていません。
 保存せず終了すると変更内容は失われます。","Your changes haven't been saved.
-Exiting now will discard them."
-変更内容を保存しますか？,Save your changes?
-外す,Remove
-外見,Appearance
-外見: %s,Appearance: %s
-外見を変更,Change Appearance
-夜,Night
-威力：%s倍,Power: ×%s
-対象,Target
-対象の不足HPまで,Up to the target's missing HP
-対象：%s,Target: %s
-味方全体,All allies
-味方単体（自分含む）,One ally (or self)
-味方単体（自分以外）,One other ally
-味方単体（ランダム）,Random ally
-居合の構え,Iaijutsu Stance
-属性,Attribute
-属性補正・一時強化前,Before attribute modifiers or buffs
-属性：%s,Attribute: %s
-左の一覧からボスを選択してください,Select a boss from the list on the left
-弱点,Weak Attributes
-弱点: %s,Weak: %s
-弱点: ？？？,Weak: ???
-弱点　%s,Weak  %s
-弱点！,Weakness!
-弱点：%s,Weak: %s
-行動：%s,Actions: %s
-倍率,Multiplier
-強化倍率,Buff Multiplier
-強化後ATK: %d,ATK After Buff: %d
-性能を編集,Edit Stats
-性能調整,Stat Tuning
-情報公開設定（挑戦確認画面での表示/非表示）,Visibility Settings (shown/hidden on the challenge confirmation screen)
-成功（%d件）,Success (%d rows)
-成功（本文なし）,Success (no content)
-戦闘ログ,Battle Log
-戦闘背景,Battle Background
-戻る,Back
-投稿先が見つかりませんでした。,The post could not be found.
-持続ターン,Duration (Turns)
-指定行動,Scripted Actions
-指定行動を作る,Create Scripted Action
-指定行動を編集,Edit Scripted Action
-指定：ターン%d %s,Scripted: Turn %d %s
-挑戦,CHALLENGE
-挑戦 %d回,Challenges: %d
-挑戦をやめる,Give Up Challenge
-挑戦を終了しますか？,End this challenge?
-挑戦一覧へ,To Challenge List
-挑戦者が使用するパーティ・使用可能スキル,Challenger's Party & Available Skills
-挑戦設定,Challenge Settings
-攻撃,Attack
-攻撃 / %s / %s / ATK ×%.2f,Attack / %s / %s / ATK ×%.2f
-攻撃 / %s / %s / 威力%d,Attack / %s / %s / Power %d
-攻撃の性能を編集,Edit Attack Stats
-攻撃の設定,Attack Settings
-攻撃の設定に不備があります（ランダム攻撃の候補が0件、または「自分で設定」の確率合計が100%%になっていないランダム攻撃があります）,"There's a problem with your attack settings (a random attack has 0 candidates, or its ""Set Manually"" probabilities don't total 100%%)"
-攻撃の追加方法を選んでください,Choose how to add an attack
-攻撃を作る,Create Attack
-攻撃を無効化して反撃（ATK倍率：%s倍）,Nullifies and counters (ATK ×%s)
-攻撃を追加,Add Attack
-攻撃を防いだ！ 反撃！ %s に %d ダメージ,Blocked! Counter! %s takes %d damage
-攻略パーティ,Party
-攻略パーティにキャラクターがいません。先に攻略パーティを選んでください。,No characters in the party yet. Please choose your party first.
-攻略パーティを選ぶ,Choose Your Party
-攻略側の生存人数が%d人以上,At least %d party members alive
-攻略側の生存人数が%d人以下,At most %d party members alive
-攻略側の生存人数がちょうど%d人,Exactly %d party members alive
-敗北,Defeat
-数値・属性の変更はその場で反映されます。保存は最終確認から行えます。,Number and attribute changes apply immediately. Save from Final Review.
-新しいボスとして保存,Save as New Boss
-新しいボス戦を作る,Create New Boss Battle
-新しいボス戦を作るか、保存したボス戦を編集してください。,"Create a new boss battle, or edit a saved one."
-新しく攻撃を作る,Create a New Attack
-新着,New
-既存の攻撃から選ぶ,Choose an Existing Attack
-既存の攻撃から選んでください,Please choose from an existing attack
-昼,Day
-更新,Refresh
-最初からやり直しますか？,Restart from the beginning?
-最初からやり直す,Restart From the Beginning
-最大HPの%.1f%%相当,%.1f%% of Max HP
-最大HP割合,Max HP Percent
-最終確認へ戻る,Back to Final Review
-未公開,Unpublished
-未挑戦,Unchallenged
-未達成,Not Cleared
-条件の種類,Condition Type
-条件：%s,Condition: %s
-条件：なし,Condition: None
-検索,Search
-次の攻撃スキル：%s倍,Next Attack Skill: ×%s
-次へ,Next
-決定,Confirm
-注目,Featured
-消費SP：%d,SP Cost: %d
-特殊条件: %s,Special Rule: %s
-現在の外見：%s,Current Appearance: %s
-現在の戦闘履歴は失われます。最初からやり直しますか？,Your current battle log will be lost. Restart from the beginning?
-現在の状態,Current Status
-現在の状態：なし,Current Status: None
-発動確率の合計: 100.0%,Total Probability: 100.0%
-発動確率の合計を100%%にしてください（現在%.1f%%）,Please make the total probability 100%% (currently %.1f%%)
-確率設定,Probability Settings
-種類,Type
-種類：%s,Type: %s
-終了する,Exit
-編集,Edit
-耐性,Resist Attributes
-耐性: %s,Resist: %s
-耐性: ？？？,Resist: ???
-耐性　%s,Resist  %s
-耐性！,Resistant!
-耐性：%s,Resist: %s
-自分以外の味方全体のSPを%d回復,Recovers %d SP for all allies except self
-自分以外の味方単体のSPを%d回復,Recovers %d SP for one ally other than self
-自己回復 / %s / HP%d,Self Heal / %s / HP%d
-自己回復 / %s / 最大HPの%.1f%%,Self Heal / %s / %.1f%% of Max HP
-自己強化 / ATK ×%.2f / %dターン,Self Buff / ATK ×%.2f / %d Turns
-行動しなかった,Did Nothing
-行動を作る,Create Action
-行動を編集,Edit Action
-行動名,Action Name
-行動失敗（%s）,Action Failed (%s)
+Exiting now will discard them.","更改尚未保存。
+不保存就退出会丢失更改内容。",
+変更内容を保存しますか？,Save your changes?,要保存更改内容吗？,
+外す,Remove,移除,
+外見,Appearance,外观,
+外見: %s,Appearance: %s,外观: %s,
+外見を変更,Change Appearance,更改外观,
+夜,Night,夜,
+威力：%s倍,Power: ×%s,威力：%s倍,
+対象,Target,目标,
+対象の不足HPまで,Up to the target's missing HP,最多补满目标缺少的HP,
+対象：%s,Target: %s,目标：%s,
+味方全体,All allies,我方全体,
+味方単体（自分含む）,One ally (or self),我方单体（包括自己）,
+味方単体（自分以外）,One other ally,我方单体（自己除外）,
+味方単体（ランダム）,Random ally,我方单体（随机）,
+居合の構え,Iaijutsu Stance,居合架势,
+属性,Attribute,属性,
+属性補正・一時強化前,Before attribute modifiers or buffs,属性修正、临时强化前,
+属性：%s,Attribute: %s,属性：%s,
+左の一覧からボスを選択してください,Select a boss from the list on the left,请从左侧列表选择首领,
+弱点,Weak Attributes,弱点,
+弱点: %s,Weak: %s,弱点: %s,
+弱点: ？？？,Weak: ???,弱点: ？？？,
+弱点　%s,Weak  %s,弱点　%s,
+弱点！,Weakness!,弱点！,
+弱点：%s,Weak: %s,弱点：%s,
+行動：%s,Actions: %s,行动：%s,
+倍率,Multiplier,倍率,
+強化倍率,Buff Multiplier,强化倍率,
+強化後ATK: %d,ATK After Buff: %d,强化后ATK: %d,
+性能を編集,Edit Stats,编辑性能,
+性能調整,Stat Tuning,性能调整,
+情報公開設定（挑戦確認画面での表示/非表示）,Visibility Settings (shown/hidden on the challenge confirmation screen),信息公开设置（挑战确认画面的显示/隐藏）,
+成功（%d件）,Success (%d rows),成功（%d件）,
+成功（本文なし）,Success (no content),成功（无内容）,
+戦闘ログ,Battle Log,战斗记录,
+戦闘背景,Battle Background,战斗背景,
+戻る,Back,返回,
+投稿先が見つかりませんでした。,The post could not be found.,找不到投稿目标。,
+持続ターン,Duration (Turns),持续回合,
+指定行動,Scripted Actions,指定行动,
+指定行動を作る,Create Scripted Action,制作指定行动,
+指定行動を編集,Edit Scripted Action,编辑指定行动,
+指定：ターン%d %s,Scripted: Turn %d %s,指定：第%d回合 %s,
+挑戦,CHALLENGE,挑战,
+挑戦 %d回,Challenges: %d,挑战 %d次,
+挑戦をやめる,Give Up Challenge,放弃挑战,
+挑戦を終了しますか？,End this challenge?,要结束挑战吗？,
+挑戦一覧へ,To Challenge List,返回挑战列表,
+挑戦者が使用するパーティ・使用可能スキル,Challenger's Party & Available Skills,挑战者使用的队伍和可用技能,
+挑戦設定,Challenge Settings,挑战设置,
+攻撃,Attack,攻击,
+攻撃 / %s / %s / ATK ×%.2f,Attack / %s / %s / ATK ×%.2f,攻击 / %s / %s / ATK ×%.2f,
+攻撃 / %s / %s / 威力%d,Attack / %s / %s / Power %d,攻击 / %s / %s / 威力%d,
+攻撃の性能を編集,Edit Attack Stats,编辑攻击性能,
+攻撃の設定,Attack Settings,攻击设置,
+攻撃の設定に不備があります（ランダム攻撃の候補が0件、または「自分で設定」の確率合計が100%%になっていないランダム攻撃があります）,"There's a problem with your attack settings (a random attack has 0 candidates, or its ""Set Manually"" probabilities don't total 100%%)",攻击设置有问题（随机攻击没有候选，或「自行设置」的概率合计不是100%%）,
+攻撃の追加方法を選んでください,Choose how to add an attack,请选择攻击的添加方式,
+攻撃を作る,Create Attack,制作攻击,
+攻撃を無効化して反撃（ATK倍率：%s倍）,Nullifies and counters (ATK ×%s),使攻击无效并反击（ATK倍率：%s倍）,
+攻撃を追加,Add Attack,添加攻击,
+攻撃を防いだ！ 反撃！ %s に %d ダメージ,Blocked! Counter! %s takes %d damage,挡下了攻击！ 反击！ 对 %s 造成 %d 伤害,
+攻略パーティ,Party,攻略队伍,
+攻略パーティにキャラクターがいません。先に攻略パーティを選んでください。,No characters in the party yet. Please choose your party first.,攻略队伍中没有角色。请先选择攻略队伍。,
+攻略パーティを選ぶ,Choose Your Party,选择攻略队伍,
+攻略側の生存人数が%d人以上,At least %d party members alive,攻略方存活人数在%d人以上,
+攻略側の生存人数が%d人以下,At most %d party members alive,攻略方存活人数在%d人以下,
+攻略側の生存人数がちょうど%d人,Exactly %d party members alive,攻略方存活人数正好%d人,
+敗北,Defeat,败北,
+数値・属性の変更はその場で反映されます。保存は最終確認から行えます。,Number and attribute changes apply immediately. Save from Final Review.,数值和属性的更改会立即生效。可在最终确认中保存。,
+新しいボスとして保存,Save as New Boss,保存为新首领,
+新しいボス戦を作る,Create New Boss Battle,制作新的首领战,
+新しいボス戦を作るか、保存したボス戦を編集してください。,"Create a new boss battle, or edit a saved one.",请制作新的首领战，或编辑已保存的首领战。,
+新しく攻撃を作る,Create a New Attack,制作新攻击,
+新着,New,最新,
+既存の攻撃から選ぶ,Choose an Existing Attack,从已有攻击中选择,
+既存の攻撃から選んでください,Please choose from an existing attack,请从已有攻击中选择,
+昼,Day,昼,
+更新,Refresh,刷新,
+最初からやり直しますか？,Restart from the beginning?,要从头再来吗？,
+最初からやり直す,Restart From the Beginning,从头再来,
+最大HPの%.1f%%相当,%.1f%% of Max HP,相当于最大HP的%.1f%%,
+最大HP割合,Max HP Percent,最大HP比例,
+最終確認へ戻る,Back to Final Review,返回最终确认,
+未公開,Unpublished,未发布,
+未挑戦,Unchallenged,未挑战,
+未達成,Not Cleared,未达成,
+条件の種類,Condition Type,条件种类,
+条件：%s,Condition: %s,条件：%s,
+条件：なし,Condition: None,条件：无,
+検索,Search,搜索,
+次の攻撃スキル：%s倍,Next Attack Skill: ×%s,下一个攻击技能：%s倍,
+次へ,Next,下一步,
+決定,Confirm,确定,
+注目,Featured,关注,
+消費SP：%d,SP Cost: %d,消耗SP：%d,
+特殊条件: %s,Special Rule: %s,特殊条件: %s,
+現在の外見：%s,Current Appearance: %s,当前外观：%s,
+現在の戦闘履歴は失われます。最初からやり直しますか？,Your current battle log will be lost. Restart from the beginning?,当前的战斗记录将会丢失。要从头再来吗？,
+現在の状態,Current Status,当前状态,
+現在の状態：なし,Current Status: None,当前状态：无,
+発動確率の合計: 100.0%,Total Probability: 100.0%,发动概率合计: 100.0%,
+発動確率の合計を100%%にしてください（現在%.1f%%）,Please make the total probability 100%% (currently %.1f%%),请使发动概率合计为100%%（当前%.1f%%）,
+確率設定,Probability Settings,概率设置,
+種類,Type,种类,
+種類：%s,Type: %s,种类：%s,
+終了する,Exit,结束,
+編集,Edit,编辑,
+耐性,Resist Attributes,抗性,
+耐性: %s,Resist: %s,抗性: %s,
+耐性: ？？？,Resist: ???,抗性: ？？？,
+耐性　%s,Resist  %s,抗性　%s,
+耐性！,Resistant!,抗性！,
+耐性：%s,Resist: %s,抗性：%s,
+自分以外の味方全体のSPを%d回復,Recovers %d SP for all allies except self,自己以外的我方全体恢复%d SP,
+自分以外の味方単体のSPを%d回復,Recovers %d SP for one ally other than self,自己以外的我方单体恢复%d SP,
+自己回復 / %s / HP%d,Self Heal / %s / HP%d,自我恢复 / %s / HP%d,
+自己回復 / %s / 最大HPの%.1f%%,Self Heal / %s / %.1f%% of Max HP,自我恢复 / %s / 最大HP的%.1f%%,
+自己強化 / ATK ×%.2f / %dターン,Self Buff / ATK ×%.2f / %d Turns,自我强化 / ATK ×%.2f / %d回合,
+行動しなかった,Did Nothing,没有行动,
+行動を作る,Create Action,制作行动,
+行動を編集,Edit Action,编辑行动,
+行動名,Action Name,行动名,
+行動失敗（%s）,Action Failed (%s),行动失败（%s）,
 "行動条件などを細かく設定して
 ボス戦を作り込めます。","Fine-tune action conditions and more
-to craft a detailed boss battle."
-行動順,Turn Order
-読み込み中...,Loading...
-追加する,Add
-送信内容に問題がありました。,There was a problem with the submitted content.
-通信に失敗しました。しばらくしてからもう一度お試しください。,Communication failed. Please try again later.
-通常攻撃,Attack
-通常行動,Normal Actions
-通常行動を作る,Create Normal Action
-通常行動を編集,Edit Normal Action
-通常：%s %.1f%%,Normal: %s %.1f%%
-遊びたいボスを選んでください,Choose a boss to challenge
-達成済み,Cleared
-選択,Select
-鉄壁　残り%dターン,Iron Wall  %d turns left
-閉じる ×,Close ×
-開始,Start
-防御,Defend
-防御強化　残り%dターン,Guard Up  %d turns left
-防御時の軽減率：%d%%,Guard Reduction: %d%%
-防御軽減率,Guard Reduction Rate
-非公開,Hidden
-高難度,High Difficulty
-（SP不足）, (Low SP)
-不足,Low
-（覚醒中）, (Active)
-覚醒 残り%d,Awakened %d left
-覚醒 ×%s　残り%dターン,Awakened ×%s  %d turns left
-覚醒！ 能力 ×%s　%dターン,Awakened! All stats ×%s for %d turns
-覚醒が解けた,Awakening wore off
-すでに覚醒しています,Already awakened
-行動が指定されていません,No action chosen
-不正な行動です,Invalid action
-不明なスキルです,Unknown skill
-対象が無効です,Invalid target
-SPが足りません,Not enough SP
-対象は戦闘不能です,Target is already down
-覚醒倍率,Awakening Multiplier
-SP消費率(%),SP Cost Rate (%)
-最大SPの%d%%,%d%% of Max SP
-消費SP：最大SPの%d%%,SP Cost: %d%% of Max SP
-消費SP：最大SPの%d%%（%d）,SP Cost: %d%% of Max SP (%d)
-効果：全能力 ×%s,Effect: All stats ×%s
-全能力：%s倍,All stats: ×%s
-全能力×%s（%dターン）,All stats ×%s (%d turns)
-効果時間：%dターン（次の自分の行動から）,Duration: %d Turns (from your next action)
-（なし）,(None)
-（戦闘不能）, (Down)
-（未設定）,(Not Set)
-（未選択）,(Not Selected)
-＋ キャラクターを追加,+ Add Character
-＋ 指定行動を追加,+ Add Scripted Action
-＋ 攻撃を追加する,+ Add Attack
-＋ 条件をつける,+ Add Condition
-＋ 通常行動を作る,+ Create Normal Action
-？,?
-？？？,???
-外見と基本情報,Appearance
-能力,Stats
-行動,Actions
-ボススキル詳細,Boss Skill Details
-勝利条件,Win Condition
-特殊条件,Special Rule
-ボスHP ○%以下,Boss HP ○% or less,
-ボスHP ○%以上,Boss HP at least ○%
-ボスHP ○%〜○%のあいだ,Boss HP between ○% and ○%
-○ターン目,Turn ○
-○ターン以降,From turn ○ onward
-○ターンまで,Up to turn ○
-○〜○ターンのあいだ,Between turn ○ and ○
-攻略側生存人数 ○人以下,At most ○ party members alive
-攻略側生存人数 ○人以上,At least ○ party members alive
-攻略側生存人数 ○人,Exactly ○ party members alive
-特定キャラクターが生存している,A specific character is alive
-特定キャラクターが戦闘不能,A specific character is downed
-前回のボス行動が特定スキル,Boss's last action was a specific skill
-前回受けたスキルが特定スキル,Last skill received was a specific skill
-前回受けた属性が特定属性,Last attribute received was a specific attribute
-すべて満たす (AND),Meet All (AND)
-いずれかを満たす (OR),Meet Any (OR)
-均等,Even
-自分で設定,Set Manually
-炎属性・勇者,Fire Hero
-雷属性・少女,Lightning Girl
-無属性・ハンマー使い,Neutral Hammer Titan
-氷属性・老執事,Ice Butler
-風属性・侍,Wind Samurai
-単体攻撃,Single Strike
-全体攻撃,Full Blast
-炎纏い,Flame Wrap
-炎属性高威力単体攻撃,Blazing Burst Slash
-炎属性必殺技,Blazing Burst Slash
-雷属性単体攻撃,Lightning Strike
-単体HP回復,Single Heal
-全体HP回復,Heal All
-全体SP回復,SP Recovery (All)
-ハンマー強打,Hammer Smash
-かばう,Guard
-防御強化,Guard Boost
-鉄壁,Iron Wall
-氷属性単体魔法,Ice Bolt
-氷属性全体魔法,Ice Storm
-SP回復,SP Recovery
-SP回復量,SP Heal Amount
-SP消費,SP Cost
-氷属性大魔法,Grand Ice Magic
-風属性単体斬撃,Wind Slash
-風属性全体斬撃,Wind Slash (All)
-カウンター,Counter
-使用可,Available
-使用不可,Unavailable
-最終確認,Final Review
-炎,Fire
-氷,Ice
-雷,Lightning
-風,Wind
-無,None
-✓ クリアチェック済み,✓ Clear Checked
-オンライン公開は現在利用できません,Online publishing is currently unavailable
-取り下げ中...,Withdrawing...
-オンライン公開を取り下げました。,Unpublished online.
-オンライン公開中,Published online
-オンライン状態を確認中...,Checking online status...
-オンライン状態を確認できません,Couldn't check online status
-HPの条件にパーセントが設定されていません,The HP condition has no percentage set
-HPの条件のパーセントは0〜100で指定してください,Set the HP condition percentage between 0 and 100
-HPの範囲条件に下限・上限が設定されていません,The HP range condition has no lower/upper limit set
-HPの範囲条件は「下限 ≦ 上限」（0〜100%）で指定してください,The HP range must satisfy lower ≤ upper (0–100%)
-ターンの条件にターン数が設定されていません,The turn condition has no turn number set
-○ターンごとの条件にターン数が設定されていません,The every-N-turns condition has no turn count set
-ターンの範囲条件は「下限 ≦ 上限」（1以上）で指定してください,The turn range must satisfy lower ≤ upper (1 or more)
-人数の条件に人数が設定されていません,The count condition has no number set
-キャラクターの条件にキャラクターが設定されていません,The character condition has no character selected
-行動が設定されていません,No action is set
-「前回使った行動」の条件に行動が設定されていません,"The ""Last Action Used"" condition has no action selected"
-「味方の行動」の条件に行動が設定されていません,"The ""Ally Action"" condition has no action selected"
-属性の条件に属性が設定されていません,The attribute condition has no attribute selected
-条件の種類が設定されていません,The condition has no type selected
-条件のデータが不正です,The condition data is invalid
-朽ちた機械武者,Decayed Machine Warrior
-宇宙飛行士,Astronaut
-挑戦者 %d人,Challengers: %d
-さらに表示,Show more
-挑戦ハブ,Challenge Hub
-すべて,All
-ボス一覧,Bosses
-%d件表示中,Showing %d
-一覧を取得できませんでした,Couldn't fetch the list
-通信エラー（%s）,Connection error (%s)
-もう一度読み込む,Try again
-続きを取得できませんでした（%s）,Couldn't fetch more bosses (%s)
-挑戦者,Challengers
-クリア率,Clear rate
-%d人,%d
-作者メッセージ,Author's Message
-公開日,Published
-ボスHP,Boss HP
-作者が決めた固定メンバーで挑戦します,You fight with the author's fixed party
-挑戦する,Challenge
-勇者,Hero
-老執事,Butler
-少女,Girl
-侍,Samurai
-ハンマー使い,Titan
-異形紳士,Faceless Gentleman
-%d件 / 更新が新しい順,%d saved / Newest first
-%d件が一致 / 全%d件,%d match / %d total
+to craft a detailed boss battle.","细致设置行动条件等内容
+打造更深入的首领战。",
+行動順,Turn Order,行动顺序,
+読み込み中...,Loading...,读取中...,
+追加する,Add,添加,
+送信内容に問題がありました。,There was a problem with the submitted content.,发送的内容有问题。,
+通信に失敗しました。しばらくしてからもう一度お試しください。,Communication failed. Please try again later.,通信失败。请稍后再试。,
+通常攻撃,Attack,普通攻击,
+通常行動,Normal Actions,普通行动,
+通常行動を作る,Create Normal Action,制作普通行动,
+通常行動を編集,Edit Normal Action,编辑普通行动,
+通常：%s %.1f%%,Normal: %s %.1f%%,普通：%s %.1f%%,
+遊びたいボスを選んでください,Choose a boss to challenge,请选择想玩的首领,
+達成済み,Cleared,已达成,
+選択,Select,选择,
+鉄壁　残り%dターン,Iron Wall  %d turns left,铁壁　剩余%d回合,
+閉じる ×,Close ×,关闭 ×,
+開始,Start,开始,
+防御,Defend,防御,
+防御強化　残り%dターン,Guard Up  %d turns left,防御强化　剩余%d回合,
+防御時の軽減率：%d%%,Guard Reduction: %d%%,防御时的减免率：%d%%,
+防御軽減率,Guard Reduction Rate,防御减免率,
+非公開,Hidden,隐藏,
+高難度,Hardest,高难度,
+（SP不足）, (Low SP),（SP不足）,
+不足,Low,不足,
+（覚醒中）, (Active),（觉醒中）,
+覚醒 残り%d,Awakened %d left,觉醒 剩余%d,
+覚醒 ×%s　残り%dターン,Awakened ×%s  %d turns left,觉醒 ×%s　剩余%d回合,
+覚醒！ 能力 ×%s　%dターン,Awakened! All stats ×%s for %d turns,觉醒！ 能力 ×%s　%d回合,
+覚醒が解けた,Awakening wore off,觉醒解除了,
+すでに覚醒しています,Already awakened,已经觉醒,
+行動が指定されていません,No action chosen,未指定行动,
+不正な行動です,Invalid action,行动无效,
+不明なスキルです,Unknown skill,未知技能,
+対象が無効です,Invalid target,目标无效,
+SPが足りません,Not enough SP,SP不足,
+対象は戦闘不能です,Target is already down,目标已倒下,
+覚醒倍率,Awakening Multiplier,觉醒倍率,
+SP消費率(%),SP Cost Rate (%),SP消耗率(%),
+最大SPの%d%%,%d%% of Max SP,最大SP的%d%%,
+消費SP：最大SPの%d%%,SP Cost: %d%% of Max SP,消耗SP：最大SP的%d%%,
+消費SP：最大SPの%d%%（%d）,SP Cost: %d%% of Max SP (%d),消耗SP：最大SP的%d%%（%d）,
+効果：全能力 ×%s,Effect: All stats ×%s,效果：全能力 ×%s,
+全能力：%s倍,All stats: ×%s,全能力：%s倍,
+全能力×%s（%dターン）,All stats ×%s (%d turns),全能力×%s（%d回合）,
+効果時間：%dターン（次の自分の行動から）,Duration: %d Turns (from your next action),持续时间：%d回合（从自己的下一次行动起）,
+（なし）,(None),（无）,
+（戦闘不能）, (Down),（已倒下）,
+（未設定）,(Not Set),（未设置）,
+（未選択）,(Not Selected),（未选择）,
+＋ キャラクターを追加,+ Add Character,＋ 添加角色,
+＋ 指定行動を追加,+ Add Scripted Action,＋ 添加指定行动,
+＋ 攻撃を追加する,+ Add Attack,＋ 添加攻击,
+＋ 条件をつける,+ Add Condition,＋ 附加条件,
+＋ 通常行動を作る,+ Create Normal Action,＋ 制作普通行动,
+？,?,？,
+？？？,???,？？？,
+外見と基本情報,Appearance,外观与基本信息,
+能力,Stats,能力,
+行動,Actions,行动,
+ボススキル詳細,Boss Skill Details,首领技能详情,
+勝利条件,Win Condition,胜利条件,
+特殊条件,Special Rule,特殊条件,
+ボスHP ○%以下,Boss HP ○% or less,首领HP ○%以下,
+ボスHP ○%以上,Boss HP at least ○%,首领HP ○%以上,
+ボスHP ○%〜○%のあいだ,Boss HP between ○% and ○%,首领HP ○%〜○%之间,
+○ターン目,Turn ○,第○回合,
+○ターン以降,From turn ○ onward,第○回合之后,
+○ターンまで,Up to turn ○,第○回合之前,
+○〜○ターンのあいだ,Between turn ○ and ○,第○〜○回合期间,
+攻略側生存人数 ○人以下,At most ○ party members alive,攻略方存活人数 ○人以下,
+攻略側生存人数 ○人以上,At least ○ party members alive,攻略方存活人数 ○人以上,
+攻略側生存人数 ○人,Exactly ○ party members alive,攻略方存活人数 ○人,
+特定キャラクターが生存している,A specific character is alive,特定角色存活,
+特定キャラクターが戦闘不能,A specific character is downed,特定角色已倒下,
+前回のボス行動が特定スキル,Boss's last action was a specific skill,首领上次的行动是特定技能,
+前回受けたスキルが特定スキル,Last skill received was a specific skill,上次受到的技能是特定技能,
+前回受けた属性が特定属性,Last attribute received was a specific attribute,上次受到的属性是特定属性,
+すべて満たす (AND),Meet All (AND),全部满足 (AND),
+いずれかを満たす (OR),Meet Any (OR),满足任意一项 (OR),
+均等,Even,均分,
+自分で設定,Set Manually,自行设置,
+炎属性・勇者,Fire Hero,火属性・勇者,
+雷属性・少女,Lightning Girl,雷属性・少女,
+無属性・ハンマー使い,Neutral Hammer Titan,无属性・战锤手,
+氷属性・老執事,Ice Butler,冰属性・老管家,
+風属性・侍,Wind Samurai,风属性・武士,
+単体攻撃,Single Strike,单体攻击,
+全体攻撃,Full Blast,全体攻击,
+炎纏い,Flame Wrap,烈焰缠身,
+炎属性高威力単体攻撃,Blazing Burst Slash,火属性高威力单体攻击,
+炎属性必殺技,Blazing Burst Slash,火属性必杀技,
+雷属性単体攻撃,Lightning Strike,雷属性单体攻击,
+単体HP回復,Single Heal,单体HP恢复,
+全体HP回復,Heal All,全体HP恢复,
+全体SP回復,SP Recovery (All),全体SP恢复,
+ハンマー強打,Hammer Smash,重锤猛击,
+かばう,Guard,掩护,
+防御強化,Guard Boost,防御强化,
+鉄壁,Iron Wall,铁壁,
+氷属性単体魔法,Ice Bolt,冰属性单体魔法,
+氷属性全体魔法,Ice Storm,冰属性全体魔法,
+SP回復,SP Recovery,SP恢复,
+SP回復量,SP Heal Amount,SP恢复量,
+SP消費,SP Cost,SP消耗,
+氷属性大魔法,Grand Ice Magic,冰属性大魔法,
+風属性単体斬撃,Wind Slash,风属性单体斩击,
+風属性全体斬撃,Wind Slash (All),风属性全体斩击,
+カウンター,Counter,反击,
+使用可,Available,可用,
+使用不可,Unavailable,不可用,
+最終確認,Final Review,最终确认,
+炎,Fire,火,
+氷,Ice,冰,
+雷,Lightning,雷,
+風,Wind,风,
+無,None,无,
+✓ クリアチェック済み,✓ Clear Checked,✓ 已通过通关验证,
+オンライン公開は現在利用できません,Online publishing is currently unavailable,目前无法使用在线发布,
+取り下げ中...,Withdrawing...,正在取消发布...,
+オンライン公開を取り下げました。,Unpublished online.,已取消在线发布。,
+オンライン公開中,Published online,在线发布中,
+オンライン状態を確認中...,Checking online status...,正在确认在线状态...,
+オンライン状態を確認できません,Couldn't check online status,无法确认在线状态,
+HPの条件にパーセントが設定されていません,The HP condition has no percentage set,HP条件未设置百分比,
+HPの条件のパーセントは0〜100で指定してください,Set the HP condition percentage between 0 and 100,HP条件的百分比请在0〜100之间指定,
+HPの範囲条件に下限・上限が設定されていません,The HP range condition has no lower/upper limit set,HP范围条件未设置下限和上限,
+HPの範囲条件は「下限 ≦ 上限」（0〜100%）で指定してください,The HP range must satisfy lower ≤ upper (0–100%),HP范围条件请按「下限 ≦ 上限」（0〜100%）指定,
+ターンの条件にターン数が設定されていません,The turn condition has no turn number set,回合条件未设置回合数,
+○ターンごとの条件にターン数が設定されていません,The every-N-turns condition has no turn count set,「每○回合」条件未设置回合数,
+ターンの範囲条件は「下限 ≦ 上限」（1以上）で指定してください,The turn range must satisfy lower ≤ upper (1 or more),回合范围条件请按「下限 ≦ 上限」（1以上）指定,
+人数の条件に人数が設定されていません,The count condition has no number set,人数条件未设置人数,
+キャラクターの条件にキャラクターが設定されていません,The character condition has no character selected,角色条件未设置角色,
+行動が設定されていません,No action is set,未设置行动,
+「前回使った行動」の条件に行動が設定されていません,"The ""Last Action Used"" condition has no action selected",「上次使用的行动」条件未设置行动,
+「味方の行動」の条件に行動が設定されていません,"The ""Ally Action"" condition has no action selected",「我方的行动」条件未设置行动,
+属性の条件に属性が設定されていません,The attribute condition has no attribute selected,属性条件未设置属性,
+条件の種類が設定されていません,The condition has no type selected,未设置条件种类,
+条件のデータが不正です,The condition data is invalid,条件数据无效,
+朽ちた機械武者,Decayed Machine Warrior,腐朽的机械武者,
+宇宙飛行士,Astronaut,宇航员,
+挑戦者 %d人,Challengers: %d,挑战者 %d人,
+さらに表示,Show more,显示更多,
+挑戦ハブ,Challenge Hub,挑战中心,
+すべて,All,全部,
+ボス一覧,Bosses,首领列表,
+%d件表示中,Showing %d,显示%d件,
+一覧を取得できませんでした,Couldn't fetch the list,无法获取列表,
+通信エラー（%s）,Connection error (%s),通信错误（%s）,
+もう一度読み込む,Try again,重新读取,
+続きを取得できませんでした（%s）,Couldn't fetch more bosses (%s),无法获取后续内容（%s）,
+挑戦者,Challengers,挑战者,
+クリア率,Clear rate,通关率,
+%d人,%d,%d人,
+作者メッセージ,Author's Message,作者留言,
+公開日,Published,发布日期,
+ボスHP,Boss HP,首领HP,
+作者が決めた固定メンバーで挑戦します,You fight with the author's fixed party,使用作者决定的固定成员挑战,
+挑戦する,Challenge,挑战,
+勇者,Hero,勇者,
+老執事,Butler,老管家,
+少女,Girl,少女,
+侍,Samurai,武士,
+ハンマー使い,Titan,战锤手,
+異形紳士,Faceless Gentleman,异形绅士,
+%d件 / 更新が新しい順,%d saved / Newest first,%d件 / 按更新时间排序,
+%d件が一致 / 全%d件,%d match / %d total,%d件符合 / 共%d件,
 "SIMPLE か HARDCORE を選んで、
 最初から作ります。","Choose SIMPLE or HARDCORE
-and build it from scratch."
-SIMPLE で設定できることすべて,Everything you can set in SIMPLE
-✓ クリアチェック済み %d,✓ Clear Checked %d
+and build it from scratch.","选择 SIMPLE 或 HARDCORE，
+从零开始制作。",
+SIMPLE で設定できることすべて,Everything you can set in SIMPLE,SIMPLE 能设置的全部内容,
+✓ クリアチェック済み %d,✓ Clear Checked %d,✓ 已通过通关验证 %d,
 "「ボス戦を作成」の「新しいボス戦を作る」から作成し、
 保存するとここに並びます。","Make one with Create New Boss Battle.
-Saved boss battles appear here."
-このボス戦を削除しますか？,Delete this boss battle?
+Saved boss battles appear here.","在「创建首领战」的「制作新的首领战」中制作，
+保存后会显示在这里。",
+このボス戦を削除しますか？,Delete this boss battle?,要删除这个首领战吗？,
 "このボス戦を開けませんでした。
 ファイルが壊れている可能性があります。","This boss battle couldn't be opened.
-The file may be damaged."
-この操作は取り消せません。保存したデータは元に戻せなくなります。,This can't be undone. The saved data will be gone for good.
-そのほかの探し方,Other Ways to Find
-まだ挑戦していないボス,Not tried yet,
-クリア率が低い順,Lowest clear rate,
-シンプルなボス戦,Simple boss battles
-ステージID,Stage ID
-ステージID %s,Stage ID %s
+The file may be damaged.","无法打开这个首领战。
+文件可能已损坏。",
+この操作は取り消せません。保存したデータは元に戻せなくなります。,This can't be undone. The saved data will be gone for good.,此操作无法撤销。已保存的数据将无法恢复。,
+そのほかの探し方,Other Ways to Find,其他寻找方式,
+まだ挑戦していないボス,Not tried yet,还没挑战过的首领,
+クリア率が低い順,Lowest clear rate,按通关率从低到高,
+シンプルなボス戦,Simple boss battles,简单的首领战,
+ステージID,Stage ID,关卡ID,
+ステージID %s,Stage ID %s,关卡ID %s,
 "ボス名は一部だけでも探せます。
 ステージIDは10桁すべてを入力してください。","Part of a boss name is enough.
-Enter all 10 digits of a stage ID."
-ボス名・外見・能力（HP・ATK・SPD）・弱点・耐性,"Name, look, stats (HP/ATK/SPD), weaknesses, resistances"
-一覧を見る,View List
-一覧を開く,Open List
-下書き,Draft
-下書き（未完成の項目があります）,Draft (some items are unfinished)
-件　（うち下書き %d件）, (%d drafts)
-作り方は次の画面で選びます,You'll choose how on the next screen
-作り込まれたボス戦,Elaborate boss battles
-作成を始める,Start Creating
-保存したボス戦,Saved Boss Battles
-保存したボス戦はまだありません,No saved boss battles yet
+Enter all 10 digits of a stage ID.","首领名只输入一部分也能搜索。
+关卡ID请完整输入10位。",
+ボス名・外見・能力（HP・ATK・SPD）・弱点・耐性,"Name, look, stats (HP/ATK/SPD), weaknesses, resistances",首领名・外观・能力（HP・ATK・SPD）・弱点・抗性,
+一覧を見る,View List,查看列表,
+一覧を開く,Open List,打开列表,
+下書き,Draft,草稿,
+下書き（未完成の項目があります）,Draft (some items are unfinished),草稿（有未完成的项目）,
+件　（うち下書き %d件）, (%d drafts),件　（其中草稿 %d件）,
+作り方は次の画面で選びます,You'll choose how on the next screen,制作方式在下一个画面选择,
+作り込まれたボス戦,Elaborate boss battles,精心打造的首领战,
+作成を始める,Start Creating,开始制作,
+保存したボス戦,Saved Boss Battles,已保存的首领战,
+保存したボス戦はまだありません,No saved boss battles yet,还没有已保存的首领战,
 "保存したボス戦を選んで、
 続きを作ったり直したりします。","Pick a saved boss battle
-to continue or revise it."
-保存済み,Saved
-公開中 %d,Published %d
-公開中のすべてのボス,All shared bosses,
-公開状態,Visibility
-味方の能力・技の調整,Tune allies' stats and skills
-基本の設定で作られたボス戦から探します,Boss battles made with the basic settings
-基本的な設定だけで、すぐにボス戦を作成できます。,Make a boss battle quickly with just the basics.
-左の一覧から編集するボス戦を選んでください,Choose a boss battle to edit from the list
-技を作り、使う割合を決める,Make skills and set how often each is used
-技を割合で使い分ける,Skills used by percentage
-挑戦した人が多い順,Most challenged,
-挑戦する人が使う固定メンバー,Fixed members the challenger will use
-挑戦可能,Playable
-挑戦可能 %d,Playable %d
-挑戦可能（クリアチェック前）,Playable (not yet Clear Checked)
-新しく作るか、保存したボス戦を編集します,Make a new one or edit a saved boss battle
-新しく公開されたボス,Newest first,
-最終更新,Last Updated
-条件に合うボス戦はありません,No boss battles match
-検索をクリア,Clear Search
-編集する,Edit
-行動の順番と条件,Action order & conditions
-行動の順番と条件（ボスHP・ターン・味方の状態など）,"Action order & conditions (boss HP, turns, ally status, etc.)"
-行動の順番や条件まで作り込まれたボス戦から探します,Boss battles built down to action order and conditions
-行動条件などを細かく設定して、ボス戦を作り込めます。,Fine-tune action conditions to build a detailed boss battle.
-覚醒,Awakening
-覚醒あり,Awakens
-覚醒することも,May awaken
-覚醒（対応する外見のボスのみ）,Awakening (supported looks only)
-設定できること,What you can set
-読み込めないボス戦が%d件あります（ファイルが壊れている可能性）,%d boss battle(s) couldn't be read (the file may be damaged)
-迷ったら SIMPLE から始めるのがおすすめです,Not sure? SIMPLE is a good place to start
-まだ選ばれていません,None chosen yet
-（名前未設定）,(No name)
-
-制作,Created by
-%s を倒した！,%s defeated!
-撃破ターン %d　｜　クリアタイム %s,Turns %d　|　Clear Time %s
-あなたの討伐記録,Clear Record
-難関ボス討伐,Brutal Clears
-ボスが毎ターン使う行動です。使用率の割合で選ばれます。,"Actions the boss uses every turn, picked by their usage rate."
-決まったターンに使う行動です。,Actions the boss uses on a specific turn.
-＋ 通常行動を追加する,+ Add Normal Action
-＋ 指定行動を追加する,+ Add Scripted Action
-使用率が0%の行動は使われません,Actions with a 0% usage rate are never used
-いつ：ターン%d・%s,When: Turn %d - %s
-通常行動の代わりに使う,Instead of normal action
-ターン開始時に追加で使う,Added at turn start
-ターン終了時に追加で使う,Added at turn end
-通常行動の追加方法を選んでください,Choose how to add a normal action
-指定行動の追加方法を選んでください,Choose how to add a scripted action
-行動の追加方法を選んでください,Choose how to add an action
-追加,Add
-既存の行動から選ぶ,Choose an Existing Action
-新しく行動を作る,Create a New Action
-既存の行動から選んでください,Choose an existing action
-この行動はほかの所でも使われています。性能を変えると、使っている所すべてに反映されます。,This action is also used elsewhere. Changing its performance changes it everywhere it is used.
-■ 使用率,■ Usage Rate
-■ いつ使う？,■ When to Use
-この行動を削除,Delete This Action
-追加すると、通常行動の使用率をすべて均等に分け直します,Adding this re-splits all normal action usage rates evenly
-通常行動の設定,Normal Action Settings
-指定行動の設定,Scripted Action Settings
-行動を追加,Add Action
-行動の性能を編集,Edit Action Performance
-行動名を入力してください,Enter an action name
-使用率の合計: 100.0%,Total usage rate: 100.0%
-通常行動の使用率がすべて0%です。使用率を設定してください,All normal actions have a 0% usage rate. Set a usage rate.
-"「%s」の回復量が上限（99,999）を超えています。行動を編集して直してください","The heal amount of ""%s"" is over the limit (99,999). Edit the action to fix it."
-"覚醒のHP回復量が上限（99,999）を超えています。覚醒を編集して直してください","The awakening HP heal amount is over the limit (99,999). Edit the awakening to fix it."
-保存できません：%s,Cannot save: %s
-確率の合計: 100.0%,Total chance: 100.0%
-確率の合計を100%%にしてください（現在%.1f%%）,Make the chances add up to 100%% (currently %.1f%%)
-　※0%のため使われません, (never used at 0%)
-Steamとの認証に失敗しました。Steamを起動し直して、もう一度お試しください。,Steam authentication failed. Restart Steam and try again.
-サーバーが応答できない状態です。しばらくしてからもう一度お試しください。,The server cannot respond right now. Please try again later.
-見つかりませんでした。公開が取り下げられた可能性があります。,Not found. It may have been unpublished.
-このボスは新しい版のゲームで作られています。ゲームを最新にしてください。,This boss was made with a newer version of the game. Please update the game.
-このボスのデータを読み込めませんでした。,This boss's data could not be read.
-通信できませんでした。インターネットへの接続を確かめて、もう一度お試しください。,Could not connect. Check your internet connection and try again.
-通信がうまくいきませんでした。もう一度お試しください。,Something went wrong with the connection. Please try again.
-（エラー: %s）,(Error: %s)
-続きを取得できませんでした。,Could not load more.
-このボスを取得できませんでした。,Could not load this boss.
-読み込み中...（時間がかかっています）,Loading... (taking a while)
-自己回復,Self Heal
-ATK自己強化,Self ATK Buff
-公開ID %s,Public ID %s
-ボス名・作者名・公開ID,"Boss name, author, or public ID"
-ボス名・作者名・公開IDで探せます。,"Search by boss name, author, or public ID."
-条件に合うボスは見つかりませんでした。,No bosses matched your search.
-抽選できる公開ボスがありません。,There are no published bosses to pick from.
-もう一度引く,Pick Another
-渾身の一撃,All-Out Strike
-攻撃役,Attacker
-魔法攻撃役,Mage
-回復役,Healer
-防御役,Defender
-自己強化,Self-buff
-SP支援,SP support
-一撃・反撃,Big hits & counter
-炎纏いで攻撃力を上げ、炎の剣技で攻め続ける。,"Boosts ATK with Flame Wrap, then keeps striking with fire."
-強力な氷魔法で大ダメージ。仲間のSPも回復するが、HPは最も低い。,"Huge ice magic and SP for allies, but the lowest HP."
-味方のHPを回復し、全員のSPも回復する。攻撃力は最も低い。,Heals allies and restores the party's SP. Lowest ATK.
-攻撃力が最も高い。居合とカウンターの一撃が重いが、最も遅い。,"Highest ATK. Heavy Iaijutsu and Counter blows, but the slowest."
-味方をかばい、防御を固める。HPと速さが最も高い。,Covers allies and hardens defense. Highest HP and speed.
-%s・攻撃力×%s,%s · ATK ×%s
-味方全員のHP+%d,All allies +%d HP
-味方1人のHP+%d,One ally +%d HP
-自分以外の1人のSP+%d,Another ally +%d SP
-自分以外の全員のSP+%d,Other allies +%d SP
-自分の攻撃力×%s（%dターン）,Own ATK ×%s (%d turns)
-次の攻撃×%s,Next attack ×%s
-受けた攻撃を防いで%s・攻撃力×%sで反撃,"Blocks a hit, then counters: %s ATK ×%s"
-選んだ味方への攻撃を代わりに受ける,Takes hits aimed at a chosen ally
-防御の軽減を%d%%に（%dターン）,Defend blocks %d%% (%d turns)
-味方全員の被ダメージ-%d%%（%dターン）,Party takes %d%% less (%d turns)
-パーティ編成,Formation
-空き,Empty
-＋ 押して入れる,+ Press to add
-移したい位置を押してください,Press where to move them
-得意技,Signature
-ほかの技：%s,Also: %s
-・,", "
-編成から外す,Remove
-編成に入れる,Add to Party
-ステータス編集,Edit Status
-4人そろっています,Party Full (4/4)
-編成に入れると、ステータスを編集できます,Add this character to the party to edit their status.
-閉じる,Close
-（使わない）, (off)
-覚醒：%s,Awakening: %s
-未設定,Not Set
-設定済み,Set
-撃破ターン,Turns
-クリアタイム,Clear Time
-倒れたターン,Fell on Turn
-全滅してしまった……,Your party has fallen...
-戦闘結果,Battle Result
-挑戦モード,Mode
-クリアチェックが完了しました。,Clear Check complete.
-ボスが強すぎる時は、能力（HP・ATK）か行動を見直しましょう,"If the boss is too strong, adjust its stats (HP/ATK) or actions."
-最終確認へ（保存・公開）,To Final Review (Save / Publish)
-作成画面へ戻る,Back to Creator
-試練の確認,Trial Check
-このボスを、作った設定のまま倒せるかを確かめます。,Check that this boss can be beaten with your settings.
-REWIND が使えます,You can use REWIND
-ランダムに選ぶ行動があります,Some actions are chosen at random
-クリアチェックを通ると、オンラインに公開できます,Pass the Clear Check to publish online.
-開始する,Start
-保存するボス,Boss to Save
-クリアチェック達成済み,Clear Check passed
-最終確認の画面の「オンライン公開」で公開できます,You can publish it from “Publish Online” on the Final Review screen.
-覚醒の設定,Awakening Settings
-＋ 自己強化を追加する,+ Add Self-buff
-この自己強化を削除,Remove This Self-buff
-＋ HP回復を追加する,+ Add HP Heal
-このHP回復を削除,Remove This HP Heal
-覚醒後を見る,View Awakened
-覚醒可能,Can Awaken
-通常時を見る,View Normal
-ボス名を入力してください,Enter a boss name.
-自己強化：なし,Self-buff: None
-自己強化：ATK×%.2f / %dターン,Self-buff: ATK×%.2f / %d Turns
-HP回復：なし,HP Heal: None
-HP回復：最大HPの%.1f%%,HP Heal: %.1f%% of Max HP
-HP回復：HP%d,HP Heal: %d HP
-覚醒を編集,Edit Awakening
-覚醒を削除,Remove Awakening
-覚醒を追加,Add Awakening
-スライム,Slime
-狼,Wolf
-騎士,Knight
-竜,Dragon
-幽霊,Ghost
-ゴーレム,Golem
-保存したボス,Saved Boss
-ぬいぐるみ,Patchwork Teddy
-ゲーム終了,Quit Game
-ゲームを終了しますか？,Are you sure you want to quit?
-終了する,Quit,quit_game
-作成する,Create
-ランキング,Rankings
-公開されたボス戦に挑む,Play published boss battles
-自分だけのボス戦を作って公開する,Make and share your own boss battle
-ボスを選ぶ,Choose a Boss
-外見と攻撃の雰囲気を見て、作るボスを決めます,Pick your boss by its look and the feel of its attacks
-%d体,%d bosses
-覚醒なし,No Awakening
-覚醒後,Awakened
-特徴,Traits
-攻撃のプレビュー,Attack Preview
-覚醒後の攻撃のプレビュー,Awakened Attack Preview
-それぞれループ再生します（準備中）,Each plays on a loop (coming soon)
-プレビュー準備中,Preview coming soon
-覚醒後の単体攻撃,Awakened Single Strike
-覚醒後の全体攻撃,Awakened Full Blast
-通常に戻す,Back to Normal
-このボスにする,Choose This Boss
-選択中：%s,Selected: %s
-%s（覚醒後）,%s (Awakened)
-製品版限定,Full Version Only
-製品版で利用できます,Available in the full version
-体験版で保存できるボスは%d体までです。保存したボス戦を削除するか、上書き保存してください。,The trial version can save up to %d bosses. Delete a saved boss battle or overwrite one.
-このボスは体験版では遊べません。製品版で挑戦できます。,This boss is not available in the trial version. You can challenge it in the full version.
-体験版で公開できるボスは%d体までです。公開中のボスを非公開にすると入れ替えられます。,The trial version can publish up to %d bosses. Unpublish one to publish another.
-このボスは体験版では公開できません。製品版で公開できます。,This boss cannot be published from the trial version. You can publish it in the full version.
-ガイド,Guide
-体験版ガイド,Trial Guide
-前へ,Previous
-引き継ぐ,Carry Over
-あとで,Later
+to continue or revise it.","选择已保存的首领战，
+继续制作或修改。",
+保存済み,Saved,已保存,
+公開中 %d,Published %d,发布中 %d,
+公開中のすべてのボス,All shared bosses,所有已发布的首领,
+公開状態,Visibility,发布状态,
+味方の能力・技の調整,Tune allies' stats and skills,调整同伴的能力和技能,
+基本の設定で作られたボス戦から探します,Boss battles made with the basic settings,从用基本设置制作的首领战中寻找,
+基本的な設定だけで、すぐにボス戦を作成できます。,Make a boss battle quickly with just the basics.,只需基本设置，就能马上制作首领战。,
+左の一覧から編集するボス戦を選んでください,Choose a boss battle to edit from the list,请从左侧列表选择首领战,
+技を作り、使う割合を決める,Make skills and set how often each is used,制作技能并决定使用比例,
+技を割合で使い分ける,Skills used by percentage,按比例使用不同技能,
+挑戦した人が多い順,Most challenged,按挑战人数从多到少,
+挑戦する人が使う固定メンバー,Fixed members the challenger will use,挑战者使用的固定成员,
+挑戦可能,Playable,可挑战,
+挑戦可能 %d,Playable %d,可挑战 %d,
+挑戦可能（クリアチェック前）,Playable (not yet Clear Checked),可挑战（未通关验证）,
+新しく作るか、保存したボス戦を編集します,Make a new one or edit a saved boss battle,制作新的首领战，或编辑已保存的首领战,
+新しく公開されたボス,Newest first,新发布的首领,
+最終更新,Last Updated,最后更新,
+条件に合うボス戦はありません,No boss battles match,没有符合条件的首领战,
+検索をクリア,Clear Search,清除搜索,
+編集する,Edit,编辑,
+行動の順番と条件,Action order & conditions,行动的顺序与条件,
+行動の順番と条件（ボスHP・ターン・味方の状態など）,"Action order & conditions (boss HP, turns, ally status, etc.)",行动的顺序与条件（首领HP・回合・同伴状态等）,
+行動の順番や条件まで作り込まれたボス戦から探します,Boss battles built down to action order and conditions,从精心设计了行动顺序和条件的首领战中寻找,
+行動条件などを細かく設定して、ボス戦を作り込めます。,Fine-tune action conditions to build a detailed boss battle.,细致设置行动条件等内容，打造更深入的首领战。,
+覚醒,Awakening,觉醒,
+覚醒あり,Awakens,有觉醒,
+覚醒することも,May awaken,也会觉醒,
+覚醒（対応する外見のボスのみ）,Awakening (supported looks only),觉醒（仅限支持的外观）,
+設定できること,What you can set,可设置的内容,
+読み込めないボス戦が%d件あります（ファイルが壊れている可能性）,%d boss battle(s) couldn't be read (the file may be damaged),有%d件首领战无法读取（文件可能已损坏）,
+迷ったら SIMPLE から始めるのがおすすめです,Not sure? SIMPLE is a good place to start,拿不定主意的话，推荐从 SIMPLE 开始,
+まだ選ばれていません,None chosen yet,尚未选择,
+（名前未設定）,(No name),（未命名）,
+制作,Created by,制作,
+%s を倒した！,%s defeated!,击败了 %s！,
+撃破ターン %d　｜　クリアタイム %s,Turns %d　|　Clear Time %s,击破回合 %d　｜　通关时间 %s,
+あなたの討伐記録,Clear Record,你的讨伐记录,
+難関ボス討伐,Brutal Clears,难关首领讨伐,
+ボスが毎ターン使う行動です。使用率の割合で選ばれます。,"Actions the boss uses every turn, picked by their usage rate.",首领每回合使用的行动。按使用率的比例选择。,
+決まったターンに使う行動です。,Actions the boss uses on a specific turn.,在指定回合使用的行动。,
+＋ 通常行動を追加する,+ Add Normal Action,＋ 添加普通行动,
+＋ 指定行動を追加する,+ Add Scripted Action,＋ 添加指定行动,
+使用率が0%の行動は使われません,Actions with a 0% usage rate are never used,使用率为0%的行动不会被使用,
+いつ：ターン%d・%s,When: Turn %d - %s,何时：第%d回合・%s,
+通常行動の代わりに使う,Instead of normal action,代替普通行动使用,
+ターン開始時に追加で使う,Added at turn start,回合开始时额外使用,
+ターン終了時に追加で使う,Added at turn end,回合结束时额外使用,
+通常行動の追加方法を選んでください,Choose how to add a normal action,请选择普通行动的添加方式,
+指定行動の追加方法を選んでください,Choose how to add a scripted action,请选择指定行动的添加方式,
+行動の追加方法を選んでください,Choose how to add an action,请选择行动的添加方式,
+追加,Add,添加,
+既存の行動から選ぶ,Choose an Existing Action,从已有行动中选择,
+新しく行動を作る,Create a New Action,制作新行动,
+既存の行動から選んでください,Choose an existing action,请从已有行动中选择,
+この行動はほかの所でも使われています。性能を変えると、使っている所すべてに反映されます。,This action is also used elsewhere. Changing its performance changes it everywhere it is used.,此行动也在其他地方使用。更改性能后，所有使用的地方都会生效。,
+■ 使用率,■ Usage Rate,■ 使用率,
+■ いつ使う？,■ When to Use,■ 何时使用？,
+この行動を削除,Delete This Action,删除此行动,
+追加すると、通常行動の使用率をすべて均等に分け直します,Adding this re-splits all normal action usage rates evenly,添加后，普通行动的使用率会全部重新均分,
+通常行動の設定,Normal Action Settings,普通行动设置,
+指定行動の設定,Scripted Action Settings,指定行动设置,
+行動を追加,Add Action,添加行动,
+行動の性能を編集,Edit Action Performance,编辑行动性能,
+行動名を入力してください,Enter an action name,请输入行动名,
+使用率の合計: 100.0%,Total usage rate: 100.0%,使用率合计: 100.0%,
+通常行動の使用率がすべて0%です。使用率を設定してください,All normal actions have a 0% usage rate. Set a usage rate.,普通行动的使用率全部为0%。请设置使用率,
+"「%s」の回復量が上限（99,999）を超えています。行動を編集して直してください","The heal amount of ""%s"" is over the limit (99,999). Edit the action to fix it.","「%s」的恢复量超过上限（99,999）。请编辑行动进行修改",
+"覚醒のHP回復量が上限（99,999）を超えています。覚醒を編集して直してください","The awakening HP heal amount is over the limit (99,999). Edit the awakening to fix it.","觉醒的HP恢复量超过上限（99,999）。请编辑觉醒进行修改",
+保存できません：%s,Cannot save: %s,无法保存：%s,
+確率の合計: 100.0%,Total chance: 100.0%,概率合计: 100.0%,
+確率の合計を100%%にしてください（現在%.1f%%）,Make the chances add up to 100%% (currently %.1f%%),请使概率合计为100%%（当前%.1f%%）,
+　※0%のため使われません, (never used at 0%),　※因为是0%所以不会使用,
+Steamとの認証に失敗しました。Steamを起動し直して、もう一度お試しください。,Steam authentication failed. Restart Steam and try again.,Steam认证失败。请重新启动Steam后再试。,
+サーバーが応答できない状態です。しばらくしてからもう一度お試しください。,The server cannot respond right now. Please try again later.,服务器暂时无法响应。请稍后再试。,
+見つかりませんでした。公開が取り下げられた可能性があります。,Not found. It may have been unpublished.,未找到。可能已取消发布。,
+このボスは新しい版のゲームで作られています。ゲームを最新にしてください。,This boss was made with a newer version of the game. Please update the game.,此首领由更新版本的游戏制作。请更新游戏。,
+このボスのデータを読み込めませんでした。,This boss's data could not be read.,无法读取此首领的数据。,
+通信できませんでした。インターネットへの接続を確かめて、もう一度お試しください。,Could not connect. Check your internet connection and try again.,无法通信。请检查网络连接后再试。,
+通信がうまくいきませんでした。もう一度お試しください。,Something went wrong with the connection. Please try again.,通信不顺利。请再试一次。,
+（エラー: %s）,(Error: %s),（错误: %s）,
+続きを取得できませんでした。,Could not load more.,无法获取后续内容。,
+このボスを取得できませんでした。,Could not load this boss.,无法获取此首领。,
+読み込み中...（時間がかかっています）,Loading... (taking a while),读取中...（需要一些时间）,
+自己回復,Self Heal,自我恢复,
+ATK自己強化,Self ATK Buff,ATK自我强化,
+公開ID %s,Public ID %s,公开ID %s,
+ボス名・作者名・公開ID,"Boss name, author, or public ID",首领名・作者名・公开ID,
+ボス名・作者名・公開IDで探せます。,"Search by boss name, author, or public ID.",可按首领名・作者名・公开ID搜索。,
+条件に合うボスは見つかりませんでした。,No bosses matched your search.,没有找到符合条件的首领。,
+抽選できる公開ボスがありません。,There are no published bosses to pick from.,没有可抽取的公开首领。,
+もう一度引く,Pick Another,再抽一次,
+渾身の一撃,All-Out Strike,浑身一击,
+攻撃役,Attacker,攻击担当,
+魔法攻撃役,Mage,魔法攻击担当,
+回復役,Healer,恢复担当,
+防御役,Defender,防御担当,
+自己強化,Self-buff,自我强化,
+SP支援,SP support,SP支援,
+一撃・反撃,Big hits & counter,一击・反击,
+炎纏いで攻撃力を上げ 炎の剣技で攻め続けます。,"Boosts ATK with Flame Wrap, then keeps striking with fire.",用烈焰缠身提高攻击力，以火焰剑技不断进攻。,
+強力な氷魔法で戦い 仲間のSPも回復します。HPは最も低めです。,"Huge ice magic and SP for allies, but the lowest HP.",用强力冰魔法造成大量伤害。也能恢复同伴的SP，但HP最低。,
+味方のHPと全員のSPを回復します。攻撃力は最も低めです。,Heals allies and restores the party's SP. Lowest ATK.,恢复同伴的HP，也能恢复全员的SP。攻击力最低。,
+攻撃力が最も高く 居合とカウンターが強力です。速さは最も低めです。,"Highest ATK. Heavy Iaijutsu and Counter blows, but the slowest.",攻击力最高。居合和反击威力巨大，但速度最慢。,
+味方をかばい 防御を固めます。HPと速さが最も高めです。,Covers allies and hardens defense. Highest HP and speed.,掩护同伴并巩固防御。HP和速度最高。,
+%s・攻撃力×%s,%s · ATK ×%s,%s・攻击力×%s,
+味方全員のHP+%d,All allies +%d HP,我方全员HP+%d,
+味方1人のHP+%d,One ally +%d HP,我方1人HP+%d,
+自分以外の1人のSP+%d,Another ally +%d SP,自己以外1人SP+%d,
+自分以外の全員のSP+%d,Other allies +%d SP,自己以外全员SP+%d,
+自分の攻撃力×%s（%dターン）,Own ATK ×%s (%d turns),自己的攻击力×%s（%d回合）,
+次の攻撃×%s,Next attack ×%s,下一次攻击×%s,
+受けた攻撃を防いで%s・攻撃力×%sで反撃,"Blocks a hit, then counters: %s ATK ×%s",挡下受到的攻击并以%s・攻击力×%s反击,
+選んだ味方への攻撃を代わりに受ける,Takes hits aimed at a chosen ally,代替选择的同伴承受攻击,
+防御の軽減を%d%%に（%dターン）,Defend blocks %d%% (%d turns),防御减免变为%d%%（%d回合）,
+味方全員の被ダメージ-%d%%（%dターン）,Party takes %d%% less (%d turns),我方全员受到伤害-%d%%（%d回合）,
+パーティ編成,Formation,队伍编成,
+空き,Empty,空位,
+＋ 押して入れる,+ Press to add,＋ 点击加入,
+移したい位置を押してください,Press where to move them,请点击要移动到的位置,
+得意技,Signature,拿手技能,
+ほかの技：%s,Also: %s,其他技能：%s,
+・,", ",・,
+編成から外す,Remove,移出编队,
+編成に入れる,Add to Party,加入编队,
+ステータス編集,Edit Status,编辑属性,
+4人そろっています,Party Full (4/4),4人已齐,
+編成に入れると、ステータスを編集できます,Add this character to the party to edit their status.,加入编队后即可编辑属性,
+閉じる,Close,关闭,
+（使わない）, (off),（不使用）,
+覚醒：%s,Awakening: %s,觉醒：%s,
+未設定,Not Set,未设置,
+設定済み,Set,已设置,
+撃破ターン,Turns,击破回合,
+クリアタイム,Clear Time,通关时间,
+倒れたターン,Fell on Turn,倒下的回合,
+全滅してしまった……,Your party has fallen...,全军覆没……,
+戦闘結果,Battle Result,战斗结果,
+挑戦モード,Mode,挑战模式,
+クリアチェックが完了しました。,Clear Check complete.,通关验证完成。,
+ボスが強すぎる時は、能力（HP・ATK）か行動を見直しましょう,"If the boss is too strong, adjust its stats (HP/ATK) or actions.",首领太强时，请调整能力（HP・ATK）或行动,
+最終確認へ（保存・公開）,To Final Review (Save / Publish),前往最终确认（保存・发布）,
+作成画面へ戻る,Back to Creator,返回制作画面,
+試練の確認,Trial Check,试炼确认,
+このボスを、作った設定のまま倒せるかを確かめます。,Check that this boss can be beaten with your settings.,确认能否按制作的设置击败这个首领。,
+REWIND が使えます,You can use REWIND,可以使用 REWIND,
+ランダムに選ぶ行動があります,Some actions are chosen at random,有随机选择的行动,
+クリアチェックを通ると、オンラインに公開できます,Pass the Clear Check to publish online.,通过通关验证后即可在线发布,
+開始する,Start,开始,
+保存するボス,Boss to Save,要保存的首领,
+クリアチェック達成済み,Clear Check passed,已达成通关验证,
+最終確認の画面の「オンライン公開」で公開できます,You can publish it from “Publish Online” on the Final Review screen.,可在最终确认画面的「在线发布」中发布,
+覚醒の設定,Awakening Settings,觉醒设置,
+＋ 自己強化を追加する,+ Add Self-buff,＋ 添加自我强化,
+この自己強化を削除,Remove This Self-buff,删除此自我强化,
+＋ HP回復を追加する,+ Add HP Heal,＋ 添加HP恢复,
+このHP回復を削除,Remove This HP Heal,删除此HP恢复,
+覚醒後を見る,View Awakened,查看觉醒后,
+覚醒可能,Can Awaken,可觉醒,
+通常時を見る,View Normal,查看通常状态,
+ボス名を入力してください,Enter a boss name.,请输入首领名,
+自己強化：なし,Self-buff: None,自我强化：无,
+自己強化：ATK×%.2f / %dターン,Self-buff: ATK×%.2f / %d Turns,自我强化：ATK×%.2f / %d回合,
+HP回復：なし,HP Heal: None,HP恢复：无,
+HP回復：最大HPの%.1f%%,HP Heal: %.1f%% of Max HP,HP恢复：最大HP的%.1f%%,
+HP回復：HP%d,HP Heal: %d HP,HP恢复：HP%d,
+覚醒を編集,Edit Awakening,编辑觉醒,
+覚醒を削除,Remove Awakening,删除觉醒,
+覚醒を追加,Add Awakening,添加觉醒,
+スライム,Slime,史莱姆,
+狼,Wolf,狼,
+騎士,Knight,骑士,
+竜,Dragon,龙,
+幽霊,Ghost,幽灵,
+ゴーレム,Golem,魔像,
+保存したボス,Saved Boss,已保存的首领,
+ぬいぐるみ,Patchwork Teddy,布偶,
+ゲーム終了,Quit Game,结束游戏,
+ゲームを終了しますか？,Are you sure you want to quit?,要结束游戏吗？,
+終了する,Quit,结束,quit_game
+作成する,Create,制作,
+ランキング,Rankings,排行榜,
+公開されたボス戦に挑む,Play published boss battles,挑战已发布的首领战,
+自分だけのボス戦を作って公開する,Make and share your own boss battle,制作并发布自己的首领战,
+ボスを選ぶ,Choose a Boss,选择首领,
+外見と攻撃の雰囲気を見て、作るボスを決めます,Pick your boss by its look and the feel of its attacks,查看外观和攻击的氛围，决定要制作的首领,
+%d体,%d bosses,%d只,
+覚醒なし,No Awakening,无觉醒,
+覚醒後,Awakened,觉醒后,
+特徴,Traits,特征,
+攻撃のプレビュー,Attack Preview,攻击预览,
+覚醒後の攻撃のプレビュー,Awakened Attack Preview,觉醒后的攻击预览,
+それぞれループ再生します（準備中）,Each plays on a loop (coming soon),分别循环播放（准备中）,
+プレビュー準備中,Preview coming soon,预览准备中,
+覚醒後の単体攻撃,Awakened Single Strike,觉醒后的单体攻击,
+覚醒後の全体攻撃,Awakened Full Blast,觉醒后的全体攻击,
+通常に戻す,Back to Normal,恢复通常,
+このボスにする,Choose This Boss,就用这个首领,
+選択中：%s,Selected: %s,选择中：%s,
+%s（覚醒後）,%s (Awakened),%s（觉醒后）,
+製品版限定,Full Version Only,完整版限定,
+製品版で利用できます,Available in the full version,完整版可用,
+体験版で保存できるボスは%d体までです。保存したボス戦を削除するか、上書き保存してください。,The trial version can save up to %d bosses. Delete a saved boss battle or overwrite one.,体验版最多可保存%d个首领。请删除已保存的首领战，或覆盖保存。,
+このボスは体験版では遊べません。製品版で挑戦できます。,This boss is not available in the trial version. You can challenge it in the full version.,体验版无法游玩此首领。可在完整版中挑战。,
+体験版で公開できるボスは%d体までです。公開中のボスを非公開にすると入れ替えられます。,The trial version can publish up to %d bosses. Unpublish one to publish another.,体验版最多可发布%d个首领。取消发布已有首领后即可替换。,
+このボスは体験版では公開できません。製品版で公開できます。,This boss cannot be published from the trial version. You can publish it in the full version.,体验版无法发布此首领。可在完整版中发布。,
+ガイド,Guide,指南,
+体験版ガイド,Trial Guide,体验版指南,
+前へ,Previous,上一页,
+引き継ぐ,Carry Over,继承,
+あとで,Later,以后再说,
 "体験版のデータが見つかりました。保存したボス戦%d体と討伐記録を製品版に引き継ぎますか？
 製品版のデータは上書き・削除しません。","Trial data was found. Carry over %d saved boss battles and your defeat records to the full version?
-Your full-version data will not be overwritten or deleted."
-体験版から保存したボス戦%d体を引き継ぎました。,Carried over %d saved boss battles from the trial.
-引き継げなかったデータがあります。もう一度お試しください。,Some data could not be carried over. Please try again.
-ぷるぷると弾む赤いスライム,A bouncy red slime,
-青い毛並みの素早い狼,A swift wolf with blue fur,
-鋭い牙で飛びかかる,Leaps with sharp fangs,
-黒い鎧に身を包んだ騎士,A knight in black armor,
-大剣で重い一撃を放つ,Heavy greatsword blows,
-大きな翼を持つ緑の竜,A great-winged green dragon,
-炎の息で焼き払う,Burns foes with its breath,
-黒い体と赤い翼の覚醒した姿,"Awakened, with a black body and red wings"
-炎のような衣をまとう幽霊,A ghost robed like flames,
-岩でできた巨大なゴーレム,A giant golem made of rock,
-拳で地面を叩きつける,Pounds the ground,
-墨をまとう朽ちた機械の武者,A decayed warrior in ink,
-刀の一閃で斬りかかる,Strikes in a single flash,
-墨に染まり力を増した姿,"Steeped in ink, stronger",
-墨の刃が戦場をおおう,Ink blades fill the field,
-宇宙から来た謎の飛行士,A mystery from outer space,
-重力をあやつって戦う,Fights by bending gravity,
-宇宙の力を解き放った姿,Cosmic power unleashed,
-礼儀正しい異形の紳士,A courteous monster,
-本性を現した異形の姿,"Its true, monstrous form",
-紳士の面影はもうない,No gentleman remains,
-つぎはぎだらけのぬいぐるみ,A teddy covered in patches,
-基本の戦い方,How to Battle
-味方の番になったら「通常攻撃」「スキル」「防御」から行動を選びます。,"On each party member's turn, choose Attack, Skill, or Defend."
-スキルは SP を使います。SP が足りないスキルは選べません。,Skills cost SP. You can't choose a skill without enough SP.
-ボスの弱点の属性で攻撃するとダメージが増え、耐性のある属性だと減ります。,Attacks using the boss's weak attribute deal more damage; resisted attributes deal less.
-「防御」を選ぶと、次の自分の番まで受けるダメージが減ります。,Defend reduces the damage you take until your next turn.
-ボスの HP を 0 にすれば勝利です。味方が全員倒れると敗北です。,"Reduce the boss's HP to 0 to win. If your whole party falls, you lose."
-SIMPLE でボスを作る,Making a Boss in SIMPLE
-「ボス作成」の「新しいボス戦を作る」から作り始めます。体験版は SIMPLE で作ります。,Start from Boss Creator with Create New Boss Battle. The trial uses SIMPLE mode.
-「外見と基本情報」「能力」「行動」「攻略パーティ」の順に設定します。,"Set up Appearance, Stats, Actions, and Party, in that order."
-「行動」では技を作り、それぞれを使う割合を決めます。,"In Actions, create skills and set how often each one is used."
-「最終確認」でクリアチェックに勝つと、そのボス戦をオンラインに公開できます。,Win the Clear Check in Final Review to publish your boss battle online.
-体験版でできること,What You Can Do in the Trial
-ボスの外見は竜・スライム・幽霊・朽ちた機械武者の4体から選べます。,"Choose your boss's look from four: Dragon, Slime, Ghost, and Decayed Machine Warrior."
-保存できるボスは5体、オンラインに公開できるボスは2体までです。,You can save up to 5 bosses and publish up to 2 online.
-オンラインでは、この4体で作られた SIMPLE のボス戦に挑戦できます。,"Online, you can challenge SIMPLE boss battles made with these four bosses."
-HARDCORE でのボス作成は製品版で遊べます。,Building bosses in HARDCORE mode is available in the full version.
-体験版で作ったボスと討伐記録は、同じPCの製品版に引き継げます。,Bosses and defeat records from the trial can be carried over to the full version on the same PC.
-体験版から引き継ぐ,Carry Over from Trial
-使用率 %.1f%%,Usage Rate %.1f%%
-%dターン目 %s,Turn %d %s
-%dターン目の候補,Turn %d Candidate
-%dターン目の次は1ターン目に戻ります,"After turn %d, it goes back to turn 1."
-%dターン目の行動,Turn %d Action
-%dターン目の設定,Turn %d Settings
-%dターン目・%s,Turn %d - %s
-%dターン目・それ以外,Turn %d - Otherwise
-%dターン目・条件 %d,Turn %d - Condition %d
-%dターン目：%s,Turn %d: %s
-■ 条件,■ Conditions
-「それ以外」の行動を設定してください,Set the Otherwise action.
-このターンを削除,Delete This Turn
-それ以外,Otherwise
-それ以外 → %s,Otherwise → %s
-どの条件も満たさない時に使います,Used when none of the conditions are met.
-ターン開始・終了時に追加する行動,Extra Actions at Turn Start/End
-使用率で抽選,Draw by Usage Rate
-使用率で抽選するには、行動を2つ以上追加してください,"To draw by usage rate, add two or more actions."
-使用率の合計: %.1f%%,Total usage rate: %.1f%%
-使用率の合計を100%%にしてください（現在%.1f%%）,Make the usage rates add up to 100%% (currently %.1f%%)
-条件 %d,Condition %d
-条件が設定されていない行動があります,An action has no condition.
-条件で分岐,Branch by Condition
-条件の組み合わせ方が設定されていません,How to combine the conditions is not set.
-条件を1つ以上つけてください,Add at least one condition.
-条件を1つ以上追加してください,Add at least one condition.
-決め方,How to Choose
-決め方が設定されていません,How to choose is not set.
-確定,Fixed
-行動の設定に不備があります,There is a problem with the action settings.
-通常行動を1ターン以上追加してください,Add normal actions for at least one turn.
-選べる行動がありません,No actions to choose from.
-（条件なし）,(No condition)
-＋ ターンを追加する,+ Add Turn
-＋ 候補を追加する,+ Add Candidate
-＋ 条件を追加する,+ Add Condition
-＋ 行動を設定する,+ Set Action
-＋ 覚醒を追加する,+ Add Awakening
-＋ 追加する,+ Add
-長押ししてから動かすと、ターンの順番を変えられます,"Press and hold, then drag to change the order of turns."
-以下,At Most
-以上,At Least
-以降,From
-まで,Until
-ごと,Every
-ちょうど,Exactly
-生存,Alive
-戦闘不能,Down
-状態,State
-条件,Condition
-ターン数,Turns
-数値,Value
-比較方法,Comparison
-攻略側生存人数,Surviving Allies
-特定キャラクターの状態,Character Status
-%d〜%dターン,%d to %d turns
-%dターン生き残る,Survive %d turns
-まだ%sは倒れない…！！,%s won't fall yet…!!
-ボスの HP を0にすると勝利です。,You win by bringing the boss's HP to 0.
-ボスを撃破する（通常）,Defeat the Boss (Standard)
-指定したターンの終わりまで味方が1人でも生き残れば勝利です。ボスの HP を0にしても戦闘は終わらず、ボスは行動を続けます。途中で味方が全滅すると敗北です。,"You win if at least one ally is still standing at the end of the set turn. Bringing the boss's HP to 0 does not end the battle, and the boss keeps acting. You lose if your whole party falls before then."
-指定ターンを生き残る,Survive Set Turns
-挑戦する人に勝利条件を見せるかどうかは、最終確認の公開設定「勝利条件」で決められます。,"Whether challengers can see this is set by the Win Condition visibility option in the Final Review."
-生き残るターン数,Turns to Survive
-生き残るターン数を%d〜%dで設定してください,Set the turns to survive between %d and %d.
-プレビューを一時停止,Pause previews
-プレビューを再生,Play previews
-耐久成功！,SURVIVED!
-%s の猛攻を耐え抜いた！,You withstood %s's onslaught!
-クリアターン %d　｜　クリアタイム %s,Turns %d　|　Clear Time %s
-このボスの外見は覚醒に対応していません,This boss's appearance can't awaken.
-発動ターン,Trigger Turn
-発動タイミング,Trigger Timing
-ステータス設定,Stat Settings
-使用率や指定ターンを設定して手軽にボスを作成,Quickly build a boss by setting usage rates and scripted turns
-ターンごとの行動や複雑な発動条件を組み合わせボスの戦術を自由に設計,Freely design a boss's tactics by combining per-turn actions and complex triggers
-特殊な勝利条件も設定できる上級者向けモード,An advanced mode that also lets you set special victory conditions
-「行動」では技を作り、使う割合（使用率）や使うターン（指定行動）を決めます。,"In Actions, create skills and set how often they're used (usage rate) or which turn they're used on (scripted actions)."
-竜と朽ちた機械武者は、「行動」でボスの覚醒も設定できます。,"For the Dragon and the Decayed Machine Warrior, you can also set up the boss's awakening in Actions."
-「攻略パーティ」では、味方の能力・技・覚醒の性能も調整できます。,"In Party, you can also adjust your allies' stats, skills, and awakening."
-オンライン挑戦　%d / %d体,Online challenges  %d / %d
-挑戦済みのボスには引き続き挑戦できます,Bosses you've fought stay open
-新しいボスにあと%d体挑戦できます,You can challenge %d more new bosses
-オンライン挑戦　? / %d体,Online challenges  ? / %d
-通信できないため、残りの数を確認できません,Can't check how many are left (no connection)
-オンライン挑戦　… / %d体,Online challenges  … / %d
-確認中…,Checking…
-挑戦を始められませんでした,Couldn't Start the Challenge
-このボスは公開が終わっているため、挑戦できません。,"This boss is no longer published, so it can't be challenged."
-通信できなかったため、新しいボスへの挑戦を確認できませんでした。,"Couldn't reach the server, so the challenge against a new boss couldn't be confirmed."
-時間をおいて、もう一度お試しください。,Please wait a moment and try again.
-体験版のオンライン挑戦,Trial Online Challenges
-体験版で新しく挑戦できるボスは15体までです,"In the trial, you can challenge up to 15 different bosses"
-挑戦済みのボスには何度でも再挑戦できます,You can re-challenge bosses you've already fought as many times as you like
-製品版では、さらに多くのボスに挑戦できます,"In the full version, you can challenge many more bosses"
-ようこそ！,Welcome!
-体験版をプレイしていただきありがとうございます！,Thank you for playing the trial!
-自分だけのボスを作り、ほかのプレイヤーが作ったボスに挑戦しよう！,"Create your own boss, and challenge bosses made by other players!"
-はじめる,Start
-戦闘の遊び方,How to Battle
-自分だけのボスを作ろう,Make Your Own Boss
-技を作って、ボスの行動に加えよう,Create skills and add them to the boss's actions
-使用率で、ボスが技を使う割合を決められるよ,Usage Rate sets how often the boss uses each skill
-指定行動では、決めたターンに技を使わせられるよ,Scripted Actions make the boss use a skill on a set turn
-ボスや味方の能力・覚醒も自由に調整できるよ。完成したボスは保存でき、クリアチェックを突破するとオンラインに公開できるよ,"You can also tune the boss's and allies' stats and awakening. Save your boss, and publish it online after passing the Clear Check"
-製品版で解放,Available in Full Version
-設定,Settings
-全体の音量,Master Volume
-BGMの音量,Music Volume
-効果音の音量,Sound Effects Volume
-画面の表示,Display
-全画面,Fullscreen
-ウィンドウ,Windowed
-ヒーロー,The Hero
-青い光をまとう正義のヒーロー,A hero clad in blue light,
-金環の聖獣,Haloed Sacred Beast
-金環をいただく聖なる獅子,A holy lion with a gold halo,
-日蝕を呼ぶ王獣,The beast of the eclipse,
-白磁のカラー,Porcelain Calla
-白磁の花をいただく貴婦人,A lady crowned in porcelain,
-喪に染まった花の女王,A flower queen in mourning,
-熔鉱炉の番人,Furnace Warden
-溶岩の炉を抱く番人,A warden with a lava heart,
-大地を噴き上げる巨神,A giant who erupts the land,
-振り子の給仕長,Pendulum Steward
-懐中時計の顔を持つ給仕長,A pocket-watch-faced steward,
-戦闘の速さ（演出を2倍の速さで見る）,Battle speed (play actions at 2x)
-アカウント,Account
-あなたの記録,Your records
-プレイヤー,Player
-記録の開始 %s,Records since %s
-挑戦した回数,Challenges
-勝った回数,Wins
-作ったボス,Bosses Made
-公開中のボス,Published Bosses
-倒したボス,Defeated Bosses
-倒したボス,Defeated,stat_card
-%d 体,%d
-お気に入り,Favorites
-準備中,Coming soon
-お気に入りは今後のアップデートで追加します,Favorites will be added in a future update
-まだ倒したボスはいません。挑戦で勝つと、ここに並びます。,No defeated bosses yet. Win a challenge and it will appear here.
-まだボスを作っていません。,You haven't made a boss yet.
-（名前の記録なし）,(name not recorded)
-難関,Brutal
-クリアチェック済み,Clear-checked
-作成中,In progress
+Your full-version data will not be overwritten or deleted.","发现了体验版数据。要将已保存的%d个首领战和讨伐记录继承到完整版吗？
+不会覆盖或删除完整版的数据。",
+体験版から保存したボス戦%d体を引き継ぎました。,Carried over %d saved boss battles from the trial.,已从体验版继承%d个首领战。,
+引き継げなかったデータがあります。もう一度お試しください。,Some data could not be carried over. Please try again.,有部分数据未能继承。请再试一次。,
+ぷるぷると弾む赤いスライム,A bouncy red slime,弹来弹去的红色史莱姆,
+青い毛並みの素早い狼,A swift wolf with blue fur,拥有蓝色皮毛的敏捷之狼,
+鋭い牙で飛びかかる,Leaps with sharp fangs,用锐利的獠牙扑咬,
+黒い鎧に身を包んだ騎士,A knight in black armor,身披黑色铠甲的骑士,
+大剣で重い一撃を放つ,Heavy greatsword blows,用大剑挥出沉重一击,
+大きな翼を持つ緑の竜,A great-winged green dragon,拥有巨大翅膀的绿龙,
+炎の息で焼き払う,Burns foes with its breath,用火焰吐息焚烧一切,
+黒い体と赤い翼の覚醒した姿,"Awakened, with a black body and red wings",黑色身躯与红色翅膀的觉醒姿态,
+炎のような衣をまとう幽霊,A ghost robed like flames,身披火焰般长袍的幽灵,
+岩でできた巨大なゴーレム,A giant golem made of rock,由岩石构成的巨大魔像,
+拳で地面を叩きつける,Pounds the ground,用拳头砸向地面,
+墨をまとう朽ちた機械の武者,A decayed warrior in ink,身披墨迹的腐朽机械武者,
+刀の一閃で斬りかかる,Strikes in a single flash,以刀光一闪斩向敌人,
+墨に染まり力を増した姿,"Steeped in ink, stronger",染满墨色、力量大增的姿态,
+墨の刃が戦場をおおう,Ink blades fill the field,墨之刃笼罩战场,
+宇宙から来た謎の飛行士,A mystery from outer space,来自宇宙的神秘飞行员,
+重力をあやつって戦う,Fights by bending gravity,操控重力战斗,
+宇宙の力を解き放った姿,Cosmic power unleashed,解放宇宙之力的姿态,
+礼儀正しい異形の紳士,A courteous monster,彬彬有礼的异形绅士,
+本性を現した異形の姿,"Its true, monstrous form",显露本性的异形姿态,
+紳士の面影はもうない,No gentleman remains,绅士的影子已荡然无存,
+つぎはぎだらけのぬいぐるみ,A teddy covered in patches,满是补丁的布偶,
+基本の戦い方,How to Battle,基本战斗方法,
+味方の番になったら「通常攻撃」「スキル」「防御」から行動を選びます。,"On each party member's turn, choose Attack, Skill, or Defend.",轮到同伴行动时，从「普通攻击」「技能」「防御」中选择。,
+スキルは SP を使います。SP が足りないスキルは選べません。,Skills cost SP. You can't choose a skill without enough SP.,技能会消耗SP。SP不足时无法选择。,
+ボスの弱点の属性で攻撃するとダメージが増え、耐性のある属性だと減ります。,Attacks using the boss's weak attribute deal more damage; resisted attributes deal less.,用首领的弱点属性攻击伤害会增加，用抗性属性则会减少。,
+「防御」を選ぶと、次の自分の番まで受けるダメージが減ります。,Defend reduces the damage you take until your next turn.,选择「防御」后，到自己下一次行动前受到的伤害会减少。,
+ボスの HP を 0 にすれば勝利です。味方が全員倒れると敗北です。,"Reduce the boss's HP to 0 to win. If your whole party falls, you lose.",将首领的 HP 降为 0 即可获胜。我方全员倒下则败北。,
+SIMPLE でボスを作る,Making a Boss in SIMPLE,用 SIMPLE 制作首领,
+「ボス作成」の「新しいボス戦を作る」から作り始めます。体験版は SIMPLE で作ります。,Start from Boss Creator with Create New Boss Battle. The trial uses SIMPLE mode.,从「创建首领」的「制作新的首领战」开始。体验版使用 SIMPLE 制作。,
+「外見と基本情報」「能力」「行動」「攻略パーティ」の順に設定します。,"Set up Appearance, Stats, Actions, and Party, in that order.",按「外观与基本信息」「能力」「行动」「攻略队伍」的顺序设置。,
+「行動」では技を作り、それぞれを使う割合を決めます。,"In Actions, create skills and set how often each one is used.",在「行动」中制作技能，并决定各自的使用比例。,
+「最終確認」でクリアチェックに勝つと、そのボス戦をオンラインに公開できます。,Win the Clear Check in Final Review to publish your boss battle online.,在「最终确认」中通过通关验证后，即可在线发布该首领战。,
+体験版でできること,What You Can Do in the Trial,体验版能做的事,
+ボスの外見は竜・スライム・幽霊・朽ちた機械武者の4体から選べます。,"Choose your boss's look from four: Dragon, Slime, Ghost, and Decayed Machine Warrior.",首领外观可从龙・史莱姆・幽灵・腐朽的机械武者4种中选择。,
+保存できるボスは5体、オンラインに公開できるボスは2体までです。,You can save up to 5 bosses and publish up to 2 online.,最多可保存5个首领，在线发布2个首领。,
+オンラインでは、この4体で作られた SIMPLE のボス戦に挑戦できます。,"Online, you can challenge SIMPLE boss battles made with these four bosses.",在线可挑战用这4种外观制作的 SIMPLE 首领战。,
+HARDCORE でのボス作成は製品版で遊べます。,Building bosses in HARDCORE mode is available in the full version.,完整版可使用 HARDCORE 制作首领。,
+体験版で作ったボスと討伐記録は、同じPCの製品版に引き継げます。,Bosses and defeat records from the trial can be carried over to the full version on the same PC.,体验版制作的首领和讨伐记录可继承到同一台电脑的完整版。,
+体験版から引き継ぐ,Carry Over from Trial,从体验版继承,
+使用率 %.1f%%,Usage Rate %.1f%%,使用率 %.1f%%,
+%dターン目 %s,Turn %d %s,第%d回合 %s,
+%dターン目の候補,Turn %d Candidate,第%d回合的候选,
+%dターン目の次は1ターン目に戻ります,"After turn %d, it goes back to turn 1.",第%d回合之后回到第1回合,
+%dターン目の行動,Turn %d Action,第%d回合的行动,
+%dターン目の設定,Turn %d Settings,第%d回合的设置,
+%dターン目・%s,Turn %d - %s,第%d回合・%s,
+%dターン目・それ以外,Turn %d - Otherwise,第%d回合・其他情况,
+%dターン目・条件 %d,Turn %d - Condition %d,第%d回合・条件 %d,
+%dターン目：%s,Turn %d: %s,第%d回合：%s,
+■ 条件,■ Conditions,■ 条件,
+「それ以外」の行動を設定してください,Set the Otherwise action.,请设置「其他情况」的行动,
+このターンを削除,Delete This Turn,删除此回合,
+それ以外,Otherwise,其他情况,
+それ以外 → %s,Otherwise → %s,其他情况 → %s,
+どの条件も満たさない時に使います,Used when none of the conditions are met.,不满足任何条件时使用,
+ターン開始・終了時に追加する行動,Extra Actions at Turn Start/End,回合开始・结束时追加的行动,
+使用率で抽選,Draw by Usage Rate,按使用率抽取,
+使用率で抽選するには、行動を2つ以上追加してください,"To draw by usage rate, add two or more actions.",按使用率抽取需要添加2个以上的行动,
+使用率の合計: %.1f%%,Total usage rate: %.1f%%,使用率合计: %.1f%%,
+使用率の合計を100%%にしてください（現在%.1f%%）,Make the usage rates add up to 100%% (currently %.1f%%),请使使用率合计为100%%（当前%.1f%%）,
+条件 %d,Condition %d,条件 %d,
+条件が設定されていない行動があります,An action has no condition.,有行动尚未设置条件,
+条件で分岐,Branch by Condition,按条件分支,
+条件の組み合わせ方が設定されていません,How to combine the conditions is not set.,未设置条件的组合方式,
+条件を1つ以上つけてください,Add at least one condition.,请至少附加1个条件,
+条件を1つ以上追加してください,Add at least one condition.,请至少添加1个条件,
+決め方,How to Choose,决定方式,
+決め方が設定されていません,How to choose is not set.,未设置决定方式,
+確定,Fixed,固定,
+行動の設定に不備があります,There is a problem with the action settings.,行动设置有问题,
+通常行動を1ターン以上追加してください,Add normal actions for at least one turn.,请至少添加1回合的普通行动,
+選べる行動がありません,No actions to choose from.,没有可选择的行动,
+（条件なし）,(No condition),（无条件）,
+＋ ターンを追加する,+ Add Turn,＋ 添加回合,
+＋ 候補を追加する,+ Add Candidate,＋ 添加候选,
+＋ 条件を追加する,+ Add Condition,＋ 添加条件,
+＋ 行動を設定する,+ Set Action,＋ 设置行动,
+＋ 覚醒を追加する,+ Add Awakening,＋ 添加觉醒,
+＋ 追加する,+ Add,＋ 添加,
+長押ししてから動かすと、ターンの順番を変えられます,"Press and hold, then drag to change the order of turns.",长按后拖动即可更改回合顺序,
+以下,At Most,以下,
+以上,At Least,以上,
+以降,From,之后,
+まで,Until,之前,
+ごと,Every,每,
+ちょうど,Exactly,正好,
+生存,Alive,存活,
+戦闘不能,Down,倒下,
+状態,State,状态,
+条件,Condition,条件,
+ターン数,Turns,回合数,
+数値,Value,数值,
+比較方法,Comparison,比较方式,
+攻略側生存人数,Surviving Allies,攻略方存活人数,
+特定キャラクターの状態,Character Status,特定角色的状态,
+%d〜%dターン,%d to %d turns,第%d〜%d回合,
+%dターン生き残る,Survive %d turns,存活%d回合,
+まだ%sは倒れない…！！,%s won't fall yet…!!,%s还没有倒下…！！,
+ボスの HP を0にすると勝利です。,You win by bringing the boss's HP to 0.,将首领的 HP 降为0即可获胜。,
+ボスを撃破する（通常）,Defeat the Boss (Standard),击破首领（普通）,
+指定したターンの終わりまで味方が1人でも生き残れば勝利です。ボスの HP を0にしても戦闘は終わらず、ボスは行動を続けます。途中で味方が全滅すると敗北です。,"You win if at least one ally is still standing at the end of the set turn. Bringing the boss's HP to 0 does not end the battle, and the boss keeps acting. You lose if your whole party falls before then.",在指定回合结束前，只要我方有1人存活就能获胜。即使首领的 HP 降为0战斗也不会结束，首领会继续行动。中途我方全灭则败北。,
+指定ターンを生き残る,Survive Set Turns,存活到指定回合,
+挑戦する人に勝利条件を見せるかどうかは、最終確認の公開設定「勝利条件」で決められます。,Whether challengers can see this is set by the Win Condition visibility option in the Final Review.,是否向挑战者显示胜利条件，可在最终确认的公开设置「胜利条件」中决定。,
+生き残るターン数,Turns to Survive,需存活的回合数,
+生き残るターン数を%d〜%dで設定してください,Set the turns to survive between %d and %d.,请将需存活的回合数设置为%d〜%d,
+プレビューを一時停止,Pause previews,暂停预览,
+プレビューを再生,Play previews,播放预览,
+耐久成功！,SURVIVED!,坚守成功！,
+%s の猛攻を耐え抜いた！,You withstood %s's onslaught!,撑过了 %s 的猛攻！,
+クリアターン %d　｜　クリアタイム %s,Turns %d　|　Clear Time %s,通关回合 %d　｜　通关时间 %s,
+このボスの外見は覚醒に対応していません,This boss's appearance can't awaken.,此首领外观不支持觉醒,
+発動ターン,Trigger Turn,发动回合,
+発動タイミング,Trigger Timing,发动时机,
+ステータス設定,Stat Settings,属性设置,
+使用率や指定ターンを設定して手軽にボスを作成,Quickly build a boss by setting usage rates and scripted turns,设置使用率和指定回合，轻松制作首领,
+ターンごとの行動や複雑な発動条件を組み合わせボスの戦術を自由に設計,Freely design a boss's tactics by combining per-turn actions and complex triggers,组合每回合的行动与复杂的发动条件，自由设计首领战术,
+特殊な勝利条件も設定できる上級者向けモード,An advanced mode that also lets you set special victory conditions,还能设置特殊胜利条件的高级模式,
+「行動」では技を作り、使う割合（使用率）や使うターン（指定行動）を決めます。,"In Actions, create skills and set how often they're used (usage rate) or which turn they're used on (scripted actions).",在「行动」中制作技能，并决定使用比例（使用率）或使用回合（指定行动）。,
+竜と朽ちた機械武者は、「行動」でボスの覚醒も設定できます。,"For the Dragon and the Decayed Machine Warrior, you can also set up the boss's awakening in Actions.",龙和腐朽的机械武者可在「行动」中设置首领觉醒。,
+「攻略パーティ」では、味方の能力・技・覚醒の性能も調整できます。,"In Party, you can also adjust your allies' stats, skills, and awakening.",在「攻略队伍」中还能调整同伴的能力・技能・觉醒性能。,
+オンライン挑戦　%d / %d体,Online challenges  %d / %d,在线挑战　%d / %d只,
+挑戦済みのボスには引き続き挑戦できます,Bosses you've fought stay open,挑战过的首领可以继续挑战,
+新しいボスにあと%d体挑戦できます,You can challenge %d more new bosses,还能挑战%d只新首领,
+オンライン挑戦　? / %d体,Online challenges  ? / %d,在线挑战　? / %d只,
+通信できないため、残りの数を確認できません,Can't check how many are left (no connection),无法通信，不能确认剩余数量,
+オンライン挑戦　… / %d体,Online challenges  … / %d,在线挑战　… / %d只,
+確認中…,Checking…,确认中…,
+挑戦を始められませんでした,Couldn't Start the Challenge,无法开始挑战,
+このボスは公開が終わっているため、挑戦できません。,"This boss is no longer published, so it can't be challenged.",此首领已结束发布，无法挑战。,
+通信できなかったため、新しいボスへの挑戦を確認できませんでした。,"Couldn't reach the server, so the challenge against a new boss couldn't be confirmed.",无法通信，不能确认对新首领的挑战。,
+時間をおいて、もう一度お試しください。,Please wait a moment and try again.,请过一段时间再试。,
+体験版のオンライン挑戦,Trial Online Challenges,体验版的在线挑战,
+体験版で新しく挑戦できるボスは15体までです,"In the trial, you can challenge up to 15 different bosses",体验版最多可挑战15只新首领,
+挑戦済みのボスには何度でも再挑戦できます,You can re-challenge bosses you've already fought as many times as you like,挑战过的首领可以反复挑战,
+製品版では、さらに多くのボスに挑戦できます,"In the full version, you can challenge many more bosses",完整版可挑战更多首领,
+はじめる,Start,开始,
+戦闘の遊び方,How to Battle,战斗玩法,
+製品版で解放,Available in Full Version,完整版开放,
+設定,Settings,设置,
+全体の音量,Master Volume,整体音量,
+BGMの音量,Music Volume,BGM音量,
+効果音の音量,Sound Effects Volume,音效音量,
+全画面,Fullscreen,全屏,
+ウィンドウ,Windowed,窗口,
+ヒーロー,The Hero,英雄,
+青い光をまとう正義のヒーロー,A hero clad in blue light,身披蓝光的正义英雄,
+金環の聖獣,Haloed Sacred Beast,金环圣兽,
+金環をいただく聖なる獅子,A holy lion with a gold halo,头戴金环的神圣狮子,
+日蝕を呼ぶ王獣,The beast of the eclipse,呼唤日蚀的王兽,
+白磁のカラー,Porcelain Calla,白瓷马蹄莲,
+白磁の花をいただく貴婦人,A lady crowned in porcelain,头戴白瓷之花的贵妇,
+喪に染まった花の女王,A flower queen in mourning,染上丧色的花之女王,
+熔鉱炉の番人,Furnace Warden,熔炉守卫,
+溶岩の炉を抱く番人,A warden with a lava heart,怀抱熔岩之炉的守卫,
+大地を噴き上げる巨神,A giant who erupts the land,喷涌大地的巨神,
+振り子の給仕長,Pendulum Steward,钟摆侍者长,
+懐中時計の顔を持つ給仕長,A pocket-watch-faced steward,以怀表为面的侍者长,
+戦闘の速さ（演出を2倍の速さで見る）,Battle speed (play actions at 2x),战斗速度（以2倍速观看演出）,
+アカウント,Account,账号,
+あなたの記録,Your records,你的记录,
+プレイヤー,Player,玩家,
+記録の開始 %s,Records since %s,记录开始 %s,
+挑戦した回数,Challenges,挑战次数,
+勝った回数,Wins,胜利次数,
+作ったボス,Bosses Made,制作的首领,
+公開中のボス,Published Bosses,发布中的首领,
+倒したボス,Defeated Bosses,击败的首领,
+倒したボス,Defeated,击败的首领,stat_card
+%d 体,%d,%d 只,
+お気に入り,Favorites,收藏,
+準備中,Coming soon,准备中,
+まだ倒したボスはいません。挑戦で勝つと、ここに並びます。,No defeated bosses yet. Win a challenge and it will appear here.,还没有击败过首领。挑战获胜后会显示在这里。,
+まだボスを作っていません。,You haven't made a boss yet.,还没有制作过首领。,
+（名前の記録なし）,(name not recorded),（无名称记录）,
+難関,Brutal,难关,
+クリアチェック済み,Clear-checked,已通过通关验证,
+作成中,In progress,制作中,
 "朽ちぬは身にあらず
 ただ君への想いなり","What does not decay is not this body,
-but my devotion to you."
+but my devotion to you.","不朽的并非此身
+唯有对你的思念",
 "よく止めてくれた…
 感謝する","You stopped me…
-Thank you."
-見事だ。汝を認めよう。,Magnificent. I deem thee worthy.
+Thank you.","谢谢你阻止了我…
+感激不尽",
+見事だ。汝を認めよう。,Magnificent. I deem thee worthy.,精彩。吾认可汝。,
 "私もいつか…
 誰かの記憶に咲けるかしら…","Someday, will I too…
-bloom in someone's memory…?"
+bloom in someone's memory…?","总有一天…
+我也能在谁的记忆里绽放吗…",
 "いやはや見事なお手並み…
 素晴らしい幕引きです。","Well, well… splendidly done…
-A most fitting final curtain."
-BGM,Music
-%d 曲,%d tracks
-メニューの曲,Menu Music
-ボスの曲,Boss Music
-再生中,Now Playing
-一時停止中,Paused
-曲を選んでください,Choose a track
-前の曲,Previous
-次の曲,Next
-再生,Play
-一時停止,Pause
-覚醒前,Normal
-どの曲も、ゲームの中と同じところでくり返します。,"Every track loops at the same point as it does in the game."
-製品版では、すべてのボスの曲を聴けます。,"The full version lets you listen to every boss's music."
-ホーム,Home
-ボス作成の画面,Boss Creator
-挑戦のボス選び,Choosing a Challenge
-タイトル画面,Title Screen
-作曲：%s,Music by %s
-Challengers are asleep.,Challengers are asleep.
-Everyone is awake now.,Everyone is awake now.
-Make it a little meaner.,Make it a little meaner.
-Pick one you can't beat.,Pick one you can't beat.
-Every win is written down.,Every win is written down.
-It's only a slime.,It's only a slime.
-蒼牙,Azure Fang
-鉄律,Iron Creed
-The sky belongs to it.,The sky belongs to it.
-Now the sky is falling.,Now the sky is falling.
-Nobody is there.,Nobody is there.
-The stone remembers.,The stone remembers.
-錆鞘,Sheathed in Rust
-墨刃,Drawn in Ink
-The radio is still on.,The radio is still on.
-Gravity let go.,Gravity let go.
-A gentleman never hurries.,A gentleman never hurries.
-His eyes are red now.,His eyes are red now.
-Someone loved it once.,Someone loved it once.
-It still wants a hug.,It still wants a hug.
-The city calls for a hero.,The city calls for a hero.
-No one is coming to save you.,No one is coming to save you.
-"Kneel, and it may spare you.","Kneel, and it may spare you."
-It spares no one now.,It spares no one now.
-A white flower for the chapel.,A white flower for the chapel.
-It blooms where you fall.,It blooms where you fall.
-The furnace never sleeps.,The furnace never sleeps.
-Everything melts eventually.,Everything melts eventually.
-Dinner is served on time.,Dinner is served on time.
-This is the last course.,This is the last course.
-公開できない言葉が含まれています。名前やメッセージを直してください。,It contains a word that cannot be published. Please change the names or the message.
-公開できない言葉（「%s」）が含まれています。名前やメッセージを直してください。,"It contains a word that cannot be published (""%s""). Please change the names or the message."
-このボスは管理者によって公開が止められています。,Publishing this boss has been stopped by the administrator.
-このアカウントは管理者によって公開が止められています。,Publishing from this account has been stopped by the administrator.
-初期のアイコン,Default Icon
-画像を変える,Change Picture
-公開中のボスはありません。ボス作成の最後の画面でオンラインに公開できます。,No bosses published yet. You can publish one on the last screen of the Boss Creator.
-画像を選ぶ,Choose a Picture
-公開したボスの作者名の横にも出ます,Also shown next to your name on the bosses you publish
-やめる,Cancel
-決める,Choose
-選んでいる画像,Selected picture
-お問い合わせ,Contact
-コピー,Copy
-メールを開く,Open Mail
-コピーしました,Copied
-体験版,Trial
-製品版,Full Version
-Makers & Challengers お問い合わせ（%s）,Makers & Challengers Support (%s)
-メールを開けませんでした。アドレスをコピーしてください,Could not open mail. Please copy the address.
-味方の覚醒,Awakened Allies
-覚醒したボス,Awakened Bosses
-スライムの雫,Slime Drop
-月に吠える,Howl at the Moon
-黒い兜,Black Helm
-竜の玉,Dragon Orb
-鬼火,Will-o'-Wisp
-核の石,Core Stone
-墨の円相と刀,Ink Circle and Blade
-環のある星,Ringed Planet
-紅の眼差し,Crimson Gaze
-ボタンの目,Button Eye
-ヒーローの紋章,Hero Crest
-金環,Golden Ring
-白磁の花,Porcelain Flower
-熔けた核,Molten Core
-懐中時計,Pocket Watch
-勇者の剣,Hero's Sword
-銀の呼び鈴,Silver Bell
-癒しの杖,Healing Staff
-旅の笠,Traveler's Hat
-鉄の槌,Iron Hammer
-ボスのしるし,Boss Sigils
-味方の得物,Ally Gear
-無名,Anonymous
-無名,Nameless,default_name
-名前を変える,Change Name
-アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。,Your name on your account page and published bosses. Blank shows Anonymous.
-STEP1 外見と基本情報,STEP1 Appearance
-STEP2 能力,STEP2 Stats
-STEP4 攻略パーティ,STEP4 Party
-遊び方,How to Play
-ボスの作り方,Making Bosses
-SIMPLE の作り方,Making SIMPLE
-HARDCORE の作り方,Making HARDCORE
-メニュー,Menu
-%sのボス,%s Bosses
-SIMPLE／HARDCORE に戻る,Back to SIMPLE / HARDCORE
-SIMPLE に戻る,Back to SIMPLE
-まだボスがいません,No bosses yet
-未挑戦のボスはありません,No unchallenged bosses
-まだ挑戦の記録がありません,No challenge records yet
-%sを たおした！,%s was defeated!
-%sの もうこうを たえぬいた！,You outlasted %s!
-パーティは ぜんめつした……,Your party has fallen...
-クリアターン,Turns
-倍,x
-HP回復,HP Recovery
-カセットを選ぶ,Choose a Cartridge
-中に入れられるしくみが違います,Each one holds different mechanics
-作成を始めた後は、モードを変更できません。,You can't change the mode after you start building.
-かんたん,Easy
+A most fitting final curtain.","手法真是精彩…
+堪称绝妙的谢幕。",
+BGM,Music,BGM,
+%d 曲,%d tracks,%d 首,
+メニューの曲,Menu Music,菜单曲目,
+ボスの曲,Boss Music,首领曲目,
+再生中,Now Playing,播放中,
+一時停止中,Paused,已暂停,
+曲を選んでください,Choose a track,请选择曲目,
+前の曲,Previous,上一首,
+次の曲,Next,下一首,
+再生,Play,播放,
+一時停止,Pause,暂停,
+覚醒前,Normal,觉醒前,
+どの曲も、ゲームの中と同じところでくり返します。,Every track loops at the same point as it does in the game.,每首曲子都会在与游戏中相同的位置循环。,
+製品版では、すべてのボスの曲を聴けます。,The full version lets you listen to every boss's music.,完整版可聆听所有首领的曲目。,
+ホーム,Home,主页,
+ボス作成の画面,Boss Creator,创建首领画面,
+挑戦のボス選び,Choosing a Challenge,选择挑战的首领,
+タイトル画面,Title Screen,标题画面,
+作曲：%s,Music by %s,作曲：%s,
+Challengers are asleep.,Challengers are asleep.,Challengers are asleep.,
+Everyone is awake now.,Everyone is awake now.,Everyone is awake now.,
+Make it a little meaner.,Make it a little meaner.,Make it a little meaner.,
+Pick one you can't beat.,Pick one you can't beat.,Pick one you can't beat.,
+Every win is written down.,Every win is written down.,Every win is written down.,
+It's only a slime.,It's only a slime.,It's only a slime.,
+蒼牙,Azure Fang,苍牙,
+鉄律,Iron Creed,铁律,
+The sky belongs to it.,The sky belongs to it.,The sky belongs to it.,
+Now the sky is falling.,Now the sky is falling.,Now the sky is falling.,
+Nobody is there.,Nobody is there.,Nobody is there.,
+The stone remembers.,The stone remembers.,The stone remembers.,
+錆鞘,Sheathed in Rust,锈鞘,
+墨刃,Drawn in Ink,墨刃,
+The radio is still on.,The radio is still on.,The radio is still on.,
+Gravity let go.,Gravity let go.,Gravity let go.,
+A gentleman never hurries.,A gentleman never hurries.,A gentleman never hurries.,
+His eyes are red now.,His eyes are red now.,His eyes are red now.,
+Someone loved it once.,Someone loved it once.,Someone loved it once.,
+It still wants a hug.,It still wants a hug.,It still wants a hug.,
+The city calls for a hero.,The city calls for a hero.,The city calls for a hero.,
+No one is coming to save you.,No one is coming to save you.,No one is coming to save you.,
+"Kneel, and it may spare you.","Kneel, and it may spare you.","Kneel, and it may spare you.",
+It spares no one now.,It spares no one now.,It spares no one now.,
+A white flower for the chapel.,A white flower for the chapel.,A white flower for the chapel.,
+It blooms where you fall.,It blooms where you fall.,It blooms where you fall.,
+The furnace never sleeps.,The furnace never sleeps.,The furnace never sleeps.,
+Everything melts eventually.,Everything melts eventually.,Everything melts eventually.,
+Dinner is served on time.,Dinner is served on time.,Dinner is served on time.,
+This is the last course.,This is the last course.,This is the last course.,
+公開できない言葉が含まれています。名前やメッセージを直してください。,It contains a word that cannot be published. Please change the names or the message.,包含无法公开的词语。请修改名称或留言。,
+公開できない言葉（「%s」）が含まれています。名前やメッセージを直してください。,"It contains a word that cannot be published (""%s""). Please change the names or the message.",包含无法公开的词语（「%s」）。请修改名称或留言。,
+このボスは管理者によって公開が止められています。,Publishing this boss has been stopped by the administrator.,此首领已被管理员停止发布。,
+このアカウントは管理者によって公開が止められています。,Publishing from this account has been stopped by the administrator.,此账号已被管理员停止发布。,
+初期のアイコン,Default Icon,初始图标,
+画像を変える,Change Picture,更改图像,
+公開中のボスはありません。ボス作成の最後の画面でオンラインに公開できます。,No bosses published yet. You can publish one on the last screen of the Boss Creator.,没有发布中的首领。可在创建首领的最后一个画面在线发布。,
+画像を選ぶ,Choose a Picture,选择图像,
+公開したボスの作者名の横にも出ます,Also shown next to your name on the bosses you publish,也会显示在已发布首领的作者名旁边,
+やめる,Cancel,取消,
+決める,Choose,确定,
+選んでいる画像,Selected picture,当前选择的图像,
+お問い合わせ,Contact,联系我们,
+コピー,Copy,复制,
+メールを開く,Open Mail,打开邮件,
+コピーしました,Copied,已复制,
+体験版,Trial,体验版,
+製品版,Full Version,完整版,
+Makers & Challengers お問い合わせ（%s）,Makers & Challengers Support (%s),Makers & Challengers 咨询（%s）,
+メールを開けませんでした。アドレスをコピーしてください,Could not open mail. Please copy the address.,无法打开邮件。请复制地址,
+味方の覚醒,Awakened Allies,同伴的觉醒,
+覚醒したボス,Awakened Bosses,觉醒的首领,
+スライムの雫,Slime Drop,史莱姆的水滴,
+月に吠える,Howl at the Moon,对月长嚎,
+黒い兜,Black Helm,黑色头盔,
+竜の玉,Dragon Orb,龙之宝珠,
+鬼火,Will-o'-Wisp,鬼火,
+核の石,Core Stone,核心之石,
+墨の円相と刀,Ink Circle and Blade,墨之圆相与刀,
+環のある星,Ringed Planet,带环的星,
+紅の眼差し,Crimson Gaze,红色目光,
+ボタンの目,Button Eye,纽扣之眼,
+ヒーローの紋章,Hero Crest,英雄徽章,
+金環,Golden Ring,金环,
+白磁の花,Porcelain Flower,白瓷之花,
+熔けた核,Molten Core,熔化的核心,
+懐中時計,Pocket Watch,怀表,
+勇者の剣,Hero's Sword,勇者之剑,
+銀の呼び鈴,Silver Bell,银色摇铃,
+癒しの杖,Healing Staff,治愈之杖,
+旅の笠,Traveler's Hat,旅之斗笠,
+鉄の槌,Iron Hammer,铁锤,
+ボスのしるし,Boss Sigils,首领的印记,
+味方の得物,Ally Gear,同伴的武器,
+無名,Anonymous,无名,
+無名,Nameless,无名,default_name
+名前を変える,Change Name,更改名称,
+アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。,Your name on your account page and published bosses. Blank shows Anonymous.,显示在账号页面和已发布首领作者名处的名称。留空则显示「无名」。,
+STEP1 外見と基本情報,STEP1 Appearance,STEP1 外观与基本信息,
+STEP2 能力,STEP2 Stats,STEP2 能力,
+STEP4 攻略パーティ,STEP4 Party,STEP4 攻略队伍,
+遊び方,How to Play,玩法,
+ボスの作り方,Making Bosses,首领的制作方法,
+HARDCORE の作り方,Making HARDCORE,HARDCORE 的制作方法,
+メニュー,Menu,菜单,
+%sのボス,%s Bosses,%s的首领,
+SIMPLE／HARDCORE に戻る,Back to SIMPLE / HARDCORE,返回 SIMPLE／HARDCORE,
+SIMPLE に戻る,Back to SIMPLE,返回 SIMPLE,
+まだボスがいません,No bosses yet,还没有首领,
+未挑戦のボスはありません,No unchallenged bosses,没有未挑战的首领,
+まだ挑戦の記録がありません,No challenge records yet,还没有挑战记录,
+%sを たおした！,%s was defeated!,击败了 %s！,
+%sの もうこうを たえぬいた！,You outlasted %s!,撑过了 %s 的猛攻！,
+パーティは ぜんめつした……,Your party has fallen...,队伍全军覆没……,
+クリアターン,Turns,通关回合,
+倍,x,倍,
+HP回復,HP Recovery,HP恢复,
+カセットを選ぶ,Choose a Cartridge,选择卡带,
+中に入れられるしくみが違います,Each one holds different mechanics,可装入的机制不同,
+作成を始めた後は、モードを変更できません。,You can't change the mode after you start building.,开始制作后无法更改模式。,
+かんたん,Easy,简单,
+SIMPLE で作る,Build in SIMPLE,用 SIMPLE 制作,
+作り込む,In Depth,深入打造,
+HARDCORE で作る,Build in HARDCORE,用 HARDCORE 制作,
+%d本・更新が新しい順,"%d cartridges, newest first",%d盘・按更新时间排序,
+%d本が一致・全%d本,%d matching of %d,%d盘符合・共%d盘,
+カセットを棚にしまいます。,The cartridge goes on your shelf.,将卡带收进架子。,
+オンラインに公開する,Publish Online,在线发布,
+世界中の人が、このカセットに挑戦できるようになります,Players worldwide will be able to challenge it,世界各地的玩家都能挑战这盘卡带,
+テストバトルで遊ぶ,Play a Test Battle,进行测试战斗,
+自分で戦って確かめる（記録は残りません）,Try it out yourself (no records are kept),亲自战斗来确认（不留记录）,
+編集に戻る,Back to Editing,返回编辑,
+作った内容をもう一度直す（STEP1〜%dへ）,Change what you made (STEP 1-%d),重新修改制作内容（回到STEP1〜%d）,
+保存したボス戦の一覧へ,To Saved Boss Battles,前往已保存的首领战列表,
+ホームへ戻る,Back to Home,返回主页,
+完成！,Complete!,完成！,
+カセットができました。,Your cartridge is ready.,卡带制作完成。,
+カセットを棚にしまいました。,The cartridge is on your shelf.,卡带已收进架子。,
+オンラインに公開しました,Published online,已在线发布,
+公開ID,Public ID,公开ID,
+写す,Copy,复制,
+写しました,Copied,已复制,
+公開中（ID %s）,Public (ID %s),发布中 %s,
+まだ公開していません,Not published yet,尚未发布,
+済み,Done,已完成,
+まだです,Not yet,未完成,
+世界中の人が、このカセットに挑戦できます,Players around the world can challenge this cartridge,世界各地的玩家都能挑战这盘卡带,
+Steamにつながっていないため、今は公開できません,Can't publish right now because Steam is not connected,未连接到Steam，目前无法发布,
+ボスの名前,Boss Name,首领名称,
+ラベルに印刷されます,Printed on the label,会印在标签上,
+ボスの外見,Boss Appearance,首领外观,
+シールを選ぶと左のカセットに貼られます,Pick a sticker to put it on the cartridge at left,选择贴纸后会贴到左边的卡带上,
+シールを選んでください,Choose a sticker,请选择贴纸,
+覚醒の姿がある,Has an awakened form,有觉醒姿态,
+動きを見て選ぶ,Preview & Pick,看动作再选择,
+強さ,Strength,强度,
+押すとシールが貼られます。もう一度押すとはがせます,Press to add a sticker. Press again to peel it off,点击即可贴上贴纸。再次点击可撕下,
+受けるダメージが増える,Takes more damage,受到的伤害增加,
+受けるダメージが減る,Takes less damage,受到的伤害减少,
+覚醒すると、この姿になる,Awakening turns it into this,觉醒后变成这个姿态,
+生存人数,Allies Alive,存活人数,
+仲間の状態,Ally Status,同伴状态,
+覚醒する条件,Awakening Conditions,觉醒条件,
+条件なし,No conditions,无条件,
+姿が変わる,Form changes,姿态改变,
+流れ,Flow,流程,
+使用率 %s,Usage %s,使用率%s,
+1ターンずつ順番に使う,"Used in order, one per turn",按顺序每回合使用一个,
+条件を満たすと、姿と強さが変わる,Changes form and strength when conditions are met,满足条件后姿态和强度会改变,
+%dターン目の%s,Turn %d: %s,第%d回合%s,
+はじめ,Start,开始时,
+終わり,End,结束时,
+まだ入っていません,Nothing here yet,还没有装入,
+合計,Total,合计,
+合計が100%になると保存できます,You can save once the total is 100%,合计为100%即可保存,
+候補 %d,Option %d,候选 %d,
+候補から割合で1つ選びます,Picks one option by its rate,按比例从候选中选1个,
+"候補は2つ以上にします。
+同じターンで、条件と使用率は組み合わせません。","Add two or more options.
+Conditions and usage rates can't be mixed in the same turn.","候选请设为2个以上。
+同一回合不能同时组合条件和使用率。",
+%sなら,If %s,若%s,
+直す,Edit,修改,
+行動を選ぶ,Choose an Action,选择行动,
+上の条件から順に見ます,Conditions are checked from the top,从上方的条件开始依次判断,
+行動は「すでにある行動」から選ぶか、その場で新しく作れます。,"Pick from your existing actions, or create a new one here.",行动可从「已有行动」中选择，也可当场制作。,
+このターンは毎回この行動を使います,This action is always used on this turn,此回合每次都使用这个行动,
+使うターン,Turn to Use,使用的回合,
+マスを押すか、数字で決めます,Press a square or enter a number,点击格子或输入数字决定,
+使い方,How It's Used,使用方式,
+この技だけを使います,Uses only this skill,只使用这个技能,
+通常行動の前に、もう1回動きます,Acts once more before the normal action,在普通行动之前再行动1次,
+通常行動の後に、もう1回動きます,Acts once more after the normal action,在普通行动之后再行动1次,
+できあがり,Result,完成后的样子,
+毎ターンこの中からどれか1つを使う,Uses one of these every turn,每回合从中使用一个,
+決めたターンに必ず使う,Always used on the chosen turn,在指定回合必定使用,
+このボスに挑む時の仲間の強さを変えます,Change your allies' strength for this boss,更改挑战此首领时同伴的强度,
+使える技,Usable Skills,可用技能,
+標準値へ戻す,Reset to Default,恢复标准值,
+チェックを外した技は、この挑戦では使えません。,Unchecked skills can't be used in this challenge.,取消勾选的技能在此挑战中无法使用。,
+挑戦する人はここで決めた仲間で戦います,Challengers fight with the allies you choose here,挑战者使用这里决定的同伴战斗,
+"押すと控えから
+入れられます","Press to add
+from the bench","点击可从候补中
+加入",
+控え,Bench,候补,
+入れる,Add,加入,
+押すと空きに入ります,Press to add,点击即可加入空位,
+押すと選べます,Press to select,点击即可选择,
+変更あり,Changed,有更改,
+標準,Default,标准,
+技の強さ,Skill Strength,技能强度,
+倍率と、使うのに必要な SP,Multiplier and the SP needed to use it,倍率与使用所需的 SP,
+技,Skill,技能,
+消費SP,SP Cost,消耗SP,
+戻す,Reset,还原,
+クリアチェックを始める,Start Clear Check,开始通关验证,
+作った内容,What You Made,制作内容,
+ためす,Try It,测试,
+せつめいしょ,Manual,说明书,
+挑戦する人が読みます,Challengers will read this,供挑战者阅读,
+クリエイター一覧へ,To Creator List,返回制作列表,
+仲間,Allies,同伴,
+何度でも試せます。記録は残りません。,Try as many times as you like. No records are kept.,可反复测试。不留记录。,
+できました,Done,已完成,
+作者が勝つと、オンラインに公開できます,"Once you win as the creator, you can publish it online",作者获胜后即可在线发布,
+公開する情報,Public Info,公开的信息,
+すべて隠す,Hide All,全部隐藏,
+クリアチェックが終わると押せます,Available after the Clear Check,通关验证完成后即可点击,
+挑戦する人の勝ちかた,How Challengers Win,挑战者的获胜方式,
+ボスを撃破する,Defeat the Boss,击破首领,
+ボスの HP を 0 にすると勝利です。,Bring the boss's HP to 0 to win.,首领的 HP 降为 0 即可获胜。,
+決めたターンの終わりまで、味方が1人でも残れば勝利です。ボスの HP を 0 にしても戦いは続きます。,Win if at least one ally survives until the end of the chosen turn. The battle continues even if the boss's HP hits 0.,到指定回合结束时，只要有1名同伴存活即可获胜。即使首领的 HP 降为 0，战斗也会继续。,
+ターン（%d〜%d）,Turns (%d-%d),回合（%d〜%d）,
+勝ちかたを挑戦する人に見せるかは、最終確認の「公開する情報」で決められます。,"""Public Info"" in Final Review decides if challengers see this.",是否向挑战者显示获胜方式，可在最终确认的「公开的信息」中决定。,
+空のカセットに、ボスを組み込みます。,Build a boss into a blank cartridge.,将首领装进空白卡带。,
+作りはじめる,Start Building,开始制作,
+SIMPLE と HARDCORE から選べます。,Choose SIMPLE or HARDCORE.,可从 SIMPLE 和 HARDCORE 中选择。,
+SIMPLE で作れます。,Build in SIMPLE.,可用 SIMPLE 制作。,
+保存したボス戦はまだありません。,No saved boss battles yet.,还没有已保存的首领战。,
+作ったカセットはここに並びます。,Cartridges you make are lined up here.,制作的卡带会排列在这里。,
+カセットが %d本 あります。,You have %d cartridges.,共有 %d 盘卡带。,
+最後に直したのは「%s」 %d/%d,"Last edited: ""%s"" %d/%d",最后修改的是「%s」 %d/%d,
+下書き（未完成）,Draft (unfinished),草稿（未完成）,
+公開できませんでした,Couldn't publish,发布失败,
+オンラインに公開,Publish Online,在线发布,
+世界中のプレイヤー,Players worldwide,世界各地的玩家,
+カセットのデータを送っています,Sending the cartridge data,正在发送卡带数据,
+公開しました！,Published!,发布成功！,
+世界中の人が挑戦できます,Players around the world can challenge it,世界各地的玩家都能挑战,
+最大SP,Max SP,最大SP,
+%s・%s・威力%d,%s / %s / Power %d,%s・%s・威力%d,
+ほかの行動 %s,Other actions %s,其他行动 %s,
+この技 %s,This skill %s,此技能 %s,
+勝利：%s,Win: %s,胜利：%s,
+%dターンの並び,%d-turn sequence,%d回合的排列,
+%dつ,%d,%d个,
+%d個,%d,%d个,
+指定%s,%s scripted,指定%s,
+%s＋指定%s,%s + %s scripted,%s＋指定%s,
+%s / 単体 / 威力%d,%s / Single / Power %d,%s / 单体 / 威力%d,
+%s / 全体 / 威力%d,%s / All / Power %d,%s / 全体 / 威力%d,
+%s / 威力%d,%s / Power %d,%s / 威力%d,
+自己回復 / %s %.1f%%,Heal / %s %.1f%%,自我恢复 / %s %.1f%%,
+自己回復 / %s HP%d,Heal / %s HP%d,自我恢复 / %s HP%d,
+ATK自己強化 ×%.2f / %dターン,Self ATK Buff ×%.2f / %d Turns,ATK自我强化 ×%.2f / %d回合,
+あり,Yes,有,
+%sなど,%s…,%s等,
+（HARDCORE）, (HARDCORE),（HARDCORE）,
+（SIMPLE）, (SIMPLE),（SIMPLE）,
+体力,Health,体力,
+攻撃力,Attack,攻击力,
+素早さ,Speed,速度,
+技のくわしい中身,Skill Details,技能的详细内容,
+モード：%s,Mode: %s,模式：%s,
+未確認,Unchecked,未确认,
+作りかけのカセットはありません,No cartridges in progress yet,没有制作到一半的卡带,
+%s　のつづきから,Continue %s,从 %s 继续,
+%s　%d/%d に直したところから,"%s, from your edit on %d/%d",%s　从%d/%d修改处继续,
+みんなのカセットで遊ぶ,Play everyone's cartridges,游玩大家的卡带,
+カセットを作って公開する,Make and share cartridges,制作并发布卡带,
+おしらせ,News,通知,
+つづき,Continue,继续,
+カセットを公開すると、おしらせが届きます,Share a cartridge to get news here,发布卡带后会收到通知,
+新しいおしらせはありません,No news yet,没有新的通知,
+「%s」に新しく %d人 が挑戦しました,"""%s"" got %d new challengers",「%s」新增了 %d 名挑战者,
+「%s」に %d人 が挑戦しました,"""%s"" has had %d challengers",「%s」有 %d 名挑战者,
+画面,Screen,画面,
+言語,Language,语言,
+とじる,Close,关闭,
+終了,Quit,退出,
+Makers & Challengers を終了しますか？,Quit Makers & Challengers?,要退出 Makers & Challengers 吗？,
+作ったカセットは保存されています。,Your cartridges are saved.,制作的卡带已经保存。,
+%d種類,%d pictures,%d种,
+選んだ画像,Selected picture,选择的图像,
+もどる,Back,返回,
+会員証,MEMBER CARD,会员证,
+曲のならび,Track List,曲目列表,
+ミュージックプレイヤー,Music Player,音乐播放器,
+「%s」でさがした結果,"Results for ""%s""",「%s」的搜索结果,
+おまかせで選んだ1本,A random pick,随机选出的1盘,
+おまかせで1本,Pick for me,随机选1盘,
+%d / %d ページ,Page %d / %d,%d / %d 页,
+勝ちかた,To win,获胜方式,
+ひみつ,Secret,秘密,
+作者クリア,Maker clear,作者通关,
+まだ,Not yet,未完成,
+使う仲間,Party,同伴,
+このカセットで挑戦する,Play this cartridge,挑战这盘卡带,
+ボスを撃破,Defeat the boss,击破首领,
+前の,Prev,上一盘,
+次の,Next,下一盘,
+棚にもどす,Back to shelf,放回架子,
+はこのうら,Back of the box,盒子背面,
+作 %s,by %s,作者 %s,
+公開日 %s,Published %s,发布 %s,
+挑戦した人,Challengers,挑战人数,
+スクロールで続きが読めます,Scroll to read more,滚动可继续阅读,
+挑戦 %s,Tried %s,挑战%s,
+クリア %s,Clear %s,通关%s,
+弱点,Weak to,弱点,box_back
+耐性,Resists,抗性,box_back
+勝利条件,Win Rule,胜利条件,box_back
+外見,Boss,外观,box_back
+ボスの技,Boss Moves,首领技能,
+くわしく見る,More Info,查看详情,
+ボスHPが,Boss HP is,首领HP,
+生き残りが,Allies alive,存活人数,
+ターン目,Turn,回合,
+人,allies,人,
+が,is,处于,
+なら,then,时,
+になったら,then,时,
+＋ 条件を足す,+ Add Condition,＋ 增加条件,
+この条件を削除,Remove This Condition,删除此条件,
+最大HPの割合,% of Max HP,最大HP的比例,
+決まった量,Fixed Amount,固定数量,
+続くターン,Turns,持续回合,
+強化後ATK,ATK After Buff,强化后ATK,
+%d を回復（最大HPの%.1f%%）,Heals %d (%.1f%% of max HP),恢复 %d（最大HP的%.1f%%）,
+最大HPの%s%%（%d）を回復,Heals %s%% of max HP (%d),恢复最大HP的%s%%（%d）,
+ATK%s倍（%dターン）,ATK x%s (%d turns),ATK%s倍（%d回合）,
+HP%d回復,Heal %d HP,恢复%d HP,
+挑戦済みはまた遊べます,Replays are still OK,挑战过的可再次游玩,
+新しいボスはあと%d体,%d new bosses left,新首领还剩%d只,
+残りの数は確認できません,Can't check what's left,无法确认剩余数量,
+自分の番,Your Turn,自己的回合,
+味方の番になったら通常攻撃・スキル・防御から1つ選びます。,"When an ally's turn comes, pick a normal attack, a skill, or guard.",轮到同伴行动时，从普通攻击・技能・防御中选择1个。,
+スキルを使うとSPが減ります。,Skills use up SP.,使用技能会消耗SP。,
+勝ちと負け,Win or Lose,胜利与败北,
+ボスのHPを0にすると勝ちです。味方が全員倒れると負けです。,Bring the boss's HP to 0 to win. You lose if every ally falls.,将首领的HP降为0即可获胜。同伴全员倒下则败北。,
+弱点の属性で攻撃するとダメージが増えます。,Attacks of an element the boss is weak to deal more damage.,用弱点属性攻击会增加伤害。,
+使用率と指定ターンを決めるだけで手軽に作れます。,Just set usage rates and scripted turns to make a boss.,只需决定使用率和指定回合，就能轻松制作。,
+STEP の順に作ります,Make It Step by Step,按 STEP 的顺序制作,
+画面の下の「次へ」で次の STEP へ進みます。上の番号を押すと前の STEP に戻れます。,Press Next at the bottom to move on. Press a number at the top to go back to an earlier step.,点击画面下方的「下一步」进入下一个 STEP。点击上方的编号可返回之前的 STEP。,
+全部できたらカセットの完成です。,Finish them all and your cartridge is complete.,全部完成后卡带就制作好了。,
+使用率と指定ターンを決めるだけで手軽に作れます。はじめての人向けです。,Just set usage rates and scripted turns. Best for your first boss.,只需决定使用率和指定回合，就能轻松制作。适合初次制作的玩家。,
+ターンごとの行動や条件や勝利条件まで作り込めます。,"Design every turn, with conditions and special win conditions.","每回合的行动・条件・胜利条件
+都可深入设置。",
+作り始めた後はモードを変えられません。,You can't change the mode after you start.,开始制作后无法更改模式。,
+「編集」で名前を決めます。名前はカセットのラベルに印刷されます。,Press Edit to name your boss. The name is printed on the label.,在「编辑」中决定名称。名称会印在卡带的标签上。,
+シールを選ぶとカセットに貼られます。星のついたボスは覚醒できます。,Pick a sticker to put it on the cartridge. Bosses with a star can awaken.,选择贴纸后会贴到卡带上。带星星的首领可以觉醒。,
+技の動きも見られます。,You can also watch how it moves.,还能查看技能的动作。,
+HP・ATK（攻撃力）・SPD（素早さ）を決めます。つまみでも数字でも決められます。,"Set HP, ATK and SPD with the slider or by typing a number.",决定HP・ATK（攻击力）・SPD（速度）。可用滑块或数字设置。,
+弱点と耐性,Weakness and Resistance,弱点与抗性,
+弱点の属性は受けるダメージが増えます。耐性の属性は減ります。,The boss takes more damage from its weakness and less from its resistance.,弱点属性会使受到的伤害增加。抗性属性则会减少。,
+シールを押すと貼られます。もう一度押すとはがせます。,Press a sticker to put it on. Press again to peel it off.,点击贴纸即可贴上。再次点击可撕下。,
+行動の決めかた,Choosing Actions,行动的决定方式,
+毎ターン、ボスは「通常行動」から1つ選んで使います。,Every turn the boss picks one of its Normal Actions.,"首领每回合从「普通行动」中
+选择1个使用。",
+数字は「使用率」です。大きいほどよく使います。合計が100%になるように決めます。,The number is the usage rate. Higher means used more often. Make them add up to 100%.,数字是「使用率」。数字越大越常使用。请使合计为100%。,
+「3ターン目は必ずこの技」と決められます。,"You can decide ""always use this skill on turn 3"".",可以决定「第3回合必定使用这个技能」。,
+覚醒は条件を設定してその条件を満たすと姿と強さを変えることができます。,"Set a condition, and when it is met the boss changes its form and strength.","设置觉醒条件后，
+满足条件时姿态和强度会改变。",
+行動の作り方,Making an Action,行动的制作方法,
+技の中身,What It Does,技能内容,
+種類（攻撃・自己強化・自己回復）を選びます。攻撃なら対象と属性も決めます。,"Pick a type: attack, self-buff or self-heal. For attacks, also pick the target and element.",选择种类（攻击・自我强化・自我恢复）。攻击还要决定目标和属性。,
+威力,Power,威力,
+ATK倍率で決まります。右の基準ダメージが目安です。,Set by the ATK multiplier. Use the base damage on the right as a guide.,"由ATK倍率决定。
+右侧的基准伤害可供参考。",
+その行動を使う割合です。0%の行動は使われません。,How often the action is used. Actions at 0% are never used.,使用该行动的比例。0%的行动不会被使用。,
+何ターン目に使うかを決めます。そのターンに1回だけ使います。,Decide which turn it is used on. It is used once on that turn.,"决定在第几回合使用。
+只在该回合使用1次。",
+12ターン目からは数字の欄に入れます。,"From turn 12 on, type the number.",第12回合起请在数字栏中输入。,
+3つの中から選びます。,Choose one of three.,从3种方式中选择。,
+「追加で使う」は通常行動とは別にもう1回動きます。,"""Added"" means one more action on top of the normal one.","「额外使用」会在普通行动之外
+再行动1次。",
+覚醒した時の効果,When It Awakens,觉醒时的效果,
+覚醒した時にATKを上げます。倍率と続くターンを決めます。,Raises ATK on awakening. Set the multiplier and how many turns it lasts.,觉醒时提高ATK。决定倍率和持续回合。,
+覚醒できるのは星のついた外見だけです。,Only appearances with a star can awaken.,只有带星星的外观才能觉醒。,
+覚醒した時にHPを回復します。最大HPの割合か決まった量で決めます。,"Restores HP on awakening, by a share of max HP or a fixed amount.","觉醒时恢复HP。
+按最大HP的比例或固定数量决定。",
+どちらもつけずに姿だけ変えることもできます。,"You can also change only the form, with neither effect.",也可以两者都不加，只改变姿态。,
+条件を決める,Set a Condition,决定条件,
+ボスHP・ターン・生存人数・仲間の状態から選んで数字を決めます。,"Choose boss HP, turn, allies alive or ally status, then set the number.",从首领HP・回合・存活人数・同伴状态中选择并决定数字。,
+この例はボスのHPが半分になると覚醒します。,In this example the boss awakens at half HP.,此例中首领的HP降到一半时会觉醒。,
+条件を足す,Add More,增加条件,
+「＋ 条件を足す」で増やせます。2つ以上の時は「すべて満たす」か「いずれかを満たす」を選びます。,"Press ""+ Add Condition"" for more. With two or more, choose whether all or any must be met.",可用「＋ 增加条件」追加。有2个以上时，选择「全部满足」或「满足任意一项」。,
+仲間を選ぶ,Pick Allies,选择同伴,
+挑戦する人はここで決めた仲間で戦います。4人まで選べます。,Challengers fight with the allies you pick here. Up to four.,"挑战者使用这里决定的同伴战斗。
+最多可选4人。",
+「入れる」で仲間に加わります。「編成から外す」で控えに戻ります。,"Press Add to bring them in, or Remove to send one back.",点击「加入」即可成为同伴。点击「移出编队」则回到候补。,
+並びかえ,Reorder,调整顺序,
+仲間を押してから別の場所を押すと入れ替わります。,Press an ally and then another spot to swap them.,点击同伴后再点击其他位置即可交换。,
+ステータス編集：使える技,Edit Status: Skills,编辑属性：可用技能,
+チェックを外した技は挑戦する人が使えなくなります。,Challengers cannot use skills you uncheck.,取消勾选的技能，挑战者将无法使用。,
+開き方,How to Open,打开方法,
+仲間を選んで「ステータス編集」を押します。,Pick an ally and press Edit Status.,选择同伴后点击「编辑属性」。,
+まとめて切り替え,Switch All,统一切换,
+最後に「決定」を押します。「やめる」で元に戻ります。,Press Confirm at the end. Cancel undoes your changes.,"最后点击「确定」。
+点击「取消」则恢复原状。",
+ステータス編集：能力,Edit Status: Stats,编辑属性：能力,
+仲間のHP・ATK・SPD・最大SPを変えられます。,"You can change an ally's HP, ATK, SPD and max SP.",可更改同伴的HP・ATK・SPD・最大SP。,
+強いボスには強い仲間が向いています。弱くして難しくするのも自由です。,"Make allies stronger for a tough boss, or weaker for a real challenge.",强大的首领适合搭配强大的同伴。调弱以提高难度也可以。,
+元に戻す,Reset,恢复原状,
+「標準値へ戻す」でその仲間を元に戻します。,Reset to Default returns that ally to normal.,点击「恢复标准值」可还原该同伴。,
+「全員を標準に戻す」で全員をまとめて元に戻します。,Reset All to Default returns the whole party to normal.,点击「全员恢复标准」可统一还原全员。,
+ステータス編集：技の強さ,Edit Status: Skill Power,编辑属性：技能强度,
+技ごとに倍率・続くターン・消費SPを変えられます。,"Set the multiplier, turns and SP cost of each skill.",可按技能更改倍率・持续回合・消耗SP。,
+1つだけ戻す,Reset Just One,只还原1个,
+変えた技には「戻す」が出ます。押すとその技だけ元に戻ります。,A changed skill shows Reset. Press it to return only that skill to normal.,更改过的技能会显示「还原」。点击后只还原该技能。,
+テストバトルは何度でも試せます。,Fight a test battle as often as you like.,测试战斗可反复进行。,
+クリアチェックで作者が勝つと公開できるようになります。,Win the clear check yourself to be able to publish.,作者在通关验证中获胜后即可发布。,
+保存と公開,Save and Publish,保存与发布,
+「保存する」でカセットを保存します。「オンラインに公開する」で世界中の人が遊べるようになります。,Save keeps your cartridge. Publish lets people all over the world play it.,点击「保存」保存卡带。点击「在线发布」后，世界各地的玩家都能游玩。,
+保存だけして後から公開することもできます。,You can also save now and publish later.,也可以只保存，之后再发布。,
+挑戦する人へのメッセージを200文字まで書けます。,"Write a message to challengers, up to 200 characters.",最多可写200字的留言给挑战者。,
+HPや弱点や技を挑戦する前に見せるか選べます。,"Choose whether HP, weakness and skills are shown before the fight.",可选择挑战前是否显示HP・弱点・技能。,
+チェックを外した情報は挑戦する人には見えません。,Unchecked info is hidden from challengers.,取消勾选的信息不会显示给挑战者。,
+HARDCORE：ターンごとの行動,HARDCORE: Turn by Turn,HARDCORE：每回合的行动,
+1ターンずつ決める,One Turn at a Time,逐回合决定,
+最後のターンの次は1ターン目に戻ります。,After the last turn it goes back to turn 1.,最后一个回合之后回到第1回合。,
+ターンを足す,Add Turns,增加回合,
+えんぴつのボタンでそのターンの設定を開きます。,Press the pencil to open that turn's settings.,点击铅笔按钮打开该回合的设置。,
+始めと終わり,Start and End,开始与结束,
+ターンの始めや終わりに足す行動も作れます。,You can also add actions at the start or end of a turn.,还能制作在回合开始或结束时追加的行动。,
+HARDCORE：ターンの決め方,HARDCORE: Turn Settings,HARDCORE：回合的决定方式,
+決め方は3つ,Three Ways,决定方式有3种,
+「確定」は毎回同じ技を使います。「使用率で抽選」は割合で1つ選びます。,Fixed always uses the same skill. Draw by Usage Rate picks one by its share.,「固定」每次使用同一技能。「按使用率抽取」按比例选1个。,
+条件に合う技を使います。上の条件から順に見て、どれも合わない時は「それ以外」の技を使います。,"Uses the skill whose condition is met, checking from the top. If none match, it uses Otherwise.",使用符合条件的技能。从上方的条件依次判断，都不符合时使用「其他情况」的技能。,
+HARDCORE：追加の行動,HARDCORE: Extra Actions,HARDCORE：追加行动,
+何ターン目に使うかを決めます。,Decide which turn it is used on.,决定在第几回合使用。,
+そのターンの行動とは別にもう1回動きます。,It acts once more on top of that turn's action.,在该回合的行动之外再行动1次。,
+ターンの始めか終わりを選びます。,Choose the start or the end of the turn.,选择回合开始时或结束时。,
+HARDCORE：勝利条件,HARDCORE: Win Condition,HARDCORE：胜利条件,
+ボスのHPを0にすると勝ちです。,Bring the boss's HP to 0 to win.,将首领的HP降为0即可获胜。,
+決めたターンの終わりまで味方が1人でも残れば勝ちです。ボスのHPを0にしても戦いは続きます。,Win if even one ally is standing at the end of the set turn. The fight goes on even if the boss's HP hits 0.,"到指定回合结束时，
+只要有1名同伴存活即可获胜。
+即使首领的HP降为0，战斗也会继续。",
+棚から選ぶ,Pick from the Shelf,从架子上选择,
+世界中の人が作ったボス戦が並んでいます。,Boss battles made by people all over the world.,这里排列着世界各地玩家制作的首领战。,
+作者のメッセージや使う仲間が書いてあります。,It shows the author's message and your party.,写有作者留言和使用的同伴。,
+「このカセットで挑戦する」でテレビに入れて戦います。,Press Play to put it in the TV and fight.,"点击「挑战这盘卡带」，
+插入电视开始战斗。",
+遊べる数,How Many,可游玩的数量,
+オンラインでは異なるボス15体に挑戦できます。同じボスには何度でも挑戦できます。,"Online you can challenge 15 different bosses, each as many times as you like.",在线可挑战15只不同的首领。同一首领可反复挑战。,
+作れる数,Making Bosses,可制作的数量,
+外見は4種類です。保存は5体、公開は2体までです。,Four appearances. Save up to 5 bosses and publish up to 2.,外观有4种。最多保存5个，发布2个。,
+製品版では,In the Full Version,在完整版中,
+HARDCOREでも作れます。体験版のデータは同じPCの製品版に引き継げます。,You can also make HARDCORE bosses. Your trial data carries over on the same PC.,还能用HARDCORE制作。体验版的数据可继承到同一台电脑的完整版。,
+かみつき,Bite,撕咬,
+ほのおのいき,Fire Breath,火焰吐息,
+攻撃 / 単体,Attack / Single,攻击 / 单体,
+攻撃 / 全体,Attack / All,攻击 / 全体,
+外見と攻撃の雰囲気を見て決めます,"Watch how it looks and attacks, then decide",查看外观和攻击的氛围后决定,
+通常の姿,Normal Form,通常姿态,
+覚醒後の姿,Awakened Form,觉醒后的姿态,
+ゲームのプレビュー動画,In-game preview video,游戏预览视频,
+止める,Pause,停止,
+再生する,Play,播放,
+覚醒の姿はありません,No awakened form,没有觉醒姿态,
+体をちぎって飛ばす,Flings pieces of its body,撕下身体投掷,
+紫の斬撃を飛ばす,Launches violet slashes,放出紫色斩击,
+空から急降下する,Dives down from the sky,从空中俯冲,
+黒い雷をまとう姿,Wreathed in black lightning,缠绕黑色雷电的姿态,
+小さな骸骨の霊を放つ,Sends out skull spirits,放出小小的骷髅灵魂,
+地面から岩を突き上げる,Drives rocks up from below,从地面刺出岩石,
+居合で全員を斬る,Quick draw that cuts all,以居合斩向全员,
+空から爆撃を落とす,Calls bombs from the sky,从空中投下轰炸,
+跳ね返る弾で星を描く,Ricochets that draw a star,用弹射的子弹画出星形,
+綿の玉を投げつける,Throws balls of cotton,投掷棉花球,
+体を伸ばして殴りかかる,Throws stretchy punches,伸长身体挥拳,
+目に見えない速さで走る,Runs too fast to see,以肉眼不可见的速度奔跑,
+黒い炎の息と隕石を放つ,Black flame and meteors,放出黑炎吐息与陨石,
+漂いながら襲いかかる,Drifts in to attack,飘浮着袭来,
+惑星や黒い穴を呼び出す,"Calls planets, black holes",召唤行星与黑洞,
+優雅な動きから攻撃する,Strikes with elegance,以优雅的动作发起攻击,
+恐ろしい姿のぬいぐるみ,A terrifying teddy bear,姿态骇人的布偶,
+かわいさの奥にひそむ恐怖,Horror behind the cuteness,潜藏在可爱背后的恐怖,
+かわいい姿で油断を誘う,Looks cute to fool you,以可爱的外表使人大意,
+光の刃で敵を斬る,Cuts with a blade of light,用光之刃斩敌,
+光のビームを放つ,Fires a beam of light,放出光束,
+闇に呑まれた三つ目の姿,"Three-eyed, lost to dark",被黑暗吞噬的三眼姿态,
+黒い炎の刃で世界を断つ,Black fire that splits all,用黑炎之刃斩断世界,
+金の爪で切り裂く,Slashes with golden claws,用金爪撕裂,
+咆哮で敵を討つ,Strikes foes with its roar,以咆哮讨伐敌人,
+黒い太陽で世界を沈める,Drowns all in a black sun,用黑色太阳令世界沉没,
+蔦で敵をとらえる,Catches foes with vines,用藤蔓捕捉敌人,
+花びらで敵を討つ,Strikes foes with petals,以花瓣讨伐敌人,
+枯れる大輪で世界を弔う,Mourns with a dying bloom,以凋零的大花悼念世界,
+溶岩の柱を噴き上げる,Raises pillars of lava,喷出熔岩之柱,
+溶岩の塊を投げつける,Hurls lumps of lava,投掷熔岩块,
+火砕流で世界を焼く,Burns all in volcanic flow,以火山碎屑流焚烧世界,
+時を止める,Stops time,停止时间,
+時計の針を打ち込む,Drives in clock hands,打入时钟的指针,
+終わりの時を告げる給仕長,Steward of the final hour,宣告终结之时的侍者长,
+過去と未来を断ち切る,Severs past and future,斩断过去与未来,
+%s・威力%d,%s / Power %d,%s・威力%d,
+威力%d,Power %d,威力%d,
+HAMALからの挑戦状,HAMAL's Challenge,HAMAL的挑战书,
+挑戦状,HAMAL,挑战书,
+この称号をつける,Wear This Title,佩戴此称号,
+つけている称号,Title in Use,佩戴中的称号,
+もう一度挑戦する,Challenge Again,再次挑战,
+倒した数,Beaten,击败数,
+挑戦状　その%d,Challenge No. %d,挑战书 其之%d,
+HAMALより,From HAMAL,HAMAL 敬上,
+挑戦者へ,"Dear Challenger,",致挑战者,
+手に入れた称号,Title You Earned,获得的称号,
+倒すともらえる称号,Title for Beating This,击败后可获得的称号,
+撃破,BEATEN,击破,
+挑戦状へもどる,Back to the Box,返回挑战书,
+称号,Title,称号,
+称号「%s」を手に入れました,"You earned the title ""%s""",获得了称号「%s」,
+%sを倒した証,Proof of beating %s,击败%s的证明,
+%d通の挑戦状をすべて倒した証,Proof of beating all %d challenges,击败全部%d封挑战书的证明,
+会員証につける,Put on My Card,佩戴到会员证,
+はずす,Remove,取下,
+称号を変える,Change Title,更改称号,
+会員証の箱,Card Box,会员证之箱,
+手に入れた数,Collected,获得数,
+称号の言語,Title Language,称号语言,
+最後の挑戦状,The Final Challenge,最后的挑战书,
+箱の底を見る,Look Under the Box,查看箱底,
+箱にもどる,Back to the Box,返回箱子,
+つぎの箱,Next Box,下一个箱子,
+まえの箱,Previous Box,上一个箱子,
+挑んだ回数 %d,Tries %d,挑战次数 %d,
+倒した日 %s,Beaten %s,击败于 %s,
+クリックで次へ ▼,Click to continue ▼,点击继续 ▼,
+%sを、,"Defeat %s,",请挑战%s，,
+倒してみせてください。,if you can.,并将其击败。,
+挑戦状,CHALLENGE,挑战书,tv
+はじまりのスライム,The First Slime,起始的史莱姆,
+体当たり,Body Slam,撞击,
+ぐにゃりと力をためる,Squash and Gather,蜷曲蓄力,
+大とびはね,Great Leap,大跳跃,
+のしかかり,Flop Down,重压,
+ちぎれた体を集める,Gather Torn Pieces,收集碎裂的身体,
+何もなかったことにする,As If Nothing Happened,当作什么都没发生,
+どの冒険でも最初に倒されてきました。一度くらいは最後まで立っていたかったのです。,"First to fall in every adventure. Just once, it wanted to be the last one standing.",在每一场冒险中，它总是最先倒下。它只是想至少有一次能站到最后。,
+負けても悪い気はしません。ここからあなたの冒険がはじまるのですから。,"It lost, yet it does not feel so bad. Not if this is where your adventure begins.",虽然输了，心情却不坏。因为你的冒险将从这里开始。,
+銀狼,Silver Wolf,银狼,
+群れの疾走,Rush of the Pack,狼群疾驰,
+銀の牙,Silver Fang,银之牙,
+月下の首狩り,Moonlit Reaping,月下猎首,
+月への遠吠え,Howl at the Moon,对月长嚎,
+影の群れの総攻め,Assault of the Shadow Pack,影之群的总攻,
+群れはもういません。それでも月に吠えれば影だけが帰ってきます。,"The pack is gone. Still, when it howls at the moon, their shadows come back.",狼群已经不在了。即便如此，只要对月长嚎，唯有影子会归来。,
+遠吠えがやみました。銀の狼は月の下でようやく群れに追いつきました。,"The howling has stopped. Under the moon, the silver wolf has caught up with its pack at last.",长嚎停息了。银狼在月下终于追上了狼群。,
+置き去りの魂,The Soul Left Behind,被遗忘的灵魂,
+冷たい手,Cold Hands,冰冷的手,
+すすり泣き,Sobbing,啜泣,
+暗がりの抱擁,Embrace in the Dark,黑暗中的拥抱,
+命の灯,Light of Life,生命之灯,
+いっしょに来て,Come with Me,跟我一起来,
+すぐ戻ると言った人を待っています。見つけてもらえるように灯りを消さずにいます。,"It waits for the one who said, 'I'll be right back.' If the light goes out, it will never be found.",它在等待那个说很快就回来的人。为了能被找到，它一直没有熄灭灯火。,
+もう待たなくてよいと教えていただきありがとうございます。この灯りはあなたに預けます。,Thank you for telling me I don't have to wait anymore. Please keep this light.,谢谢您告诉它不必再等了。这盏灯就交给您保管。,
+守りの騎士,The Guardian Knight,守护骑士,
+大盾の突進,Great Shield Charge,大盾突进,
+城門の槍ぶすま,Wall of Spears,城门枪阵,
+大盾の突進・二段,Double Shield Charge,大盾突进・二段,
+城の修復,Rebuild the Castle,修复城堡,
+古い誓い,The Old Oath,古老的誓言,
+守るはずの城はとうに崩れました。それでも門の前を離れたことは一度もありません。,"The castle it swore to guard fell long ago. Even so, the knight has never once left the gate.",本该守护的城堡早已崩塌。即便如此，他也从未离开过城门。,
+騎士は初めて剣を下ろしました。次に門を守るのはあなたです。,"For the first time, the knight lowered the sword. The gate is yours to guard now.",骑士第一次放下了剑。下一个守护城门的人是你。,
+眠る巨石,The Sleeping Boulder,沉睡的巨石,
+まどろみ,Slumber,打盹,
+岩の拳,Stone Fist,岩之拳,
+地ならし,Ground Leveling,震地,
+大地を吸い上げる,Draw Up the Earth,吸取大地,
+山くずし,Mountain Collapse,崩山,
+山と思われるほど長く眠っていました。目を覚まさせたのは戦の音でした。,It slept so long that people took it for a mountain. The sound of war is what woke it.,它沉睡得太久，被人当作了山。将它唤醒的是战争之声。,
+砕けた岩のすき間から小さな芽が出ました。今度こそ静かに眠れるでしょう。,A small sprout rose between the broken rocks. This time it should sleep in peace.,碎裂的岩缝间长出了小小的嫩芽。这一次它应该能安静地沉睡了。,
+悲しみの糸,Threads of Sorrow,悲伤之线,
+だっこ,Hug,抱抱,
+ぎゅうぎゅう,Squeeze,紧紧抱住,
+わたを つめる,Stuff the Cotton,塞进棉花,
+ずっと いっしょ,Together Forever,永远在一起,
+ほつれを ぬう,Mend the Seam,缝补绽线,
+ほつれるたびにあの子が縫ってくれました。もう縫ってくれる人はいません。,"Whenever a seam came loose, that child sewed it back. There is no one left to sew now.",每次绽线，那个孩子都会为它缝好。如今已经没有人为它缝补了。,
+糸が切れてやっと泣きやみました。,"The thread snapped, and the crying finally stopped.",线断了，它终于停止了哭泣。,
+宇宙の真理,Truth of the Cosmos,宇宙的真理,
+船外作業,Spacewalk,舱外作业,
+流星雨,Meteor Shower,流星雨,
+酸素の補給,Oxygen Supply,补给氧气,
+事象の地平線,Event Horizon,事件视界,
+星の外に答えがあると信じて飛び立ちました。見つけた答えを誰にも伝えられずにいます。,"The astronaut left, sure that the answer lay beyond the stars. The answer was found, with no one left to tell.",他相信答案就在星辰之外，于是启程。找到的答案却无法告诉任何人。,
+宇宙の果てで知った真理はひとつだけです。帰りたい場所は青い色をしていました。,At the edge of space there was only one truth to learn. The place to go home to was blue.,在宇宙尽头得知的真理只有一个。想要回去的地方是蓝色的。,
+白い花,The White Flower,白花,
+白い歌声,White Song,洁白的歌声,
+高音,High Note,高音,
+散る前の独唱,Solo Before the Fall,凋零前的独唱,
+咲き直し,Bloom Again,重新绽放,
+枯れるところを見られたくなくて咲き続けています。ほんとうは誰かに見ていてほしいのです。,"It keeps blooming so that no one will see it wither. The truth is, it wants someone to watch.",她不想让人看见自己枯萎，于是一直盛开。其实她希望有人能看着她。,
+最後のひとひらまで見届けていただきました。それなら散ることもこわくありません。,You watched until the very last petal. Falling is not so scary then.,您一直看到了最后一片花瓣。那么凋零也不再可怕。,
+灼熱の炉心,The Burning Core,灼热炉心,
+火の粉,Sparks,火星,
+熱風,Hot Wind,热风,
+赤い息,Red Breath,赤红吐息,
+溶けた拳,Molten Fist,熔化之拳,
+炉の唸り,Growl of the Furnace,炉之低吼,
+白熱,White Heat,白热,
+溶岩の波,Lava Wave,熔岩波浪,
+炉心の咆哮,Roar of the Core,炉心咆哮,
+臨界,Critical Point,临界,
+灰をかぶる,Cover in Ash,覆灰,
+火を落とすなと言われました。言った人がいなくなった今も火を守り続けています。,"""Never let the fire die."" The one who said so is gone, and still the fire is kept.",有人说不要让火熄灭。说这话的人已经不在，它至今仍守着炉火。,
+もう燃やすものは残っていません。炉が冷めるまでそばにいてください。,There is nothing left to burn. Stay with me until the furnace cools.,已经没有可以燃烧的东西了。请陪在身边，直到炉火冷却。,
+霧の都の紳士,Gentleman of the Misty City,雾都绅士,
+満席の大奇術,Full House Illusion,满座大魔术,
+銀のナイフ投げ,Silver Knife Throw,银色飞刀,
+霧隠れの一礼,Bow into the Mist,隐雾一礼,
+シルクハットの仕込み,Prepare the Top Hat,礼帽机关,
+消失の幕切れ,Vanishing Finale,消失的落幕,
+霧の夜にだけ開く劇場があります。客席から帰った者はまだひとりもいません。,There is a theater that opens only on foggy nights. No one has ever left its seats.,有一座剧场只在雾夜开门。至今还没有人从观众席归来。,
+種も仕掛けもございません。今夜の奇術師はあなたでした。,"No tricks, no secrets. The magician of the evening was you.",没有任何机关。今晚的魔术师是您。,
+金環の裁定者,Arbiter of the Golden Ring,金环裁定者,
+聖獣の爪,Holy Beast's Claw,圣兽之爪,
+天秤の咆哮,Roar of the Scales,天秤咆哮,
+光輪を重ねる,Layer the Halo,叠加光轮,
+金環の裁き,Judgment of the Golden Ring,金环裁决,
+陽光を集める,Gather Sunlight,汇聚阳光,
+太陽が輪になる日にだけ目を覚まします。その目の前では誰も嘘をつけません。,"It wakes only on the day the sun becomes a ring. Before its eyes, no one can lie.",它只在太阳化为圆环之日醒来。在它眼前，没有人能说谎。,
+裁きは下りました。金の輪がほどけて空に光が戻ります。,The judgment is made. The golden ring comes undone and light returns to the sky.,裁决已下。金环散开，光芒重返天空。,
+時間を操る者,Master of Time,操纵时间者,
+銀盆の一礼,Bow with a Silver Tray,银盘一礼,
+秒針,Second Hand,秒针,
+刻限の鐘,Bell of the Final Hour,刻限之钟,
+ねじを巻く,Wind the Spring,上紧发条,
+主人が席を立った夜から時計を進めていません。料理は今も温かいままです。,The clocks have not moved since the night the master left the table. The dinner is still warm.,自从主人离席的那一夜，他就没有让时钟前进。菜肴至今仍是温热的。,
+時を操る者の時が止まりました。もう誰の帰りも待つ必要はありません。,Time has stopped for the one who ruled it. There is no one left to wait for now.,操纵时间者的时间停止了。他不必再等待任何人归来。,
+孤独の英雄,The Lonely Hero,孤独的英雄,
+正義の拳,Fist of Justice,正义之拳,
+閃光キック,Flash Kick,闪光踢,
+流星ダイブ,Meteor Dive,流星俯冲,
+逆転の必殺技,Comeback Finisher,逆转必杀技,
+何度でも立ち上がる,Rise Again and Again,无数次站起来,
+誰かを救うたびにひとりになりました。名前を呼ぶ声はもう聞こえません。,Every rescue left the hero more alone. No voice calls that name anymore.,每救下一个人，他就更加孤独。呼唤他名字的声音已经听不见了。,
+やっと休めると英雄は笑いました。その背中を覚えている人がここにいます。,"""Now I can rest,"" the hero said with a smile. And here stands someone who will remember.",终于可以休息了，英雄笑着说。记得那个背影的人就在这里。,
+墨染めの剣豪,The Ink-Dyed Swordsman,墨染剑豪,
+落葉,Falling Leaves,落叶,
+無明の一太刀,Slash in the Dark,无明一刀,
+鯉口を切る,Loosen the Blade,推刀出鞘,
+黄泉渡り,Crossing to the Underworld,渡黄泉,
+墨の力を得て刀を極めました。それでも守りたかった人は帰りません。,The power of ink made the blade perfect. It did not bring back the one it was meant to protect.,他得到墨之力，将刀法修至极致。然而想守护的人再也没有归来。,
+ようやく刀を置けました。残ったのはあの人を想う心だけです。,The sword is laid down at last. What remains is a heart that still thinks of one person.,他终于放下了刀。留下的只有思念那个人的心。,
+終焉の黒竜王,Black Dragon King of the End,终焉黑龙王,
+黒炎の息,Black Flame Breath,黑炎吐息,
+竜王の爪,Dragon King's Claw,龙王之爪,
+翼をたたみ息を吸う,Fold Wings and Inhale,收拢双翼吸气,
+終焉の炎,Flames of the End,终焉之炎,
+翼の暴風,Wing Storm,翼之暴风,
+竜血のたぎり,Surge of Dragon Blood,龙血翻涌,
+すべてを滅ぼしたあとに残ったのは退屈だけでした。終わらせてくれる者を待っています。,"After everything was destroyed, only boredom was left. It waits for someone who can end it.",毁灭一切之后，留下的只有无聊。它在等待能终结自己的人。,
+終わりを運ぶ竜に終わりが来ました。その目は少しうれしそうでした。,The end came for the dragon that brought the end. Its eyes looked a little glad.,带来终结的龙迎来了终结。它的眼神似乎有些欣喜。,
+十五通の挑戦状をすべて返していただきありがとうございます。HAMALの称号はあなたのものです。次回の挑戦状にもご期待ください。,Thank you for answering all fifteen challenges. The title of HAMAL is yours. Look forward to the next challenge.,感谢您回应了全部十五封挑战书。HAMAL的称号属于您。敬请期待下一次的挑战书。,
+準備をしています,Getting ready,正在准备,
+全員まとめて,Everyone at Once,全员统一,
+左上の「全員」を選ぶと全員を同じ数値にできます。,Pick Everyone at the top left to give the whole party the same value.,"选择左上角的「全员」，
+可将全员设为相同数值。",
+全員,Everyone,全员,
+まとめて,Together,统一,
+全員を同じ数値にします,Set everyone to the same value,将全员设为相同数值,
+全員を標準値へ,Reset Everyone,全员恢复标准值,
+全員同じ,All same,全员相同,
+ばらばら,Mixed,各不相同,
+標準 %d,Default %d,标准 %d,
+もくじ,Contents,目录,
+カセットの選び方,Choosing a Cartridge,卡带的选择方法,
+戦闘画面の見方,The Battle Screen,战斗画面的看法,
+戦い方,How to Fight,战斗方法,
+勝ち負けと弱点,Winning and Weak Points,胜负与弱点,
+スキルとSP,Skills and SP,技能与SP,
+仲間の覚醒,Ally Awakening,同伴的觉醒,
+外見と名前,Look and Name,外观与名称,
+テストと公開,Testing and Sharing,测试与发布,
+モードの違い,The Two Modes,模式的区别,
+作る順番,The Steps,制作顺序,
+毎ターンの行動,Each Turn,每回合的行动,
+ターンの決め方,Turn Types,回合的决定方式,
+追加の行動,Extra Moves,追加行动,
+上はボス,The Boss Is on Top,上方是首领,
+ボスのHPです。0にすると勝ちです。,This is the boss's HP. Bring it to 0 to win.,首领的HP。降为0即可获胜。,
+行動の順番,Turn Order,行动顺序,
+左から順に動きます。,Everyone acts from left to right.,从左到右依次行动。,
+下は仲間,Your Party Is Below,下方是同伴,
+赤いバーがHPで青いバーがSPです。,The red bar is HP and the blue bar is SP.,红条是HP，蓝条是SP。,
+速さとログ,Speed and Log,速度与记录,
+速さは2倍にできます。ログで前の行動を見返せます。,You can play at 2x speed. The log shows past actions.,"速度可设为2倍。
+可在记录中回看之前的行动。",
+強い技ほどSPをたくさん使います。右の数字が使うSPです。,Stronger skills use more SP. The number on the right is the cost.,"越强的技能消耗的SP越多。
+右侧数字是所需SP。",
+SPをためる,Getting SP Back,积攒SP,
+通常攻撃をするとSPが10もどります。,A normal attack gives back 10 SP.,使用普通攻击可恢复10点SP。,
+受けるダメージが半分になります。大技が来そうな時に使います。,Halves the damage you take. Use it before a big attack.,受到的伤害减半。适合在大招来临前使用。,
+覚醒する,Awaken,觉醒,
+スキルの一番下にあります。すべての能力が上がります。,It is at the bottom of the skill list. It raises every stat.,位于技能的最下方。所有能力都会提高。,
+続く長さ,How Long It Lasts,持续时间,
+札の数字が残りのターンです。0になると元に戻ります。,The number shows the turns left. At 0 it wears off.,"牌上的数字是剩余回合。
+降为0后恢复原状。",
+SPをたくさん使うので使い時が大事です。,"It costs a lot of SP, so pick your moment.",消耗大量SP，因此使用时机很重要。,
+15体のボス,Fifteen Bosses,15只首领,
+作者のHAMALが作った手ごわいボスと戦えます。,"Fight tough bosses made by HAMAL, the game's creator.",可以挑战作者HAMAL制作的强大首领。,
+倒すと称号がもらえます。アカウントで付けかえられます。,Each win earns a title. Change it on your account page.,击败后可获得称号。可在账号中更换。,
+ネットにつながっていなくても遊べます。,"You can play it offline, too.",没有网络也能游玩。,
+HAMALから手紙が届きました,A letter from HAMAL has arrived,收到了HAMAL的来信,
+ガイドブック,GUIDEBOOK,指南书,
+挑戦,Challenge,挑战,guide
+ボス作成,Boss Creator,创建首领,guide
+スキル,Skills,技能,guide
+称号,Titles,称号,guide
+裏返す,Flip Over,翻到背面,
+表に戻す,Flip Back,翻回正面,
+覚醒後の行動,After awakening,觉醒后的行动,
+覚醒前の行動,Before awakening,觉醒前的行动,
+まだ何も入っていません,Nothing here yet,还没有任何内容,
+空のままなら覚醒しても表と同じ行動を使います,Left empty it keeps using the front actions,留空时，觉醒后也使用与正面相同的行动,
+＋ 覚醒後の行動を作る,+ Make awakened actions,＋ 制作觉醒后的行动,
+表の行動をコピーして始める,Start from a copy of the front,复制正面的行动开始,
+覚醒を追加するまで裏の行動は使われません,The back is not used until you add an awakening,添加觉醒之前，背面的行动不会被使用,
+ここが空のままなら表の通常行動を使います,"If this is empty, the front normal actions are used",这里留空时使用正面的普通行动,
+条件を満たすとこの裏の行動に切り替わる,Switches to this side when conditions are met,满足条件后切换到背面的行动,
+覚醒したらこの中からどれか1つを使う,Uses one of these once awakened,觉醒后从中使用一个,
+覚醒したら1ターン目から始まる,Starts from Turn 1 when it awakens,觉醒后从第1回合开始,
+覚醒してから数えたターンに使う,Used on turns counted from the awakening,在觉醒后计算的回合使用,
+覚醒して%dターン目,Awakened Turn %d,觉醒后第%d回合,
+覚醒して%dターン目の%s,Awakened Turn %d: %s,觉醒后第%d回合%s,
+覚醒して%dターン目の設定,Awakened Turn %d Settings,觉醒后第%d回合的设置,
+覚醒してから数えたターンで決めます,Counted from the awakening,以觉醒后计算的回合决定,
+ターンは覚醒してから数えます,Turns are counted from the awakening,回合从觉醒后开始计算,
+覚醒後の行動の%dターン目：%s,Awakened Turn %d: %s,觉醒后行动的第%d回合：%s,
+覚醒後の通常行動の使用率がすべて0%です。使用率を設定してください,All awakened normal actions have a 0% usage rate. Set a usage rate.,觉醒后普通行动的使用率全部为0%。请设置使用率,
+覚醒後の行動の使用率の合計を100%%にしてください（現在%.1f%%）,Make the awakened usage rates add up to 100%% (currently %.1f%%),请使觉醒后行动的使用率合计为100%%（当前%.1f%%）,
+覚醒後の行動,Actions After Awakening,觉醒后的行动,guide
+覚醒の条件と覚醒した後の行動は裏で決めます。下の札を押すと裏返ります。,The awakening and the actions used after it are set on the back. Press the tag at the bottom to flip over.,觉醒条件和觉醒后的行动在背面决定。点击下方的牌即可翻面。,
+もう一度押すと表に戻ります。,Press it again to go back to the front.,再次点击可翻回正面。,
+行動を入れる,Add Actions,装入行动,
+コピーすると表と同じ行動から直していけます。,A copy lets you start from the same actions as the front.,复制后可以从与正面相同的行动开始修改。,
+空のままなら覚醒しても表の行動を使います。,"If it is empty, the boss keeps using the front actions.",留空时，觉醒后也使用正面的行动。,
+ターンの数え方,Counting Turns,回合的计算方法,
+裏のターンは覚醒してから数えます。,Turns on the back are counted from the awakening.,背面的回合从觉醒后开始计算。,
+図鑑,Album,图鉴,
+ボス図鑑,Boss Album,首领图鉴,
+シール　%d / %d,Stickers %d / %d,贴纸　%d / %d,
+ボスを作って保存するとシールが貼られます,Finish and save a boss to earn its sticker,制作并保存首领后会贴上贴纸,
+一覧へ,View All,返回列表,
+覚醒した姿,Awakened,觉醒姿态,
+図鑑に「%s」のシールが貼られました,"""%s"" was added to your Boss Album",图鉴中贴上了「%s」的贴纸,
+図鑑に「%s」のシールが増えました,New sticker in your album: %s,图鉴中增加了「%s」的贴纸,
+倒したボスの記録に名前と画像を,"On boss records, my name and icon are",在击败首领的记录中显示名称和图像,
+のせる,Shown,显示,
+のせない,Hidden,不显示,
+のせない時は 自分だけに見えます,"When hidden, only you see it",不显示时 只有自己能看到,
+銀の称号,Silver Titles,银色称号,
+金の称号,Gold Titles,金色称号,
+表の箱,Side A,表之箱,
+裏の箱,Side B,里之箱,
+名簿 %s人,Ledger: %s,名册 %s人,
+表の挑戦状,Side A Challenges,表之挑战书,
+裏の挑戦状,Side B Challenges,里之挑战书,
+表の挑戦状　その%d,Side A - No. %d,表之挑战书 其之%d,
+裏の挑戦状　その%d,Side B - No. %d,里之挑战书 其之%d,
+ヒント,Hint,提示,
+記録,Records,记录,
+通報,Report,举报,
+いいね,Like,点赞,
+いいねが多い順,Most liked,按点赞数从多到少,
+見本をえらぶ,Pick a Sample,选择范例,
+写した後は 名前も数字も技も自由に変えられます,"Once copied, change the name, numbers and skills freely",复制之后 名称・数值・技能都可以自由更改,
 "使用率や指定ターンを
 決めるだけで、手軽に
 作れます。
 
-はじめての人向け。","Just set usage rates
+入門に向いています。","Just set usage rates
 and scripted turns
 to build quickly.
 
-Great for beginners."
-SIMPLE で作る,Build in SIMPLE
-作り込む,In Depth
+Great for beginners.","只需决定使用率
+和指定回合，
+就能轻松制作。
+
+适合初次制作的玩家。",
 "ターンごとの行動や、
 複雑な発動条件まで
 作り込めます。
 
-特殊な勝利条件も。","Fine-tune every turn
-and complex trigger
+勝利条件も選べます。","Design actions
+for every turn,
+with detailed
 conditions.
 
-Special win
-conditions too."
-HARDCORE で作る,Build in HARDCORE
-%d本・更新が新しい順,"%d cartridges, newest first"
-%d本が一致・全%d本,%d matching of %d
-カセットを棚にしまいます。,The cartridge goes on your shelf.
-オンラインに公開する,Publish Online
-世界中の人が、このカセットに挑戦できるようになります,Players worldwide will be able to challenge it
-テストバトルで遊ぶ,Play a Test Battle
-自分で戦って確かめる（記録は残りません）,Try it out yourself (no records are kept)
-編集に戻る,Back to Editing
-作った内容をもう一度直す（STEP1〜%dへ）,Change what you made (STEP 1-%d)
-保存したボス戦の一覧へ,To Saved Boss Battles
-ホームへ戻る,Back to Home
-完成！,Complete!
-カセットができました。,Your cartridge is ready.
-カセットを棚にしまいました。,The cartridge is on your shelf.
-オンラインに公開しました,Published online
-公開ID,Public ID
-写す,Copy
-写しました,Copied
-公開中（ID %s）,Public (ID %s)
-まだ公開していません,Not published yet
-済み,Done
-まだです,Not yet
-世界中の人が、このカセットに挑戦できます,Players around the world can challenge this cartridge
-Steamにつながっていないため、今は公開できません,Can't publish right now because Steam is not connected
-ボスの名前,Boss Name
-ラベルに印刷されます,Printed on the label
-ボスの外見,Boss Appearance
-シールを選ぶと左のカセットに貼られます,Pick a sticker to put it on the cartridge at left
-シールを選んでください,Choose a sticker
-覚醒の姿がある,Has an awakened form
-動きを見て選ぶ,Preview & Pick
-強さ,Strength
-押すとシールが貼られます。もう一度押すとはがせます,Press to add a sticker. Press again to peel it off
-受けるダメージが増える,Takes more damage
-受けるダメージが減る,Takes less damage
-覚醒すると、この姿になる,Awakening turns it into this
-生存人数,Allies Alive
-仲間の状態,Ally Status
-覚醒する条件,Awakening Conditions
-条件なし,No conditions
-姿が変わる,Form changes
-流れ,Flow
-使用率 %s,Usage %s
-1ターンずつ順番に使う,"Used in order, one per turn"
-条件を満たすと、姿と強さが変わる,Changes form and strength when conditions are met
-%dターン目の%s,Turn %d: %s
-はじめ,Start
-終わり,End
-まだ入っていません,Nothing here yet
-合計,Total
-合計が100%になると保存できます,You can save once the total is 100%
-候補 %d,Option %d
-候補から割合で1つ選びます,Picks one option by its rate
-"候補は2つ以上にします。
-同じターンで、条件と使用率は組み合わせません。","Add two or more options.
-Conditions and usage rates can't be mixed in the same turn."
-%sなら,If %s
-直す,Edit
-行動を選ぶ,Choose an Action
-上の条件から順に見ます,Conditions are checked from the top
-行動は「すでにある行動」から選ぶか、その場で新しく作れます。,"Pick from your existing actions, or create a new one here."
-このターンは毎回この行動を使います,This action is always used on this turn
-使うターン,Turn to Use
-マスを押すか、数字で決めます,Press a square or enter a number
-使い方,How It's Used
-この技だけを使います,Uses only this skill
-通常行動の前に、もう1回動きます,Acts once more before the normal action
-通常行動の後に、もう1回動きます,Acts once more after the normal action
-できあがり,Result
-毎ターンこの中からどれか1つを使う,Uses one of these every turn
-決めたターンに必ず使う,Always used on the chosen turn
-このボスに挑む時の仲間の強さを変えます,Change your allies' strength for this boss
-使える技,Usable Skills
-標準値へ戻す,Reset to Default
-チェックを外した技は、この挑戦では使えません。,Unchecked skills can't be used in this challenge.
-挑戦する人はここで決めた仲間で戦います,Challengers fight with the allies you choose here
-"押すと控えから
-入れられます","Press to add
-from the bench"
-控え,Bench
-入れる,Add
-押すと空きに入ります,Press to add
-押すと選べます,Press to select
-変更あり,Changed
-標準,Default
-技の強さ,Skill Strength
-倍率と、使うのに必要な SP,Multiplier and the SP needed to use it
-技,Skill
-消費SP,SP Cost
-戻す,Reset
-クリアチェックを始める,Start Clear Check
-作った内容,What You Made
-ためす,Try It
-せつめいしょ,Manual
-挑戦する人が読みます,Challengers will read this
-クリエイター一覧へ,To Creator List
-仲間,Allies
-何度でも試せます。記録は残りません。,Try as many times as you like. No records are kept.
-できました,Done
-作者が勝つと、オンラインに公開できます,"Once you win as the creator, you can publish it online"
-公開する情報,Public Info
-すべて隠す,Hide All
-クリアチェックが終わると押せます,Available after the Clear Check
-挑戦する人の勝ちかた,How Challengers Win
-ボスを撃破する,Defeat the Boss
-ボスの HP を 0 にすると勝利です。,Bring the boss's HP to 0 to win.
-決めたターンの終わりまで、味方が1人でも残れば勝利です。ボスの HP を 0 にしても戦いは続きます。,Win if at least one ally survives until the end of the chosen turn. The battle continues even if the boss's HP hits 0.
-ターン（%d〜%d）,Turns (%d-%d)
-勝ちかたを挑戦する人に見せるかは、最終確認の「公開する情報」で決められます。,"""Public Info"" in Final Review decides if challengers see this."
-空のカセットに、ボスを組み込みます。,Build a boss into a blank cartridge.
-作りはじめる,Start Building
-SIMPLE と HARDCORE から選べます。,Choose SIMPLE or HARDCORE.
-SIMPLE で作れます。,Build in SIMPLE.
-保存したボス戦はまだありません。,No saved boss battles yet.
-作ったカセットはここに並びます。,Cartridges you make are lined up here.
-カセットが %d本 あります。,You have %d cartridges.
-最後に直したのは「%s」 %d/%d,"Last edited: ""%s"" %d/%d"
-下書き（未完成）,Draft (unfinished)
-公開できませんでした,Couldn't publish
-オンラインに公開,Publish Online
-世界中のプレイヤー,Players worldwide
-カセットのデータを送っています,Sending the cartridge data
-公開しました！,Published!
-世界中の人が挑戦できます,Players around the world can challenge it
-最大SP,Max SP
-%s・%s・威力%d,%s / %s / Power %d
-ほかの行動 %s,Other actions %s
-この技 %s,This skill %s
-勝利：%s,Win: %s
-%dターンの並び,%d-turn sequence
-%dつ,%d
-%d個,%d
-指定%s,%s scripted
-%s＋指定%s,%s + %s scripted
-%s / 単体 / 威力%d,%s / Single / Power %d
-%s / 全体 / 威力%d,%s / All / Power %d
-%s / 威力%d,%s / Power %d
-自己回復 / %s %.1f%%,Heal / %s %.1f%%
-自己回復 / %s HP%d,Heal / %s HP%d
-ATK自己強化 ×%.2f / %dターン,Self ATK Buff ×%.2f / %d Turns
-あり,Yes
-%sなど,%s…
-（HARDCORE）, (HARDCORE)
-（SIMPLE）, (SIMPLE)
-体力,Health
-攻撃力,Attack
-素早さ,Speed
-技のくわしい中身,Skill Details
-モード：%s,Mode: %s
-未確認,Unchecked
-作りかけのカセットはありません,No cartridges in progress yet
-%s　のつづきから,Continue %s
-%s　%d/%d に直したところから,"%s, from your edit on %d/%d"
-みんなのカセットで遊ぶ,Play everyone's cartridges
-カセットを作って公開する,Make and share cartridges
-おしらせ,News
-つづき,Continue
-カセットを公開すると、おしらせが届きます,Share a cartridge to get news here
-新しいおしらせはありません,No news yet
-「%s」に新しく %d人 が挑戦しました,"""%s"" got %d new challengers"
-「%s」に %d人 が挑戦しました,"""%s"" has had %d challengers"
-画面,Screen
-言語,Language
-とじる,Close
-終了,Quit
-Makers & Challengers を終了しますか？,Quit Makers & Challengers?
-作ったカセットは保存されています。,Your cartridges are saved.
-%d種類,%d pictures
-選んだ画像,Selected picture
-もどる,Back
-会員証,MEMBER CARD
-曲のならび,Track List
-ミュージックプレイヤー,Music Player
-「%s」でさがした結果,"Results for ""%s"""
-おまかせで選んだ1本,A random pick
-おまかせで1本,Pick for me
-%d / %d ページ,Page %d / %d
-勝ちかた,To win
-ひみつ,Secret
-作者クリア,Maker clear
-まだ,Not yet
-使う仲間,Party
-このカセットで挑戦する,Play this cartridge
-ボスを撃破,Defeat the boss
-前の,Prev
-次の,Next
-棚にもどす,Back to shelf
-はこのうら,Back of the box
-作 %s,by %s
-公開日 %s,Published %s
-挑戦した人,Challengers
-スクロールで続きが読めます,Scroll to read more
-挑戦 %s,Tried %s
-クリア %s,Clear %s
-弱点,Weak to,box_back
-耐性,Resists,box_back
-勝利条件,Win Rule,box_back
-外見,Boss,box_back
-ボスの技,Boss Moves
-くわしく見る,More Info
-もとにもどす,Less Info,
-ボスHPが,Boss HP is,
-生き残りが,Allies alive,
-ターン目,Turn,
-人,allies,
-が,is,
-なら,then,
-になったら,then,
-＋ 条件を足す,+ Add Condition,
-この条件を削除,Remove This Condition,
-最大HPの割合,% of Max HP,
-決まった量,Fixed Amount,
-続くターン,Turns,
-強化後ATK,ATK After Buff,
-%d を回復（最大HPの%.1f%%）,Heals %d (%.1f%% of max HP),
-最大HPの%s%%（%d）を回復,Heals %s%% of max HP (%d),
-ATK%s倍（%dターン）,ATK x%s (%d turns),
-HP%d回復,Heal %d HP,
-挑戦済みはまた遊べます,Replays are still OK,
-新しいボスはあと%d体,%d new bosses left,
-残りの数は確認できません,Can't check what's left,
-自分の番,Your Turn,
-味方の番になったら通常攻撃・スキル・防御から1つ選びます。,"When an ally's turn comes, pick a normal attack, a skill, or guard.",
-スキルを使うとSPが減ります。,Skills use up SP.,
-勝ちと負け,Win or Lose,
-ボスのHPを0にすると勝ちです。味方が全員倒れると負けです。,Bring the boss's HP to 0 to win. You lose if every ally falls.,
-弱点の属性で攻撃するとダメージが増えます。,Attacks of an element the boss is weak to deal more damage.,
-使用率と指定ターンを決めるだけで手軽に作れます。,Just set usage rates and scripted turns to make a boss.,
-STEP の順に作ります,Make It Step by Step,
-画面の下の「次へ」で次の STEP へ進みます。上の番号を押すと前の STEP に戻れます。,Press Next at the bottom to move on. Press a number at the top to go back to an earlier step.,
-全部できたらカセットの完成です。,Finish them all and your cartridge is complete.,
-使用率と指定ターンを決めるだけで手軽に作れます。はじめての人向けです。,Just set usage rates and scripted turns. Best for your first boss.,
-ターンごとの行動や条件や勝利条件まで作り込めます。,"Design every turn, with conditions and special win conditions.",
-作り始めた後はモードを変えられません。,You can't change the mode after you start.,
-「編集」で名前を決めます。名前はカセットのラベルに印刷されます。,Press Edit to name your boss. The name is printed on the label.,
-シールを選ぶとカセットに貼られます。星のついたボスは覚醒できます。,Pick a sticker to put it on the cartridge. Bosses with a star can awaken.,
-技の動きも見られます。,You can also watch how it moves.,
-HP・ATK（攻撃力）・SPD（素早さ）を決めます。つまみでも数字でも決められます。,"Set HP, ATK and SPD with the slider or by typing a number.",
-弱点と耐性,Weakness and Resistance,
-弱点の属性は受けるダメージが増えます。耐性の属性は減ります。,The boss takes more damage from its weakness and less from its resistance.,
-シールを押すと貼られます。もう一度押すとはがせます。,Press a sticker to put it on. Press again to peel it off.,
-行動の決めかた,Choosing Actions,
-毎ターン、ボスは「通常行動」から1つ選んで使います。,Every turn the boss picks one of its Normal Actions.,
-数字は「使用率」。大きいほどよく使います。合計が100%になるように決めます。,The number is the usage rate. Higher means used more often. Make them add up to 100%.,
-「3ターン目は必ずこの技」と決められます。,"You can decide ""always use this skill on turn 3"".",
-覚醒は条件を設定してその条件を満たすと姿と強さを変えることができます。,"Set a condition, and when it is met the boss changes its form and strength.",
-行動の作り方,Making an Action,
-技の中身,What It Does,
-種類（攻撃・自己強化・自己回復）を選びます。攻撃なら対象と属性も決めます。,"Pick a type: attack, self-buff or self-heal. For attacks, also pick the target and element.",
-威力,Power,
-ATK倍率で決まります。右の基準ダメージが目安です。,Set by the ATK multiplier. Use the base damage on the right as a guide.,
-その行動を使う割合です。0%の行動は使われません。,How often the action is used. Actions at 0% are never used.,
-何ターン目に使うかを決めます。そのターンに1回だけ使います。,Decide which turn it is used on. It is used once on that turn.,
-12ターン目からは数字の欄に入れます。,"From turn 12 on, type the number.",
-3つの中から選びます。,Choose one of three.,
-「追加で使う」は通常行動とは別にもう1回動きます。,"""Added"" means one more action on top of the normal one.",
-覚醒した時の効果,When It Awakens,
-覚醒した時にATKを上げます。倍率と続くターンを決めます。,Raises ATK on awakening. Set the multiplier and how many turns it lasts.,
-覚醒できるのは星のついた外見だけです。,Only appearances with a star can awaken.,
-覚醒した時にHPを回復します。最大HPの割合か決まった量で決めます。,"Restores HP on awakening, by a share of max HP or a fixed amount.",
-どちらもつけずに姿だけ変えることもできます。,"You can also change only the form, with neither effect.",
-条件を決める,Set a Condition,
-ボスHP・ターン・生存人数・仲間の状態から選んで数字を決めます。,"Choose boss HP, turn, allies alive or ally status, then set the number.",
-この例はボスのHPが半分になると覚醒します。,In this example the boss awakens at half HP.,
-条件を足す,Add More,
-「＋ 条件を足す」で増やせます。2つ以上の時は「すべて満たす」か「いずれかを満たす」を選びます。,"Press ""+ Add Condition"" for more. With two or more, choose whether all or any must be met.",
-仲間を選ぶ,Pick Allies,
-挑戦する人はここで決めた仲間で戦います。4人まで選べます。,Challengers fight with the allies you pick here. Up to four.,
-「入れる」で仲間に加わります。「編成から外す」で控えに戻ります。,"Press Add to bring them in, or Remove to send one back.",
-並びかえ,Reorder,
-仲間を押してから別の場所を押すと入れ替わります。,Press an ally and then another spot to swap them.,
-ステータス編集：使える技,Edit Status: Skills,
-チェックを外した技は挑戦する人が使えなくなります。,Challengers cannot use skills you uncheck.,
-開き方,How to Open,
-仲間を選んで「ステータス編集」を押します。,Pick an ally and press Edit Status.,
-まとめて切り替え,Switch All,
-最後に「決定」を押します。「やめる」で元に戻ります。,Press Confirm at the end. Cancel undoes your changes.,
-ステータス編集：能力,Edit Status: Stats,
-仲間のHP・ATK・SPD・最大SPを変えられます。,"You can change an ally's HP, ATK, SPD and max SP.",
-強いボスには強い仲間を。弱くして難しくするのも自由です。,"Make allies stronger for a tough boss, or weaker for a real challenge.",
-元に戻す,Reset,
-「標準値へ戻す」でその仲間を元に戻します。,Reset to Default returns that ally to normal.,
-「全員を標準に戻す」で全員をまとめて元に戻します。,Reset All to Default returns the whole party to normal.,
-ステータス編集：技の強さ,Edit Status: Skill Power,
-技ごとに倍率・続くターン・消費SPを変えられます。,"Set the multiplier, turns and SP cost of each skill.",
-1つだけ戻す,Reset Just One,
-変えた技には「戻す」が出ます。押すとその技だけ元に戻ります。,A changed skill shows Reset. Press it to return only that skill to normal.,
-テストバトルは何度でも試せます。,Fight a test battle as often as you like.,
-クリアチェックで作者が勝つと公開できるようになります。,Win the clear check yourself to be able to publish.,
-保存と公開,Save and Publish,
-「保存する」でカセットを保存します。「オンラインに公開する」で世界中の人が遊べるようになります。,Save keeps your cartridge. Publish lets people all over the world play it.,
-保存だけして後から公開することもできます。,You can also save now and publish later.,
-挑戦する人へのメッセージを200文字まで書けます。,"Write a message to challengers, up to 200 characters.",
-HPや弱点や技を挑戦する前に見せるか選べます。,"Choose whether HP, weakness and skills are shown before the fight.",
-チェックを外した情報は挑戦する人には見えません。,Unchecked info is hidden from challengers.,
-HARDCORE：ターンごとの行動,HARDCORE: Turn by Turn,
-1ターンずつ決める,One Turn at a Time,
-最後のターンの次は1ターン目に戻ります。,After the last turn it goes back to turn 1.,
-ターンを足す,Add Turns,
-えんぴつのボタンでそのターンの設定を開きます。,Press the pencil to open that turn's settings.,
-始めと終わり,Start and End,
-ターンの始めや終わりに足す行動も作れます。,You can also add actions at the start or end of a turn.,
-HARDCORE：ターンの決め方,HARDCORE: Turn Settings,
-決め方は3つ,Three Ways,
-「確定」は毎回同じ技を使います。「使用率で抽選」は割合で1つ選びます。,Fixed always uses the same skill. Draw by Usage Rate picks one by its share.,
-条件に合う技を使います。上の条件から順に見て、どれも合わない時は「それ以外」の技を使います。,"Uses the skill whose condition is met, checking from the top. If none match, it uses Otherwise.",
-HARDCORE：追加の行動,HARDCORE: Extra Actions,
-何ターン目に使うかを決めます。,Decide which turn it is used on.,
-そのターンの行動とは別にもう1回動きます。,It acts once more on top of that turn's action.,
-ターンの始めか終わりを選びます。,Choose the start or the end of the turn.,
-HARDCORE：勝利条件,HARDCORE: Win Condition,
-ボスのHPを0にすると勝ちです。,Bring the boss's HP to 0 to win.,
-決めたターンの終わりまで味方が1人でも残れば勝ちです。ボスのHPを0にしても戦いは続きます。,Win if even one ally is standing at the end of the set turn. The fight goes on even if the boss's HP hits 0.,
-棚から選ぶ,Pick from the Shelf,
-世界中の人が作ったボス戦が並んでいます。,Boss battles made by people all over the world.,
-作者のメッセージや使う仲間が書いてあります。,It shows the author's message and your party.,
-「このカセットで挑戦する」でテレビに入れて戦います。,Press Play to put it in the TV and fight.,
-遊べる数,How Many,
-オンラインでは異なるボス15体に挑戦できます。同じボスには何度でも挑戦できます。,"Online you can challenge 15 different bosses, each as many times as you like.",
-作れる数,Making Bosses,
-外見は4種類です。保存は5体、公開は2体までです。,Four appearances. Save up to 5 bosses and publish up to 2.,
-製品版では,In the Full Version,
-HARDCOREでも作れます。体験版のデータは同じPCの製品版に引き継げます。,You can also make HARDCORE bosses. Your trial data carries over on the same PC.,
-かみつき,Bite,
-ほのおのいき,Fire Breath,
-攻撃 / 単体,Attack / Single,
-攻撃 / 全体,Attack / All,
-外見と攻撃の雰囲気を見て決めます,"Watch how it looks and attacks, then decide",
-通常の姿,Normal Form,
-覚醒後の姿,Awakened Form,
-ゲームのプレビュー動画,In-game preview video,
-止める,Pause,
-再生する,Play,
-覚醒の姿はありません,No awakened form,
-体をちぎって飛ばす,Flings pieces of its body,
-紫の斬撃を飛ばす,Launches violet slashes,
-空から急降下する,Dives down from the sky,
-黒い雷をまとう姿,Wreathed in black lightning,
-小さな骸骨の霊を放つ,Sends out skull spirits,
-地面から岩を突き上げる,Drives rocks up from below,
-居合で全員を斬る,Quick draw that cuts all,
-空から爆撃を落とす,Calls bombs from the sky,
-跳ね返る弾で星を描く,Ricochets that draw a star,
-綿の玉を投げつける,Throws balls of cotton,
-体を伸ばして殴りかかる,Throws stretchy punches,
-目に見えない速さで走る,Runs too fast to see,
-黒い炎の息と隕石を放つ,Black flame and meteors,
-漂いながら襲いかかる,Drifts in to attack,
-惑星や黒い穴を呼び出す,"Calls planets, black holes",
-優雅な動きから攻撃する,Strikes with elegance,
-恐ろしい姿のぬいぐるみ,A terrifying teddy bear,
-かわいさの奥にひそむ恐怖,Horror behind the cuteness,
-かわいい姿で油断を誘う,Looks cute to fool you,
-光の刃で敵を斬る,Cuts with a blade of light,
-光のビームを放つ,Fires a beam of light,
-闇に呑まれた三つ目の姿,"Three-eyed, lost to dark",
-黒い炎の刃で世界を断つ,Black fire that splits all,
-金の爪で切り裂く,Slashes with golden claws,
-咆哮で敵を討つ,Strikes foes with its roar,
-黒い太陽で世界を沈める,Drowns all in a black sun,
-蔦で敵をとらえる,Catches foes with vines,
-花びらで敵を討つ,Strikes foes with petals,
-枯れる大輪で世界を弔う,Mourns with a dying bloom,
-溶岩の柱を噴き上げる,Raises pillars of lava,
-溶岩の塊を投げつける,Hurls lumps of lava,
-火砕流で世界を焼く,Burns all in volcanic flow,
-時を止める,Stops time,
-時計の針を打ち込む,Drives in clock hands,
-終わりの時を告げる給仕長,Steward of the final hour,
-過去と未来を断ち切る,Severs past and future,
-%s・威力%d,%s / Power %d,
-威力%d,Power %d,
-HAMALからの挑戦状,HAMAL's Challenge,
-挑戦状,HAMAL,
-この称号をつける,Wear This Title,
-つけている称号,Title in Use,
-もう一度挑戦する,Challenge Again,
-倒した数,Beaten,
-挑戦状　その%d,Challenge No. %d,
-HAMALより,From HAMAL,
-挑戦者へ,"Dear Challenger,",
-手に入れた称号,Title You Earned,
-倒すともらえる称号,Title for Beating This,
-撃破,BEATEN,
-挑戦状へもどる,Back to the Box,
-称号,Title,
-称号「%s」を手に入れた,"You earned the title ""%s""",
-%sを倒した証,Proof of beating %s,
-%d通の挑戦状をすべて倒した証,Proof of beating all %d challenges,
-会員証につける,Put on My Card,
-はずす,Remove,
-称号を変える,Change Title,
-会員証の箱,Card Box,
-手に入れた数,Collected,
-称号の言語,Title Language,
-最後の挑戦状,The Final Challenge,
-箱の底を見る,Look Under the Box,
-箱にもどる,Back to the Box,
-つぎの箱,Next Box,
-まえの箱,Previous Box,
-挑んだ回数 %d,Tries %d,
-倒した日 %s,Beaten %s,
-クリックで次へ ▼,Click to continue ▼,
-%sを、,"Defeat %s,",
-倒してみせよ。,if you can.,
-%sから,Since %s,
-挑戦状,CHALLENGE,tv
-はじまりのスライム,The First Slime,
-体当たり,Body Slam,
-ぐにゃりと力をためる,Squash and Gather,
-大とびはね,Great Leap,
-のしかかり,Flop Down,
-ちぎれた体を集める,Gather Torn Pieces,
-何もなかったことにする,As If Nothing Happened,
-どの冒険でも最初に倒されてきた。一度くらいは最後まで立っていたかった。,"First to fall in every adventure. Just once, it wanted to be the last one standing.",
-負けたのに悪い気はしない。ここから君の冒険がはじまるのなら。,"It lost, yet it does not feel so bad. Not if this is where your adventure begins.",
-銀狼,Silver Wolf,
-群れの疾走,Rush of the Pack,
-銀の牙,Silver Fang,
-月下の首狩り,Moonlit Reaping,
-月への遠吠え,Howl at the Moon,
-影の群れの総攻め,Assault of the Shadow Pack,
-群れはもういない。それでも月に吠えれば影だけが帰ってくる。,"The pack is gone. Still, when it howls at the moon, their shadows come back.",
-遠吠えがやんだ。銀の狼は月の下でようやく群れに追いついた。,"The howling has stopped. Under the moon, the silver wolf has caught up with its pack at last.",
-置き去りの魂,The Soul Left Behind,
-冷たい手,Cold Hands,
-すすり泣き,Sobbing,
-暗がりの抱擁,Embrace in the Dark,
-命の灯,Light of Life,
-いっしょに来て,Come with Me,
-すぐ戻ると言った人を待っている。灯りを消すと見つけてもらえないから。,"It waits for the one who said, 'I'll be right back.' If the light goes out, it will never be found.",
-もう待たなくていいと教えてくれてありがとう。この灯りは君が持っていて。,Thank you for telling me I don't have to wait anymore. Please keep this light.,
-守りの騎士,The Guardian Knight,
-大盾の突進,Great Shield Charge,
-城門の槍ぶすま,Wall of Spears,
-大盾の突進・二段,Double Shield Charge,
-城の修復,Rebuild the Castle,
-古い誓い,The Old Oath,
-守るはずの城はとうに崩れた。それでも門の前を離れたことは一度もない。,"The castle it swore to guard fell long ago. Even so, the knight has never once left the gate.",
-騎士は初めて剣を下ろした。次に門を守るのは君だ。,"For the first time, the knight lowered the sword. The gate is yours to guard now.",
-眠る巨石,The Sleeping Boulder,
-まどろみ,Slumber,
-岩の拳,Stone Fist,
-地ならし,Ground Leveling,
-大地を吸い上げる,Draw Up the Earth,
-山くずし,Mountain Collapse,
-山だと思われるほど長く眠っていた。目を覚まさせたのは戦の音だった。,It slept so long that people took it for a mountain. The sound of war is what woke it.,
-砕けた岩のすき間から小さな芽が出た。今度こそ静かに眠れるだろう。,A small sprout rose between the broken rocks. This time it should sleep in peace.,
-悲しみの糸,Threads of Sorrow,
-だっこ,Hug,
-ぎゅうぎゅう,Squeeze,
-わたを つめる,Stuff the Cotton,
-ずっと いっしょ,Together Forever,
-ほつれを ぬう,Mend the Seam,
-ほつれるたびにあの子が縫ってくれた。もう縫ってくれる人はいない。,"Whenever a seam came loose, that child sewed it back. There is no one left to sew now.",
-糸が切れてやっと泣きやんだ。,"The thread snapped, and the crying finally stopped.",
-宇宙の真理,Truth of the Cosmos,
-船外作業,Spacewalk,
-流星雨,Meteor Shower,
-酸素の補給,Oxygen Supply,
-事象の地平線,Event Horizon,
-星の外に答えがあると信じて飛び立った。見つけた答えを誰にも伝えられずにいる。,"The astronaut left, sure that the answer lay beyond the stars. The answer was found, with no one left to tell.",
-宇宙の果てで知った真理はひとつだけ。帰りたい場所は青かった。,At the edge of space there was only one truth to learn. The place to go home to was blue.,
-白い花,The White Flower,
-白い歌声,White Song,
-高音,High Note,
-散る前の独唱,Solo Before the Fall,
-咲き直し,Bloom Again,
-枯れるところを見られたくなくて咲き続けている。ほんとうは誰かに見ていてほしい。,"It keeps blooming so that no one will see it wither. The truth is, it wants someone to watch.",
-最後のひとひらまで見ていてくれた。それなら散るのもこわくない。,You watched until the very last petal. Falling is not so scary then.,
-灼熱の炉心,The Burning Core,
-火の粉,Sparks,
-熱風,Hot Wind,
-赤い息,Red Breath,
-溶けた拳,Molten Fist,
-炉の唸り,Growl of the Furnace,
-白熱,White Heat,
-溶岩の波,Lava Wave,
-炉心の咆哮,Roar of the Core,
-臨界,Critical Point,
-灰をかぶる,Cover in Ash,
-火を落とすなと言われた。言った人がいなくなった今も火を守り続けている。,"""Never let the fire die."" The one who said so is gone, and still the fire is kept.",
-もう燃やすものは残っていない。炉が冷めるまでそばにいてくれ。,There is nothing left to burn. Stay with me until the furnace cools.,
-霧の都の紳士,Gentleman of the Misty City,
-満席の大奇術,Full House Illusion,
-銀のナイフ投げ,Silver Knife Throw,
-霧隠れの一礼,Bow into the Mist,
-シルクハットの仕込み,Prepare the Top Hat,
-消失の幕切れ,Vanishing Finale,
-霧の夜にだけ開く劇場がある。客席から帰った者はまだひとりもいない。,There is a theater that opens only on foggy nights. No one has ever left its seats.,
-種も仕掛けもございません。今夜の奇術師はあなたでした。,"No tricks, no secrets. The magician of the evening was you.",
-金環の裁定者,Arbiter of the Golden Ring,
-聖獣の爪,Holy Beast's Claw,
-天秤の咆哮,Roar of the Scales,
-光輪を重ねる,Layer the Halo,
-金環の裁き,Judgment of the Golden Ring,
-陽光を集める,Gather Sunlight,
-太陽が輪になる日にだけ目を覚ます。その目の前では誰も嘘をつけない。,"It wakes only on the day the sun becomes a ring. Before its eyes, no one can lie.",
-裁きは下った。金の輪がほどけて空に光が戻る。,The judgment is made. The golden ring comes undone and light returns to the sky.,
-時間を操る者,Master of Time,
-銀盆の一礼,Bow with a Silver Tray,
-秒針,Second Hand,
-刻限の鐘,Bell of the Final Hour,
-ねじを巻く,Wind the Spring,
-主人が席を立った夜から時計を進めていない。料理は今も温かいままだ。,The clocks have not moved since the night the master left the table. The dinner is still warm.,
-時を操る者の時が止まった。もう誰の帰りも待たなくていい。,Time has stopped for the one who ruled it. There is no one left to wait for now.,
-孤独の英雄,The Lonely Hero,
-正義の拳,Fist of Justice,
-閃光キック,Flash Kick,
-流星ダイブ,Meteor Dive,
-逆転の必殺技,Comeback Finisher,
-何度でも立ち上がる,Rise Again and Again,
-誰かを救うたびにひとりになった。名前を呼ぶ声はもう聞こえない。,Every rescue left the hero more alone. No voice calls that name anymore.,
-やっと休めると英雄は笑った。その背中を覚えている人がここにいる。,"""Now I can rest,"" the hero said with a smile. And here stands someone who will remember.",
-墨染めの剣豪,The Ink-Dyed Swordsman,
-落葉,Falling Leaves,
-無明の一太刀,Slash in the Dark,
-鯉口を切る,Loosen the Blade,
-黄泉渡り,Crossing to the Underworld,
-墨の力を得て刀を極めた。それでも守りたかった人は帰らない。,The power of ink made the blade perfect. It did not bring back the one it was meant to protect.,
-ようやく刀を置けた。残ったのはあの人を想う心だけだ。,The sword is laid down at last. What remains is a heart that still thinks of one person.,
-終焉の黒竜王,Black Dragon King of the End,
-黒炎の息,Black Flame Breath,
-竜王の爪,Dragon King's Claw,
-翼をたたみ息を吸う,Fold Wings and Inhale,
-終焉の炎,Flames of the End,
-翼の暴風,Wing Storm,
-竜血のたぎり,Surge of Dragon Blood,
-すべてを滅ぼしたあとに残ったのは退屈だけだった。終わらせてくれる者を待っている。,"After everything was destroyed, only boredom was left. It waits for someone who can end it.",
-終わりを運ぶ竜に終わりが来た。その目は少しうれしそうだった。,The end came for the dragon that brought the end. Its eyes looked a little glad.,
-十五通の挑戦状をすべて返してくれてありがとう。HAMALの称号は君のものだ。次回の挑戦状に期待していてくれ。,Thank you for answering all fifteen challenges. The title of HAMAL is yours. Look forward to the next challenge.,
-準備をしています,Getting ready,
-全員まとめて,Everyone at Once,
-左上の「全員」を選ぶと全員を同じ数値にできます。,Pick Everyone at the top left to give the whole party the same value.,
-全員,Everyone,
-まとめて,Together,
-全員を同じ数値にします,Set everyone to the same value,
-全員を標準値へ,Reset Everyone,
-全員同じ,All same,
-ばらばら,Mixed,
-標準 %d,Default %d,
-もくじ,Contents,
-カセットの選び方,Choosing a Cartridge,
-戦闘画面の見方,The Battle Screen,
-戦い方,How to Fight,
-勝ち負けと弱点,Winning and Weak Points,
-スキルとSP,Skills and SP,
-仲間の覚醒,Ally Awakening,
-外見と名前,Look and Name,
-テストと公開,Testing and Sharing,
-モードの違い,The Two Modes,
-作る順番,The Steps,
-毎ターンの行動,Each Turn,
-ターンの決め方,Turn Types,
-追加の行動,Extra Moves,
-上はボス,The Boss Is on Top,
-ボスのHPです。0にすると勝ちです。,This is the boss's HP. Bring it to 0 to win.,
-行動の順番,Turn Order,
-左から順に動きます。,Everyone acts from left to right.,
-下は仲間,Your Party Is Below,
-赤いバーがHPで青いバーがSPです。,The red bar is HP and the blue bar is SP.,
-速さとログ,Speed and Log,
-速さは2倍にできます。ログで前の行動を見返せます。,You can play at 2x speed. The log shows past actions.,
-強い技ほどSPをたくさん使います。右の数字が使うSPです。,Stronger skills use more SP. The number on the right is the cost.,
-SPをためる,Getting SP Back,
-通常攻撃をするとSPが10もどります。,A normal attack gives back 10 SP.,
-受けるダメージが半分になります。大技が来そうな時に使います。,Halves the damage you take. Use it before a big attack.,
-覚醒する,Awaken,
-スキルの一番下にあります。すべての能力が上がります。,It is at the bottom of the skill list. It raises every stat.,
-続く長さ,How Long It Lasts,
-札の数字が残りのターンです。0になると元に戻ります。,The number shows the turns left. At 0 it wears off.,
-SPをたくさん使うので使い時が大事です。,"It costs a lot of SP, so pick your moment.",
-15体のボス,Fifteen Bosses,
-作者のHAMALが作った手ごわいボスと戦えます。,"Fight tough bosses made by HAMAL, the game's creator.",
-倒すと称号がもらえます。アカウントで付けかえられます。,Each win earns a title. Change it on your account page.,
-ネットにつながっていなくても遊べます。,"You can play it offline, too.",
-HAMALから手紙が届きました,A letter from HAMAL has arrived,
-ガイドブック,GUIDEBOOK,
-挑戦,Challenge,guide
-ボス作成,Boss Creator,guide
-スキル,Skills,guide
-称号,Titles,guide
-裏返す,Flip Over,
-表に戻す,Flip Back,
-覚醒後の行動,After awakening,
-覚醒前の行動,Before awakening,
-まだ何も入っていません,Nothing here yet,
-空のままなら覚醒しても表と同じ行動を使います,Left empty it keeps using the front actions,
-＋ 覚醒後の行動を作る,+ Make awakened actions,
-表の行動をコピーして始める,Start from a copy of the front,
-覚醒を追加するまで裏の行動は使われません,The back is not used until you add an awakening,
-ここが空のままなら表の通常行動を使います,"If this is empty, the front normal actions are used",
-条件を満たすとこの裏の行動に切り替わる,Switches to this side when conditions are met,
-覚醒したらこの中からどれか1つを使う,Uses one of these once awakened,
-覚醒したら1ターン目から始まる,Starts from Turn 1 when it awakens,
-覚醒してから数えたターンに使う,Used on turns counted from the awakening,
-覚醒して%dターン目,Awakened Turn %d,
-覚醒して%dターン目の%s,Awakened Turn %d: %s,
-覚醒して%dターン目の設定,Awakened Turn %d Settings,
-覚醒してから数えたターンで決めます,Counted from the awakening,
-ターンは覚醒してから数えます,Turns are counted from the awakening,
-覚醒後の行動の%dターン目：%s,Awakened Turn %d: %s,
-覚醒後の通常行動の使用率がすべて0%です。使用率を設定してください,All awakened normal actions have a 0% usage rate. Set a usage rate.,
-覚醒後の行動の使用率の合計を100%%にしてください（現在%.1f%%）,Make the awakened usage rates add up to 100%% (currently %.1f%%),
-覚醒後の行動,Actions After Awakening,guide
-覚醒の条件と覚醒した後の行動は裏で決めます。下の札を押すと裏返ります。,The awakening and the actions used after it are set on the back. Press the tag at the bottom to flip over.,
-もう一度押すと表に戻ります。,Press it again to go back to the front.,
-行動を入れる,Add Actions,
-コピーすると表と同じ行動から直していけます。,A copy lets you start from the same actions as the front.,
-空のままなら覚醒しても表の行動を使います。,"If it is empty, the boss keeps using the front actions.",
-ターンの数え方,Counting Turns,
-裏のターンは覚醒してから数えます。,Turns on the back are counted from the awakening.,
-図鑑,Album,
-ボス図鑑,Boss Album,
-シール　%d / %d,Stickers %d / %d,
-ボスを作って保存するとシールが貼られます,Finish and save a boss to earn its sticker,
-一覧へ,View All,
-覚醒した姿,Awakened,
-図鑑に「%s」のシールが貼られました,"""%s"" was added to your Boss Album",
-図鑑に「%s」のシールが増えました,"New sticker in your album: %s",
+You can also pick
+the win condition.","每回合的行动和
+复杂的发动条件
+都能深入设置。
+
+还能选择胜利条件。",
+覚醒した！,Awakened!,觉醒了！,
+攻撃力 %s倍,ATK x%s,攻击力 %s倍,
+%s（%dターン）,%s (%d turns),%s（%d回合）,
+%s のHPが %s 回復,%s recovered %s HP,%s 的HP恢复了 %s,
+この挑戦状,This Challenge,这封挑战书,
+表の十五通すべて,All 15 of Side A,表之十五封全部,
+裏の十五通すべて,All 15 of Side B,里之十五封全部,
+倒した人だけが名前を残せます,Only winners sign here,只有击败者才能留下名字,
+表の箱にもどる,Back to Side A,返回表之箱,
+まだ開けられない箱,A Box Still Locked,尚未开启的箱子,
+表の挑戦状を十五通すべて倒した方に鍵をお送りします。裏はレベルが違います。,The key is sent to those who beat all fifteen Side A challenges. Side B is on another level.,击败全部十五封表之挑战书后，将为您送上钥匙。里的难度截然不同。,
+倒した表の挑戦状,Side A Challenges Beaten,已击败的表之挑战书,
+この見本から作る,Start from This Sample,从此范例开始制作,
+見本,Sample,范例,
+この見本でわかること,What You Can Learn Here,此范例能学到的内容,
+中身,Contents,内容,
+強化,Buff,强化,
+回復,Heal,恢复,
+見本から作る,Start from a Sample,从范例制作,
+できあがったボスを写して作れます,Copy a ready-made boss to edit,复制已完成的首领来制作,
+あと%dターン,%d turns left,还剩%d回合,
+まだだれも倒していません,No one has beaten it yet,还没有人击败,
+最初に倒した人の名前がここに残ります,The first winner's name will stay here,首位击败者的名字会留在这里,
+最初に倒した人,First Winner,首位击败者,
+最短ターン,Fewest Turns,最短回合,
+%dターン,%d turns,%d回合,
+倒した順,By Date,击败顺序,
+ターンが少ない順,By Turns,回合最少,
+倒した人 %s人,Winners: %s,击败者 %s人,
+倒すと ここにあなたの記録がのります,Beat it and your record appears here,击败后 你的记录会显示在这里,
+「%s」について HAMAL に知らせます,"Tell HAMAL about ""%s""",将把「%s」报告给 HAMAL,
+作った人には だれが知らせたか伝わりません,The creator will not know who reported it,作者不会知道是谁举报的,
+知らせる,Send Report,报告,
+受付,Received,受理,
+はじめの一体,Your First Boss,第一只首领,
+ぷるぷるの門番,Wobbly Gatekeeper,弹弹的守门者,
+技は2つだけです,It has only two skills,只有2个技能,
+使用率を決めれば動きます,Just set the usage rates,决定使用率就能行动,
+名前と体力から変えられます,Try its name and HP first,可以先更改名称和体力,
+ためて大技,Charge and Strike,蓄力后放大招,
+居合の老剣士,The Old Iai Master,居合老剑士,
+3ターン目に力をためます,It charges on turn 3,第3回合积蓄力量,
+4ターン目に大技を出します,Its big move is on turn 4,第4回合放出大招,
+決めたターンに技を出せます,You pick the turns to use,可在指定回合使用技能,
+回復するボス,Healing Boss,会恢复的首领,
+消えない灯,The Undying Light,不灭之灯,
+5回に1回 自分を回復します,Heals itself 1 time in 5,每5次恢复自己1次,
+弱点の炎で攻めると有利です,"Fire, its weakness, helps",用弱点火属性攻击更有利,
+回復の量で長さが変わります,"More healing, longer fight",恢复量会改变战斗长度,
+弱点をつく,Hit the Weakness,攻击弱点,
+吹雪の番犬,Blizzard Watchdog,暴风雪的看门犬,
+氷に強く炎に弱いボスです,"Resists ice, weak to fire",抗冰怕火的首领,
+炎を使う仲間が入っています,An ally in it uses fire,队伍中有会用火的同伴,
+弱点は自由に変えられます,You can change weaknesses,弱点可以自由更改,
+覚醒するボス,Awakening Boss,会觉醒的首领,
+眠れる古竜,Sleeping Old Dragon,沉睡的古龙,
+体力が半分で覚醒します,It awakens at half HP,体力降到一半时觉醒,
+覚醒後だけの行動があります,Has awakened-only actions,有觉醒后专用的行动,
+攻撃力も1.5倍に上がります,Its ATK also rises x1.5,攻击力也会提高到1.5倍,
+耐えて勝つ,Survive to Win,坚守获胜,
+終わらない八時,Endless 8 O'Clock,不会结束的八点,
+8ターン生き残ると勝ちです,Survive 8 turns to win,存活8回合即可获胜,
+倒す必要のないボスです,You need not defeat it,不必击败的首领,
+後半ほど攻撃が重くなります,Its hits get heavier,越往后攻击越重,
+一の太刀,First Cut,第一刀,
+静かに構える,Quiet Stance,静静架势,
+居合一閃,Iai Flash,居合一闪,
+青い火,Blue Fire,蓝色之火,
+灯をともす,Kindle the Light,点亮灯火,
+鐘の音,Toll of the Bell,钟声,
+八時の鐘,Eight O'Clock Bell,八点的钟,
+わたが あふれる,Cotton Overflows,棉花溢出,
+あかい糸で ぬう,Sew with Red Thread,用红线缝补,
+超新星,Supernova,超新星,
+最後の酸素,Last of the Oxygen,最后的氧气,
+狂い咲き,Frenzied Bloom,狂乱绽放,
+炉の鉄槌,Furnace Hammer,熔炉铁锤,
+灼けた拳,Scorching Fist,灼热之拳,
+炉心の鉄槌,Hammer of the Core,炉心铁锤,
+灰の中の火種,Embers in the Ash,灰烬中的火种,
+二重の仕込み,Double Preparation,双重机关,
+満席の紅い大奇術,Crimson Full House Illusion,满座红色大魔术,
+日輪の爪,Claw of the Sun,日轮之爪,
+光輪を満たす,Fill the Halo,充盈光轮,
+皆既の裁き,Judgment of Totality,全食裁决,
+真昼の陽光,Midday Sunlight,正午阳光,
+最後の一礼,The Last Bow,最后一礼,
+ねじを巻ききる,Wind It All the Way,拧紧发条,
+零時の鐘,Midnight Bell,零点之钟,
+刀を抜き放つ,Draw the Blade,拔刀出鞘,
+竜血の沸騰,Boiling Dragon Blood,龙血沸腾,
+月に吠えた次のターンは二度かみつきます。守る役を決めておくと安全です。,"The turn after it howls at the moon, it bites twice. Decide who will do the guarding.",对月长嚎后的下一回合会撕咬两次。先决定由谁守护更安全。,
+ひとりでも倒れると連れていかれます。全員で立ち続けることが大切です。,"If even one of you falls, you will be taken away. Keep everyone standing.",只要有一人倒下就会被带走。全员保持站立非常重要。,
+はじめはまどろんでいます。傷をつけると目を覚ますので先に支度を整えてください。,It dozes at first and wakes once it is hurt. Get ready before you strike.,起初它在打盹。受伤后会醒来，请先做好准备。,
+半分までほどくと様子が変わります。その前に大技の力をためておくと有利です。,It changes once it is half undone. Save up for your big attacks before that.,拆到一半时样子会改变。在那之前积攒大招的力量更有利。,
+時間をかけすぎるとすべてが飲みこまれます。守り続けるだけでは間に合いません。,Take too long and everything is swallowed. Defending alone will not be enough.,耗时过久，一切都会被吞没。只靠防守是来不及的。,
+火を恐れています。咲き直す前に燃やすのが近道です。,It fears fire. Burn it before it can bloom again.,她惧怕火焰。在重新绽放之前燃烧她是捷径。,
+ターンが進むほど熱くなります。氷が有効です。白く光る前に守りを固めてください。,It burns hotter every turn. Ice works well. Brace yourself before it glows white.,回合越久越炽热。冰很有效。请在发出白光前巩固防御。,
+客席に四人そろうと大奇術がはじまります。三ターン目は防御が有効です。,The great illusion begins when four are in their seats. Defend on the third turn.,观众席坐满四人时大魔术就会开始。第三回合适合防御。,
+雷だけがよく通ります。光輪が重なったら裁きに備えてください。,"Only lightning hurts it well. When the halos overlap, prepare for judgment.",只有雷十分有效。光轮叠加后请防备裁决。,
+四ターンごとに鐘が鳴ります。だれよりも早く鳴るので前のターンからの防御が有効です。,"The bell tolls every four turns, before anyone can act. Defend from the turn before.",每四回合钟声响起。它比任何人都快，从前一回合开始防御很有效。,
+追いつめられてからが本番です。必殺技が出る前に倒しきる力を残しておいてください。,The real fight starts when the hero is cornered. Save enough to finish it before the finisher.,被逼入绝境后才是真正的战斗。请留下力量，在必杀技发动前将其击败。,
+倒す必要はありません。十ターン立ち続ければ勝利です。,You do not need to win the duel. Stay standing for ten turns.,不必击败他。坚持站立十回合即可获胜。,
+息を吸った次のターンにすべてが焼きつくされます。氷の技を出す力を残しておいてください。,"The turn after it inhales, everything burns. Save enough strength for your ice.",吸气后的下一回合一切都会被烧尽。请留下使用冰系技能的力量。,
+おめでとうございます。裏のスライムはなかなか倒れません。,Congratulations. The slime on Side B does not go down so easily.,恭喜。里之史莱姆不会轻易倒下。,
+おめでとうございます。裏の狼は群れをつれてきます。,Congratulations. The wolf on Side B brings its pack.,恭喜。里之狼会带来狼群。,
+おめでとうございます。裏の魂はまだだれかを待っています。,Congratulations. The soul on Side B is still waiting for someone.,恭喜。里之灵魂仍在等待着谁。,
+おめでとうございます。裏の騎士は門の前を一歩も動きません。,Congratulations. The knight on Side B will not take one step from the gate.,恭喜。里之骑士在城门前寸步不离。,
+おめでとうございます。裏の巨石は目覚めるとさらに荒れます。,Congratulations. The boulder on Side B rages even more once it wakes.,恭喜。里之巨石醒来后更加狂暴。,
+おめでとうございます。裏のぬいぐるみはさらに悲しんでいます。,Congratulations. The plush on Side B is even sadder.,恭喜。里之布偶更加悲伤。,
+おめでとうございます。裏の宇宙には光が届きません。,Congratulations. No light reaches the cosmos of Side B.,恭喜。里之宇宙没有光芒。,
+おめでとうございます。裏の花はまだ散っていません。,Congratulations. The flower on Side B has not fallen yet.,恭喜。里之花尚未凋零。,
+おめでとうございます。裏の炉はまだ燃えています。,Congratulations. The furnace on Side B is still burning.,恭喜。里之熔炉仍在燃烧。,
+おめでとうございます。裏の劇場には出口がありません。,Congratulations. The theater on Side B has no exit.,恭喜。里之剧场没有出口。,
+おめでとうございます。裏の裁きに情けはありません。,Congratulations. Judgment on Side B shows no mercy.,恭喜。里之裁决毫不留情。,
+おめでとうございます。裏の時計はもう止まりません。,Congratulations. The clock on Side B will not stop again.,恭喜。里之时钟不会再停下。,
+おめでとうございます。裏の英雄は何度でも立ち上がります。,Congratulations. The hero on Side B rises again and again.,恭喜。里之英雄会无数次站起来。,
+おめでとうございます。裏の剣豪はさらに長く斬り続けます。,Congratulations. The swordsman on Side B keeps cutting far longer.,恭喜。里之剑豪会斩得更久。,
+おめでとうございます。裏の竜王はまだ本気を見せていません。,Congratulations. The dragon king on Side B has yet to show its full strength.,恭喜。里之龙王还没有拿出真本事。,
+表の挑戦状を十五通すべて返していただきありがとうございます。金の箱の鍵をお送りします。裏はレベルが違います。,Thank you for answering all fifteen Side A challenges. Here is the key to the golden box. Side B is on another level.,感谢您回应了全部十五封表之挑战书。现将金色箱子的钥匙送上。里的难度截然不同。,
+銀羊毛の英雄,Silver Fleece Hero,银羊毛的英雄,
+金羊毛の英雄,Golden Fleece Hero,金羊毛的英雄,
+手紙,Letter,信件,
+名簿,Ledger,名册,
+不快な名前や言葉,Offensive name or words,令人不快的名称或词语,
+個人の情報,Personal information,个人信息,
+ほかの人の物の無断使用,Uses someone else's work,擅自使用他人的作品,
+そのほか,Something else,其他,
+攻撃力強化,ATK Up,攻击力强化,
+次の攻撃強化,Next Attack Up,强化下次攻击,
+反撃態勢,Counter Stance,反击架势,
+被ダメージ軽減（全体）,Less Damage (Party),伤害减免（全体）,
+SP回復（全体）,SP Recovery (Party),SP恢复（全体）,
+SP回復（単体）,SP Recovery (One Ally),SP恢复（单体）,
+味方単体,One Ally,我方单体,
+機械武者,Mecha Musha,机械武者,
+カラー,Calla,马蹄莲,
+番人,Keeper,守卫,
+給仕長,Head Waiter,侍者长,
+地球は青かった,The Earth Was Blue,地球是蓝色的,
+時止め,Time Stopper,停时者,
+竜殺し,Dragonslayer,屠龙者,
+散華を見届けし者,Witness of Petals,见证落花之人,
+ロンドンの奇術師,Magician of London,伦敦的魔术师,
+魂を継ぐ者,Heir of Souls,继魂者,
+岩砕き,Stonebreaker,碎岩者,
+堕ちた英雄,Fallen Hero,堕落的英雄,
+精鋭騎士,Elite Knight,精锐骑士,
+炉が冷めるまで,Until It Cools,直至炉冷,
+金環日食,Annular Eclipse,金环日食,
+不朽の残心,Undying Zanshin,不朽残心,
+糸断ち,Thread Cutter,断线者,
+はじまり,The Beginning,起始,
+銀狼狩り,Silver Wolf Hunter,猎银狼者,
+裏・宇宙の真理,B-Side: Truth of the Cosmos,里・宇宙的真理,
+裏・時間を操る者,B-Side: Master of Time,里・操纵时间者,
+裏・終焉の黒竜王,B-Side: Black Dragon King of the End,里・终焉黑龙王,
+裏・白い花,B-Side: The White Flower,里・白花,
+裏・霧の都の紳士,B-Side: Gentleman of the Misty City,里・雾都绅士,
+裏・置き去りの魂,B-Side: The Soul Left Behind,里・被遗忘的灵魂,
+裏・眠る巨石,B-Side: The Sleeping Boulder,里・沉睡的巨石,
+裏・孤独の英雄,B-Side: The Lonely Hero,里・孤独的英雄,
+裏・守りの騎士,B-Side: The Guardian Knight,里・守护骑士,
+裏・灼熱の炉心,B-Side: The Burning Core,里・灼热炉心,
+裏・金環の裁定者,B-Side: Arbiter of the Golden Ring,里・金环裁定者,
+裏・墨染めの剣豪,B-Side: The Ink-Dyed Swordsman,里・墨染剑豪,
+裏・悲しみの糸,B-Side: Threads of Sorrow,里・悲伤之线,
+裏・はじまりのスライム,B-Side: The First Slime,里・起始的史莱姆,
+裏・銀狼,B-Side: Silver Wolf,里・银狼,
+手紙,Letter,信件,ledger
+のびて体当たり,Stretch Strike,伸长撞击,
+大きくのびて体当たり,Long Stretch Strike,大幅伸长撞击,
+大きくはじける,Big Burst,猛烈迸散,
+すすり泣くどくろ,Sobbing Skulls,啜泣的骷髅,
+むらがるどくろ,Swarming Skulls,蜂拥的骷髅,
+門番の剣,Gatekeeper's Sword,守门者之剑,
+紫の剣圧,Violet Sword Wave,紫色剑压,
+誓いの大斬撃,Great Slash of the Oath,誓约大斩击,
+岩山の突き上げ,Rising Crag,岩山突起,
+わたを なげる,Throw the Cotton,扔棉花,
+わたを ぜんぶ なげる,Throw All the Cotton,把棉花全部扔出,
+ながい手で だっこ,Hug with Long Arms,用长长的手抱抱,
+かくれんぼ,Hide and Seek,捉迷藏,
+おわらない かくれんぼ,Endless Hide and Seek,没有尽头的捉迷藏,
+隕石の一撃,Meteor Strike,陨石一击,
+大きな隕石,Big Meteor,大陨石,
+巨大隕石,Giant Meteor,巨型陨石,
+世界を終わらせる隕石,World-Ending Meteor,终结世界的陨石,
+青い星の落下,Falling Blue Planet,蓝色星球坠落,
+重力の渦,Gravity Swirl,重力漩涡,
+ブラックホール,Black Hole,黑洞,
+はじける花粉,Bursting Pollen,迸散的花粉,
+ひらく白い花,Opening White Flower,绽放的白花,
+満開の白い花,White Flower in Full Bloom,盛开的白花,
+喪の茨,Thorns of Mourning,丧之荆棘,
+黒い花びら,Black Petals,黑色花瓣,
+満開の花葬,Flower Funeral in Full Bloom,盛开的花葬,
+火の雨,Rain of Fire,火雨,
+溶岩の雨,Rain of Lava,熔岩雨,
+白熱の豪雨,White-Hot Downpour,白热暴雨,
+噴き出す溶岩,Spouting Lava,喷涌的熔岩,
+溶岩の大噴火,Great Eruption,熔岩大喷发,
+炉心の臨界,Core Meltdown,炉心临界,
+銀の弾丸,Silver Bullet,银色子弹,
+跳弾の手品,Ricochet Trick,跳弹戏法,
+五芒星の跳弾,Pentagram Ricochet,五芒星跳弹,
+紅い眼差し,Crimson Gaze,猩红凝视,
+紅い客席,Crimson Seats,猩红观众席,
+帰れない幕,Curtain of No Return,无法归去的帷幕,
+金環の輝き,Radiance of the Golden Ring,金环之辉,
+欠けた太陽,Waning Sun,残缺的太阳,
+止まった一秒,Frozen Second,静止的一秒,
+回る秒針,Spinning Second Hand,转动的秒针,
+裁きの振り子,Pendulum of Judgment,制裁钟摆,
+ひび割れた文字盤,Cracked Clock Face,开裂的表盘,
+正義のキック,Kick of Justice,正义之踢,
+正義の閃光,Flash of Justice,正义闪光,
+流星クロスキック,Meteor Cross Kick,流星交叉踢,
+断罪の刃,Blade of Condemnation,断罪之刃,
+堕ちた流星,Fallen Meteor,坠落的流星,
+無境の太刀,Slash of No Boundary,无境之刀,
+無界の太刀,Slash of No World,无界之刀,
+無界・黄泉渡り,No World: Crossing to the Underworld,无界・渡黄泉,
+竜王の息,Dragon King's Breath,龙王吐息,
+竜王の急降下,Dragon King's Dive,龙王俯冲,
+終焉の息吹,Breath of the End,终焉吐息,
+くすぶる息,Smoldering Breath,余烬吐息,
+降りそそぐ隕石,Falling Meteors,倾泻的陨石,
+黒雷の息吹,Breath of Black Lightning,黑雷吐息,
+星を呼ぶ咆哮,Roar That Calls the Stars,召唤星辰的咆哮,
+終焉の大隕石,Great Meteor of the End,终焉大陨石,
+隕石のかけら,Meteor Shards,陨石碎片,
+ぐにゃりと力をためた次のターンは大きくはじけます。全員の防御が有効です。,"The turn after it squashes down to gather strength, it bursts wide. Have everyone defend.",蜷曲蓄力后的下一回合会猛烈迸散。全员防御很有效。,
+誓いを立てた次のターンに大きな斬撃が来ます。受けきったら城を直される前が攻めどきです。,"A great slash comes the turn after the oath. Once you take it, strike before the castle is rebuilt.",立誓后的下一回合会有巨大的斩击。挡下之后，趁城堡修复之前进攻。,
+はじけとぶ,Burst Apart,迸散,
+急降下,Dive,俯冲,
+大隕石,Great Meteor,大型陨石,
+黒い雷の息,Black Lightning,黑色雷电吐息,
+さまようどくろ,Wandering Skulls,徘徊的骷髅,
+つめたい疾走,Icy Rush,冰冷疾驰,
+次へ,Next,下一页,page
+思いきりのびて体当たり,All-Out Stretch Strike,全力伸长撞击,
+雷光の白い花,White Flower of Lightning,雷光白花,
+雷光の黒い花びら,Black Petals of Lightning,雷光黑色花瓣,
+赤熱の雨,Red-Hot Rain,赤热之雨,
+天を焦がす豪雨,Sky-Scorching Downpour,焦灼苍穹的暴雨,
+すべてを溶かす豪雨,All-Melting Downpour,熔尽一切的暴雨,
+金環の爆発,Burst of the Golden Ring,金环爆发,
+回る長針,Spinning Long Hand,转动的长针,
+文字盤のかけら,Clock Face Shards,表盘碎片,
+記録を読めませんでした,Could not read the records,无法读取记录,
+インターネットにつながっている時に見られます,You can see them while connected to the internet,连接网络时可以查看,
+名前をのせている人はいません,No one is showing their name,没有公开名字的玩家,
+名前をのせていないので 自分だけに見えます,"Your name is hidden, so only you can see this",因为没有公开名字 只有自己能看到,
+あなたの記録は まだ届いていません,Your record has not arrived yet,你的记录 还没有送达,
+すべて倒すと ここにあなたの記録がのります,Beat them all and your record appears here,全部击败后 你的记录会显示在这里,
+いいねの付いたボスはまだありません。,No boss has been liked yet.,还没有获得点赞的首领。,
+自分のボスには付けられません,You cannot like your own boss,不能给自己的首领点赞,
+Steamにログインしている時に付けられます,You can like bosses while logged in to Steam,登录Steam后可以点赞,
+自分のボスは通報できません,You cannot report your own boss,不能举报自己的首领,
+今日いいねできる数の上限です。明日また付けられます。,You have reached today's limit for likes. You can like bosses again tomorrow.,今天的点赞次数已达上限。明天可以继续点赞。,
+技,Moves,技能,tab
+いいね,Liked,点赞,tab
+表をすべて倒すと裏の挑戦状に挑めます。,Beat all of Side A to open Side B.,表全部击败后即可挑战里之挑战书。,
+単体,Single,单体,chip

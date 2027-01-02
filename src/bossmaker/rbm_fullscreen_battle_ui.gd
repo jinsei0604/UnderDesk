@@ -29,6 +29,7 @@ var boss_backgrounds: Dictionary = RBMBattleBackgrounds.BOSS_BACKGROUNDS
 var background_convention: String = RBMBattleBackgrounds.CONVENTION
 var built := false
 const BossHpBar = preload("res://src/bossmaker/rbm_boss_hp_bar.gd")
+const BossBoostBadge = preload("res://src/bossmaker/rbm_boss_boost_badge.gd")
 const HudStyle = preload("res://src/bossmaker/rbm_battle_hud_style.gd")
 const SkillBanner = preload("res://src/bossmaker/rbm_battle_skill_banner.gd")
 const BattlefieldBleed = preload("res://src/bossmaker/visuals/rbm_battlefield_bleed.gd")
@@ -252,6 +253,12 @@ func build() -> void:
 	boss_hp_bar.pixel = pixel
 	hud.add_child(boss_hp_bar)
 	place(boss_hp_bar,hud,PX_BOSS_BAR if pixel else BOSS_BAR)
+	if pixel:
+		var boost: Control = BossBoostBadge.new()
+		boost.set_meta("world_skip",true)
+		hud.add_child(boost)
+		hud.move_child(boost,0)
+		boost.position = Vector2(20,84)
 	# ボスの欄の右上: ターン数の札（値は RBMBattlePresenter.apply_turn_chip() が入れる）
 	_turn_chip = Label.new()
 	_turn_chip.name = "BossTurnChip"

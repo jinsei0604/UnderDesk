@@ -105,11 +105,12 @@ func issue_battle_ticket(boss_id: String) -> Dictionary:
 	return response
 
 ## 2026-10-23: 決着した戦闘の結果（送信待ち）をまとめて送る。next_ticket_boss_id を渡すと次の戦闘のチケットも受け取る。
-func submit_battle_results(results: Array, next_ticket_boss_id: String = "") -> Dictionary:
+## 2027-01-02: profile = 倒した人の記録に出す名前・画像・のせる／のせない（空なら送らない）。
+func submit_battle_results(results: Array, next_ticket_boss_id: String = "", profile: Dictionary = {}) -> Dictionary:
 	var ticket_result := await _begin()
 	if not bool(ticket_result.get("ok", false)):
 		return ticket_result
-	var response: Dictionary = await _api_adapter.submit_battle_results(str(ticket_result.get("hex", "")), results, next_ticket_boss_id)
+	var response: Dictionary = await _api_adapter.submit_battle_results(str(ticket_result.get("hex", "")), results, next_ticket_boss_id, profile)
 	_end()
 	return response
 
@@ -128,6 +129,22 @@ func demo_challenge_status() -> Dictionary:
 	if not bool(ticket_result.get("ok", false)):
 		return ticket_result
 	var response: Dictionary = await _api_adapter.demo_challenge_status(str(ticket_result.get("hex", "")))
+	_end()
+	return response
+
+## いいね・通報・倒した人の記録・挑戦状の名簿（2027-01-02、social）。
+## TICKET_NEEDED: Steam で本人を確かめる（取れなければ送らない）。TICKET_IF_ANY: 取れれば付ける（自分の行も返る。取れなくても読む）。
+## TICKET_NONE: 付けない（人数だけ）。
+enum { TICKET_NEEDED, TICKET_IF_ANY, TICKET_NONE }
+
+func social(action: String, params: Dictionary = {}, ticket := TICKET_NEEDED) -> Dictionary:
+	_ensure_setup()
+	if ticket == TICKET_NONE or (ticket == TICKET_IF_ANY and not _steam_auth.is_logged_on()):
+		return await _api_adapter.social("", action, params)
+	var ticket_result := await _begin()
+	if not bool(ticket_result.get("ok", false)):
+		return ticket_result if ticket == TICKET_NEEDED else await _api_adapter.social("", action, params)
+	var response: Dictionary = await _api_adapter.social(str(ticket_result.get("hex", "")), action, params)
 	_end()
 	return response
 

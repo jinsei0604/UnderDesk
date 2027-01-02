@@ -26,6 +26,8 @@ export class FakeSupabaseRestClient implements SupabaseRestClient {
   rpcCalls: { name: string; params: Record<string, unknown> }[] = [];
   private failingRpcs: { name: string; call: number }[] = [];
   nowMs: number | null = null;
+  // 2027-01-02: ここに入れた RPC は、この関数の戻り値（行の配列）を返す（social・記録の関数のテスト用）。
+  rpcReplies: Map<string, (params: Record<string, unknown>) => unknown[]> = new Map();
 
   failRpcCall(name: string, call: number): void {
     this.failingRpcs.push({ name, call });
@@ -197,6 +199,8 @@ export class FakeSupabaseRestClient implements SupabaseRestClient {
     if (this.failingRpcs.some((f) => f.name === functionName && f.call === call)) {
       return Promise.resolve({ ok: false, rows: [], status: 503, errorMessage: `fake failure on rpc ${functionName} #${call}` });
     }
+    const reply = this.rpcReplies.get(functionName);
+    if (reply) return Promise.resolve({ ok: true, rows: reply(params) as T[], status: 200 });
     if (functionName === "issue_boss_battle_ticket") {
       return Promise.resolve({ ok: true, rows: [this.issueTicket(params) as T], status: 200 });
     }

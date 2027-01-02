@@ -682,7 +682,7 @@ func _rebuild_normal_list() -> void:
 		var card := _make_card(line, "NormalActionCard_%s" % skill_id, _on_edit_normal_pressed.bind(skill_id), skill)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", -2)
+		info.add_theme_constant_override("separation", RBMDesktop.tight(-2))
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		card.add_child(info)
 		_chip_name(info, str(skill.get("name", "")), "NormalActionName_%s" % skill_id)
@@ -847,7 +847,7 @@ func _rebuild_scripted_list() -> void:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var info := VBoxContainer.new()
 		info.name = "ScriptedActionInfo_%d" % i
-		info.add_theme_constant_override("separation", -2)
+		info.add_theme_constant_override("separation", RBMDesktop.tight(-2))
 		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		card.add_child(info)
 		_chip_name(info, str(skill.get("name", "?")), "ScriptedActionName_%d" % i)
@@ -1527,7 +1527,7 @@ func _rebuild_awakening_card() -> void:
 	card.element = ""
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", -2)
+	info.add_theme_constant_override("separation", RBMDesktop.tight(-2))
 	card.add_child(info)
 	var when := _chip_name(info, RBMActionPatternSummary.when_line(awakening.get("conditions", []), str(awakening.get("condition_logic", RBMActionPatternRules.DEFAULT_CONDITION_LOGIC)), draft), "AwakeningWhen")
 	card.tooltip_text = when.text  # 長い条件2つ（英語）は「…」で切れるので、全部の文をツールチップで読める（HARDCORE の札と同じ）

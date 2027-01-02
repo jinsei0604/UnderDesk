@@ -59,6 +59,8 @@ const CONTENT_TOP_MARGIN_PX := 40.0
 ## 登場演出の入り（前の画面が閉じる）。
 const TvEntry = preload("res://src/bossmaker/visuals/encounter/rbm_tv_entry.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
+const SocialClient = preload("res://src/bossmaker/social/rbm_social_client.gd")
+const SocialStore = preload("res://src/bossmaker/social/rbm_social_store.gd")
 
 ## Phase 3.5 UI統一§33バグ修正: 既存のLineEdit（RBMCreatorStep1Basic.
 ## BOSS_NAME_EDIT_MIN_SIZE等）はcustom_minimum_sizeを持つが、この検索欄
@@ -92,6 +94,9 @@ var _result_reporter: RBMBattleResultReporter
 var _result_outbox_instance: RBMBattleResultOutbox
 ## テスト・検証で差し替える送信待ち。
 var _result_outbox_for_testing: RBMBattleResultOutbox
+## いいね・通報・倒した人の記録・挑戦状の名簿の窓口と、今のアカウントの手元の控え（2027-01-02）。
+var _social_client: SocialClient
+var _social_store_instance: SocialStore
 
 ## 討伐記録に数えるかの判定の結果（2026-10-22、作者本人のボスは数えない）。
 const DEFEAT_NOT_OWNER := "not_owner"
@@ -150,6 +155,13 @@ func _build_ui() -> void:
 	theme = RBMUiTheme.build_theme()
 	RBMBattleUiKit.add_root_background(self)
 
+	_social_client = SocialClient.new()
+	_social_client.name = "SocialClient"
+	_social_client.recorder_source = _online_recorder
+	_social_client.store_source = _social_store
+	_social_client.profile_source = _record_profile
+	_social_client.allowed_source = func() -> bool: return _uses_real_steam_records() or _injected_online_recorder_for_testing != null
+	add_child(_social_client)
 	_build_hub_view()
 	_build_online_list_view()
 
@@ -177,12 +189,15 @@ func _build_ui() -> void:
 	_result_reporter.name = "BattleResultReporter"
 	_result_reporter.recorder_source = _online_recorder
 	_result_reporter.outbox_source = _result_outbox
+	_result_reporter.profile_source = _record_profile
 	_result_reporter.defeat_confirmed.connect(_record_defeat)
+	_result_reporter.defeat_confirmed.connect(func(context: Dictionary, _by_owner: Variant, _hard: bool, _rate: Variant): _social_client.forget_boss_records(str(context.get("boss_id", ""))))
 	_result_reporter.defeat_without_ticket.connect(_record_online_clear_and_defeat)
 	add_child(_result_reporter)
 	_battle_view.battle_restarted.connect(_result_reporter.on_battle_restarted)
 	# アカウントページの「挑戦」の回数（2026-12-03）: やり直した戦闘も1回の挑戦として数える
 	_battle_view.battle_restarted.connect(func(): _count_account("challenge"))
+	_battle_view.like_toggled.connect(_on_battle_like_toggled)
 	add_child(_battle_view)
 
 	_show_hub()
@@ -233,6 +248,7 @@ func _build_online_list_view() -> void:
 	if _injected_online_api_adapter_for_testing != null:
 		_online_list_view.set_api_adapter_for_testing(_injected_online_api_adapter_for_testing)
 	_online_list_view.set_recorder_for_testing(_online_recorder())
+	_online_list_view.set_social(_social_client)
 	_online_list_view.boss_selected.connect(_on_online_boss_selected)
 	_online_list_view.challenge_requested.connect(_on_online_challenge_requested)
 	# 2026-12-21: 棚の上の帯の「とじる」はホームへ（前の挑戦トップは通らない）。「ガイド」はオンラインのページを開く。
@@ -729,6 +745,10 @@ func _start_challenge(definition: Dictionary, encounter: Dictionary) -> void:
 		else:
 			_result_reporter.end_challenge()
 			RBMLocalStageRepository.record_challenge_attempt(_confirm_view.stage_id)
+	# 終わりの画面の「いいね」: ほかの人の公開ボスに挑戦した時だけ（2027-01-02。一覧の行の can_like と同じ決まり）
+	var row: Dictionary = _online_list_view.summary_for(_confirm_view.stage_id) if not _defeat_context.is_empty() else {}
+	_battle_view.set_meta("can_like", bool(row.get("can_like", false)))
+	_battle_view.set_meta("liked", bool(row.get("liked", false)))
 	_battle_view.battle_background = _confirm_view._draft.battle_background if _confirm_view._draft != null else "night"
 	# 結果の画面に出す挑戦モードと制作者（表示専用、rbm_battle_result_panel.gd）
 	_battle_view.result_mode = _confirm_view._draft.creator_mode if _confirm_view._draft != null else ""
@@ -838,9 +858,33 @@ func _on_challenge_won() -> void:
 		if _last_browse_was_online:
 			# 2026-10-23: 戦闘チケットで結果を送り（送信待ちに入れてから）、応答（作者本人か・難関の認定）で討伐記録を決める。
 			# 勝利の処理・結果の画面は待たない（await しない）。チケットが無ければ旧来のクリアの記録で決める。
-			_result_reporter.on_battle_decided(true)
+			_result_reporter.on_battle_decided(true, _battle_view.session.battle.current_turn if _battle_view.session != null else 0)
 		else:
 			RBMLocalStageRepository.record_challenge_clear(_confirm_view.stage_id)
+
+## 終わりの画面で「いいね」を付けた・外した（2027-01-02）。やり直した後の終わりの画面にも、付けたままで出す。
+func _on_battle_like_toggled(on: bool) -> void:
+	_battle_view.set_meta("liked", on)
+	_online_list_view.like_from_battle(_confirm_view.stage_id, on)
+
+## いいね・記録・名簿の窓口（挑戦状の画面とアカウントのページも、これを使う）。
+func social() -> SocialClient:
+	return _social_client
+
+## 今のアカウントの、いいね・通報・届けた挑戦状の控え。置き場の決め方は送信待ち（_result_outbox）と同じ。
+func _social_store() -> SocialStore:
+	var real_steam := _uses_real_steam_records()
+	var account := RBMDefeatRecord.sanitize_account(_online_recorder().account_id() if real_steam else RBMDefeatRecord.LOCAL_ACCOUNT)
+	var persist := real_steam or not RBMLocalStageRepository._stages_dir_override.is_empty()
+	if _social_store_instance == null or _social_store_instance.account_id != account or _social_store_instance.persistent != persist:
+		_social_store_instance = SocialStore.new(account, persist)
+	return _social_store_instance
+
+## 倒した人の記録に出す名前・画像・のせる／のせない（アカウントページの値）。保存先を分けていない画面の無いテストでは送らない。
+func _record_profile() -> Dictionary:
+	if _account_stats_for_testing == null and DisplayServer.get_name() == "headless" and RBMLocalStageRepository._stages_dir_override.is_empty():
+		return {}
+	return account_stats().record_profile()
 
 ## 旧来のクリアの記録（ベストエフォート）。応答を待ってから討伐記録を決める（2026-10-22）。2026-10-23 からは、
 ## 戦闘チケットの無い勝ち（通信できずに始めた戦闘・旧版のサーバー）と、サーバーが数えられないと答えた勝ちだけ。
@@ -975,6 +1019,7 @@ func _refresh_defeat_record() -> void:
 	book.load_records()
 	# 届かなかった戦闘の結果があれば送り直す（間隔を空ける。2026-10-23）。応答で討伐記録が増えたら数を出し直す
 	_result_reporter.flush_if_due()
+	_social_client.send_likes()  # 届かなかったいいねも
 	_maybe_sync_hard_awards(book)
 
 ## 今のアカウントの、戦闘の結果の送信待ち（2026-10-23）。討伐記録と同じアカウントの決め方。保存先を分けていない

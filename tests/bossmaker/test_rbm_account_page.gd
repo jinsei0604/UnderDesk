@@ -642,11 +642,13 @@ class StubProfilePublisher:
 	extends RBMBossPublisher
 	var calls: Array = []
 	var results: Array = []
-	func sync_author_profile(author_avatar: String, author_name: Variant = null) -> Dictionary:
+	var shown: Array = []
+	func sync_author_profile(author_avatar: String, author_name: Variant = null, show_records: Variant = null) -> Dictionary:
 		calls.append([author_avatar, author_name])
+		shown.append(show_records)
 		if not results.is_empty():
 			return results.pop_front()
-		return {"ok": true, "name_saved": author_name != null, "blocked_word": ""}
+		return {"ok": true, "name_saved": author_name != null, "records_saved": show_records != null, "blocked_word": ""}
 
 func test_the_name_sync_mark_and_the_saved_name() -> void:
 	var stats := RBMAccountStats.new("local")
@@ -690,6 +692,34 @@ func test_choosing_a_name_changes_the_author_name_of_published_bosses() -> void:
 	assert_false(stats.name_needs_sync())
 	await root.sync_account_avatar()
 	assert_eq(stub.calls.size(), 1, "nothing more to send")
+
+## 2027-01-02: 「倒したボスの記録に名前と画像を のせる／のせない」も、変えた時に1回だけ伝える。
+func test_hiding_the_name_in_the_records_is_sent_once() -> void:
+	var pair: Array = await _root_with_stub()
+	var root: RBMGameRoot = pair[0]
+	var stub: StubProfilePublisher = pair[1]
+	assert_eq(bool(root.account_values().get("show_records", false)), true, "のせる at first")
+	root._account_page.show_records_chosen.emit(false)
+	await get_tree().process_frame
+	assert_eq(stub.shown, [false])
+	assert_eq(bool(root.account_values().get("show_records", true)), false)
+	await root.sync_account_avatar()
+	assert_eq(stub.shown.size(), 1, "nothing more to send")
+	# 名前だけを変えた時は、のせる／のせないは送らない
+	root._account_page.name_chosen.emit("カサ")
+	await get_tree().process_frame
+	assert_eq(stub.shown, [false, null])
+
+func test_an_older_server_that_ignores_the_choice_gets_it_again_later_without_a_loop() -> void:
+	var pair: Array = await _root_with_stub()
+	var root: RBMGameRoot = pair[0]
+	var stub: StubProfilePublisher = pair[1]
+	stub.results = [{"ok": true, "name_saved": false, "blocked_word": ""}]
+	root._account_page.show_records_chosen.emit(false)
+	await get_tree().process_frame
+	assert_eq(stub.shown, [false], "sent once, not again and again")
+	await root.sync_account_avatar()
+	assert_eq(stub.shown, [false, false])
 
 func test_an_older_server_gets_the_name_again_later_without_a_loop() -> void:
 	var pair: Array = await _root_with_stub()

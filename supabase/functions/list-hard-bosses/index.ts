@@ -45,6 +45,7 @@ export interface BossSummaryRow {
   boss_name: string;
   author_name: string;
   author_avatar: string;
+  likes: number;
   published_at: string;
   revision: number;
   creator_mode: string;

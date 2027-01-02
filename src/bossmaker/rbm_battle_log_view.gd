@@ -21,7 +21,7 @@ const COLUMN_GAP := 10.0
 ## 結果の行の印は、名前の列の右端よりこれだけ左から
 const RESULT_BACK := 14.0
 const RESULT_MARK := 24.0
-const TAG_COLORS := {"weak": Color("ffd27a"), "resist": Color("b9c6da")}
+const TAG_COLORS := {"weak": Color("ffd27a"), "resist": Color("b9c6da"), "boost": Color("ff9a4a"), "heal": Color("86e07a")}
 
 var _rows: Array[Dictionary] = []
 ## 行が無い時に出す文

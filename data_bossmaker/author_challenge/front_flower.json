@@ -1,0 +1,290 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "flower",
+	"title": "散華を見届けし者",
+	"title_en": "Witness of Petals",
+	"after": "おめでとうございます。裏の花はまだ散っていません。",
+	"hint": "火を恐れています。咲き直す前に燃やすのが近道です。",
+	"draft": {
+		"boss_name": "白い花",
+		"appearance_id": "appearance_flower",
+		"battle_background": "night",
+		"hp": 49700,
+		"atk": 3000,
+		"spd": 75,
+		"weak_attributes": [
+			"FIRE"
+		],
+		"resist_attributes": [
+			"ICE"
+		],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "はじける花粉",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.6,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "ひらく白い花",
+				"target": "all",
+				"attribute": "LIGHTNING",
+				"atk_multiplier": 0.9,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "満開の白い花",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.3,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "self_heal",
+				"name": "咲き直し",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 4500,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "喪の茨",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.1,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "黒い花びら",
+				"target": "all",
+				"attribute": "LIGHTNING",
+				"atk_multiplier": 1.1,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "attack",
+				"name": "満開の花葬",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.55,
+				"skill_id": "boss_skill_7"
+			},
+			{
+				"type": "self_heal",
+				"name": "狂い咲き",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 5500,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_8"
+			}
+		],
+		"next_skill_ordinal": 9,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"healer",
+			"samurai",
+			"tank"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			],
+			"tank": [
+				"tank_smash",
+				"tank_hammer_smash",
+				"tank_guard_swap",
+				"tank_guard_boost",
+				"tank_iron_wall",
+				"tank_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 13000,
+					"atk": 1200
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 16000,
+					"atk": 700
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 8000
+					},
+					"healer_heal_all": {
+						"heal_amount": 4000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 14000,
+					"atk": 1400
+				}
+			},
+			"tank": {
+				"stats": {
+					"hp": 19000,
+					"atk": 1000
+				}
+			}
+		},
+		"author_notes": "枯れるところを見られたくなくて咲き続けています。ほんとうは誰かに見ていてほしいのです。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 45.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {
+				"buff_multiplier": 1.2,
+				"duration_turns": 2
+			},
+			"heal": {
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 5000,
+				"heal_percent": 0.0
+			}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_5"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_6"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_8"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_7"
+						}
+					]
+				}
+			]
+		}
+	}
+}

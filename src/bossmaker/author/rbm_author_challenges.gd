@@ -7,7 +7,7 @@ extends RefCounted
 ## - 名前 = draft.boss_name、手紙の物語 = draft.author_notes（倒す前）と after（倒した後の続き）、仲間 = draft.party_character_ids。
 ## - 名前・技の名前・物語は日本語で入れておき、出す時に今の言語にする（localization/ui_strings.csv）。
 ## - 称号（title・title_en）は、日本語と英語のどちらで付けるかを自分で選べるので、両方をファイルに持つ（ユーザー決定）。
-## - 手紙には攻略のヒントも勝利条件も書かない（ユーザー決定）。
+## - 裏の手紙には攻略のヒントも勝利条件も書かない。表の手紙にはヒントを書く（ユーザー決定）。
 ## - 体験版には出さない（体験版のボスは4体だけなので）。
 ##
 ## 箱を足す時（第2弾など）: BOXES に1つ足し、その15個のファイルを DIR に置く。画面には「つぎの箱」が出て、番号は続きになる。
@@ -18,10 +18,14 @@ const FORMAT := "mc_author_challenge"
 ## 第1弾の並ぶ順（その1〜その15）
 const ORDER: Array[String] = ["slime", "wolf", "ghost", "knight", "golem", "plush", "astronaut", "flower", "lava", "gentleman", "lion", "clock",
 	"hero_boss", "musha", "dragon"]
-## 箱: id（特別な称号の id を兼ねる）、中の挑戦状、全部倒した時の称号と手紙
+## 表の挑戦状（2027-01-01 ユーザーの依頼）: 名前は裏から「裏・」を取った物、称号は銀、手紙にはヒント。全部倒すと裏の箱が開く
+const FRONT_ORDER: Array[String] = ["front_slime", "front_wolf", "front_ghost", "front_knight", "front_golem", "front_plush", "front_astronaut", "front_flower", "front_lava", "front_gentleman", "front_lion", "front_clock", "front_hero_boss", "front_musha", "front_dragon"]
+## 箱: id（特別な称号の id を兼ねる）、side（表 front = 銀・裏 back = 金）、needs（先に全部倒しておく箱）、中の挑戦状、全部倒した時の称号と手紙
 const BOXES: Array[Dictionary] = [
-	{"id": "fleece", "ids": ORDER, "title": "金羊毛の英雄", "title_en": "Golden Fleece Hero",
-		"letter": "十五通の挑戦状をすべて返してくれてありがとう。HAMALの称号は君のものだ。次回の挑戦状に期待していてくれ。"},
+	{"id": "silver", "side": "front", "needs": "", "ids": FRONT_ORDER, "title": "銀羊毛の英雄", "title_en": "Silver Fleece Hero",
+		"letter": "表の挑戦状を十五通すべて返していただきありがとうございます。金の箱の鍵をお送りします。裏はレベルが違います。"},
+	{"id": "fleece", "side": "back", "needs": "silver", "ids": ORDER, "title": "金羊毛の英雄", "title_en": "Golden Fleece Hero",
+		"letter": "十五通の挑戦状をすべて返していただきありがとうございます。HAMALの称号はあなたのものです。次回の挑戦状にもご期待ください。"},
 ]
 ## 裏ボス（2026-12-25 ユーザーの依頼「全部倒したら裏ボスとして HAMAL 自身を入れたい」）。まだ中身のファイルが無いので、どこにも出ない。
 ## 入れる時にすること:
@@ -80,9 +84,19 @@ static func all_cleared(cleared: Array[String]) -> bool:
 static func secret_open(cleared: Array[String]) -> bool:
 	return has(SECRET) and all_cleared(cleared)
 
-## その何番か（箱をまたいで続きの番号。裏ボスは最後、無い id は 0）。
+## その何番か（箱の中の番号。裏ボスは最後、無い id は 0）。
 static func number(id: String) -> int:
-	return ids().find(id) + 1
+	var b := box(box_of(id))
+	return ids().find(id) + 1 if b.is_empty() else (b.ids as Array).find(id) + 1
+
+## その箱が表（銀）か裏（金）か。
+static func side(box_id: String) -> String:
+	return str(box(box_id).get("side", "back"))
+
+## その箱が開いているか（先に倒しておく箱がある時）。
+static func box_open(box_id: String, cleared: Array[String]) -> bool:
+	var needs := str(box(box_id).get("needs", ""))
+	return needs.is_empty() or box_cleared(needs, cleared)
 
 ## ファイルの中身（日本語のまま）。壊れている・無い時は空。
 static func raw(id: String) -> Dictionary:
@@ -111,7 +125,7 @@ static func entry(id: String, title_language := "") -> Dictionary:
 	for ally in d.get("party_character_ids", []):
 		party.append(str(ally))
 	return {"id": id, "box": box_of(id), "number": number(id), "secret": id == SECRET, "boss": str(r.get("boss", id)), "name": text(d.get("boss_name", "")),
-		"title": title(id, title_language), "story": text(d.get("author_notes", "")), "after": text(r.get("after", "")), "party": party}
+		"title": title(id, title_language), "story": text(d.get("author_notes", "")), "after": text(r.get("after", "")), "party": party, "side": side(box_of(id)), "hint": text(r.get("hint", ""))}
 
 ## 画面に出す全部（箱の順）。cleared で全部の箱を倒していれば、最後に裏ボスを足す。
 static func entries(cleared: Array[String] = [], title_language := "") -> Array[Dictionary]:
@@ -129,16 +143,22 @@ static func entries(cleared: Array[String] = [], title_language := "") -> Array[
 
 ## 称号の言語。"" = 今の画面の言語。
 static func title_language(chosen: String) -> String:
-	if chosen == "ja" or chosen == "en":
+	if chosen in ["ja", "en", "zh"]:
 		return chosen
-	return "ja" if TranslationServer.get_locale().begins_with("ja") else "en"
+	var l := TranslationServer.get_locale().left(2)
+	return l if l in ["ja", "zh"] else "en"
 
 ## 称号の名前。id = 挑戦状の id か、箱の id（特別な称号）。無い id は空。language: "ja"・"en"・""（今の画面の言語）。
 static func title(id: String, language := "") -> String:
 	var from := box(id)
 	if from.is_empty():
 		from = raw(id)
-	return str(from.get("title" if title_language(language) == "ja" else "title_en", ""))
+	var wanted := title_language(language)
+	if wanted == "zh":
+		var zh := TranslationServer.get_translation_object("zh")
+		var word := "" if zh == null else str(zh.get_message(str(from.get("title", ""))))
+		return word if not word.is_empty() else str(from.get("title_en", ""))
+	return str(from.get("title" if wanted == "ja" else "title_en", ""))
 
 ## 箱を全部倒した時の特別な称号か。
 static func is_special(title_id: String) -> bool:
@@ -147,6 +167,10 @@ static func is_special(title_id: String) -> bool:
 ## その称号の会員証に描くボス（特別な称号と、無い id は空 = HAMAL の印を描く）。
 static func title_boss(title_id: String) -> String:
 	return str(raw(title_id).get("boss", title_id)) if not is_special(title_id) and not raw(title_id).is_empty() else ""
+
+## 銀の称号か（表の挑戦状と、表を全部倒した時の特別な称号）。
+static func is_silver(title_id: String) -> bool:
+	return side(title_id if is_special(title_id) else box_of(title_id)) == "front"
 
 ## 何の証か（称号の一覧と、手に入れた時の窓に出す文）。
 static func title_proof(title_id: String) -> String:

@@ -56,7 +56,10 @@ static func warm(names: Array) -> void:
 
 ## 言葉の入った絵の名前（日本語の画面 = _ja、ほかは _en）。
 static func worded(name_of: String) -> String:
-	return name_of + ("_ja" if TranslationServer.get_locale().begins_with("ja") else "_en")
+	var l := TranslationServer.get_locale().left(2)
+	if l == "zh" and ResourceLoader.exists(ART + name_of + "_zh.png"):
+		return name_of + "_zh"
+	return name_of + ("_ja" if l == "ja" else "_en")
 
 # --- 描く（1 = 1ドット） ----------------------------------------------------------
 static func box(c: CanvasItem, x: float, y: float, w: float, h: float, col: Color) -> void:

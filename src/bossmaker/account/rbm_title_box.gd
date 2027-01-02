@@ -30,6 +30,9 @@ var selected := ""
 var page := 0
 var _cards: Control
 var _wear: Button
+var _head: RBMMetalText
+var _picture: TextureRect
+var _sides: Array[Button] = []
 var _proof: Label
 var _languages: Dictionary = {}
 
@@ -49,7 +52,7 @@ func _init() -> void:
 func _ready() -> void:
 	selected = worn if not worn.is_empty() else (str(owned[0]) if not owned.is_empty() else "")
 	for i in RBMAuthorChallenges.boxes().size():
-		if _ids(i).has(selected):
+		if _ids(i).has(selected) or selected == RBMAuthorChallenges.SECRET: # 裏ボスの称号は最後の箱
 			page = i
 	var picture := TextureRect.new()
 	picture.name = "TitleBoxPicture"
@@ -62,6 +65,8 @@ func _ready() -> void:
 	var head := MetalText.new()
 	head.name = "TitleBoxHead"
 	head.setup(tr("会員証の箱"), 12, 2)
+	_head = head
+	_picture = picture
 	head.position = Vector2(44, 44) * K
 	add_child(head)
 	_cards = Control.new()
@@ -78,7 +83,9 @@ func _ready() -> void:
 	_proof.clip_text = true
 	_proof.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(_proof)
-	for q: Array in [["ja", "日本語", 286.0, 48.0], ["en", "English", 336.0, 54.0]]:
+	# 中国語の画面の時だけ、中国語の称号も選べる（日本語・英語の画面では今までどおり2つ）
+	var three := TranslationServer.get_locale().begins_with("zh")
+	for q: Array in [["zh", "中文", 286.0, 32.0], ["ja", "日本語", 320.0, 42.0], ["en", "EN", 364.0, 28.0]] if three else [["ja", "日本語", 286.0, 48.0], ["en", "English", 336.0, 54.0]]:
 		var b := _button("TitleLanguage_%s" % q[0], q[1], Rect2(q[2], 307, q[3], 22))
 		b.tooltip_text = tr("称号の言語")
 		M.accessible_name(b, "%s %s" % [tr("称号の言語"), q[1]])
@@ -89,8 +96,15 @@ func _ready() -> void:
 	RBMBlackCard.style_main_button(_wear)
 	_wear.pressed.connect(func(): chosen.emit("" if selected == worn else selected))
 	if RBMAuthorChallenges.boxes().size() > 1:
-		_button("TitlePreviousBoxButton", tr("まえの箱"), Rect2(466, 6, 76, 19)).pressed.connect(_turn.bind(-1))
-		_button("TitleNextBoxButton", tr("つぎの箱"), Rect2(544, 6, 76, 19)).pressed.connect(_turn.bind(1))
+		var many := RBMAuthorChallenges.boxes().size()
+		var side_w := 90.0 if TranslationServer.get_locale().begins_with("en") else 82.0
+		for i in many:
+			var front := RBMAuthorChallenges.side(RBMAuthorChallenges.boxes()[i].id) == "front"
+			var side := _button("TitleBoxSide%d" % i, tr("銀の称号") if front else tr("金の称号"), Rect2(624 - (many - i) * (side_w + 4), 6, side_w, 19))
+			side.pressed.connect(func():
+				page = i
+				_show_cards())
+			_sides.append(side)
 	_show_cards()
 	focus_selected.call_deferred()
 
@@ -135,6 +149,13 @@ func _show_cards() -> void:
 		_cards.remove_child(c)
 		c.queue_free()
 	var ids := _ids(page)
+	var front := RBMAuthorChallenges.side(RBMAuthorChallenges.boxes()[page].id) == "front"
+	_picture.texture = load(ART + ("front_title_box.png" if front else "title_box.png"))
+	_head.as_silver(front)
+	for i in _sides.size():
+		RBMBlackCard.style_button(_sides[i])
+		if i == page:
+			RBMBlackCard.style_main_button(_sides[i])
 	for i in ids.size():
 		var id := ids[i]
 		if RBMAuthorChallenges.is_special(id):
@@ -252,7 +273,7 @@ class TitleCard:
 		var small := RBMDesktop.font_for(12, bold).get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12 * RBMDesktop.K).x > room * RBMDesktop.K
 		var shown := RBMDesktop.fit_text(title, room, 10) if small else title
 		var px := 10 if small else 12
-		var ink := Color("ffe9a6") if has_title else Color("4d4449")
+		var ink := (Color("eef3fa") if RBMAuthorChallenges.is_silver(id) else Color("ffe9a6")) if has_title else Color("4d4449")
 		if has_title:
 			RBMDesktop.draw_text(self, 1, y + 1 + (1 if small else 0), shown, px, Color(0, 0, 0, 0.6), bold, HORIZONTAL_ALIGNMENT_CENTER, z.x)
 		RBMDesktop.draw_text(self, 0, y + (1 if small else 0), shown, px, ink, bold, HORIZONTAL_ALIGNMENT_CENTER, z.x)

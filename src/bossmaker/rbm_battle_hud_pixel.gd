@@ -92,7 +92,8 @@ static func jp_regular() -> Font:
 static func small() -> Font:
 	return _load(FONT_SMALL)
 
-static func _load(path: String) -> Font:
+static func _load(at: String) -> Font:
+	var path := RBMDesktop.font_path(at)
 	if not _fonts.has(path):
 		_fonts[path] = load(path)
 	return _fonts[path]
@@ -643,6 +644,7 @@ static func icon(kind: String) -> ImageTexture:
 
 static func theme() -> Theme:
 	if _theme != null:
+		RBMDesktop.refresh_theme_fonts(_theme)
 		return _theme
 	var t := Theme.new()
 	t.default_font = small()

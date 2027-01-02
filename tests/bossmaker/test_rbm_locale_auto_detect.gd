@@ -27,14 +27,16 @@ func test_steam_language_comes_before_the_pc_language() -> void:
 	assert_eq(Locale.choose_locale("english", "ja"), "en")
 	assert_eq(Locale.choose_locale("  Japanese ", "en"), "ja", "Steam's name is read without case or spaces")
 
-func test_a_steam_language_other_than_japanese_or_english_is_english() -> void:
-	for lang in ["french", "schinese", "german", "koreana"]:
+func test_a_steam_language_other_than_the_three_is_english() -> void:
+	for lang in ["french", "tchinese", "german", "koreana"]:
 		assert_eq(Locale.choose_locale(lang, "ja"), "en", lang)
+	assert_eq(Locale.choose_locale("schinese", "ja"), "zh", "2027-01-01: Simplified Chinese")
 
 func test_without_steam_the_pc_language_decides_and_unknown_is_english() -> void:
 	assert_eq(Locale.choose_locale("", "ja"), "ja")
 	assert_eq(Locale.choose_locale("", "ja_JP"), "ja")
 	assert_eq(Locale.choose_locale("", "en"), "en")
+	assert_eq(Locale.choose_locale("", "zh_CN"), "zh")
 	assert_eq(Locale.choose_locale("", "de"), "en")
 	assert_eq(Locale.choose_locale("", ""), "en", "nothing known: English")
 

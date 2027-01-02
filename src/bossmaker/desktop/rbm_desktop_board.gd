@@ -175,7 +175,7 @@ class FlipTab:
 					RBMDesktop.rect(self, 11 + x, 14 + y, 1, 1, Color("ffd76a"))
 		var title := _title()
 		RBMDesktop.draw_text(self, 28, 13, title, 12, Color("fffaf0"), true)
-		RBMDesktop.draw_text(self, 28 + RBMDesktop.text_width(title) + 8, 14, _hint(), 10, HINT if front_side else BACK_HINT)
+		RBMDesktop.draw_text(self, 28 + RBMDesktop.text_width(title, true) + 8, 14, _hint(), 10, HINT if front_side else BACK_HINT)
 		if has_focus(true):
 			draw_style_box(RBMDesktop.focus_box_inside(Color("ffe38a")), Rect2(4, HIDDEN + 4, size.x - 8, size.y - HIDDEN - 8))
 
@@ -231,7 +231,7 @@ class Chip:
 ## 設定の紙の一番上の「この行動」のチップの中身（試作 07・08）: 太い名前（name_label）の下に、薄い小さな字の性能。性能の Label を返す。
 static func summary_lines(chip: Chip, name_label: Label, detail_name: String) -> Label:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", -2)
+	column.add_theme_constant_override("separation", RBMDesktop.tight(-2))
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(column)

@@ -45,12 +45,14 @@ static func new_result_id() -> String:
 	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
 
 ## 送信待ちの1件。context は討伐記録の判断に要る控え（mode・rate・attempt_by_owner・published_here）。
-static func make_entry(boss_id: String, battle_ticket: String, won: bool, context: Dictionary, at_unix: int = -1) -> Dictionary:
+## turns = 勝った時の撃破ターン（倒した人の記録に残す。2027-01-02。0 = わからない）。
+static func make_entry(boss_id: String, battle_ticket: String, won: bool, context: Dictionary, at_unix: int = -1, turns: int = 0) -> Dictionary:
 	return {
 		"result_id": new_result_id(),
 		"boss_id": boss_id,
 		"battle_ticket": battle_ticket,
 		"outcome": "clear" if won else "loss",
+		"turns": maxi(0, turns) if won else 0,
 		"mode": str(context.get("mode", "")),
 		"rate": float(context.get("rate", -1.0)),
 		"attempt_by_owner": context.get("attempt_by_owner", null) if context.get("attempt_by_owner", null) is bool else null,

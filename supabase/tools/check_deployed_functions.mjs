@@ -71,6 +71,12 @@ out.push(await call("publish-boss no ticket", fn("publish-boss"), { method: "POS
 out.push(await call("set-author-avatar no ticket", fn("set-author-avatar"), { method: "POST", body: {} }));
 out.push(await call("set-author-avatar bad picture", fn("set-author-avatar"), { method: "POST", body: { ticket: "aabbcc", author_avatar: "Not Valid!" } }));
 out.push(await call("set-author-avatar fake ticket", fn("set-author-avatar"), { method: "POST", body: { ticket: "aabbcc", author_avatar: "lion" } }));
+// いいね・通報・記録・名簿（2027-01-02）。デプロイの前は 404。チケットの要る action は Steam の確認で止まり、DB には書かない
+out.push(await call("list-liked-bosses", fn("list-liked-bosses?limit=5")));
+out.push(await call("social letter_totals", fn("social"), { method: "POST", body: { action: "letter_totals" } }));
+out.push(await call("social boss_records (no ticket)", fn("social"), { method: "POST", body: { action: "boss_records", boss_id: NO_ID } }));
+out.push(await call("social like no ticket", fn("social"), { method: "POST", body: { action: "like", boss_id: NO_ID, liked: true } }));
+out.push(await call("social like fake ticket", fn("social"), { method: "POST", body: { action: "like", ticket: "aabbcc", boss_id: NO_ID, liked: true } }));
 // 違う鍵（JWT の確認が効いているか）
 const BAD = "sb_publishable_this_key_does_not_exist_0000";
 out.push(await call("list-bosses bad key", fn("list-bosses?limit=5"), { key: BAD }));
@@ -82,4 +88,6 @@ out.push(await call("REST boss_battle_tickets (direct)", "/rest/v1/boss_battle_t
 out.push(await call("REST demo_challenge_slots (direct)", "/rest/v1/demo_challenge_slots?select=steam_id&limit=1"));
 out.push(await call("REST moderation_blocks (direct)", "/rest/v1/moderation_blocks?select=kind,target&limit=1"));
 out.push(await call("RPC claim_demo_challenge_slot (direct)", "/rest/v1/rpc/claim_demo_challenge_slot", { method: "POST", body: { p_boss_id: NO_ID, p_steam_id: "1" } }));
+for (const table of ["boss_likes", "boss_reports", "player_profiles", "letter_clears"]) out.push(await call(`REST ${table} (direct)`, `/rest/v1/${table}?select=*&limit=1`));
+out.push(await call("RPC letter_totals (direct)", "/rest/v1/rpc/letter_totals", { method: "POST", body: {} }));
 if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(out, null, 2));

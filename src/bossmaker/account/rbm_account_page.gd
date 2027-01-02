@@ -20,6 +20,8 @@ signal closed
 signal avatar_chosen(id: String)
 ## 名前を決め直した時（RBMAccountStats.sanitize_name 済み。空＝無名）。
 signal name_chosen(player_name: String)
+## 「倒したボスの記録に名前と画像を」のせる・のせないを変えた（2027-01-02）
+signal show_records_chosen(on: bool)
 ## 称号を選び直した時（RBMAuthorChallenges の称号の id。空＝つけない）。HAMALからの挑戦状を倒すともらえる称号を付けると、
 ## 会員証が黒と金になる（RBMBlackCard、2026-12-25）。
 signal title_chosen(id: String)
@@ -29,6 +31,7 @@ signal title_language_chosen(language: String)
 const M := preload("res://src/bossmaker/challenge/rbm_menu_ui.gd")
 const Escape = preload("res://src/bossmaker/rbm_escape.gd")
 const K := RBMDesktop.K
+const Heart := preload("res://src/bossmaker/social/rbm_heart.gd")
 ## 窓（試作 pwin(30,30,580,312)）
 const WINDOW_RECT := Rect2(60, 60, 1160, 624)
 ## 会員証（試作 idcard(46,52,548,176)）と3つのフォルダ（試作 y=239、高さ 92）。窓の中で縦の真ん中にそろえる範囲（画面の px）
@@ -59,10 +62,11 @@ const PICKER_SECTION_GAP := 12.0
 const PICKER_SIDE_X := 732.0
 const PICKER_SIDE_W := 244.0
 ## 名前を変える窓
-const NAME_EDITOR_RECT := Rect2(290, 212, 700, 296)
+const NAME_EDITOR_RECT := Rect2(290, 176, 700, 384)
 ## 字の色（試作の灰色の字）
 const MUTED := Color("6b6355")
-const FAINT := Color("8d8577")
+const FAINT := Color("746c5e")  # 白い欄の上の薄い字（4.5:1 以上）
+const NOTE := Color("544d40")  # 灰色の窓（RBMDesktop.PF）の上の説明文（FAINT だと 3:1 で読みにくい）
 const GOLD := Color("b98a14")
 const PREVIEW_FILL := Color("cfe0ec")
 const INK_COLOR := RBMDesktop.PX
@@ -77,6 +81,7 @@ var _content: Control
 var _picker: Control
 var _picker_choice := RBMAvatar.DEFAULT
 var _name_editor: Control
+var _records_choice := true
 var _title_picker: Control
 ## 会員証の称号の言語が変わった（会員証の箱を閉じた時に作り直す）
 var _stale_card := false
@@ -100,6 +105,14 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	closed.emit()
+
+## 開いた後で、自分のボスのいいねの数が届いた時（窓を出している間は、閉じた後のページに出る）。
+func refresh_values() -> void:
+	if not visible or not data_source.is_valid():
+		return
+	values = data_source.call()
+	if not is_instance_valid(_picker) and not is_instance_valid(_name_editor) and not is_instance_valid(_title_picker) and page in ["main", "published", "made"]:
+		show_page(page)
 
 ## 言語を切り替えた時（開いていれば今のページを作り直す）。
 func refresh_locale() -> void:
@@ -266,7 +279,7 @@ func _build_cream_card(card_rect: Rect2) -> Control:
 	_stat(card, Rect2(text_x + (w + 16) * (boxes - 1), sy, w, 84), tr("難関ボス討伐"), str(int(counts.get("hard", 0))), GOLD, "StatHard")
 	# 英語の「Brutal Clears」だけでは基準が分からないので、クリア率5%以下の意味を小さく添える（2026-10-17 ユーザー指定。
 	# 2026-12-15 に挑戦トップから討伐記録を外したので、ここへ移した）。日本語の表記は変えない。
-	if not TranslationServer.get_locale().begins_with("ja"):
+	if not RBMDesktop.wide_script():
 		var hard_box := card.get_node("StatHard") as Control
 		var caption := hard_box.get_node("CaptionLabel") as Label
 		(hard_box.get_node("SubLabel") as Label).visible = false  # 同じ行に「≤5%」を出すので、重ならないように
@@ -350,6 +363,15 @@ func _nav(win: Control, r: Rect2, n: Array) -> void:
 	_label(b, "TitleLabel", str(n[1]), Rect2(96, 16, r.size.x - 108, 36), INK_COLOR, true).clip_text = true
 	_label(b, "ValueLabel", tr("%d 体") % int(n[2]), Rect2(96, 50, r.size.x - 108, 32), RBMDesktop.PT, true)
 	var which := str(n[0])
+	if which == "published":
+		var likes := 0
+		for row in (n[5] as Array):
+			likes += int(row.get("likes", 0))
+		if likes > 0:
+			b.likes = likes
+			var l := _label(b, "LikesLabel", str(likes), Rect2(r.size.x - 130, 50, 112, 32), Color("b52b40"), true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			b.likes_x = (r.size.x - 18 - RBMDesktop.text_size(l).x) / K - 9
 	b.pressed.connect(func(): show_page(which))
 
 ## ボスの顔（アカウントの画像のボスの絵。知らない見た目は無し）。
@@ -378,7 +400,7 @@ func open_picker(selected: String) -> void:
 	RBMDesktop.guard_focus(_picker, self)
 	_dim(_picker, "AvatarPickerDim")
 	var win := _window(_picker, PICKER_RECT, tr("画像を選ぶ"), "AvatarPickerWindow")
-	_label(win, "AvatarPickerNote", tr("公開したボスの作者名の横にも出ます"), Rect2(28, 38, 660, 28), FAINT, false, true).clip_text = true
+	_label(win, "AvatarPickerNote", tr("公開したボスの作者名の横にも出ます"), Rect2(28, 38, 660, 28), NOTE, false, true).clip_text = true
 	var field := _Inset.new()
 	field.name = "AvatarPickerField"
 	field.position = PICKER_FIELD_RECT.position
@@ -439,7 +461,7 @@ func open_picker(selected: String) -> void:
 	ok.pressed.connect(_confirm_picker)
 	var cancel := _pc_button(win, "AvatarPickerCancelButton", tr("やめる"), Rect2(PICKER_SIDE_X, 524, PICKER_SIDE_W, 40))
 	cancel.pressed.connect(close_picker)
-	_label(win, "AvatarPickerCount", tr("%d種類") % RBMAvatar.choices().size(), Rect2(PICKER_SIDE_X, 574, PICKER_SIDE_W, 28), FAINT, false, true)
+	_label(win, "AvatarPickerCount", tr("%d種類") % RBMAvatar.choices().size(), Rect2(PICKER_SIDE_X, 574, PICKER_SIDE_W, 28), NOTE, false, true)
 	_refresh_picker()
 	for t in tiles:
 		if str(t.get_meta("avatar_id")) == _picker_choice:
@@ -590,7 +612,7 @@ func open_name_editor(text: String) -> void:
 	_dim(_name_editor, "NameEditorDim")
 	var win := _window(_name_editor, NAME_EDITOR_RECT, tr("名前を変える"), "NameEditorWindow")
 	var w := NAME_EDITOR_RECT.size.x
-	var note := _label(win, "NameEditorNote", tr("アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。"), Rect2(28, 40, w - 56, 56), FAINT, false, true)
+	var note := _label(win, "NameEditorNote", tr("アカウントページと公開したボスの作者名に出る名前です。空欄なら「無名」と出ます。"), Rect2(28, 40, w - 56, 56), NOTE, false, true)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var edit := LineEdit.new()
@@ -612,7 +634,7 @@ func open_name_editor(text: String) -> void:
 	edit.add_theme_color_override("clear_button_color_pressed", RBMDesktop.PX)
 	edit.text = RBMAccountStats.sanitize_name(text)
 	win.add_child(edit)
-	var count := _label(win, "NameEditorCount", "", Rect2(28, 166, w - 56, 28), FAINT, false, true)
+	var count := _label(win, "NameEditorCount", "", Rect2(28, 166, w - 56, 28), NOTE, false, true)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var update_count := func(value: String) -> void: count.text = "%d / %d" % [value.length(), RBMAccountStats.MAX_NAME_LENGTH]
 	update_count.call(edit.text)
@@ -620,10 +642,29 @@ func open_name_editor(text: String) -> void:
 	# Enter で決める・Esc でやめる（ボス名の入力と同じ）
 	edit.text_submitted.connect(func(_t: String): _confirm_name())
 	edit.gui_input.connect(_on_name_edit_gui_input.bind(edit))
-	var cancel := _pc_button(win, "NameEditorCancelButton", tr("やめる"), Rect2(w - 28 - 200 - 16 - 200, 236, 200, 40))
+	# ほかの人のボスを倒した記録に、名前と画像をのせるか（2027-01-01）
+	_label(win, "ShowInRecordsCaption", tr("倒したボスの記録に名前と画像を"), Rect2(28, 204, w - 56, 32), INK_COLOR, true)
+	_records_choice = bool(values.get("show_records", true))
+	var seg_x := 28.0
+	for s in [[true, tr("のせる"), "ShowInRecordsOn"], [false, tr("のせない"), "ShowInRecordsOff"]]:
+		var b := _Choice.new()
+		b.name = str(s[2])
+		b.text = str(s[1])
+		b.position = Vector2(seg_x, 242)
+		b.size = Vector2(150, 40)
+		b.on = bool(s[0]) == _records_choice
+		b.pressed.connect(func():
+			_records_choice = bool(s[0])
+			for other in win.get_children():
+				if other is _Choice:
+					(other as _Choice).on = (str(other.name) == "ShowInRecordsOn") == _records_choice)
+		win.add_child(b)
+		seg_x += 158.0
+	_label(win, "ShowInRecordsNote", tr("のせない時は 自分だけに見えます"), Rect2(seg_x + 8, 246, 330, 32), NOTE, false, true)
+	var cancel := _pc_button(win, "NameEditorCancelButton", tr("やめる"), Rect2(w - 28 - 200 - 16 - 200, 322, 200, 40))
 	cancel.pressed.connect(close_name_editor)
 	# ボス名の入力（STEP1）と同じ「決定」（英語の「決める」は画像を選ぶ時の Choose なので使わない）
-	var ok := _pc_button(win, "NameEditorOkButton", tr("決定"), Rect2(w - 28 - 200, 236, 200, 40), true)
+	var ok := _pc_button(win, "NameEditorOkButton", tr("決定"), Rect2(w - 28 - 200, 322, 200, 40), true)
 	ok.pressed.connect(_confirm_name)
 	# 開いたらすぐ打てるように、入力欄へフォーカス
 	edit.caret_column = edit.text.length()
@@ -657,10 +698,14 @@ func _confirm_name() -> void:
 	var chosen := RBMAccountStats.sanitize_name(name_editor_text())
 	var changed := chosen != current_name()
 	values["name"] = chosen
+	var records_changed := _records_choice != bool(values.get("show_records", true))
+	values["show_records"] = _records_choice
 	show_page("main")
 	var rename := find_child("ChangeNameButton", true, false) as Button
 	if rename != null:
 		_grab_later.call_deferred(rename)
+	if records_changed:
+		show_records_chosen.emit(_records_choice)
 	if changed:
 		name_chosen.emit(chosen)
 
@@ -724,6 +769,10 @@ func _row(r: Dictionary, w: float) -> Control:
 		var a := _label(row, "AuthorLabel", "by " + author, Rect2(102, 34, 530, 28), MUTED, false, true)
 		a.clip_text = true
 	var x := w - 136.0
+	if int(r.get("likes", 0)) > 0:
+		row.likes = int(r["likes"])
+		var l := _label(row, "LikesLabel", str(row.likes), Rect2(x - 340, 0, 100, ROW_HEIGHT), Color("b52b40"), true)
+		row.likes_x = l.position.x / K - 9
 	var date := _label(row, "DateLabel", date_text(int(r.get("at", 0))) if int(r.get("at", 0)) > 0 else "", Rect2(x, 0, 124, ROW_HEIGHT), INK_COLOR, false, true)
 	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for t in (r.get("tags", []) as Array):
@@ -772,7 +821,7 @@ func _made_rows(published_only: bool) -> Array:
 			tags.append([tr("クリアチェック済み"), RBMDesktop.PD, Color.WHITE])
 		else:
 			tags.append([tr("作成中"), RBMDesktop.PF, RBMDesktop.PX])
-		out.append({"name": m.get("boss_name", ""), "no_name": tr("（名前未設定）"), "appearance": m.get("appearance_id", ""), "author": "", "at": m.get("updated_unix_time", 0), "tags": tags})
+		out.append({"name": m.get("boss_name", ""), "no_name": tr("（名前未設定）"), "appearance": m.get("appearance_id", ""), "author": "", "at": m.get("updated_unix_time", 0), "tags": tags, "likes": int(m.get("likes", 0))})
 	return out
 
 ## [文字, 地の色, 字の色]
@@ -904,7 +953,7 @@ class _IdCard:
 		RBMDesktop.rect(self, 2, 2, w - 4, 20, RBMDesktop.PT)
 		RBMDesktop.draw_text(self, 12, 6, "MAKERS & CHALLENGERS", 12, Color("fff1dc"), true)
 		var badge := tr("会員証")
-		RBMDesktop.draw_text(self, w - 12 - RBMDesktop.text_width(badge), 7, badge, 12, Color("f3c9a8"), true)
+		RBMDesktop.draw_text(self, w - 12 - RBMDesktop.text_width(badge, true), 7, badge, 12, Color("f3c9a8"), true)
 		var i := 0.0
 		while i < w:
 			var j := 30.0
@@ -918,6 +967,8 @@ class _Folder:
 	extends Button
 	var folder_color := Color("e0b04a")
 	var faces: Array[Texture2D] = []
+	var likes := 0
+	var likes_x := 0.0
 	func _init() -> void:
 		flat = true
 		focus_mode = Control.FOCUS_ALL
@@ -956,10 +1007,37 @@ class _Folder:
 			RBMDesktop.rect(self, x - 1, 50, 28, 32, RBMDesktop.PX)
 			RBMAccountPage.draw_face(self, faces[k], Rect2(x * RBMDesktop.K, 51 * RBMDesktop.K, 26 * RBMDesktop.K, 30 * RBMDesktop.K))
 		RBMDesktop.draw_icon(self, "R", w - 19, 61, RBMDesktop.PX)
+		if likes > 0:
+			Heart.draw(self, Vector2(likes_x, 33), 11, "sticker", Vector2.ONE, 1.0)
+
+## 「のせる｜のせない」の1つ。選んでいる方は青。
+class _Choice:
+	extends Button
+	var on := false:
+		set(v):
+			on = v
+			queue_redraw()
+	func _init() -> void:
+		focus_mode = Control.FOCUS_ALL
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		add_theme_stylebox_override("focus", RBMDesktop.focus_box())
+		add_theme_font_size_override("font_size", 1)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			add_theme_color_override(c, Color.TRANSPARENT)
+	func _draw() -> void:
+		var k := RBMDesktop.K
+		var w := size.x / k
+		var h := size.y / k
+		RBMDesktop.rect(self, 0, 0, w, h, RBMDesktop.PX)
+		RBMDesktop.rect(self, 1, 1, w - 2, h - 2, RBMDesktop.BLUE if on else RBMDesktop.FIELD)
+		RBMDesktop.draw_text(self, 0, 4, text, 12, Color.WHITE if on else RBMDesktop.PX, true, HORIZONTAL_ALIGNMENT_CENTER, w)
 
 ## 一覧の1行（左にボスの顔、下に細い線）。
 class _Row:
 	extends Control
+	var likes := 0
+	var likes_x := 0.0
 	var face: Texture2D
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -970,3 +1048,5 @@ class _Row:
 		if face != null:
 			RBMAccountPage.draw_face(self, face, Rect2(8 + k, 6 + k, 56 - 2 * k, size.y - 12 - 2 * k))
 		draw_rect(Rect2(0, size.y - k, size.x, k), Color("d5cdbb"))
+		if likes > 0:
+			Heart.draw(self, Vector2(likes_x, size.y / k / 2.0), 11, "sticker", Vector2.ONE, 1.0)

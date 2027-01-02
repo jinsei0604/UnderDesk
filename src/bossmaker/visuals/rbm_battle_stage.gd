@@ -803,6 +803,9 @@ func _windup_progress(value: float) -> void:
 	_queue_visual_redraw()
 
 func _release() -> void:
+	# 強化の輪が出始める瞬間に、上向きの印ものぼり始める（2027-01-01）
+	if str(_profile.get("kind", "")) == "boss_buff" and is_instance_valid(_damage_numbers) and show_damage_numbers:
+		_damage_numbers.show_boost(_actor, float(_skill.get("buff_multiplier", 1.0)) >= 1.0)
 	_play_se("release")
 	if not _guards.is_empty(): _sound.play_sound("cover_move", -5)
 	_phase = "travel"

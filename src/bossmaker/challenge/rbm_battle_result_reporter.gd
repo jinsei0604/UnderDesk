@@ -30,6 +30,8 @@ const FLUSH_INTERVAL_MSEC := 60 * 1000
 ## RBMOnlineChallengeRecorder を返す Callable と、今のアカウントの RBMBattleResultOutbox を返す Callable（RBMChallengeEntry が渡す）。
 var recorder_source: Callable
 var outbox_source: Callable
+## 倒した人の記録に出す名前・画像・のせる／のせないを返す Callable（2027-01-02。無ければ送らない）。
+var profile_source: Callable
 
 var _session := 0
 var _boss_id := ""
@@ -109,8 +111,8 @@ func on_battle_restarted() -> void:
 		return
 	_request_ticket()
 
-## 戦闘が決着した時（1戦闘1回）。チケットがあれば結果を送信待ちに入れて送る。
-func on_battle_decided(won: bool) -> void:
+## 戦闘が決着した時（1戦闘1回）。チケットがあれば結果を送信待ちに入れて送る。turns = 撃破ターン（勝った時だけ使う）。
+func on_battle_decided(won: bool, turns: int = 0) -> void:
 	if _boss_id.is_empty():
 		return
 	var ticket := _battle_ticket
@@ -119,7 +121,7 @@ func on_battle_decided(won: bool) -> void:
 		if won:
 			defeat_without_ticket.emit(_boss_id, _context)
 		return
-	var entry := RBMBattleResultOutbox.make_entry(_boss_id, ticket, won, _context)
+	var entry := RBMBattleResultOutbox.make_entry(_boss_id, ticket, won, _context, -1, turns)
 	_live_contexts[str(entry.result_id)] = _context
 	if not _outbox().add(entry):
 		_unsaved.append(entry)
@@ -155,9 +157,15 @@ func flush(want_next_ticket: bool = false) -> void:
 		_ticket_requests += 1
 	var batch := pending.slice(0, RBMBattleResultOutbox.SEND_BATCH)
 	var payload: Array = []
+	var profile: Dictionary = {}
 	for e in batch:
-		payload.append({"boss_id": e.boss_id, "battle_ticket": e.battle_ticket, "result_id": e.result_id, "outcome": e.outcome})
-	var response: Dictionary = await _recorder().submit_battle_results(payload, next_boss)
+		var row := {"boss_id": e.boss_id, "battle_ticket": e.battle_ticket, "result_id": e.result_id, "outcome": e.outcome}
+		if int(e.get("turns", 0)) > 0:
+			row["turns"] = int(e.turns)
+		payload.append(row)
+		if str(e.outcome) == "clear" and profile.is_empty() and profile_source.is_valid():
+			profile = profile_source.call()
+	var response: Dictionary = await _recorder().submit_battle_results(payload, next_boss, profile)
 	_last_flush_msec = Time.get_ticks_msec()
 	_flushing = false
 	var ok := bool(response.get("ok", false)) and response.get("results", null) is Array

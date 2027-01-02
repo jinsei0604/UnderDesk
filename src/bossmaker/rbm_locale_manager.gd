@@ -15,7 +15,7 @@ extends Node
 
 signal locale_changed(locale: String)
 
-const SUPPORTED_LOCALES := ["ja", "en"]
+const SUPPORTED_LOCALES := ["ja", "en", "zh"]
 ## 自動テスト（GUT）の中の言語。本物のゲームの初めての起動は、下の順で自動に決める（2026-11-05）。
 const DEFAULT_LOCALE := "ja"
 ## 初めての起動の言語の決め方（2026-11-05 ユーザー指示）: 1. ゲームの中でプレイヤーが選んだ言語 → 2. Steam のゲームの言語
@@ -68,10 +68,12 @@ static func resolve_initial(saved: Dictionary, steam_language: String, os_langua
 static func choose_locale(steam_language: String, os_language: String) -> String:
 	var steam := steam_language.strip_edges().to_lower()
 	if not steam.is_empty():
-		return "ja" if steam == "japanese" else FALLBACK_LOCALE
+		return "ja" if steam == "japanese" else ("zh" if steam == "schinese" else FALLBACK_LOCALE)
 	var os_lang := os_language.strip_edges().to_lower()
 	if os_lang.begins_with("ja"):
 		return "ja"
+	if os_lang.begins_with("zh"):
+		return "zh"
 	return FALLBACK_LOCALE
 
 ## Steam のゲームの言語（Steam のライブラリのゲームのプロパティで選んだ言語）。Steam が無い・起動していない・
@@ -107,7 +109,7 @@ func set_locale(locale: String) -> void:
 
 ## ホーム画面の言語ボタン用: 現在と逆の言語へ切り替える。
 func toggle_locale() -> void:
-	var other := "en" if _locale == "ja" else "ja"
+	var other: String = SUPPORTED_LOCALES[(SUPPORTED_LOCALES.find(_locale) + 1) % SUPPORTED_LOCALES.size()]
 	set_locale(other)
 
 ## 保存した設定 {locale, source}。無い・壊れている時は空。source の無い以前の版の設定は manual（プレイヤーが選んだ）として読む。

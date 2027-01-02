@@ -126,10 +126,13 @@ func publish(ticket_hex: String, payload: Dictionary, boss_id: String = "", auth
 ## 応答: {ok, updated（書き換えた行の数）}。
 ## 2026-12-08: author_name（アカウントページの名前）を渡すと作者名も書き換える（null なら送らない＝名前はそのまま）。書き換えた
 ## サーバーは author_name_saved=true を返す。断る言葉が入っていた時は error_kind="blocked_word"（何も書き換えない）。
-func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null) -> Dictionary:
+## 2027-01-02: show_records（真偽値。null なら送らない）は、倒した人の記録に名前と画像をのせるか。残せたサーバーは profile_saved=true を返す。
+func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null, show_records: Variant = null) -> Dictionary:
 	var body := {"ticket": ticket_hex, "author_avatar": author_avatar}
 	if author_name != null:
 		body["author_name"] = str(author_name)
+	if show_records != null:
+		body["show_records"] = bool(show_records)
 	return await _request(_function_url("set-author-avatar"), HTTPClient.METHOD_POST, JSON.stringify(body))
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:
@@ -176,10 +179,13 @@ func issue_battle_ticket(ticket_hex: String, boss_id: String) -> Dictionary:
 ## 2026-10-23: 決着した戦闘の結果（送信待ちの最大20件、[{boss_id, battle_ticket, result_id, outcome}]）をまとめて送る。
 ## 応答: {"ok": true, "results": [{result_id, status, by_owner, hard_awarded, first_clear_rate}], "next_battle_ticket"?}。
 ## next_ticket_boss_id を渡すと、次の戦闘のチケットも同じ応答で受け取る。
-func submit_battle_results(ticket_hex: String, results: Array, next_ticket_boss_id: String = "") -> Dictionary:
+## 2027-01-02: 勝ちの行の turns（撃破ターン）は倒した人の記録に残り、profile（{name, avatar, show_records}）が記録に出す名前になる。
+func submit_battle_results(ticket_hex: String, results: Array, next_ticket_boss_id: String = "", profile: Dictionary = {}) -> Dictionary:
 	var body := {"ticket": ticket_hex, "results": results}
 	if not next_ticket_boss_id.is_empty():
 		body["next_ticket_boss_id"] = next_ticket_boss_id
+	if not profile.is_empty():
+		body["profile"] = profile
 	return await _request(_function_url("submit-battle-result"), HTTPClient.METHOD_POST, JSON.stringify(body))
 
 ## 2026-10-23: 自分が難関ボス討伐に認定されたボスの id（{"ok": true, "boss_ids": [...]}）。認定はサーバー（DB）が決める。
@@ -213,6 +219,22 @@ func list_hard_bosses(limit: int = 20, mode: String = "") -> Dictionary:
 	if not mode.is_empty():
 		url += "&mode=%s" % mode.uri_encode()
 	return await _request(url, HTTPClient.METHOD_GET)
+
+## いいねが多い順（2027-01-02、list-liked-bosses）。応答は list_popular_bosses() と同じ形。
+func list_liked_bosses(limit: int = 20, mode: String = "") -> Dictionary:
+	var url := _function_url("list-liked-bosses") + "?limit=%d" % limit
+	if not mode.is_empty():
+		url += "&mode=%s" % mode.uri_encode()
+	return await _request(url, HTTPClient.METHOD_GET)
+
+## いいね・通報・倒した人の記録・挑戦状の名簿（2027-01-02、social）。action と中身は supabase/functions/social/index.ts の先頭。
+## ticket_hex が空なら付けない（記録・名簿・人数を見るだけの時は、Steam が無くてもよい）。
+func social(ticket_hex: String, action: String, params: Dictionary = {}) -> Dictionary:
+	var body := params.duplicate(true)
+	body["action"] = action
+	if not ticket_hex.is_empty():
+		body["ticket"] = ticket_hex
+	return await _request(_function_url("social"), HTTPClient.METHOD_POST, JSON.stringify(body))
 
 ## 公開ボスの検索（2026-10-17 PX-03、search-bosses）。query: ボス名・作者名の一部、または公開ID（RBMPublicBossId）。
 ## 応答は list_bosses() と同じ形（bosses・has_more・next_cursor）。続きは cursor で読む。

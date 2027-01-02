@@ -61,6 +61,13 @@ var record_clear_calls: Array[Dictionary] = []
 var list_unchallenged_calls: Array[Dictionary] = []
 var list_popular_calls: Array[Dictionary] = []
 var list_hard_calls: Array[Dictionary] = []
+var _list_liked_response: Dictionary = {"ok": true, "bosses": []}
+var list_liked_calls: Array[Dictionary] = []
+var _social_responses: Dictionary = {}
+var social_calls: Array[Dictionary] = []
+var social_down := false
+var social_deployed := true
+var social_delay_frames := 0
 ## 検索・ランダム（2026-10-17 PX-03）。検索は検索語ごと・cursorごとの応答（無ければ _search_response）。
 var _search_response: Dictionary = {"ok": true, "bosses": []}
 var _search_responses: Dictionary = {}
@@ -118,8 +125,8 @@ var set_author_avatar_calls: Array[Dictionary] = []
 func configure_set_author_avatar_response(response: Dictionary) -> void:
 	_set_author_avatar_response = response
 
-func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null) -> Dictionary:
-	set_author_avatar_calls.append({"ticket": ticket_hex, "author_avatar": author_avatar, "author_name": author_name})
+func set_author_avatar(ticket_hex: String, author_avatar: String, author_name: Variant = null, show_records: Variant = null) -> Dictionary:
+	set_author_avatar_calls.append({"ticket": ticket_hex, "author_avatar": author_avatar, "author_name": author_name, "show_records": show_records})
 	return _set_author_avatar_response.duplicate(true)
 
 func unpublish(ticket_hex: String, boss_id: String) -> Dictionary:
@@ -181,8 +188,8 @@ func issue_battle_ticket(_ticket_hex: String, boss_id: String) -> Dictionary:
 		return {"ok": false, "error_kind": "http_404", "message": "not found", "http_status": 404}
 	return _new_ticket(boss_id)
 
-func submit_battle_results(_ticket_hex: String, results: Array, next_ticket_boss_id: String = "") -> Dictionary:
-	submit_calls.append({"results": results.duplicate(true), "next_ticket_boss_id": next_ticket_boss_id})
+func submit_battle_results(_ticket_hex: String, results: Array, next_ticket_boss_id: String = "", profile: Dictionary = {}) -> Dictionary:
+	submit_calls.append({"results": results.duplicate(true), "next_ticket_boss_id": next_ticket_boss_id, "profile": profile.duplicate(true)})
 	if network_down:
 		return RBMSupabaseResponse.network_error("offline")
 	if not tickets_enabled:
@@ -261,6 +268,43 @@ func list_popular_bosses(limit: int = 20, mode: String = "") -> Dictionary:
 func list_hard_bosses(limit: int = 20, mode: String = "") -> Dictionary:
 	list_hard_calls.append({"limit": limit, "mode": mode})
 	return _list_hard_response.duplicate(true)
+
+func configure_list_liked_response(response: Dictionary) -> void:
+	_list_liked_response = response
+
+func list_liked_bosses(limit: int = 20, mode: String = "") -> Dictionary:
+	list_liked_calls.append({"limit": limit, "mode": mode})
+	return _list_liked_response.duplicate(true)
+
+## いいね・通報・記録・名簿（2027-01-02、social）の偽のサーバー。action ごとの応答を入れておける（無ければ本物と同じ形の空の応答）。
+## social_down = true の間は届かない（network_error）。social_deployed = false は、まだ関数を置いていないサーバー（404）。
+func configure_social_response(action: String, response: Dictionary) -> void:
+	_social_responses[action] = response
+
+func social(ticket_hex: String, action: String, params: Dictionary = {}) -> Dictionary:
+	social_calls.append({"action": action, "ticket": ticket_hex, "params": params.duplicate(true)})
+	for i in range(social_delay_frames):
+		await get_tree().process_frame
+	if social_down or network_down:
+		return RBMSupabaseResponse.network_error("offline")
+	if not social_deployed:
+		return {"ok": false, "error_kind": "http_4xx", "server_error_kind": "", "message": "not found", "http_status": 404}
+	if _social_responses.has(action):
+		return (_social_responses[action] as Dictionary).duplicate(true)
+	match action:
+		"like":
+			return {"ok": true, "status": "ok", "likes": 1 if bool(params.get("liked", false)) else 0}
+		"report":
+			return {"ok": true, "status": "received"}
+		"boss_records", "letter_records":
+			return {"ok": true, "total": 0, "first": [], "fast": [], "mine": null}
+		"letter_sync":
+			return {"ok": true, "saved": (params.get("letters", []) as Array).map(func(l: Dictionary) -> String: return str(l.id)), "totals": {}}
+		"letter_totals":
+			return {"ok": true, "totals": {}}
+		"my_likes":
+			return {"ok": true, "likes": {}}
+	return {"ok": true}
 
 func configure_search_response(response: Dictionary) -> void:
 	_search_response = response

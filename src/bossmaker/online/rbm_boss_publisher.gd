@@ -207,21 +207,23 @@ func current_author_name() -> String:
 
 ## アカウントの画像と名前（2026-12-08）を、その人が公開したボスすべてへ書き換える（set-author-avatar）。author_name が null なら
 ## 名前は送らない。戻り値: {ok, name_saved（サーバーが名前を書き換えた。名前に対応する前のサーバーは返さない）, blocked_word
-## （名前に断る言葉があって何も書き換えなかった時、その言葉）}。Steam が使えない・通信できない時は ok=false。
-func sync_author_profile(author_avatar: String, author_name: Variant = null) -> Dictionary:
+## （名前に断る言葉があって何も書き換えなかった時、その言葉）, records_saved（倒した人の記録にのせる／のせないをサーバーが残した。
+## 2027-01-02。show_records が null なら送らない）}。Steam が使えない・通信できない時は ok=false。
+func sync_author_profile(author_avatar: String, author_name: Variant = null, show_records: Variant = null) -> Dictionary:
 	_ensure_setup()
 	var ticket := await RBMSteamTicketProvider.acquire_ticket(_steam_auth)
 	if not bool(ticket.get("ok", false)):
-		return {"ok": false, "name_saved": false, "blocked_word": ""}
+		return {"ok": false, "name_saved": false, "blocked_word": "", "records_saved": false}
 	var name_arg: Variant = null if author_name == null else RBMAccountStats.sanitize_name(str(author_name))
-	var response: Dictionary = await _api_adapter.set_author_avatar(str(ticket.get("hex", "")), RBMAvatar.normalize(author_avatar), name_arg)
+	var response: Dictionary = await _api_adapter.set_author_avatar(str(ticket.get("hex", "")), RBMAvatar.normalize(author_avatar), name_arg, show_records)
 	_steam_auth.complete_ticket()
 	var blocked := ""
 	if str(response.get("server_error_kind", response.get("error_kind", ""))) == "blocked_word":
 		blocked = str(response.get("server_blocked_word", response.get("blocked_word", "")))
 		if blocked.is_empty():
 			blocked = "?"
-	return {"ok": bool(response.get("ok", false)), "name_saved": name_arg != null and bool(response.get("author_name_saved", false)), "blocked_word": blocked}
+	return {"ok": bool(response.get("ok", false)), "name_saved": name_arg != null and bool(response.get("author_name_saved", false)), "blocked_word": blocked,
+		"records_saved": show_records != null and bool(response.get("profile_saved", false))}
 
 ## publish()/unpublish()共通のSteamチケット取得手順（可用性/ログイン確認
 ## →チケット要求→callback待ち）。呼び出し元がREQUESTING_TICKET/FAILED等の

@@ -4,12 +4,12 @@
 	"boss": "hero_boss",
 	"title": "堕ちた英雄",
 	"title_en": "Fallen Hero",
-	"after": "やっと休めると英雄は笑った。その背中を覚えている人がここにいる。",
+	"after": "やっと休めると英雄は笑いました。その背中を覚えている人がここにいます。",
 	"draft": {
-		"boss_name": "孤独の英雄",
+		"boss_name": "裏・孤独の英雄",
 		"appearance_id": "appearance_hero_boss",
 		"battle_background": "night",
-		"hp": 98400,
+		"hp": 98500,
 		"atk": 8400,
 		"spd": 105,
 		"weak_attributes": [],
@@ -17,15 +17,15 @@
 		"skills": [
 			{
 				"type": "attack",
-				"name": "正義の拳",
-				"target": "all",
+				"name": "正義のキック",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 0.6,
+				"atk_multiplier": 1.4,
 				"skill_id": "boss_skill_1"
 			},
 			{
 				"type": "attack",
-				"name": "閃光キック",
+				"name": "正義の閃光",
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.0,
@@ -33,11 +33,19 @@
 			},
 			{
 				"type": "attack",
-				"name": "流星ダイブ",
-				"target": "all",
+				"name": "流星クロスキック",
+				"target": "single",
 				"attribute": "NEUTRAL",
-				"atk_multiplier": 1.4,
+				"atk_multiplier": 2.8,
 				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "self_heal",
+				"name": "何度でも立ち上がる",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 10000,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_4"
 			},
 			{
 				"type": "attack",
@@ -45,18 +53,18 @@
 				"target": "all",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 3.4,
-				"skill_id": "boss_skill_4"
+				"skill_id": "boss_skill_5"
 			},
 			{
-				"type": "self_heal",
-				"name": "何度でも立ち上がる",
-				"heal_mode": "fixed",
-				"heal_fixed_amount": 10500,
-				"heal_percent": 0.0,
-				"skill_id": "boss_skill_5"
+				"type": "attack",
+				"name": "堕ちた流星",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 5.0,
+				"skill_id": "boss_skill_6"
 			}
 		],
-		"next_skill_ordinal": 6,
+		"next_skill_ordinal": 7,
 		"normal_actions_enabled": false,
 		"normal_action_percentages": {},
 		"scripted_actions": [],
@@ -100,19 +108,19 @@
 			"hero": {
 				"stats": {
 					"hp": 26000,
-					"atk": 2520
+					"atk": 2400
 				}
 			},
 			"butler": {
 				"stats": {
 					"hp": 18000,
-					"atk": 2310
+					"atk": 2200
 				}
 			},
 			"healer": {
 				"stats": {
 					"hp": 32000,
-					"atk": 1470
+					"atk": 1400
 				},
 				"skills": {
 					"healer_heal_single": {
@@ -126,11 +134,11 @@
 			"samurai": {
 				"stats": {
 					"hp": 28000,
-					"atk": 2940
+					"atk": 2800
 				}
 			}
 		},
-		"author_notes": "誰かを救うたびにひとりになった。名前を呼ぶ声はもう聞こえない。",
+		"author_notes": "誰かを救うたびにひとりになりました。名前を呼ぶ声はもう聞こえません。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,
@@ -146,68 +154,36 @@
 		"next_slot_ordinal": 1,
 		"turn_actions": [
 			{
-				"mode": "conditional",
+				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_4",
-						"conditions": [
-							{
-								"type": "hp_at_most",
-								"percent": 50.0
-							}
-						],
-						"condition_logic": "AND"
+						"skill_id": "boss_skill_1"
 					}
-				],
-				"else_skill_id": "boss_skill_1"
+				]
 			},
 			{
-				"mode": "conditional",
+				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_4",
-						"conditions": [
-							{
-								"type": "hp_at_most",
-								"percent": 50.0
-							}
-						],
-						"condition_logic": "AND"
+						"skill_id": "boss_skill_2"
 					}
-				],
-				"else_skill_id": "boss_skill_2"
+				]
 			},
 			{
-				"mode": "conditional",
+				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_4",
-						"conditions": [
-							{
-								"type": "hp_at_most",
-								"percent": 50.0
-							}
-						],
-						"condition_logic": "AND"
+						"skill_id": "boss_skill_4"
 					}
-				],
-				"else_skill_id": "boss_skill_5"
+				]
 			},
 			{
-				"mode": "conditional",
+				"mode": "fixed",
 				"entries": [
 					{
-						"skill_id": "boss_skill_4",
-						"conditions": [
-							{
-								"type": "hp_at_most",
-								"percent": 50.0
-							}
-						],
-						"condition_logic": "AND"
+						"skill_id": "boss_skill_3"
 					}
-				],
-				"else_skill_id": "boss_skill_3"
+				]
 			}
 		],
 		"victory_condition": {},
@@ -226,6 +202,36 @@
 		"published": false,
 		"published_at_unix_time": 0,
 		"online_boss_id": "",
-		"online_published": false
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_5"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_5"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_6"
+						}
+					]
+				}
+			]
+		}
 	}
 }

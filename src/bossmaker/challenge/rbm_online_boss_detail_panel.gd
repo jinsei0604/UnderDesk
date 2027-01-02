@@ -173,21 +173,19 @@ func show_boss(summary: Dictionary, draft: RBMCreatorDraft) -> void:
 	button.size = Vector2(316, 30) * K
 	button.pressed.connect(func(): challenge_pressed.emit())
 	_content.add_child(button)
-	_button("DetailMoreButton", tr("くわしく見る"), "", Rect2(154, 326, 110, 20), func(): show_page(3 - _page), false)
+	_build_social(summary)
 
 ## 紙の下の段のページ（1 か 2）。ボスを開いていない時は何もしない。
 func current_page() -> int:
 	return _page
 
 func show_page(page: int) -> void:
-	var next := clampi(page, 1, 2)
+	var next := clampi(page, 1, 3)
 	if _draft == null or next == _page:
 		return
 	_page = next
 	_build_body()
-	var more := _content.get_node_or_null("DetailMoreButton") as Button
-	if more != null:
-		more.text = tr("くわしく見る") if _page == 1 else tr("もとにもどす")
+	_show_tabs()
 
 func _build_body() -> void:
 	if _body != null:
@@ -205,6 +203,8 @@ func _build_body() -> void:
 	_paper.stats = _page == 2
 	if _page == 2:
 		_build_page_more(_draft)
+	elif _page == 3:
+		_build_page_records()
 	else:
 		_build_page_basic(_draft)
 	_into = _content
@@ -368,6 +368,182 @@ func _actions_text(draft: RBMCreatorDraft) -> String:
 func parts() -> Array:
 	return _content.get_children() if _content != null else []
 
+# --- 札（はこのうら・技・記録）・いいね・通報（2027-01-02） --------------------------
+## 一覧の行に likes がある時だけ出す（いいねに対応する前のサーバーの行には無い）。行に足しておく物: liked（いいねを付けている）・
+## can_like（押せるか）・like_tip（押せない訳）・reported（通報した）。数・送信は一覧の画面（RBMOnlineBossListView）が受け持つ。
+signal like_toggled(on: bool)
+## 通報の紙で「知らせる」を押した。届いたら card.accept()、届かなければ card.refuse(理由)
+signal reported(reason: String, card: Control)
+## 「記録」の札を開いた。読めたら show_records()
+signal records_requested()
+const Sound := preload("res://src/bossmaker/rbm_audio.gd")
+const Heart := preload("res://src/bossmaker/social/rbm_heart.gd")
+const LikeSticker := preload("res://src/bossmaker/social/rbm_like_sticker.gd")
+const RecordBoard := preload("res://src/bossmaker/social/rbm_record_board.gd")
+const ReportCard := preload("res://src/bossmaker/social/rbm_report_card.gd")
+var _tabs: Array[Button] = []
+var _records: Dictionary = {}
+## ボタンに出している、いいねの数（シールが飛んでいる間は、貼りつくまで増えない）
+var _shown_likes := 0
+var _like: Button
+var _sticker: LikeSticker
+## 帯の中の、つまみの右の端と、公開ID の右の端（試作のドット）
+var _tabs_end := 0.0
+var _id_right := 568.0
+var _board: RecordBoard
+
+func _build_tabs(mode: String) -> void:
+	_tabs.clear()
+	_records = {}
+	_id_right = 568.0
+	var x := 284.0
+	for i in (3 if _has_social() else 2):
+		var b := Button.new()
+		b.name = ["DetailTabBack", "DetailTabMoves", "DetailTabRecords"][i]
+		var words: String = [tr("はこのうら"), tr("技", "tab"), tr("記録")][i]
+		b.set_meta("words", words)
+		RBMMenuUi.accessible_name(b, words)
+		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("focus", RBMDesktop.focus_box_inside(Color.WHITE))
+		var pad := 10.0 if RBMDesktop.wide_script() else 7.0
+		var w := RBMDesktop.text_width(words, true) + pad * 2.0
+		b.position = Vector2(x, 32) * K
+		b.size = Vector2(w, 22) * K
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var page := i + 1
+		b.draw.connect(func():
+			var on := _page == page
+			if on:
+				RBMDesktop.round_rect(b, 0, 1, w, 23, PAPER_FILL, 2)
+				RBMDesktop.rect(b, 0, 12, w, 10, PAPER_FILL)
+			elif b.is_hovered():
+				RBMDesktop.round_rect(b, 1, 2, w - 2, 17, Color(1, 1, 1, 0.18), 2)
+			RBMDesktop.draw_text(b, pad, 5, words, 12, (RBMDesktop.MODE_COLORS[mode] as Array)[0] if on else Color.WHITE, true))
+		b.mouse_entered.connect(b.queue_redraw)
+		b.mouse_exited.connect(b.queue_redraw)
+		b.pressed.connect(func():
+			if _page != page:
+				Sound.for_owner(self).play_sound("desk_turn_page", -4.0)
+			show_page(page))
+		_content.add_child(b)
+		_tabs.append(b)
+		x += w + 1
+	_tabs_end = x
+	if not _has_social():
+		return
+	var flag := Button.new()
+	flag.name = "DetailReportButton"
+	RBMMenuUi.accessible_name(flag, tr("通報"))
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		flag.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	flag.add_theme_stylebox_override("focus", RBMDesktop.focus_box_inside(Color.WHITE))
+	var flag_w := maxf(40.0, 15.0 + RBMDesktop.small_width(tr("通報")) + 4.0)
+	flag.position = Vector2(614.0 - flag_w, 33) * K
+	flag.size = Vector2(flag_w, 18) * K
+	_id_right = 608.0 - flag_w
+	flag.draw.connect(func():
+		var done := bool(_summary.get("reported", false))
+		var c := Color(1, 1, 1, 0.55) if done else (Color("ffe38a") if flag.is_hovered() else Color("e5eef5"))
+		RBMDesktop.rect(flag, 4, 3, 1, 12, c)
+		RBMDesktop.rect(flag, 5, 3, 7, 6, c)
+		RBMDesktop.rect(flag, 10, 5, 2, 2, (RBMDesktop.MODE_COLORS[mode] as Array)[0])
+		RBMDesktop.draw_text(flag, 15, 4, tr("通報"), 10, c))
+	flag.mouse_entered.connect(flag.queue_redraw)
+	flag.mouse_exited.connect(flag.queue_redraw)
+	flag.pressed.connect(func():
+		if bool(_summary.get("reported", false)):
+			return
+		var card := ReportCard.open(self, str(_summary.get("boss_name", "")), get_parent() as Control)
+		card.sent.connect(func(r: String): reported.emit(r, card))
+		card.closed.connect(flag.queue_redraw))
+	_content.add_child(flag)
+
+func _has_social() -> bool:
+	return _summary.has("likes")
+
+func _show_tabs() -> void:
+	for b in _tabs:
+		b.queue_redraw()
+
+func _build_social(summary: Dictionary) -> void:
+	_sticker = null
+	_like = null
+	if not _has_social():
+		return
+	_shown_likes = int(summary.get("likes", 0))
+	_sticker = LikeSticker.new()
+	_sticker.cart = _cart
+	_content.add_child(_sticker)
+	_sticker.show_state(bool(summary.get("liked", false)))
+	_sticker.landed.connect(func():
+		Sound.for_owner(self).play_sound("desk_stick", 0.0)
+		_show_likes())
+	_like = _button("DetailLikeButton", "", "", Rect2(154, 326, 110, 20), _toggle_like, false)
+	_like.draw.connect(func():
+		var liked := bool(_summary.get("liked", false))
+		var words := tr("いいね")
+		var n := HudStyle.commas(_shown_likes)
+		var w := 16.0 + RBMDesktop.text_width(words) + 8.0 + RBMDesktop.text_width(n)
+		var x := roundf((110.0 - w) / 2.0)
+		var c := RBMDesktop.INK if not _like.disabled else Color(RBMDesktop.INK, 0.4)
+		Heart.draw(_like, Vector2(x + 6, 10), 11, "plain" if liked else "line", Vector2.ONE, 0.0, Color(0.6, 0.55, 0.5, 0.6) if _like.disabled else Color.WHITE)
+		RBMDesktop.draw_text(_like, x + 16, 4, words, 12, c)
+		RBMDesktop.draw_text(_like, x + 24 + RBMDesktop.text_width(words), 4, n, 12, RBMDesktop.RED if liked else c, true))
+	RBMMenuUi.accessible_name(_like, tr("いいね"))
+	_like.disabled = not bool(summary.get("can_like", false))
+	_like.tooltip_text = str(summary.get("like_tip", "")) if _like.disabled else ""
+
+func _toggle_like() -> void:
+	if _sticker.is_processing():
+		return
+	var on := not bool(_summary.get("liked", false))
+	_summary["liked"] = on
+	_summary["likes"] = maxi(0, int(_summary.get("likes", 0)) + (1 if on else -1))
+	if on:
+		Sound.for_owner(self).play_sound("desk_peel", -2.0)
+		_sticker.play(Vector2(180, 336))
+	else:
+		Sound.for_owner(self).play_sound("desk_peel", -4.0)
+		_sticker.remove()
+		_shown_likes = int(_summary["likes"])
+	_like.queue_redraw()
+	like_toggled.emit(on)
+
+func _show_likes() -> void:
+	_shown_likes = int(_summary.get("likes", 0))
+	_like.queue_redraw()
+
+## サーバーから正しい数が届いた時・断られて取り消した時（_summary は一覧の行そのものなので、もう書き変わっている）。
+func refresh_likes() -> void:
+	if not is_instance_valid(_like):
+		return
+	var liked := bool(_summary.get("liked", false))
+	if _sticker.liked != liked:
+		_sticker.show_state(liked)
+	if not _sticker.flying():
+		_show_likes()
+
+## 倒した人の記録が届いた（RBMSocialClient.boss_records() の形）。
+func show_records(records: Dictionary) -> void:
+	_records = records
+	if _page == 3 and is_instance_valid(_board):
+		_setup_board()
+
+func _build_page_records() -> void:
+	_paper.rules = [124]
+	_board = RecordBoard.new()
+	_board.name = "DetailRecordBoard"
+	_board.position = Vector2(292, 130) * K
+	_into.add_child(_board)
+	_board.colors["accent"] = (RBMDesktop.MODE_COLORS[_mode_of(_summary)] as Array)[0]
+	_setup_board()
+	if _records.is_empty():
+		records_requested.emit()
+
+func _setup_board() -> void:
+	_board.setup(_records if not _records.is_empty() else {"state": "loading"}, 316, 4, true)
+
 ## 左に出ているカセット。無ければ null。
 func cassette() -> RBMCassette:
 	return _cart if is_instance_valid(_cart) else null
@@ -408,10 +584,13 @@ func _button(node_name: String, text: String, icon: String, rect: Rect2, on_pres
 func _build_header(summary: Dictionary) -> void:
 	var mode := _mode_of(summary)
 	_paper.mode = mode
-	_label("DetailBandTitle", tr("はこのうら"), Rect2(292, 32, 200, 20), RBMDesktop.font_bold(), RBMDesktop.SIZE, Color.WHITE)
+	_build_tabs(mode)
 	var public_id := RBMPublicBossId.from_boss_id(str(summary.get("id", "")))
 	if not public_id.is_empty():
-		var id_label := _label("DetailPublicId", tr("公開ID %s") % public_id, Rect2(420, 33, 190, 18), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, Color("e5eef5"))
+		var words := tr("公開ID %s") % public_id
+		if _id_right - RBMDesktop.small_width(words) < _tabs_end + 4.0:
+			words = "ID " + public_id  # 「Public ID」が「Records」のつまみに重なる時
+		var id_label := _label("DetailPublicId", words, Rect2(_id_right - 118, 33, 118, 18), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, Color("e5eef5"))
 		id_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# モードの札（右上）と、難関
 	var tag := _label("DetailModeTag", mode, Rect2(544, 62, 66, 15), RBMDesktop.dot_font(), RBMDesktop.DOT_SIZE, Color.WHITE)

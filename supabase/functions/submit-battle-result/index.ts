@@ -9,6 +9,8 @@
 // - next_ticket_boss_id を渡すと、次の戦闘のチケットも同じ応答で返す（「もう一度挑戦」で通信を増やさないため）。
 // - チケットは本人（Steam で確かめた SteamID）・ボスに結びつく。リクエストの steam_id は使わない。ボスがその後に非公開に
 //   なっても、公開中に出したチケットの結果は受け付ける（削除されたボスはチケットも消えるので invalid）。
+// - 2027-01-02: 勝ちの turns（撃破ターン）は「倒した人の記録」に残し、profile（名前・画像・のせる／のせない）は記録に出す名前になる
+//   （どちらも無くてよい。残せなくても結果の受け付けは変えない）。
 
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { RealSteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
@@ -16,6 +18,7 @@ import { WEB_API_IDENTITY } from "../steam-auth/index.ts";
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { claimDemoChallengeSlot, DEMO_CHALLENGE_LIMIT_ERROR, demoBossRejection, DEMO_EDITION } from "../_shared/edition.ts";
 import { firstClearRate, isUuid, issueBattleTicket, submitBattleResult } from "../_shared/battle_tickets.ts";
+import { parseProfile, saveProfile } from "../_shared/player_profile.ts";
 
 export const MAX_RESULTS_PER_REQUEST = 20;
 
@@ -23,6 +26,7 @@ export interface SubmitBattleResultRequestBody {
   ticket?: unknown;
   results?: unknown;
   next_ticket_boss_id?: unknown;
+  profile?: unknown;
 }
 
 export interface SubmittedResultBody {
@@ -97,6 +101,7 @@ export async function handleSubmitBattleResult(
   }
 
   const results: SubmittedResultBody[] = [];
+  let cleared = false;
   for (const raw of body.results as unknown[]) {
     const item = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
     const resultId = isUuid(item.result_id) ? item.result_id : null;
@@ -123,9 +128,19 @@ export async function handleSubmitBattleResult(
       out.hard_awarded = r.hardAwarded === true;
       if (r.clearCount !== null) out.clear_count = r.clearCount;
       out.first_clear_rate = firstClearRate(r.firstClearChallengers, r.firstClearClearers);
+      if (item.outcome === "clear" && r.byOwner !== true) {
+        cleared = true;
+        if (Number.isInteger(item.turns) && Number(item.turns) >= 1 && Number(item.turns) <= 9999) {
+          const kept = await db.rpc<boolean>("record_clear_turns", { p_ticket_id: item.battle_ticket, p_steam_id: steamId, p_turns: item.turns });
+          if (!kept.ok) console.error("submit-battle-result: turns", kept.errorMessage ?? "");
+        }
+      }
     }
     results.push(out);
   }
+
+  const profile = cleared ? parseProfile(body.profile) : null;
+  if (profile !== null) await saveProfile(db, steamId, profile);
 
   const response: SubmitBattleResultResponseBody = { ok: true, results };
   // 体験版のチケットで範囲外のボスの次の戦闘チケットは出さない(2026-10-28、_shared/edition.ts)。

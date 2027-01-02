@@ -1,0 +1,177 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "slime",
+	"title": "はじまり",
+	"title_en": "The Beginning",
+	"after": "おめでとうございます。裏のスライムはなかなか倒れません。",
+	"hint": "ぐにゃりと力をためた次のターンは大きくはじけます。全員の防御が有効です。",
+	"draft": {
+		"boss_name": "はじまりのスライム",
+		"appearance_id": "appearance_slime",
+		"battle_background": "night",
+		"hp": 19900,
+		"atk": 3000,
+		"spd": 80,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "のびて体当たり",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.1,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "大きくのびて体当たり",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.6,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "ぐにゃりと力をためる",
+				"buff_multiplier": 2.5,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "attack",
+				"name": "大きくはじける",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.5,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "self_heal",
+				"name": "ちぎれた体を集める",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 1800,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"healer"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 13000,
+					"atk": 1200
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 16000,
+					"atk": 700
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 8000
+					},
+					"healer_heal_all": {
+						"heal_amount": 4000
+					}
+				}
+			}
+		},
+		"author_notes": "どの冒険でも最初に倒されてきました。一度くらいは最後まで立っていたかったのです。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

@@ -15,6 +15,9 @@ extends RefCounted
 ## ボスの作者名も書き換える（set-author-avatar に author_name を付ける）。サーバーに伝えた名前を name_synced に覚える（無い＝空の名前
 ## を伝えた扱い。今までのボスの作者名は空なので、名前を決めていない人は何も送らない）。
 
+## 2027-01-02: ほかの人のボスを倒した記録・挑戦状の名簿に、名前と画像をのせるか（show_records、初期は のせる）と、サーバーに伝えた値
+## （show_records_synced）も同じファイルに置く。
+
 const FORMAT := "rbm_account_stats"
 const VERSION := 1
 const SUBDIR_NAME := "account_stats"
@@ -35,7 +38,7 @@ func path() -> String:
 
 func empty() -> Dictionary:
 	return {"format": FORMAT, "version": VERSION, "account": account_id, "since": int(Time.get_unix_time_from_system()), "challenges": 0, "wins": 0,
-		"avatar": RBMAvatar.DEFAULT, "avatar_synced": true, "name": "", "name_synced": ""}
+		"avatar": RBMAvatar.DEFAULT, "avatar_synced": true, "name": "", "name_synced": "", "show_records": true, "show_records_synced": true}
 
 ## 読む（無ければ今日から始める記録を作って保存する）。
 func load_stats() -> Dictionary:
@@ -48,7 +51,8 @@ func load_stats() -> Dictionary:
 			data = {"format": FORMAT, "version": VERSION, "account": account_id, "since": maxi(0, int(d.get("since", 0))),
 				"challenges": maxi(0, int(d.get("challenges", 0))), "wins": maxi(0, int(d.get("wins", 0))),
 				"avatar": RBMAvatar.normalize(str(d.get("avatar", ""))), "avatar_synced": bool(d.get("avatar_synced", true)),
-				"name": sanitize_name(str(d.get("name", ""))), "name_synced": sanitize_name(str(d.get("name_synced", "")))}
+				"name": sanitize_name(str(d.get("name", ""))), "name_synced": sanitize_name(str(d.get("name_synced", ""))),
+				"show_records": d.get("show_records", true) != false, "show_records_synced": d.get("show_records_synced", true) != false}
 		else:
 			DirAccess.rename_absolute(p, p + ".corrupt.%d" % int(Time.get_unix_time_from_system()))
 	if data.is_empty():
@@ -115,6 +119,29 @@ func mark_name_synced(text: String) -> void:
 	if player_name() == sanitize_name(text):
 		data["name_synced"] = sanitize_name(text)
 		_save()
+
+## 倒した人の記録・挑戦状の名簿に、名前と画像をのせるか（2027-01-02）。
+func show_records() -> bool:
+	return data.get("show_records", true) != false
+
+func set_show_records(on: bool) -> void:
+	load_stats()
+	data["show_records"] = on
+	_save()
+
+## サーバーに伝えた値と違うか。
+func show_records_needs_sync() -> bool:
+	return show_records() != (data.get("show_records_synced", true) != false)
+
+func mark_show_records_synced(on: bool) -> void:
+	load_stats()
+	data["show_records_synced"] = on
+	_save()
+
+## 記録・名簿と一緒にサーバーへ送る、名前・画像・のせる／のせない（_shared/player_profile.ts の形）。
+func record_profile() -> Dictionary:
+	load_stats()
+	return {"name": player_name(), "avatar": avatar(), "show_records": show_records()}
 
 ## 保存した名前だけを読む（ファイルが無くても作らない。公開の時に作者名として送る）。空＝無名。
 static func saved_name(account: String) -> String:

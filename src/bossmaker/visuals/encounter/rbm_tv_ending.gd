@@ -19,7 +19,12 @@ const Audio := preload("res://src/bossmaker/visuals/encounter/rbm_encounter_audi
 const Px := preload("res://src/bossmaker/rbm_battle_hud_pixel.gd")
 const SHADER := preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending.gdshader")
 const SHADE_SHADER := preload("res://src/bossmaker/visuals/encounter/rbm_tv_ending_shade.gdshader")
+const Heart := preload("res://src/bossmaker/social/rbm_heart.gd")
+const UiSound := preload("res://src/bossmaker/rbm_audio.gd")
 const FOLDER := "res://assets_bossmaker/ui/ending_tv/"
+## いいねの窓（2027-01-01）: ほかの人の公開ボスに挑戦した後だけ、メニューの窓のすぐ上に出る。押すとハートが赤くなる。もう一度押すと取り消し。
+const LIKE_HEIGHT := 42.0
+const LIKE_GAP := 6.0
 ## 音（スクリプトを読む時に読み終える）。値は RBMEncounterAudio の音量（-9dB + 値）。ユーザーが動画で承認した大きさ。
 const SOUNDS := {
 	"enc:end_win": 3.0, "enc:end_lose": -4.7, "enc:end_fall": 0.0, "enc:end_pull": -2.0, "enc:end_window": -6.0, "enc:end_type": -8.0,
@@ -124,6 +129,12 @@ var _on := false
 var _with_victory := false
 var _built := false
 var _menu_ready := false
+var _like: Button
+var _like_rect := Rect2()
+var _liked := false
+var _like_t := -1.0
+var _menu_count := 0
+signal like_toggled(on: bool)
 var _buttons: Array[Button] = []
 var _message := PackedStringArray()
 var _message_small := false
@@ -591,17 +602,66 @@ func _lay_out(buttons: Array[Button]) -> void:
 	var typed_end := TYPE_AT + _message_text.length() * (TYPE_WON if won else TYPE_LOST) + 0.15
 	_delay = maxf(0.0, typed_end - (1.0 if won else 1.35))
 	var pitch := PITCH_WON if won else PITCH_LOST
+	_menu_count = _buttons.size()
 	for i in _buttons.size():
 		var b := _buttons[i]
 		_hide_button_look(b)
 		var row := _row_rect(i, pitch)
 		b.position = PICTURE.position + row.position * VIEW_SCALE
 		b.size = row.size * VIEW_SCALE
+	_build_like()
 	_enable_buttons(false)
+
+func _build_like() -> void:
+	if is_instance_valid(_like):
+		_like.queue_free()
+	_like = null
+	if not bool(info.get("can_like", false)):
+		return
+	_liked = bool(info.get("liked", false))
+	_like_t = -1.0
+	_like_rect = Rect2(MENU_RIGHT - MENU_WIDTH, _menu_rect.position.y - LIKE_GAP - LIKE_HEIGHT, MENU_WIDTH, LIKE_HEIGHT)
+	_like = Button.new()
+	_like.name = "LikeButton"
+	_like.text = tr("いいね")
+	_like.set_meta("rbm_press_sound", "")
+	add_child(_like)
+	_hide_button_look(_like)
+	_like.position = PICTURE.position + _like_rect.position * VIEW_SCALE
+	_like.size = _like_rect.size * VIEW_SCALE
+	_like.pressed.connect(toggle_like)
+	_buttons.push_front(_like)
+
+func toggle_like() -> void:
+	_liked = not _liked
+	_like_t = t if _liked else -1.0
+	UiSound.for_owner(self).play_sound("desk_stick" if _liked else "desk_peel", -2.0)
+	like_toggled.emit(_liked)
+
+func _draw_like() -> void:
+	if not is_instance_valid(_like) or not _window(_like_rect, _menu_at()):
+		return
+	var on := _like.has_focus()
+	var row := _like_rect.grow_individual(-12, -6, -12, -6)
+	if on:
+		_picture.draw_style_box(Px.row_box(Vector4.ZERO), row)
+		if fposmod(t - _menu_at(), 0.8) < 0.55:
+			_picture.draw_string(Px.digits(), Vector2(_like_rect.position.x + 24.0, _like_rect.get_center().y + 7.0), "▶", HORIZONTAL_ALIGNMENT_LEFT, -1, Px.DIGIT_SIZE, Px.YELLOW)
+	var x := _like_rect.position.x + ROW_TEXT_X
+	var c := Vector2(x + 11.0, _like_rect.get_center().y)
+	var age := t - _like_t if _like_t >= 0.0 else 9.0
+	var k := 1.0 + 0.55 * maxf(0.0, 1.0 - age / 0.22) if _liked else 1.0
+	Heart.draw(_picture, c / RBMDesktop.K, 11, "plain" if _liked else "line", Vector2(k, k))
+	if _liked and age < 0.55:
+		for i in 7:
+			var a := TAU * i / 7.0 - 0.6
+			var far := 34.0 * (1.0 - pow(1.0 - minf(age / 0.5, 1.0), 2.0))
+			Heart.draw(_picture, (c + Vector2(cos(a), sin(a) * 0.8) * far) / RBMDesktop.K, 5, "plain", Vector2.ONE, 0.0, Color(1, 1, 1, 1.0 - smoothstep(0.3, 0.55, age)))
+	Px.draw_text(_picture, Px.jp_regular(), Vector2(x + 30.0, _like_rect.get_center().y + 9.0), tr("いいね"), Px.JP_SIZE, Px.YELLOW if _liked else (Px.WHITE if on else Px.LIGHT))
 
 ## メニューの i 番目の行（640×360 の座標）。
 func _row_rect(i: int, pitch: float) -> Rect2:
-	var y := roundf((_menu_rect.get_center().y - pitch * _buttons.size() * 0.5 + pitch * i) / 2.0) * 2.0
+	var y := roundf((_menu_rect.get_center().y - pitch * _menu_count * 0.5 + pitch * i) / 2.0) * 2.0
 	return Rect2(_menu_rect.position.x + 12.0, y + (pitch - 34.0) * 0.5, _menu_rect.size.x - 24.0, 34.0)
 
 ## ボタンは押す所だけにする（字はテレビの絵の中に描く。text は読み上げ・テストのためにそのまま残す）。
@@ -640,8 +700,9 @@ func _enable_buttons(on: bool) -> void:
 		b.focus_neighbor_bottom = after
 		b.focus_neighbor_right = after
 		b.focus_next = after
-	if on and not _buttons.is_empty() and _buttons[0].is_visible_in_tree():
-		_buttons[0].grab_focus()
+	var first := 1 if is_instance_valid(_like) and _buttons.size() > 1 else 0  # 最初に選ぶのは、いつもどおりメニューの1行目
+	if on and not _buttons.is_empty() and _buttons[first].is_visible_in_tree():
+		_buttons[first].grab_focus()
 
 func selected_row() -> int:
 	for i in _buttons.size():
@@ -793,14 +854,16 @@ func _draw_stat(e: Dictionary, x: float, right: float, y: float, small: bool) ->
 
 func _draw_menu() -> void:
 	var at := _menu_at()
+	_draw_like()
 	if _buttons.is_empty() or not _window(_menu_rect, at):
 		return
 	var pitch := PITCH_WON if won else PITCH_LOST
 	var selected := selected_row()
-	for i in _buttons.size():
+	var skip := 1 if is_instance_valid(_like) else 0
+	for i in range(skip, _buttons.size()):
 		if not is_instance_valid(_buttons[i]):
 			continue
-		var row := _row_rect(i, pitch)
+		var row := _row_rect(i - skip, pitch)
 		var base := row.get_center().y + 9.0
 		if i == selected:
 			_picture.draw_style_box(Px.row_box(Vector4.ZERO), row)

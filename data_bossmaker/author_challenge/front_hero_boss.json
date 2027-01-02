@@ -1,0 +1,246 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "hero_boss",
+	"title": "堕ちた英雄",
+	"title_en": "Fallen Hero",
+	"after": "おめでとうございます。裏の英雄は何度でも立ち上がります。",
+	"hint": "追いつめられてからが本番です。必殺技が出る前に倒しきる力を残しておいてください。",
+	"draft": {
+		"boss_name": "孤独の英雄",
+		"appearance_id": "appearance_hero_boss",
+		"battle_background": "night",
+		"hp": 51200,
+		"atk": 3700,
+		"spd": 105,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "正義のキック",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.2,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "正義の閃光",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.7,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "流星クロスキック",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.0,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "self_heal",
+				"name": "何度でも立ち上がる",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 4000,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "断罪の刃",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.0,
+				"skill_id": "boss_skill_5"
+			},
+			{
+				"type": "attack",
+				"name": "堕ちた流星",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.1,
+				"skill_id": "boss_skill_6"
+			},
+			{
+				"type": "attack",
+				"name": "逆転の必殺技",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.3,
+				"skill_id": "boss_skill_7"
+			}
+		],
+		"next_skill_ordinal": 8,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 13000,
+					"atk": 1200
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 9000,
+					"atk": 1100
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 16000,
+					"atk": 700
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 8000
+					},
+					"healer_heal_all": {
+						"heal_amount": 4000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 14000,
+					"atk": 1400
+				}
+			}
+		},
+		"author_notes": "誰かを救うたびにひとりになりました。名前を呼ぶ声はもう聞こえません。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {
+			"conditions": [
+				{
+					"type": "hp_at_most",
+					"percent": 50.0
+				}
+			],
+			"condition_logic": "AND",
+			"buff": {},
+			"heal": {}
+		},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false,
+		"awakened_actions": {
+			"normal_action_percentages": {},
+			"scripted_actions": [],
+			"turn_actions": [
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_5"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_6"
+						}
+					]
+				},
+				{
+					"mode": "fixed",
+					"entries": [
+						{
+							"skill_id": "boss_skill_7"
+						}
+					]
+				}
+			]
+		}
+	}
+}

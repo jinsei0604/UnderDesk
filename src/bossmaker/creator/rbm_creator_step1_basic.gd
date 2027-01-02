@@ -227,7 +227,7 @@ func _build_name_card(parent: Control) -> void:
 ## 名前の字: 欄に入るなら 48px（試作の 24）、入らなければ 24px。
 func _update_name_font() -> void:
 	var text := _name_edit.text if _editing_name else draft.boss_name if draft != null else ""
-	var big := RBMDesktop.text_width(text) * 2 <= 280
+	var big := RBMDesktop.text_width(text, true) * 2 <= 280
 	for c in [_name_display_label, _name_edit]:
 		c.add_theme_font_override("font", RBMDesktop.font_bold())
 		c.add_theme_font_size_override("font_size", RBMDesktop.SIZE_BIG if big else RBMDesktop.SIZE)
@@ -384,6 +384,9 @@ class AppearanceSeal:
 	## 狭い札の短い名（試作の BS）。日本語の時だけ。英語は字の大きさで合わせる。
 	const SHORT_NAMES := {"appearance_musha": "機械武者", "appearance_flower": "カラー", "appearance_lava": "番人", "appearance_clock": "給仕長"}
 	const SHORT_NAMES_EN := {"appearance_musha": "Warrior", "appearance_gentleman": "Gentleman", "appearance_lion": "Beast", "appearance_flower": "Calla", "appearance_lava": "Warden", "appearance_clock": "Steward", "appearance_plush": "Teddy", "appearance_hero_boss": "Hero"}
+	const SHORT_NAMES_ZH := {"appearance_musha": "机械武者", "appearance_flower": "马蹄莲", "appearance_lava": "守卫", "appearance_clock": "侍者长"}
+	static func short_names() -> Dictionary:
+		return {"ja": SHORT_NAMES, "zh": SHORT_NAMES_ZH}.get(TranslationServer.get_locale().left(2), SHORT_NAMES_EN)
 	## 顔の後ろの戦闘背景（1体 42×32 を横に並べた1枚。それぞれの戦闘背景の (200, 90) から切り出した物、試作の face()）。
 	const BACKGROUNDS := preload("res://assets_bossmaker/ui/cassette/face_backgrounds.png")
 	const BACKGROUND_ORDER := ["slime", "wolf", "knight", "dragon", "ghost", "golem", "musha", "astronaut", "gentleman", "plush", "hero_boss", "lion", "flower", "lava", "clock"]
@@ -468,7 +471,7 @@ class AppearanceSeal:
 	## 札に出している名（狭いので短い名のことがある。全部の名はヒントに出る）。
 	func shown_name() -> String:
 		var full := RBMCreatorAppearanceCatalog.display_name(appearance_id)
-		var short: Dictionary = SHORT_NAMES if TranslationServer.get_locale().begins_with("ja") else SHORT_NAMES_EN
+		var short := short_names()
 		return str(short.get(appearance_id, full))
 
 ## 選んだボスの絵の台（戦闘背景の一部の上にボス、試作の R(494,140,122,96,CI) と BG）。

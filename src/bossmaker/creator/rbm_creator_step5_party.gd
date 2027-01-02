@@ -219,7 +219,7 @@ func _build_status_sheet() -> void:
 	_reset_character_button.name = "ResetAllyStatsButton"
 	_reset_character_button.text = tr("標準値へ戻す")
 	RBMDesktop.style_button(_reset_character_button, "sub")
-	if not TranslationServer.get_locale().begins_with("ja"):
+	if not RBMDesktop.wide_script():
 		RBMDesktop.style_button(_reset_character_button, "sub", RBMDesktop.SIZE, 6.0)
 	_reset_character_button.position = Vector2(1015, 61)
 	_reset_character_button.size = Vector2(209, 44)
@@ -1045,7 +1045,7 @@ func _rebuild_members() -> void:
 		if two_lines:
 			# 「ハンマー使い」は1行だと札の外（右の表の上）まで出るので、2行にする
 			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			name_label.add_theme_constant_override("line_spacing", -3)
+			name_label.add_theme_constant_override("line_spacing", RBMDesktop.tight(-3))
 			name_label.position = Vector2(82, 2)
 			name_label.size = Vector2(MEMBER_NAME_WIDTH, 52)
 		var status := _sheet_label(card, "", Vector2(82, 55 if two_lines else 46), RBMDesktop.GRAY, false, RBMDesktop.SIZE_SMALL, "StatusEditMemberState_%s" % id)
@@ -1272,7 +1272,7 @@ func _build_skill_power_tab(character_id: String) -> void:
 	_refresh_change_marks(character_id)
 
 func _attr_wider() -> float:
-	return 0.0 if TranslationServer.get_locale().begins_with("ja") else COL_ATTR_WIDER
+	return 0.0 if RBMDesktop.wide_script() else COL_ATTR_WIDER
 
 ## 技の1行（試作 14 の表）: 名前・属性・倍率・ターン・消費SP・（変えた時だけ）戻す。下の小さな行に今の値の説明。
 func _add_skill_performance_card(character_id: String, skill: Dictionary, effective_skill: Dictionary, index: int = 0) -> void:

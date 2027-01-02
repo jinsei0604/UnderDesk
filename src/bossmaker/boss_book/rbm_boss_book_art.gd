@@ -34,7 +34,7 @@ static func sticker_name(id: String) -> String:
 	var full := RBMCreatorAppearanceCatalog.display_name(id)
 	if RBMDesktop.font_small().get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL).x <= (STICKER.x - 4.0) * K:
 		return full
-	var short: Dictionary = RBMCreatorStep1Basic.AppearanceSeal.SHORT_NAMES if TranslationServer.get_locale().begins_with("ja") else RBMCreatorStep1Basic.AppearanceSeal.SHORT_NAMES_EN
+	var short := RBMCreatorStep1Basic.AppearanceSeal.short_names()
 	return str(short.get(id, full))
 
 static func draw_sticker(c: CanvasItem, id: String, x: float, y: float, shadow := true, hot := false) -> void:

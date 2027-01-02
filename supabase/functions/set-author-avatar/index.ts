@@ -9,6 +9,9 @@
 // 2026-12-08: アカウントページの名前（作者名）も同じ所で書き換える（author_name を付けた時だけ。ユーザー「アカウント名は作者名にも
 // 使おう」）。名前は20文字まで・制御文字なし。差別語・露骨な性的な言葉（_shared/moderation.ts）が入っていたら何も書き換えずに断る。
 // 名前を書き換えた時は author_name_saved=true を返す（付けない古い版のサーバーと見分けて、ゲームは送り直す）。
+//
+// 2027-01-02: 倒した人の記録に出す名前・画像と、のせる／のせない（show_records、真偽値）も同じ所で残す（DB の save_player_profile()）。
+// 残せた時は profile_saved=true を返す。
 
 import { SteamTicketVerifier } from "../steam-auth/steam_ticket_verifier.ts";
 import { RealSteamWebApiClient } from "../steam-auth/steam_web_api_client.ts";
@@ -16,6 +19,7 @@ import { WEB_API_IDENTITY } from "../steam-auth/index.ts";
 import { RealSupabaseRestClient, SupabaseRestClient } from "../_shared/supabase_rest_client.ts";
 import { AUTHOR_AVATAR_PATTERN } from "../_shared/public_boss_query.ts";
 import { findBlockedWord } from "../_shared/moderation.ts";
+import { saveProfile } from "../_shared/player_profile.ts";
 
 /** 作者名の長さの上限（ゲームの RBMCreatorDraft.MAX_AUTHOR_NAME_LENGTH・RBMAccountStats.MAX_NAME_LENGTH と同じ）。 */
 export const MAX_AUTHOR_NAME_LENGTH = 20;
@@ -24,12 +28,14 @@ export interface SetAuthorAvatarRequestBody {
   ticket?: unknown;
   author_avatar?: unknown;
   author_name?: unknown;
+  show_records?: unknown;
 }
 
 export interface SetAuthorAvatarResponseBody {
   ok: boolean;
   updated?: number;
   author_name_saved?: boolean;
+  profile_saved?: boolean;
   blocked_word?: string;
   error_kind?: string;
   message?: string;
@@ -68,6 +74,9 @@ export async function handleSetAuthorAvatar(
   if (typeof body.author_avatar !== "string" || !AUTHOR_AVATAR_PATTERN.test(body.author_avatar)) {
     return jsonResponse({ ok: false, error_kind: "invalid_request", message: "'author_avatar' must be a short id" }, 400);
   }
+  if (body.show_records !== undefined && typeof body.show_records !== "boolean") {
+    return jsonResponse({ ok: false, error_kind: "invalid_request", message: "'show_records' must be true or false" }, 400);
+  }
   const avatar = body.author_avatar;
   let authorName: string | null = null;
   if (body.author_name !== undefined) {
@@ -101,6 +110,8 @@ export async function handleSetAuthorAvatar(
   }
   const response: SetAuthorAvatarResponseBody = { ok: true, updated: updated.rows.length };
   if (authorName !== null) response.author_name_saved = true;
+  const showRecords = typeof body.show_records === "boolean" ? body.show_records : null;
+  if (await saveProfile(db, ownerSteamId, { name: authorName, avatar, showRecords })) response.profile_saved = true;
   return jsonResponse(response, 200);
 }
 

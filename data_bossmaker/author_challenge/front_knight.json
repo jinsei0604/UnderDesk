@@ -1,0 +1,206 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "knight",
+	"title": "精鋭騎士",
+	"title_en": "Elite Knight",
+	"after": "おめでとうございます。裏の騎士は門の前を一歩も動きません。",
+	"hint": "誓いを立てた次のターンに大きな斬撃が来ます。受けきったら城を直される前が攻めどきです。",
+	"draft": {
+		"boss_name": "守りの騎士",
+		"appearance_id": "appearance_knight",
+		"battle_background": "night",
+		"hp": 41000,
+		"atk": 3400,
+		"spd": 90,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "門番の剣",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.7,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "紫の剣圧",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 0.8,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "誓いの大斬撃",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.9,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "atk_self_buff",
+				"name": "古い誓い",
+				"buff_multiplier": 2.0,
+				"duration_turns": 2,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "self_heal",
+				"name": "城の修復",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 12300,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"samurai",
+			"tank"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			],
+			"tank": [
+				"tank_smash",
+				"tank_hammer_smash",
+				"tank_guard_swap",
+				"tank_guard_boost",
+				"tank_iron_wall",
+				"tank_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 13000,
+					"atk": 1200
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 9000,
+					"atk": 1100
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 14000,
+					"atk": 1400
+				}
+			},
+			"tank": {
+				"stats": {
+					"hp": 19000,
+					"atk": 1000
+				}
+			}
+		},
+		"author_notes": "守るはずの城はとうに崩れました。それでも門の前を離れたことは一度もありません。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_3"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_2"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5"
+					}
+				]
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

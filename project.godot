@@ -37,7 +37,7 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://localization/ui_strings.en.translation")
+locale/translations=PackedStringArray("res://localization/ui_strings.en.translation", "res://localization/ui_strings.zh.translation")
 locale/fallback="ja"
 
 [rendering]

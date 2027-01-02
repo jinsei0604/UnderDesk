@@ -7,6 +7,18 @@ extends GutTest
 
 const TEST_ROOT := "user://test_rbm_welcome_letter_2026_12_30"
 
+## 称号の演出・手紙・会員証は絵を裏で読み始める。headless の描画は裏で同時にテクスチャを作ると壊れるので、先に読んで持っておく
+## （avatar_images_ready.gd）。
+const AvatarImagesReady := preload("res://tests/bossmaker/avatar_images_ready.gd")
+var _held_images: Array = []
+
+func before_all() -> void:
+	_held_images = AvatarImagesReady.hold() + AvatarImagesReady.hold_letters()
+
+func after_all() -> void:
+	AvatarImagesReady.wait_for_background_loads()
+	_held_images.clear()
+
 func before_each() -> void:
 	RBMEdition.reset_for_testing()
 	_clear()

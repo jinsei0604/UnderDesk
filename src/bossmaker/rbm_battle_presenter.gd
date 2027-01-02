@@ -290,6 +290,9 @@ static func apply_boss_bar(view: Control, state: Dictionary, animate := false) -
 		var visibility = view.get("_visibility")
 		var hp_visible: bool = not (visibility is Dictionary) or bool((visibility as Dictionary).get("hp", true))
 		boss_bar.apply_state(state.get("boss", {}), bool(state.get("is_awakened", false)), hp_visible, animate)
+	var boost := view.find_child("BossBoostBadge", true, false)
+	if boost != null:
+		boost.apply_state(state, animate)
 
 ## バーへ値を入れる。animate の時は今の値から BAR_EASE_TIME で動かす(実際の画面だけ。テストの画面のない実行ではすぐ入れる)。
 ## 前のバーの動きは必ず止める(REWIND・作り直しの値が、動いていた古い行き先で上書きされないように)。

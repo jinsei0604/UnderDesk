@@ -9,6 +9,9 @@ extends Button
 
 const S := preload("res://src/bossmaker/challenge/rbm_challenge_list_style.gd")
 const K := RBMDesktop.K
+const Heart := preload("res://src/bossmaker/social/rbm_heart.gd")
+## いいねの数（2027-01-01）: カセットの下の空いた所の右。1つも付いていないボスには出さない。
+const LIKES := Rect2(40, 82, 66, 13)
 ## ボタンの大きさ（試作のドット。高さは棚の段の間隔 SHELF_STEP = 134 と同じで、上下のカセットと重ならない）
 const SIZE := Vector2(126 * K, 134 * K)
 ## カセットの左上（ボタンの中）
@@ -121,7 +124,7 @@ func _build(boss: Dictionary, category: String) -> void:
 	add_child(cart)
 
 	var x := (CART.x + TAG.position.x) * K
-	var name_label := _label("NameLabel", str(boss.get("boss_name", "")), Rect2(x + 4 * K, (CART.y + TAG.position.y + 2) * K, (TAG.size.x - 8) * K, 14 * K), RBMDesktop.font_bold(), RBMDesktop.SIZE, RBMDesktop.INK)
+	var name_label := _label("NameLabel", str(boss.get("boss_name", "")), Rect2(x + 4 * K, (CART.y + TAG.position.y + 2 - RBMDesktop.small_lift()) * K, (TAG.size.x - 8) * K, 14 * K), RBMDesktop.font_bold(), RBMDesktop.SIZE, RBMDesktop.INK)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	# 数値が無い応答（更新前のサーバー）や挑戦者0人では「—」にして、0人・0% と誤って見せない。
@@ -131,7 +134,8 @@ func _build(boss: Dictionary, category: String) -> void:
 	if has_counts and boss.has("unique_clearers") and challengers > 0:
 		rate = float(boss["unique_clearers"]) / float(challengers)
 	_hard = rate >= 0.0 and challengers >= HARD_CHALLENGERS and rate <= HARD_RATE
-	var line_y := (CART.y + TAG.position.y + 16) * K
+	show_likes(int(boss.get("likes", 0)), bool(boss.get("liked", false)))
+	var line_y := (CART.y + TAG.position.y + 16 - RBMDesktop.small_lift()) * K
 	var line_w := (TAG.size.x - 8) * K
 	var left_text := tr("挑戦 %s") % ((str(challengers) if challengers <= 99999 else "99999+") if has_counts else "--")
 	var clear_text := tr("クリア %s") % ("%.1f%%" % (rate * 100.0) if rate >= 0.0 else "--")
@@ -159,10 +163,27 @@ func _build(boss: Dictionary, category: String) -> void:
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _hard:
 		var hw := hard_tag_width()
-		var hard := _label("HardTag", tr("難関"), Rect2((CART.x + 114 - hw) * K, (CART.y + 107) * K, hw * K, 15 * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
+		var lift := RBMDesktop.small_lift()  # 中国語は下の行が1ドット上にあるので、札も上げて1ドット低くする
+		var hard := _label("HardTag", tr("難関"), Rect2((CART.x + 114 - hw) * K, (CART.y + 107 - lift) * K, hw * K, (15 - lift) * K), RBMDesktop.font_small(), RBMDesktop.SIZE_SMALL, RBMDesktop.INK)
 		hard.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hard.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_label.size.x = (114 - hw - TAG.position.x - 6) * K
+
+## カセットの右下のハートと数（0 なら出さない）。mine = 自分も付けている。
+func show_likes(likes: int, mine: bool) -> void:
+	var heart := get_node_or_null("LikeMark") as _LikeMark
+	if heart == null:
+		if likes <= 0:
+			return
+		heart = _LikeMark.new()
+		heart.name = "LikeMark"
+		heart.position = (CART + LIKES.position) * K
+		heart.size = LIKES.size * K
+		add_child(heart)
+	heart.visible = likes > 0
+	heart.count = str(likes) if likes <= 99999 else "99999+"
+	heart.mine = mine
+	heart.queue_redraw()
 
 ## 「難関」の札の幅（ドット）。英語の「Brutal」は字が端につくので、字に合わせて広げる
 static func hard_tag_width() -> float:
@@ -197,9 +218,24 @@ func _draw() -> void:
 	RBMDesktop.rect(self, t.position.x, t.position.y, t.size.x, 2, (RBMDesktop.MODE_COLORS[_mode] as Array)[0])
 	if _hard:
 		var hw := hard_tag_width()
-		RBMDesktop.round_rect(self, c.x + 114 - hw, c.y + 107, hw, 15, RBMDesktop.YELLOW, 1)
+		var lift := RBMDesktop.small_lift()
+		RBMDesktop.round_rect(self, c.x + 114 - hw, c.y + 107 - lift, hw, 15 - lift, RBMDesktop.YELLOW, 1)
 	if has_focus(true):
 		draw_style_box(get_theme_stylebox("focus"), Rect2(Vector2.ZERO, size))  # 選んだ印（黄色）に隠れないよう、上にも描く
+
+## カセットに貼った小さなハートのシールと、いいねの数（右そろえ）。自分が付けたボスは数が赤い。
+class _LikeMark:
+	extends Control
+	var count := ""
+	var mine := false
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	func _draw() -> void:
+		var w := ceilf(RBMOnlineBossCard._small_width(count) / K)
+		var x := size.x / K - w
+		draw_string(RBMDesktop.font_small(), Vector2(x, 10.5) * K, count, HORIZONTAL_ALIGNMENT_LEFT, -1, RBMDesktop.SIZE_SMALL, Color("b52b40") if mine else Color("4b453c"))
+		Heart.draw(self, Vector2(x - 8, 6.5), 9, "sticker", Vector2.ONE, 1.0)
 
 ## 順位の丸（試作の rankb）。1〜3 は金・銀・銅、4 からは灰色。カセットの上に重ねるので子の部品にする。
 class _RankDisc:

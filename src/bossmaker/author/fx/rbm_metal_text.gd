@@ -7,6 +7,7 @@ extends Control
 const SHADER := preload("res://src/bossmaker/author/fx/rbm_metal_text.gdshader")
 const K := RBMDesktop.K
 const GOLD := [Color("24130a"), Color("57330f"), Color("8d5d18"), Color("bf8a28"), Color("e6b944"), Color("f8df82"), Color("fffbe2")]
+const SILVER := [Color("0c0f16"), Color("2c3242"), Color("525c73"), Color("8a95aa"), Color("bfc8d6"), Color("e6ecf3"), Color("ffffff")]
 const DROP := 1
 ## まわりのふちどり（ドット）
 const RIM := 2
@@ -31,6 +32,12 @@ func _init() -> void:
 	_material.set_shader_parameter("ramp", PackedColorArray(GOLD))
 	_material.set_shader_parameter("drop", DROP)
 	material = _material
+
+## 銀の字にする（表の称号）。
+func as_silver(on := true) -> RBMMetalText:
+	_material.set_shader_parameter("ramp", PackedColorArray(SILVER if on else GOLD))
+	_material.set_shader_parameter("line", Color(0.03, 0.04, 0.08) if on else Color(0.10, 0.05, 0.02))
+	return self
 
 func setup(p_text: String, p_px := 12, p_times := 2) -> RBMMetalText:
 	px = p_px

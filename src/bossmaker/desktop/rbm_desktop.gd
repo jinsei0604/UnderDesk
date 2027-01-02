@@ -65,6 +65,17 @@ const ELEMENT_ICONS := {"炎": "flame", "氷": "ice", "雷": "bolt", "風": "win
 const FONT_REGULAR_PATH := "res://assets_bossmaker/fonts/PixelMplus12-Regular.ttf"
 const FONT_BOLD_PATH := "res://assets_bossmaker/fonts/PixelMplus12-Bold.ttf"
 const FONT_SMALL_PATH := "res://assets_bossmaker/fonts/PixelMplus10-Regular.ttf"
+## 中国語の小さい字は12ドットの形（日本語は10ドット）。下の端が詰まる所で、この分だけ上に置く。
+static func small_lift() -> int:
+	return 1 if TranslationServer.get_locale().begins_with("zh") else 0
+
+## 上下の2行を詰めて置く時の行の間（px）。中国語の小さい字は日本語より背が高く、同じ詰め方だと上の行にくっつくので、その分だけ空ける。
+static func tight(px: int) -> int:
+	return px + 3 * small_lift()
+
+## 中国語の画面の字（同じ大きさのドット文字。漢字 = Fusion Pixel の簡体字、英数字 = 今と同じ）。2027-01-01
+const ZH_FONTS := {FONT_REGULAR_PATH: "res://assets_bossmaker/fonts/MCPixel12zh-Regular.ttf", FONT_BOLD_PATH: "res://assets_bossmaker/fonts/MCPixel12zh-Bold.ttf",
+	FONT_SMALL_PATH: "res://assets_bossmaker/fonts/MCPixel10zh-Regular.ttf"}
 const SIZE := 24
 const SIZE_SMALL := 20
 const SIZE_MID := 36
@@ -99,17 +110,80 @@ static func spaced(base: Font, spacing_px: int) -> Font:
 		_fonts[key] = v
 	return _fonts[key] as Font
 
-static func _font(path: String) -> Font:
+## 今の言語の字体の場所
+static func font_path(path: String) -> String:
+	return str(ZH_FONTS.get(path, path)) if TranslationServer.get_locale().begins_with("zh") else path
+
+## その字体の、今の言語のもの。替わるのは日本語・英語と中国語で違う3つの字体だけで、ほかの字体はそのまま返す
+static func current_font(f: Font) -> Font:
+	if f is FontVariation:
+		var base := (f as FontVariation).base_font
+		var now := current_font(base)
+		return f if now == base else spaced(now, (f as FontVariation).spacing_glyph)
+	if f != null:
+		for at: String in ZH_FONTS:
+			if f.resource_path == at or f.resource_path == ZH_FONTS[at]:
+				return _font(at)
+	return f
+
+## 使い回すテーマの字体を、今の言語のものに替える
+static func refresh_theme_fonts(t: Theme) -> void:
+	if t.has_default_font() and current_font(t.default_font) != t.default_font:
+		t.default_font = current_font(t.default_font)
+	for type in t.get_font_type_list():
+		for item in t.get_font_list(type):
+			var f := t.get_font(item, type)
+			if current_font(f) != f:
+				t.set_font(item, type, current_font(f))
+
+## ゲームの中で言語を変えた時、作り直さない部品（ホーム・設定・会員証・ガイドなど）の字体を、今の言語のものに付け替える（2027-01-02）。
+## その言語の名前を、その言語の字体で出す所（meta "own_font"。設定の「简体中文」）は替えない
+static func refresh_fonts(root: Node) -> void:
+	var themes := {}
+	var parts: Array[Node] = root.find_children("*", "Control", true, false)
+	if root is Control:
+		parts.append(root)
+	for c: Control in parts:
+		if c.theme != null:
+			themes[c.theme] = true
+		if c.has_meta("own_font"):
+			continue
+		for item in ["font", "normal_font", "bold_font"]:
+			if c.has_theme_font_override(item):
+				var f := c.get_theme_font(item)
+				if current_font(f) != f:
+					c.add_theme_font_override(item, current_font(f))
+	for t: Theme in themes:
+		refresh_theme_fonts(t)
+
+## 漢字の言語（日本語・中国語）か。字の幅と並びは日本語の画面と同じ作りを使う
+static func wide_script() -> bool:
+	var l := TranslationServer.get_locale()
+	return l.begins_with("ja") or l.begins_with("zh")
+
+## 中国語の字体に無い字（≦ など）は PixelMplus で出す。日本語・英語の字体には予備を付けない: 予備の字体の背の高さの分、
+## どの文の行も高くなって窓からはみ出す（2027-01-02 に試した）。中国語の名前などの無い字は、今までどおり PC の字体で出る。
+static func _font(at: String) -> Font:
+	var path := font_path(at)
 	if not _fonts.has(path):
-		_fonts[path] = load(path) as Font
+		var font := load(path) as Font
+		if path != at:
+			font.fallbacks = [load(at) as Font]
+		_fonts[path] = font
 	return _fonts[path] as Font
 
-## 試作の TW（半角 6・全角 12、試作のドット）。
-static func text_width(text: String) -> int:
+## 試作の TW（半角 6・全角 12、試作のドット）。中国語は、太い字の全角が 13 ドットなので、字体で測る（12 で数えると端が切れる）。
+static func text_width(text: String, bold: bool = false) -> int:
+	if TranslationServer.get_locale().begins_with("zh"):
+		return ceili((font_bold() if bold else font_regular()).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x / K)
 	var n := 0
 	for ch in text:
 		n += 6 if ch.unicode_at(0) < 256 else 12
 	return n
+
+## 小さい字（10・20px）で書いた時の幅（試作のドット）。
+static func small_width(text: String) -> float:
+	return font_small().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE_SMALL).x / K
 
 ## 字の大きさ（試作の s）から、使う字体とゲームの px を選ぶ。試作の T() と同じ決め方: 12 の倍数は PixelMplus12、それ以外は PixelMplus10。
 static func font_for(size_mock: int, bold: bool) -> Font:
@@ -287,7 +361,7 @@ static func window(ci: CanvasItem, x: float, y: float, w: float, h: float, title
 	if on:
 		for j in range(5):
 			rect(ci, x + 16, y + 5 + j * 2, w - 34, 1, Color("a9513f"))
-	var tw := text_width(title)
+	var tw := text_width(title, true)
 	rect(ci, x + w / 2.0 - tw / 2.0 - 5, y + 3, tw + 10, 13, head)
 	draw_text(ci, x + w / 2.0 - tw / 2.0, y + 4, title, 12, Color("fff1dc") if on else Color("e6e0d2"), true)
 	bevel(ci, x + 5, y + 5, 9, 9, PF, PH, PD)
@@ -298,8 +372,8 @@ static func window(ci: CanvasItem, x: float, y: float, w: float, h: float, title
 const ELEMENT_SEAL_WORDS := {"炎": "Fire", "氷": "Ice", "雷": "Bolt", "風": "Wind", "無": "None"}
 
 static func element_seal(ci: CanvasItem, x: float, y: float, element: String, on: bool) -> void:
-	var latin := not TranslationServer.get_locale().begins_with("ja")
-	var word: String = str(ELEMENT_SEAL_WORDS.get(element, element)) if latin else element
+	var latin := not wide_script()
+	var word: String = str(ELEMENT_SEAL_WORDS.get(element, element)) if latin else str(TranslationServer.translate(element))
 	var word_x := x + 13.0 - word.length() * 2.0 if latin else x + 7.0
 	var word_y := y + 14.0 if latin else y + 13.0
 	var word_size := 8 if latin else 12
@@ -848,6 +922,7 @@ const VARIATION_SMALL_LABEL := "SmallLabel"
 ## ボス作成の各 STEP・保存・一覧で使う Theme。字は PixelMplus、色は紙と墨。
 static func build_paper_theme() -> Theme:
 	if _boxes.has("paper_theme"):
+		refresh_theme_fonts(_boxes["paper_theme"])
 		return _boxes["paper_theme"]
 	var t := Theme.new()
 	t.default_font = font_regular()

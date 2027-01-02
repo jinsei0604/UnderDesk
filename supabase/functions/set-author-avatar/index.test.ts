@@ -112,3 +112,22 @@ Deno.test("a name with a blocked word changes nothing and says which word", asyn
   assertEquals(typeof body.blocked_word, "string");
   assertEquals(d.rowsOf("bosses").map((r) => r.author_avatar), ["", "slime", "wolf"]);
 });
+
+// 2027-01-02: 倒した人の記録に出す名前・画像と、のせる／のせない
+Deno.test("the record profile is saved together; a failure there is not reported as saved", async () => {
+  const d = db();
+  d.rpcReplies.set("save_player_profile", () => []);
+  const res = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", author_name: "勇者", show_records: false }), verifierAs("76561198000000001"), d, 480);
+  const body: SetAuthorAvatarResponseBody = await res.json();
+  assertEquals([res.status, body.ok, body.author_name_saved, body.profile_saved], [200, true, true, true]);
+  assertEquals(d.rpcCalls.map((c) => c.params), [{ p_steam_id: "76561198000000001", p_name: "勇者", p_avatar: "musha", p_show: false }]);
+  // 画像だけ（古い版のゲーム）: のせる／のせないは変えない
+  await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "" }), verifierAs("76561198000000001"), d, 480);
+  assertEquals(d.rpcCalls[1].params, { p_steam_id: "76561198000000001", p_name: null, p_avatar: "", p_show: null });
+  const failing = db();
+  failing.failRpcCall("save_player_profile", 1);
+  const kept: SetAuthorAvatarResponseBody = await (await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha" }), verifierAs("76561198000000001"), failing, 480)).json();
+  assertEquals([kept.ok, kept.profile_saved], [true, undefined]);
+  const bad = await handleSetAuthorAvatar(post({ ticket: "4af203", author_avatar: "musha", show_records: "no" }), verifierAs("76561198000000001"), db(), 480);
+  assertEquals(bad.status, 400);
+});

@@ -49,7 +49,7 @@ var _squeeze := 0.0
 
 ## 絵のファイル（今の言語のもの。無ければ日本語のもの）。
 static func image_path(picture: String, locale: String) -> String:
-	var lang := "en" if locale.begins_with("en") else "ja"
+	var lang := "ja" if locale.begins_with("ja") else ("zh" if locale.begins_with("zh") and ResourceLoader.exists(IMAGE_DIR + picture + "_zh.png") else "en")
 	var path := IMAGE_DIR + picture + "_" + lang + ".png"
 	return path if ResourceLoader.exists(path) else IMAGE_DIR + picture + "_ja.png"
 
@@ -119,7 +119,7 @@ func refresh_locale() -> void:
 	if not is_instance_valid(_next):
 		return
 	_prev.text = tr("前へ")
-	_next.text = tr("次へ")
+	_next.text = tr("次へ", "page")
 	_close.text = tr("とじる")
 	var x := 70.0
 	for s in _sections:
@@ -503,15 +503,16 @@ class Drawing:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if kind == "actions":
+			var more := 4.0 * RBMDesktop.small_lift()  # 中国語の小さい字は背が高く、同じ並べ方だと2行がくっつく
 			for row in [["かみつき", "攻撃 / 単体", "fang", ""], ["ほのおのいき", "攻撃 / 全体", "", "炎"]]:
 				var chip := RBMDesktopBoard.Chip.new()
 				chip.icon = row[2]
 				chip.element = row[3]
 				chip.position = Vector2(16, 16 + 66 * (get_child_count() / 3))
-				chip.custom_minimum_size = Vector2(300, 48)
+				chip.custom_minimum_size = Vector2(300, 48 + more * 1.5)
 				chip.size = chip.custom_minimum_size
 				add_child(chip)
-				for word in [[row[0], true, 1.0, 30.0, Color("fff6dc")], [row[1], false, 25.0, 24.0, Color("b9bec8")]]:
+				for word in [[row[0], true, 1.0, 30.0, Color("fff6dc")], [row[1], false, 25.0 + more, 24.0, Color("b9bec8")]]:
 					var l := Label.new()
 					RBMDesktop.style_label(l, word[4], bool(word[1]), not bool(word[1]))
 					l.position = chip.position + Vector2(62, float(word[2]))

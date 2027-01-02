@@ -1,0 +1,214 @@
+{
+	"format": "mc_author_challenge",
+	"version": 2,
+	"boss": "ghost",
+	"title": "魂を継ぐ者",
+	"title_en": "Heir of Souls",
+	"after": "おめでとうございます。裏の魂はまだだれかを待っています。",
+	"hint": "ひとりでも倒れると連れていかれます。全員で立ち続けることが大切です。",
+	"draft": {
+		"boss_name": "置き去りの魂",
+		"appearance_id": "appearance_ghost",
+		"battle_background": "night",
+		"hp": 62000,
+		"atk": 3300,
+		"spd": 60,
+		"weak_attributes": [],
+		"resist_attributes": [],
+		"skills": [
+			{
+				"type": "attack",
+				"name": "冷たい手",
+				"target": "single",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.5,
+				"skill_id": "boss_skill_1"
+			},
+			{
+				"type": "attack",
+				"name": "すすり泣くどくろ",
+				"target": "all",
+				"attribute": "ICE",
+				"atk_multiplier": 0.9,
+				"skill_id": "boss_skill_2"
+			},
+			{
+				"type": "attack",
+				"name": "むらがるどくろ",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 1.3,
+				"skill_id": "boss_skill_3"
+			},
+			{
+				"type": "self_heal",
+				"name": "命の灯",
+				"heal_mode": "fixed",
+				"heal_fixed_amount": 3500,
+				"heal_percent": 0.0,
+				"skill_id": "boss_skill_4"
+			},
+			{
+				"type": "attack",
+				"name": "いっしょに来て",
+				"target": "all",
+				"attribute": "NEUTRAL",
+				"atk_multiplier": 2.4,
+				"skill_id": "boss_skill_5"
+			}
+		],
+		"next_skill_ordinal": 6,
+		"normal_actions_enabled": false,
+		"normal_action_percentages": {},
+		"scripted_actions": [],
+		"party_character_ids": [
+			"hero",
+			"butler",
+			"healer",
+			"samurai"
+		],
+		"ally_allowed_skill_ids": {
+			"hero": [
+				"hero_slash",
+				"hero_blaze_all",
+				"hero_flame_wrap",
+				"hero_burst_slash",
+				"hero_awakening"
+			],
+			"butler": [
+				"butler_ice_bolt",
+				"butler_ice_storm",
+				"butler_sp_gift",
+				"butler_grand_ice",
+				"butler_awakening"
+			],
+			"healer": [
+				"healer_shock",
+				"healer_heal_single",
+				"healer_heal_all",
+				"healer_sp_all",
+				"healer_awakening"
+			],
+			"samurai": [
+				"samurai_slash",
+				"samurai_slash_all",
+				"samurai_iai",
+				"samurai_counter",
+				"samurai_awakening"
+			]
+		},
+		"ally_overrides": {
+			"hero": {
+				"stats": {
+					"hp": 13000,
+					"atk": 1200
+				}
+			},
+			"butler": {
+				"stats": {
+					"hp": 9000,
+					"atk": 1100
+				}
+			},
+			"healer": {
+				"stats": {
+					"hp": 16000,
+					"atk": 700
+				},
+				"skills": {
+					"healer_heal_single": {
+						"heal_amount": 8000
+					},
+					"healer_heal_all": {
+						"heal_amount": 4000
+					}
+				}
+			},
+			"samurai": {
+				"stats": {
+					"hp": 14000,
+					"atk": 1400
+				}
+			}
+		},
+		"author_notes": "すぐ戻ると言った人を待っています。見つけてもらえるように灯りを消さずにいます。",
+		"author_name": "HAMAL",
+		"challenge_info_visibility": {
+			"hp": true,
+			"atk": true,
+			"spd": true,
+			"weak_attributes": true,
+			"resist_attributes": true,
+			"boss_skills": true,
+			"win_condition": true
+		},
+		"creator_mode": "advanced",
+		"action_sequence": [],
+		"next_slot_ordinal": 1,
+		"turn_actions": [
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5",
+						"conditions": [
+							{
+								"type": "allies_at_most",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_2"
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_1"
+					}
+				]
+			},
+			{
+				"mode": "fixed",
+				"entries": [
+					{
+						"skill_id": "boss_skill_4"
+					}
+				]
+			},
+			{
+				"mode": "conditional",
+				"entries": [
+					{
+						"skill_id": "boss_skill_5",
+						"conditions": [
+							{
+								"type": "allies_at_most",
+								"count": 3
+							}
+						],
+						"condition_logic": "AND"
+					}
+				],
+				"else_skill_id": "boss_skill_3"
+			}
+		],
+		"victory_condition": {},
+		"awakening": {},
+		"advanced_ai_version": 2,
+		"published": false,
+		"published_at_unix_time": 0,
+		"online_boss_id": "",
+		"online_published": false
+	}
+}

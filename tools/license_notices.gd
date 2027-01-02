@@ -81,6 +81,92 @@ const OTHER_FONT_NOTICES := {
 	},
 }
 
+## 中国語の文字（MC Pixel zh、2027-01-01）のもと: Fusion Pixel Font（OFL 1.1）と、その中に入っている文字。
+## 配布物（fusion-pixel-font 2026.11.10）の OFL.txt と LICENSES フォルダの著作権表示をそのまま写した（ライセンスの全文は最後の OFL 1.1 と同じ）。
+const CHINESE_FONT := {
+	"title": "Fusion Pixel Font and the fonts inside it (Chinese letters, SIL Open Font License 1.1)",
+	"lines": [
+		"\"MC Pixel zh\", the Chinese letters of this game, is made from Fusion Pixel Font, with the Latin letters of PixelMplus.",
+		"Fusion Pixel Font contains glyphs of the other fonts below. \"MC Pixel zh\" itself is also under the SIL Open Font License, Version 1.1.",
+		"The license text is at the end of this file (\"SIL Open Font License 1.1\").",
+		"",
+		"----",
+		"",
+		"Fusion Pixel Font 2026.11.10 (10px and 12px, proportional, zh_hans)",
+		"https://github.com/TakWolf/fusion-pixel-font",
+		"Copyright (c) 2022, TakWolf (https://takwolf.com).",
+		"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+		"",
+		"----",
+		"",
+		"Ark Pixel Font",
+		"https://github.com/TakWolf/ark-pixel-font",
+		"Copyright (c) 2021, TakWolf (https://takwolf.com).",
+		"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+		"",
+		"----",
+		"",
+		"Galmuri",
+		"https://github.com/quiple/galmuri",
+		"Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)",
+		"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+		"",
+		"----",
+		"",
+		"[Cubic 11]",
+		"These fonts are free software.",
+		"Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially.",
+		"THESE FONTS ARE PROVIDED \"AS IS\" WITHOUT WARRANTY.",
+		"此字型是免費的。",
+		"無論您是否進行對本字型進行商業或非商業性修改，均可無限制地使用，複製和分發它們。",
+		"本字型的衍生品之授權必須與此字型相同，且不作任何擔保。",
+		"[JF Dot M+H 12]",
+		"Copyright(c) 2005 M+ FONTS PROJECT",
+		"[M+ BITMAP FONTS]",
+		"Copyright (C) 2002-2004 COZ",
+		"These fonts are free software.",
+		"Unlimited permission is granted to use, copy, and distribute it, with or without modification, either commercially and noncommercially.",
+		"THESE FONTS ARE PROVIDED \"AS IS\" WITHOUT WARRANTY.",
+		"これらのフォントはフリー（自由な）ソフトウエアです。",
+		"あらゆる改変の有無に関わらず、また商業的な利用であっても、自由にご利用、複製、再配布することができますが、全て無保証とさせていただきます。",
+		"",
+		"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+		"",
+		"----",
+		"",
+		"[BoutiqueBitmap9x9]",
+		"Copyright © 2026 字言字型 版權所有。",
+		"Copyright © 2026 fancy type foundry. All rights reserved.",
+		"2020-2026《字言字語》Cen-cyun, Liu. Luke Liu.",
+		"https://fontspeech.blogspot.com/",
+		"These fonts are free software.",
+		"Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially.",
+		"THESE FONTS ARE PROVIDED \"AS IS\" WITHOUT WARRANTY.",
+		"此字型是免費的。",
+		"無論您是否進行對本字型進行商業或非商業性修改，均可無限制地使用，複製和分發它們。",
+		"本字型的衍生品之授權必須與此字型相同，且不作任何擔保。",
+		"此字体是免费的。",
+		"无论您是否进行对本字型进行商业或非商业性修改，均可无限制地使用，复制和分发它们。",
+		"本字型的衍生品之授权必须与此字型相同，且不作任何担保。",
+		"[M+ BITMAP FONTS]",
+		"Copyright (C) 2002-2004 COZ",
+		"These fonts are free software.",
+		"Unlimited permission is granted to use, copy, and distribute it, with or without modification, either commercially and noncommercially.",
+		"THESE FONTS ARE PROVIDED \"AS IS\" WITHOUT WARRANTY.",
+		"これらのフォントはフリー（自由な）ソフトウエアです。",
+		"あらゆる改変の有無に関わらず、また商業的な利用であっても、自由にご利用、複製、再配布することができますが、全て無保証とさせていただきます。",
+		"[ベストテン（BestTen-DOT）]",
+		"フリーフォントのベストテンは無料でダウンロードできるドットフォント。商用・非商用問わず使用可能なので、安心してダウンロードしてください。",
+		"作成した印刷物およびデジタル・コンテンツにつき、その商用・非商用にかかわらず印刷、放送、通信、各種記録メディアなどの媒体の形式も問わず、使用をすることができます。プログラムへの埋め込みが可能です。",
+		"このフォントのライセンスは、",
+		"M+のライセンスに準じます。",
+		"M+ FONT LICENSEについては、配布物に含まれる",
+		"mplus_bitmap_fonts をご覧ください。",
+		"",
+		"This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+	],
+}
+
 ## { "LICENSES.txt": 文, "GODOT_COPYRIGHT.txt": 文, "errors": [...] }（改行は \n。書く時に CRLF にする）
 ## 元のファイルが CRLF でも改行は \n にそろえる（git archive の写しでは core.autocrlf で部品のライセンスのファイルが
 ## CRLF になり、--check が古いと判断して書き出しが止まった。2026-12-07）。godotsteam_license はテストで差し替えるため。
@@ -147,6 +233,8 @@ static func build(godotsteam_license: String = GODOTSTEAM_LICENSE) -> Dictionary
 				copyrights.append(str(g.copyright))
 		var notice: Dictionary = OTHER_FONT_NOTICES[key]
 		sections.append([str(notice.title), "\n".join(copyrights + [""] + Array(notice.lines))])
+	if fonts.any(func(f): return str(f.family).begins_with("MC Pixel zh")):
+		sections.append([str(CHINESE_FONT.title), "\n".join(CHINESE_FONT.lines)])
 	for a in ASSETS:
 		sections.append([str(a.title), "\n".join(a.lines)])
 	if not ofl_fonts.is_empty():

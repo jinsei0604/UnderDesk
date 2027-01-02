@@ -123,7 +123,7 @@ func _build() -> void:
 	_close = _button("BossBookCloseButton", tr("とじる"), 281, 78, "main", close)
 	_prev = _button("BossBookPrevButton", tr("前へ"), 50, 72, "sub", step.bind(-1))
 	_back = _button("BossBookListButton", tr("一覧へ"), 278, 84, "main", show_list)
-	_next = _button("BossBookNextButton", tr("次へ"), 518, 72, "sub", step.bind(1))
+	_next = _button("BossBookNextButton", tr("次へ", "page"), 518, 72, "sub", step.bind(1))
 
 func _button(node_name: String, words: String, x: float, w: float, kind: String, on_press: Callable) -> Button:
 	var b := Button.new()

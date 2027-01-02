@@ -23,6 +23,8 @@ const PUT_AWAY := 26.0
 const Z_BACK := 40
 
 var title_id := ""
+## 表の挑戦状の称号（銀）か
+var silver := false
 ## 選んだ後のアカウントのページ（「つける」を選んだ時だけ。この演出の後も残る）
 var page: RBMAccountPage
 var _view: Control
@@ -45,6 +47,7 @@ static func play(host: Control, view: Control, p_title_id: String, language: Str
 	var fx := RBMTitleAwardFx.new()
 	fx._view = view
 	fx.title_id = p_title_id
+	fx.silver = RBMAuthorChallenges.is_silver(p_title_id)
 	fx._title = RBMAuthorChallenges.title(p_title_id, language)
 	fx._page_source = page_source
 	fx._wear = wear
@@ -56,7 +59,7 @@ static func shaders() -> Array:
 	return [RBMBlackCard.MetalText.SHADER, RBMBlackCard.SHINE]
 
 static func warm() -> void:
-	Stage.warm(["press", "card_frame", "title_box"])
+	Stage.warm(["press", "card_frame", "title_box", "press_silver", "card_frame_front", "front_title_box"])
 
 func is_waiting() -> bool:
 	return is_playing() and _chosen == INF and frame >= ASK
@@ -218,7 +221,7 @@ func _draw_back() -> void:
 		var k := 0.6 * sm(p(j, 64, 90)) * (1.0 - p(j, 150, 170))
 		for i in 5:
 			var r := 380.0 * (1.0 - i * 0.16)
-			Stage.oval(c, 320, 175, r, r, Color(1.0, 0.72, 0.3, 0.055 * k), 48)
+			Stage.oval(c, 320, 175, r, r, Color(Color("8fb4ff") if silver else Color(1.0, 0.72, 0.3), 0.055 * k), 48)
 
 # --- 会員証の手前 ----------------------------------------------------------------
 func _draw_front() -> void:
@@ -228,8 +231,8 @@ func _draw_front() -> void:
 	var j := frame - _chosen
 	var out := 1.0 - p(j, 2, 10)
 	if frame >= 32.0 and out > 0.0:
-		Stage.words(c, tr("称号「%s」を手に入れた") % _title, 320, 44, Color(0.97, 0.80, 0.42, p(frame, 32, 40) * out), true, true)
-		Stage.words(c, RBMAuthorChallenges.title_proof(title_id), 320, 62, Color(0.85, 0.78, 0.66, p(frame, 36, 44) * out), false, true)
+		Stage.words(c, tr("称号「%s」を手に入れました") % _title, 320, 44, Color(Color("dfe9f8") if silver else Color(0.97, 0.80, 0.42), p(frame, 32, 40) * out), true, true)
+		Stage.words(c, RBMAuthorChallenges.title_proof(title_id), 320, 62, Color(Color("a9b6cc") if silver else Color(0.85, 0.78, 0.66), p(frame, 36, 44) * out), false, true)
 	if not _wearing or j < 8.0:
 		return
 	var at := _card_at(frame, j)
@@ -249,7 +252,7 @@ func _draw_plate(c: CanvasItem, j: float) -> void:
 	var mid := Vector2(320.5, lerpf(-240.0, 66.0, k) + _shake(j) - 330.0 * up + 109.0)
 	var gap := (1.0 - k) + up
 	Stage.box(c, mid.x - size_now.x / 2.0 + 10 + 30 * gap, mid.y - size_now.y / 2.0 + 12 + 40 * gap, size_now.x, size_now.y, Color(0, 0, 0, 0.35))
-	c.draw_texture_rect(Stage.art("press"), Rect2((mid - size_now / 2.0).round(), size_now.round()), false)
+	c.draw_texture_rect(Stage.art("press_silver" if silver else "press"), Rect2((mid - size_now / 2.0).round(), size_now.round()), false)
 	if j >= HIT and j < 62.0:  # 熱で縁が光る
 		var h := p(j, HIT, HIT + 4) * (1.0 - p(j, 50, 62))
 		for i in 3:

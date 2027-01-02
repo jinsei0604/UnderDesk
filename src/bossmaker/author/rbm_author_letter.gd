@@ -16,6 +16,8 @@ const INK := Color("3a2f25")
 const MARK := Color("d9c493")
 const STAMP_RED := Color("d6372b")
 const STAMP_PAPER := Color("f3e8cd")
+## 表の挑戦状の紙は、少し青白い
+const FRONT_PAPER := Color(0.90, 0.945, 1.0)
 
 var entry: Dictionary = {}
 var beaten := false
@@ -28,6 +30,7 @@ var _story: Label
 var _title: Label
 var _ribbon: TextureRect
 var _seal: TextureRect
+var _paper: TextureRect
 var _faces: Array[Panel] = []
 
 func _init() -> void:
@@ -44,7 +47,8 @@ func _init() -> void:
 	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shadow.show_behind_parent = true
 	add_child(shadow)
-	_picture("AuthorPaper", Rect2(Vector2.ZERO, SIZE), load(ART + "paper.png")).show_behind_parent = true
+	_paper = _picture("AuthorPaper", Rect2(Vector2.ZERO, SIZE), load(ART + "paper.png"))
+	_paper.show_behind_parent = true
 	var mark := _picture("AuthorMark", Rect2(94, 123, 60, 70), load(ART + "mark.png"))
 	mark.modulate = MARK
 	mark.show_behind_parent = true
@@ -76,11 +80,15 @@ func _init() -> void:
 func show_entry(e: Dictionary, p_beaten: bool, worn: String) -> void:
 	entry = e
 	beaten = p_beaten
+	var front := str(e.get("side", "back")) == "front"
+	cart.mode = "FRONT" if front else "AUTHOR"
+	_paper.modulate = FRONT_PAPER if front else Color.WHITE
 	cart.boss_id = e.boss
 	cart.boss_name = e.name
 	stamp.visible = beaten
-	_name.text = _two_lines(str(e.name), _name.size.x)
-	_fit(_story, str(e.after if beaten else e.story), 4)
+	_write_name(str(e.name))
+	_story.position.y = (136.0 if front and not beaten else 132.0) * K  # 「ヒント」の札の下から
+	_fit(_story, str(e.after if beaten else (e.hint if front else e.story)), 4)
 	for f in _faces:
 		f.queue_free()
 	_faces.clear()
@@ -88,8 +96,9 @@ func show_entry(e: Dictionary, p_beaten: bool, worn: String) -> void:
 		var f := _face(e.party[i], Rect2(Vector2(135 + i * 23, 82) * K, Vector2(22, 22) * K))
 		add_child(f)
 		_faces.append(f)
-	_ribbon.texture = load(ART + ("ribbon_on.png" if beaten else "ribbon_off.png"))
-	RBMDesktop.style_label(_title, Color("2a1c06") if beaten else Color("5d5545"), true)
+	_ribbon.texture = load(ART + (("front_ribbon_on.png" if front else "ribbon_on.png") if beaten else "ribbon_off.png"))
+	_seal.texture = load(ART + ("front_seal.png" if front else "seal.png"))
+	RBMDesktop.style_label(_title, (Color("141a2a") if front else Color("2a1c06")) if beaten else Color("5d5545"), true)
 	_title.text = e.title
 	_seal.visible = not beaten
 	wear.visible = beaten
@@ -101,19 +110,29 @@ func show_entry(e: Dictionary, p_beaten: bool, worn: String) -> void:
 func _draw() -> void:
 	if entry.is_empty():
 		return
-	RBMDesktop.draw_text(self, 136, 16, tr("最後の挑戦状") if entry.secret else tr("挑戦状　その%d") % entry.number, 10, Color("8a6a35"))
+	var front := str(entry.get("side", "back")) == "front"
+	# 表の紙は少し青く暗いので、薄い文字を濃くする（4.5:1 以上）
+	var muted := Color("5f554a") if front else RBMDesktop.GRAY
+	RBMDesktop.draw_text(self, 136, 16, tr("最後の挑戦状") if entry.secret else (tr("表の挑戦状　その%d") if front else tr("裏の挑戦状　その%d")) % entry.number, 10, Color("4b5f86") if front else Color("8a6a35"))
+	if front and not beaten:
+		RBMDesktop.round_rect(self, 16, 121, 40, 13, Color("3c5488"), 1)
+		RBMDesktop.draw_text(self, 16, 122, tr("ヒント"), 10, Color("f4f8fc"), false, HORIZONTAL_ALIGNMENT_CENTER, 40)
 	RBMDesktop.rect(self, 136, 29, 102, 1, Color("c9ad74"))
-	RBMDesktop.draw_text(self, 136, 70, tr("仲間"), 10, RBMDesktop.GRAY)
+	RBMDesktop.draw_text(self, 136, 70, tr("仲間"), 10, muted)
 	var tries := int(entry.get("tries", 0))
 	var at := int(entry.get("at", 0))
 	if tries > 0:
-		RBMDesktop.draw_text(self, 136, 107, tr("挑んだ回数 %d") % tries, 10, RBMDesktop.GRAY)
+		RBMDesktop.draw_text(self, 136, 107 - _zh_gap(), tr("挑んだ回数 %d") % tries, 10, muted)
 	if beaten and at > 0:
-		RBMDesktop.draw_text(self, 136, 118 if tries > 0 else 107, tr("倒した日 %s") % RBMAccountPage.date_text(at), 10, RBMDesktop.GRAY)
-	RBMDesktop.draw_text(self, 16, 200, tr("HAMALより"), 10, Color("7d6a4c"), false, HORIZONTAL_ALIGNMENT_RIGHT, 222)
-	RBMDesktop.draw_text(self, 16, 217, tr("手に入れた称号") if beaten else tr("倒すともらえる称号"), 10, RBMDesktop.GRAY)
+		RBMDesktop.draw_text(self, 136, (118 if tries > 0 else 107) + _zh_gap(), tr("倒した日 %s") % RBMAccountPage.date_text(at), 10, muted)
+	RBMDesktop.draw_text(self, 16, 200, tr("HAMALより"), 10, Color("625338") if front else Color("7d6a4c"), false, HORIZONTAL_ALIGNMENT_RIGHT, 222)
+	RBMDesktop.draw_text(self, 16, 217, tr("手に入れた称号") if beaten else tr("倒すともらえる称号"), 10, muted)
 
 # --- 部品 ---------------------------------------------------------------------
+## 中国語の小さい字は日本語より縦に大きいので、上下の行を1ドットずつ離す
+static func _zh_gap() -> int:
+	return 1 if TranslationServer.get_locale().begins_with("zh") else 0
+
 func _label(node_name: String, r: Rect2, color: Color, bold := false) -> Label:
 	var l := Label.new()
 	l.name = node_name
@@ -167,6 +186,16 @@ func _two_lines(text: String, width: float) -> String:
 			best = i
 	return text if best < 0 else text.left(best) + "\n" + text.substr(best)
 
+## ボスの名前。2行に入らない長い名前（英語の裏のボスなど）は、小さい字で3行にする（3行目が切れて読めなくならないように）。
+func _write_name(text: String) -> void:
+	for small: bool in [false, true]:
+		RBMDesktop.style_label(_name, RBMDesktop.INK, true, small)
+		_name.add_theme_constant_override("line_spacing", 0 if small else 3)
+		_name.max_lines_visible = 3 if small else 2
+		_name.text = text if small else _two_lines(text, _name.size.x)
+		if _name.get_line_count() <= _name.max_lines_visible:
+			return
+
 ## 決まった行数に収まらない文（英語など）は、小さい字にする。
 func _fit(l: Label, text: String, most: int) -> void:
 	for small: bool in [false, true]:
@@ -210,6 +239,10 @@ static func _cut_cost(s: String, i: int) -> float:
 		if head.trim_suffix("\"").ends_with(","):
 			return -12.0
 		return 12.0 if WEAK_WORDS.has(head.get_slice(" ", head.get_slice_count(" ") - 1).to_lower()) else 0.0
+	if TranslationServer.get_locale().begins_with("zh"):
+		if "，。、！？）」：；".contains(s[i]) or "（「".contains(s[i - 1]):
+			return INF
+		return -12.0 if "，：；、".contains(s[i - 1]) else 4.0
 	if "をにはがのてともでねかな、。っゃゅょーん".contains(s[i]) or (s[i - 1] == "て" and s[i] == "い"):
 		return INF
 	return -12.0 if s[i - 1] == "、" else (0.0 if "をにはがてともで".contains(s[i - 1]) or head.ends_with("から") else INF)

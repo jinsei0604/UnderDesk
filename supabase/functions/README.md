@@ -14,7 +14,7 @@
 ## Steam の本人確認（公開・挑戦の記録・未挑戦）
 
 - ゲームは GetAuthTicketForWebApi（identity `makers-and-challengers-backend`、`RBMSteamAuth.WEB_API_IDENTITY` と `steam-auth/index.ts` の `WEB_API_IDENTITY` を必ず同じにする）で ticket を取り、hex で送る。関数は Valve の AuthenticateUserTicket（`https://partner.steam-api.com/ISteamUserAuth/AuthenticateUserTicket/v1/`。Publisher Web API Key の問い合わせは partner 用の宛先、という Valve の説明に従う）で確かめた SteamID だけを使う。リクエストに入っている SteamID は使わない。
-- 要る Secrets（Supabase の Edge Functions → Secrets）: `STEAM_APP_ID`（正式 AppID 5482410）と `STEAM_PUBLISHER_WEB_API_KEY`（Steamworks の Users & Permissions → Manage Groups → アプリのグループ → Create WebAPI Key。管理者だけが作れる）。どちらかが無い間、`publish-boss`・`unpublish-boss`・`record-challenge-attempt`・`record-challenge-clear`・`issue-battle-ticket`・`submit-battle-result`・`list-my-hard-awards`・`list-unchallenged-bosses`・`set-author-avatar` は 503 `not_configured` を返す。
+- 要る Secrets（Supabase の Edge Functions → Secrets）: `STEAM_APP_ID`（正式 AppID 5482410）と `STEAM_PUBLISHER_WEB_API_KEY`（Steamworks の Users & Permissions → Manage Groups → アプリのグループ → Create WebAPI Key。管理者だけが作れる）。どちらかが無い間、`publish-boss`・`unpublish-boss`・`record-challenge-attempt`・`record-challenge-clear`・`issue-battle-ticket`・`submit-battle-result`・`list-my-hard-awards`・`list-unchallenged-bosses`・`set-author-avatar`・`social`（読むだけの action を除く）は 503 `not_configured` を返す。
 - 鍵はゲーム・Git・ログ・チャットに入れない。入れ方: ダッシュボードで入力するか、リポジトリの外に置いた一時ファイルで `supabase secrets set --env-file <ファイル>`（流した後にファイルを消す）。Edge Functions の出口の IP は決まっていないので、鍵の IP の制限は付けない。
 - 確かめ（読み取りだけ）: 書き出した検証版で `MakersAndChallengers.console.exe -- --report=<出力> --steam=1`（本物の ticket で `list-unchallenged-bosses` を呼ぶ。鍵が入っていれば 200）。
 
@@ -41,6 +41,21 @@
   - 一覧・検索・ランダム・人気・高難度・未挑戦・詳細（`get-boss`）が `author_avatar` を返す。
   - ゲーム: アカウントページで選び（`RBMAvatar`・`RBMAccountStats`）、公開の時に一緒に送る。選び直したら `set-author-avatar` を呼び、届かなければ次にアカウントページを開いた時に送り直す。
   - 適用の順序: migration → 関数のデプロイ（`set-author-avatar`・`publish-boss`・`get-boss`・`list-bosses`・`list-unchallenged-bosses`・`search-bosses`・`random-boss`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。戻し方: 関数を前の版へ戻してから `supabase/rollback/20261208000000_drop_author_avatar_from_bosses.sql`。
+
+## いいね・通報・倒した人の記録・挑戦状の名簿（2027-01-02、手元の DB で確認済み・**本番には未適用**）
+
+- 表（migration `20270102000000_social_features`。どれも RLS あり・直接の権限なし・DB の関数だけが読み書きする）:
+  - `boss_likes`（ボス × 人）と列 `bosses.like_count`（一覧が読む数。`set_boss_like()` が足し引きする）
+  - `boss_reports`（1人が1体に1回。理由は words・personal・copied・other の4つ。自由な文は受け取らない）
+  - `player_profiles`（記録に出す名前・画像・のせる／のせない）
+  - `letter_clears`（HAMALからの挑戦状 × 人。一番少ないターン数）と列 `boss_challenge_records.best_clear_turns`
+- `social`（POST だけ、本文の `action` で分ける）: `like`・`report`・`boss_records`・`letter_sync`・`letter_totals`・`letter_records`・`my_likes`・`profile`。本文と応答の形は `social/index.ts` の頭に書いてある。本人の根拠は Steam の ticket だけ。読むだけの `boss_records`・`letter_records`・`letter_totals` は ticket が無くても答える（自分の行 `mine` だけが無い）。
+- `list-liked-bosses`（GET）: いいねの多い順。0件のボスは出さない。
+- 決まり: 自分のボスには付けられない・通報できない（403 `own`）。1日に付けられるいいねは300、通報は30まで（429 `limit`）。のせないを選んだ人は一覧に出ず、自分だけに自分の行が見える（`mine.hidden`）。人数（`total`）には数える。
+- 変わった関数: 一覧・検索・ランダムの6つの行に `likes` が増えた。`submit-battle-result` は結果ごとの `turns` と `profile` を、`set-author-avatar` は `show_records` を受け取れる（どちらも無くてよい。旧版のゲームはそのまま動く）。新しいゲームは、行に `likes` が無ければ（旧版のサーバー）いいね・通報・記録を出さない。
+- 通報を見る: `node supabase/tools/moderate_bosses.mjs reports`（`reports all` で対応済みも）→ `show <公開ID>` → 止めるなら `hide <公開ID>`、問題なければ `handled <公開ID>`。SteamID は出ない。
+- 適用の順序: migration（`bash supabase/tools/dry_run_migration.sh` で空実行してから）→ 関数のデプロイ（新しい `social`・`list-liked-bosses`、変えた `submit-battle-result`・`set-author-avatar`・`list-bosses`・`search-bosses`・`random-boss`・`list-unchallenged-bosses`・`list-popular-bosses`・`list-hard-bosses`）→ ゲームの更新。**関数を先に出すと、列 `like_count` が無くて一覧が全部失敗する。**
+- 確かめ: `supabase/tools/verify_social_checks.sql`（境界・権限。取り消し付き）、`supabase/tools/local_pg/social_end_to_end.ts`（手元の DB と本物の関数をつないだ一通り）。戻し方: 関数を前の版へ戻してから `supabase/rollback/20270102000000_drop_social_features.sql`（いいね・通報・記録は消える）。
 
 ## 読み取りの関数と公開範囲
 

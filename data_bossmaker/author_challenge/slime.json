@@ -4,9 +4,9 @@
 	"boss": "slime",
 	"title": "はじまり",
 	"title_en": "The Beginning",
-	"after": "負けたのに悪い気はしない。ここから君の冒険がはじまるのなら。",
+	"after": "負けても悪い気はしません。ここからあなたの冒険がはじまるのですから。",
 	"draft": {
-		"boss_name": "はじまりのスライム",
+		"boss_name": "裏・はじまりのスライム",
 		"appearance_id": "appearance_slime",
 		"battle_background": "night",
 		"hp": 89700,
@@ -17,7 +17,7 @@
 		"skills": [
 			{
 				"type": "attack",
-				"name": "体当たり",
+				"name": "のびて体当たり",
 				"target": "single",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.0,
@@ -32,7 +32,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "大とびはね",
+				"name": "思いきりのびて体当たり",
 				"target": "single",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 2.0,
@@ -40,7 +40,7 @@
 			},
 			{
 				"type": "attack",
-				"name": "のしかかり",
+				"name": "大きくのびて体当たり",
 				"target": "single",
 				"attribute": "NEUTRAL",
 				"atk_multiplier": 1.5,
@@ -87,7 +87,7 @@
 				}
 			}
 		},
-		"author_notes": "どの冒険でも最初に倒されてきた。一度くらいは最後まで立っていたかった。",
+		"author_notes": "どの冒険でも最初に倒されてきました。一度くらいは最後まで立っていたかったのです。",
 		"author_name": "HAMAL",
 		"challenge_info_visibility": {
 			"hp": true,

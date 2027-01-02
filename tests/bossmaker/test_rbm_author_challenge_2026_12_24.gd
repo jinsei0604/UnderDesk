@@ -2,10 +2,13 @@ extends GutTest
 ## HAMALからの挑戦状（2026-12-24、src/bossmaker/author/。名前・順番・称号・物語・演出は 2026-12-25 にユーザーが決めた物）:
 ## 15体のデータ・勝てること・手紙の行・記録と称号・Steam の実績・画面の流れ（演出なし・あり）・最後の手紙・箱を足した時・裏ボス・
 ## 黒と金の会員証と「会員証の箱」・体験版では出ないこと。見た目は tools/verify_author_challenge_gpu.gd で確かめる。
+## 2027-01-02: この15通は「裏の挑戦状」（名前に「裏・」）。表の15通を倒すまで開かないので、画面の流れは表を倒した記録から始める。
+## 表の15通・錠・銀の称号・名簿は test_rbm_letter_sides_2027_01_02.gd。
 
 const ID_FIRST := "slime"
+const FRONT := RBMAuthorChallenges.FRONT_ORDER
 const SECRET := RBMAuthorChallenges.SECRET
-## ユーザーが決めた並び・ボスの名前・称号
+## ユーザーが決めた並び・ボスの名前（画面では前に「裏・」が付く）・称号
 const DECIDED := [["slime", "はじまりのスライム", "はじまり"], ["wolf", "銀狼", "銀狼狩り"], ["ghost", "置き去りの魂", "魂を継ぐ者"],
 	["knight", "守りの騎士", "精鋭騎士"], ["golem", "眠る巨石", "岩砕き"], ["plush", "悲しみの糸", "糸断ち"], ["astronaut", "宇宙の真理", "地球は青かった"],
 	["flower", "白い花", "散華を見届けし者"], ["lava", "灼熱の炉心", "炉が冷めるまで"], ["gentleman", "霧の都の紳士", "ロンドンの奇術師"],
@@ -19,7 +22,7 @@ const AvatarImagesReady := preload("res://tests/bossmaker/avatar_images_ready.gd
 var _held_images: Array = []
 
 func before_all() -> void:
-	_held_images = AvatarImagesReady.hold()
+	_held_images = AvatarImagesReady.hold() + AvatarImagesReady.hold_letters()
 
 func after_all() -> void:
 	AvatarImagesReady.wait_for_background_loads()
@@ -66,7 +69,7 @@ func test_order_names_and_titles_are_the_decided_ones() -> void:
 	for i in DECIDED.size():
 		var id: String = DECIDED[i][0]
 		var e := RBMAuthorChallenges.entry(id)
-		assert_eq([RBMAuthorChallenges.ORDER[i], e.number, e.name, e.title], [id, i + 1, DECIDED[i][1], DECIDED[i][2]])
+		assert_eq([RBMAuthorChallenges.ORDER[i], e.number, e.name, e.title], [id, i + 1, "裏・" + DECIDED[i][1], DECIDED[i][2]])
 		assert_eq(str(RBMAuthorChallenges.raw(id).draft.author_name), "HAMAL")
 	assert_eq(RBMAuthorChallenges.title("fleece", "ja"), "金羊毛の英雄")
 
@@ -144,9 +147,9 @@ func test_letters_break_lines_at_natural_places() -> void:
 	var font := RBMDesktop.font_regular()
 	for locale in ["ja", "en"]:
 		TranslationServer.set_locale(locale)
-		for id in RBMAuthorChallenges.ORDER:
+		for id in RBMAuthorChallenges.ids():
 			var e := RBMAuthorChallenges.entry(id)
-			for text: String in [e.story, e.after]:
+			for text: String in [e.hint if e.side == "front" else e.story, e.after]:
 				var lines := RBMAuthorLetter.lines(text, font, 24, 444.0)
 				assert_between(lines.size(), 1, 4, "%s %s は4行まで: %s" % [locale, id, lines])
 				assert_eq("".join(lines).replace(" ", ""), text.replace(" ", ""), "文は変わらない")
@@ -158,20 +161,22 @@ func test_letters_break_lines_at_natural_places() -> void:
 	assert_eq(RBMAuthorLetter.lines("短い文。もう1つ。", font, 24, 444.0), PackedStringArray(["短い文。", "もう1つ。"]))
 	assert_eq(RBMAuthorLetter.lines("", font, 24, 444.0).size(), 0)
 
-func test_every_letter_fits_in_both_languages() -> void:
-	for locale in ["ja", "en"]:
+func test_every_letter_fits_in_every_language() -> void:
+	for locale in ["ja", "en", "zh"]:
 		TranslationServer.set_locale(locale)
 		var entry := _entry()
 		await wait_physics_frames(2)
 		var view := entry.view()
 		for beaten in [false, true]:
 			if beaten:
-				view.show_state(view.entries, RBMAuthorChallenges.ORDER.duplicate(), "")
-			for id in RBMAuthorChallenges.ORDER:
+				view.show_state(view.entries, RBMAuthorChallenges.ids(), "")
+			for id in RBMAuthorChallenges.ids():
 				view.select(id)
 				for spec in [["AuthorBossName", 2], ["AuthorStory", 4], ["AuthorTitle", 1]]:
 					var l := view.find_child(spec[0], true, false) as Label
-					assert_true(l.get_line_count() <= int(spec[1]), "%s %s %s は %d行まで: %s" % [locale, id, spec[0], spec[1], l.text])
+					# 名前が2行に入らない時は、小さい字の3行（max_lines_visible も3になる）
+					var most := maxi(int(spec[1]), l.max_lines_visible)
+					assert_true(l.get_line_count() <= most, "%s %s %s は %d行まで: %s" % [locale, id, spec[0], most, l.text])
 					assert_true(l.get_minimum_size().y <= l.size.y, "%s %s %s の高さ" % [locale, id, spec[0]])
 					if spec[0] == "AuthorTitle":
 						assert_true(l.get_minimum_size().x <= l.size.x, "%s %s の称号がリボンに入る" % [locale, id])
@@ -228,7 +233,9 @@ func test_title_language_is_its_own_choice() -> void:
 	r.set_title_language("ja")
 	r = RBMAuthorRecord.new("lang").load_record()
 	assert_eq(RBMAuthorChallenges.title("dragon", r.title_language()), "竜殺し", "画面が英語でも、選んだ言語で出る")
-	assert_eq(r.entries()[14].title, "竜殺し", "手紙のリボンも同じ")
+	assert_eq(r.entries().filter(func(e): return e.id == "dragon")[0].title, "竜殺し", "手紙のリボンも同じ")
+	r.set_title_language("zh")
+	assert_eq(RBMAuthorRecord.new("lang").load_record().title_language(), "zh", "中国語も選べる（2027-01-02）")
 	r.set_title_language("xx")
 	assert_eq(RBMAuthorRecord.new("lang").load_record().title_language(), "")
 
@@ -252,7 +259,7 @@ func test_record_with_wrong_values_is_read_safely() -> void:
 	r = RBMAuthorRecord.new("odd").load_record()
 	assert_eq(r.cleared_ids(), ["wolf"] as Array[String])
 	assert_eq([r.tries("wolf"), r.cleared_at("wolf"), r.tries("ghost"), r.tries("slime"), r.worn_title(), r.title_language(), r.box_waiting()], [0, 0, 2, 0, "", "", ""])
-	assert_eq(r.entries().size(), 15)
+	assert_eq(r.entries().size(), 30)
 
 class FakeSteam:
 	extends RefCounted
@@ -310,6 +317,15 @@ func _entry() -> RBMAuthorChallengeEntry:
 	entry.enter()
 	return entry
 
+## 表の15通を全部倒して、裏の箱が開いている記録にする（表の最後の手紙と、箱が出てくる所はもう見た）。
+func _open_the_back(account := "flow") -> RBMAuthorRecord:
+	var r := RBMAuthorRecord.new(account)
+	for id in FRONT:
+		r.mark_cleared(id, 9)
+	r.mark_box_seen("silver")
+	r.mark_box_opened("fleece")
+	return r
+
 func _press(host: Node, button: String) -> void:
 	(host.find_child(button, true, false) as Button).pressed.emit()
 
@@ -335,24 +351,25 @@ func _award(entry: RBMAuthorChallengeEntry) -> RBMTitleAwardFx:
 	return fx if fx != null and fx.is_waiting() else null
 
 func test_choose_fight_win_and_wear_the_title() -> void:
+	_open_the_back()
 	var entry := _entry()
 	var view := entry.view()
 	await wait_physics_frames(2)
 	assert_eq(view.selected, ID_FIRST, "まだ倒していない最初の1本")
 	view.select("wolf")
-	assert_eq(_word(view, "AuthorBossName"), "銀狼")
-	assert_string_contains(_word(view, "AuthorStory"), "群れはもういない。")
+	assert_eq(_word(view, "AuthorBossName"), "裏・銀狼")
+	assert_string_contains(_word(view, "AuthorStory"), "群れはもういません。")
 	assert_false(_button(view, "AuthorWearTitleButton").visible, "倒すまでは称号をつけられない")
 	_press(view, "AuthorChallengeButton")
 	var battle := entry.battle_view()
 	assert_true(battle.visible)
 	assert_false(view.visible)
-	assert_eq(battle.session.battle.boss.display_name, "銀狼")
+	assert_eq(battle.session.battle.boss.display_name, "裏・銀狼")
 	assert_eq(_button(battle, "ReturnToListButton").text, "挑戦状へもどる")
 	# 負けて戻っても、何ももらえない（挑んだ回数だけ増える）
 	battle.returned_to_list.emit()
 	assert_true(view.visible)
-	assert_true(entry.record().cleared_ids().is_empty())
+	assert_eq(entry.record().cleared_ids(), FRONT)
 	assert_null(entry.fx())
 	assert_eq(int(view.letter.entry.tries), 1)
 	# 勝って戻る
@@ -361,7 +378,7 @@ func test_choose_fight_win_and_wear_the_title() -> void:
 	var award := _award(entry)
 	assert_not_null(award)
 	assert_eq(award.title_id, "wolf")
-	assert_string_contains(_word(view, "AuthorStory"), "遠吠えがやんだ。", "物語の続きに替わる")
+	assert_string_contains(_word(view, "AuthorStory"), "遠吠えがやみました。", "物語の続きに替わる")
 	assert_eq([int(view.letter.entry.tries), view.counts()], [2, Vector2i(1, 15)])
 	# つけると、黒と金の会員証になったアカウントのページが開く
 	_press(award, "AwardWearButton")
@@ -383,6 +400,7 @@ func test_choose_fight_win_and_wear_the_title() -> void:
 	assert_true(view.visible)
 
 func test_the_title_can_wait() -> void:
+	_open_the_back()
 	var entry := _entry()
 	_win(entry)
 	_press(_award(entry), "AwardLaterButton")
@@ -396,7 +414,7 @@ func test_the_title_can_wait() -> void:
 
 ## 15個全部倒すと、最後の手紙と特別な称号が届く（1回だけ）。
 func test_beating_all_fifteen_gives_the_special_title() -> void:
-	var r := RBMAuthorRecord.new("flow")
+	var r := _open_the_back()
 	for id in RBMAuthorChallenges.ORDER.slice(0, 14):
 		r.mark_cleared(id, 9)
 	var entry := _entry()
@@ -416,7 +434,7 @@ func test_beating_all_fifteen_gives_the_special_title() -> void:
 	# もう一度開いても、もう届かない。ゲームを閉じて見なかった時は、次に開いた時に届く
 	assert_null(_entry().fx())
 	var other := RBMAuthorRecord.new("flow").load_record()
-	other.data.boxes_seen = []
+	other.data.boxes_seen = ["silver"]
 	other._save()
 	assert_eq(_award(_entry()).title_id, "fleece")
 
@@ -426,6 +444,7 @@ func test_the_motions_wait_for_the_player_and_lead_to_the_same_result() -> void:
 	var game := RBMGameRoot.new()
 	add_child_autoqfree(game)
 	await wait_process_frames(3)
+	_open_the_back()
 	var entry := game.author_entry
 	entry.account_source = func() -> String: return "flow"
 	_press(game, "AuthorChallengeOpenButton")
@@ -451,10 +470,11 @@ func test_the_motions_wait_for_the_player_and_lead_to_the_same_result() -> void:
 	var burn := entry.fx() as RBMLetterBurnFx
 	assert_not_null(burn)
 	assert_string_contains(_word(view, "AuthorStory"), "どの冒険でも", "燃えるまでは、倒す前の手紙")
+	assert_eq(view.shown_box(), "fleece")
 	assert_eq(view.counts(), Vector2i(0, 15))
 	burn.skip()
 	assert_true(burn.is_waiting())
-	assert_string_contains(_word(view, "AuthorStory"), "負けたのに悪い気はしない。")
+	assert_string_contains(_word(view, "AuthorStory"), RBMAuthorChallenges.entry(ID_FIRST).after.left(8))
 	assert_eq(view.counts(), Vector2i(1, 15))
 	burn.jump(burn.frame + RBMDeskFx.SKIP_FROM + 1.0)
 	burn.skip()
@@ -500,23 +520,21 @@ func _add_second_box() -> void:
 		made.title_en = "Title " + id
 		made.draft.boss_name = "第2弾 " + id
 		RBMAuthorChallenges._raw[id] = made
-	RBMAuthorChallenges.boxes_for_testing = [RBMAuthorChallenges.BOXES[0],
-		{"id": "second", "ids": ["later_1", "later_2"], "title": "第2弾の英雄", "title_en": "Second Hero", "letter": "第2弾の手紙。"}]
+	RBMAuthorChallenges.boxes_for_testing = [RBMAuthorChallenges.BOXES[1].merged({"needs": ""}, true),
+		{"id": "second", "side": "back", "needs": "", "ids": ["later_1", "later_2"], "title": "第2弾の英雄", "title_en": "Second Hero", "letter": "第2弾の手紙。"}]
 
 func test_a_second_box_can_be_added_later() -> void:
-	assert_false(_button(_entry().view(), "AuthorNextBoxButton").visible, "箱が1つの間は出ない")
+	assert_null(_button(_entry().view(), "AuthorBox_second"), "足す前は無い")
 	_add_second_box()
 	assert_eq(RBMAuthorChallenges.entries().size(), 17)
-	assert_eq([RBMAuthorChallenges.number("later_1"), RBMAuthorChallenges.number("later_2")], [16, 17], "番号は続き")
+	assert_eq([RBMAuthorChallenges.number("later_1"), RBMAuthorChallenges.number("later_2")], [1, 2], "番号は箱の中の番号")
 	var entry := _entry()
 	var view := entry.view()
 	assert_eq(view.selected, ID_FIRST)
-	assert_false(_button(view, "AuthorPreviousBoxButton").visible)
-	_press(view, "AuthorNextBoxButton")
+	_press(view, "AuthorBox_second")
 	assert_eq([view.selected, view.counts()], ["later_1", Vector2i(0, 2)])
 	assert_true(_button(view, "AuthorSlot_later_2").visible)
-	assert_false(_button(view, "AuthorSlot_slime").visible)
-	assert_false(_button(view, "AuthorNextBoxButton").visible)
+	assert_false(_button(view, "AuthorSlot_slime").is_visible_in_tree())
 	# 2つ目の箱だけ全部倒すと、その箱の特別な称号
 	var steam := FakeSteam.new()
 	steam.known = {"AUTHOR_ALL": false, "AUTHOR_ALL_SECOND": false}
@@ -532,14 +550,14 @@ func test_a_second_box_can_be_added_later() -> void:
 	_press(_award(entry), "AwardLaterButton")
 	assert_eq(steam.set_names, ["AUTHOR_ALL_SECOND"] as Array[String])
 	assert_eq(entry.record().owned_titles(), ["later_1", "later_2", "second"] as Array[String])
-	_press(view, "AuthorPreviousBoxButton")
+	_press(view, "AuthorBox_fleece")
 	assert_eq([view.selected, view.counts()], [ID_FIRST, Vector2i(0, 15)])
 	# 会員証の箱も、箱ごとに見られる
 	var box := RBMTitleBox.create(entry.record().owned_titles(), "second", "ja")
 	add_child_autoqfree(box)
 	assert_eq(_card_title(box, "second"), "第2弾の英雄")
 	assert_null(_button(box, "TitleChoice_slime"))
-	_press(box, "TitleNextBoxButton")
+	_press(box, "TitleBoxSide0")
 	assert_true(_button(box, "TitleChoice_slime").disabled)
 	assert_null(_button(box, "TitleChoice_second"))
 
@@ -552,9 +570,9 @@ func _put_secret() -> void:
 	fake.draft.boss_name = "HAMAL"
 	RBMAuthorChallenges._raw[SECRET] = fake
 
-## 15個を全部倒した記録を作る（最後の手紙はもう見た）。
+## 表と裏を全部倒した記録を作る（最後の手紙はもう見た）。
 func _beat_all(account: String) -> void:
-	var r := RBMAuthorRecord.new(account)
+	var r := _open_the_back(account)
 	for id in RBMAuthorChallenges.ORDER:
 		r.mark_cleared(id, 9)
 	r.mark_box_seen("fleece")
@@ -566,7 +584,7 @@ func test_secret_boss_is_nowhere_until_its_file_exists() -> void:
 	_beat_all("flow")
 	assert_false(RBMAuthorChallenges.has(SECRET))
 	assert_eq(RBMAuthorChallenges.number(SECRET), 0)
-	assert_eq(RBMAuthorChallenges.entries(RBMAuthorChallenges.ORDER).size(), 15)
+	assert_eq(RBMAuthorChallenges.entries(RBMAuthorChallenges.ids()).size(), 30)
 	assert_false(RBMAuthorRecord.new("flow").mark_cleared(SECRET, 5), "無い挑戦状は記録しない")
 	var view := _entry().view()
 	assert_eq(view.selected, "dragon", "全部倒していれば最後の1本")
@@ -577,10 +595,11 @@ func test_secret_boss_is_nowhere_until_its_file_exists() -> void:
 func test_secret_boss_opens_after_all_fifteen() -> void:
 	_put_secret()
 	var fourteen := RBMAuthorChallenges.ORDER.slice(0, 14) as Array[String]
-	assert_eq(RBMAuthorChallenges.entries().size(), 15)
-	assert_eq(RBMAuthorChallenges.entries(fourteen).size(), 15, "1つでも残っていれば出ない")
-	assert_true(RBMAuthorChallenges.entries(RBMAuthorChallenges.ORDER)[15].secret)
-	var r := RBMAuthorRecord.new("flow")
+	assert_eq(RBMAuthorChallenges.entries().size(), 30)
+	assert_eq(RBMAuthorChallenges.entries(FRONT + fourteen).size(), 30, "1つでも残っていれば出ない")
+	assert_eq(RBMAuthorChallenges.entries(RBMAuthorChallenges.ORDER).size(), 30, "表が残っていても出ない")
+	assert_true(RBMAuthorChallenges.entries(FRONT + RBMAuthorChallenges.ORDER)[30].secret)
+	var r := _open_the_back()
 	for id in fourteen:
 		r.mark_cleared(id, 9)
 	var entry := _entry()
@@ -641,7 +660,7 @@ func test_secret_boss_has_its_own_achievement_and_title() -> void:
 	assert_null(page.find_child("TitleChoice_hamal", true, false), "倒すまでは、あることも見せない")
 	page.close_title_picker()
 	await wait_process_frames(2)
-	page = await _page({"title": "", "titles": RBMAuthorChallenges.owned_titles(RBMAuthorChallenges.ids())})
+	page = await _page({"title": SECRET, "titles": RBMAuthorChallenges.owned_titles(RBMAuthorChallenges.ids())})
 	page.open_title_picker()
 	var choice := _button(page, "TitleChoice_hamal")
 	assert_eq(_card_title(page, SECRET), "裏の称号")
@@ -674,7 +693,7 @@ func test_account_page_shows_and_changes_the_title() -> void:
 	assert_eq(_button(picker, "TitleWearButton").text, "はずす", "つけている称号を選んでいる間")
 	_press(picker, "TitleChoice_slime")
 	assert_signal_not_emitted(page, "title_chosen", "カードは選ぶだけ")
-	assert_eq(_word(picker, "TitleProof"), "はじまりのスライムを倒した証")
+	assert_eq(_word(picker, "TitleProof"), "裏・はじまりのスライムを倒した証")
 	assert_eq(_button(picker, "TitleWearButton").text, "会員証につける")
 	_press(picker, "TitleWearButton")
 	assert_signal_emitted_with_parameters(page, "title_chosen", ["slime"])
@@ -705,8 +724,8 @@ func test_account_page_without_titles_is_unchanged() -> void:
 	assert_not_null(page.find_child("ChangeTitleButton", true, false), "持っていれば選べる")
 
 func test_every_title_fits_on_the_card() -> void:
-	for id in RBMAuthorChallenges.ORDER + (["fleece"] as Array[String]):
-		for language in ["ja", "en"]:
+	for id in RBMAuthorChallenges.ids() + (["silver", "fleece"] as Array[String]):
+		for language in ["ja", "en", "zh"]:
 			var card := RBMBlackCard.create({}, id, language)
 			add_child_autoqfree(card)
 			var title := card.find_child("CardTitle", true, false) as RBMMetalText

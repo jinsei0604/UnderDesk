@@ -199,7 +199,7 @@ func _build_synced_row(parent: Control, label_text: String, min_value: int, max_
 	parent.add_child(group)
 	var names := VBoxContainer.new()
 	names.custom_minimum_size = Vector2(96, 0)
-	names.add_theme_constant_override("separation", -4)
+	names.add_theme_constant_override("separation", RBMDesktop.tight(-4))
 	group.add_child(names)
 	var caption := Label.new()
 	caption.name = "%sCaptionLabel" % label_text
